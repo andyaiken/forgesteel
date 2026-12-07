@@ -3,6 +3,7 @@
 	align-items: center;
 	justify-content: space-between;
 	border-radius: 6px;
+	color: var(--fs-text);
 	user-select: none;
 
 	&.disabled {
@@ -36,11 +37,5 @@
 
 	.spin-middle {
 		flex: 1 1 0;
-	}
-}
-
-html[data-theme="dark"] {
-	.number-spin {
-		color: rgba(255, 255, 255, 0.88);
 	}
 }

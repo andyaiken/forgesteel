@@ -27,21 +27,9 @@
 
 			&.total {
 				font-weight: 600;
-				border: 2px solid rgb(120, 120, 120);
+				border: 2px solid var(--fs-text-muted);
 				border-radius: 10px;
-				background-color: rgba(0, 0, 0, 0.1);
-			}
-		}
-	}
-}
-
-html[data-theme="dark"] {
-	.die-roll-panel {
-		.result-row {
-			.ant-statistic {
-				&.total {
-					background-color: rgba(255, 255, 255, 0.1);
-				}
+				background-color: var(--fs-pressed-fill);
 			}
 		}
 	}

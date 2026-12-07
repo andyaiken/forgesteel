@@ -1,5 +1,5 @@
 .markdown-editor {
-	border: 1px solid #d9d9d9;
+	border: 1px solid var(--fs-border-strong);
  	border-radius: 5px;
  	background-color: var(--fs-surface);
 
@@ -10,8 +10,8 @@
 
 	.markdown-editor-toolbar {
 		border-radius: 5px 5px 0 0;
-		background: #f5f5f5;
-		border-bottom: 1px solid #d9d9d9;
+		background: var(--fs-control-surface);
+		border-bottom: 1px solid var(--fs-border);
 	}
 }
 
@@ -19,10 +19,8 @@
 	z-index: 1070;
 }
 
-html[data-theme="dark"] {
-	.markdown-editor {
-		._code_1tncs_52 {
-			background-color: rgb(100, 100, 100);
-		}
-	}	
+// The editor's own dark theme still paints its pickers and menus white
+.markdown-editor,
+.mdxeditor-popup-container {
+	--basePageBg: var(--fs-surface-raised);
 }

@@ -11,7 +11,7 @@
 	.label-control-label {
 		flex: 2 2 0;
 		padding-right: 5px;
-		color: rgb(0, 0, 0);
+		color: var(--fs-text-strong);
 		font-size: 14px;
 		overflow-wrap: break-word;
 		word-break: normal;
@@ -29,14 +29,5 @@
 	.label-control-control {
 		flex: 3 3 0;
 		color: var(--fs-text);
-	}
-}
-
-html[data-theme="dark"] {
-	.label-control {
-		.label-control-label {
-			color: rgb(255, 255, 255);
-		}
-
 	}
 }

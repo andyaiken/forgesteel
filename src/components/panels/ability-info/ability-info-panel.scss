@@ -5,12 +5,6 @@
 	border: 1px solid var(--fs-border);
 	border-radius: 5px;
 	padding: 5px 30px 5px 10px;
-	background-color: rgb(240, 240, 240);
+	background-color: var(--fs-surface-sunken);
 	overflow: hidden;
-}
-
-html[data-theme="dark"] {
-	.ability-info-panel {
-		background-color: rgb(30, 30, 30);
-	}
 }

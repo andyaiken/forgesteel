@@ -3,11 +3,6 @@
 	display: flex;
 	align-items: center;
 	justify-content: center;
+	color: var(--fs-text-strong);
 	opacity: 0.5;
-}
-
-html[data-theme="dark"] {
-	.empty {
-		color: rgb(255, 255, 255);
-	}
 }

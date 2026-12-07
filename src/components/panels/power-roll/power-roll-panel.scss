@@ -5,7 +5,8 @@
 	margin: 10px 0;
 	border: 1px solid var(--fs-border);
 	border-radius: 5px;
-	background-color: rgb(240, 240, 240);
+	background-color: var(--fs-surface-sunken);
+	color: var(--fs-text);
 	padding: 10px;
 
 	.power-roll-row {
@@ -65,12 +66,5 @@
 			font-variant-numeric: tabular-nums;
 			opacity: 0.65;
 		}
-	}
-}
-
-html[data-theme="dark"] {
-	.power-roll-panel {
-		background-color: rgb(30, 30, 30);
-		color: rgba(255, 255, 255, 0.88);
 	}
 }

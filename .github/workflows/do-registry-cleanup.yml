@@ -46,6 +46,21 @@ jobs:
           fi
           echo "Keep list build complete."
 
+          ## Deletes a manifest. Returns 1 (without failing the job) if the registry
+          ## refuses because another manifest still references it; any other error is fatal.
+          delete_manifest() {
+              local output
+              if output=$(doctl registry repository delete-manifest "$1" "$2" --force 2>&1); then
+                  return 0
+              fi
+              if [[ "$output" == *"referenced by one or more other manifests"* ]]; then
+                  echo "  Skipped: still referenced by another manifest"
+                  return 1
+              fi
+              echo "$output" >&2
+              exit 1
+          }
+
           ##
           ## Loop through each repository
           ##
@@ -68,16 +83,8 @@ jobs:
                       tagged_list+="$output_line\n"
                   fi
               done <<< "$all_manifests"
-              ## Process UNTAGGED images (Delete all, no checks)
-              echo "Processing untagged images..."
-              while read -r line; do
-                  [ -z "$line" ] && continue
-                  digest=$(echo $line | cut -d'|' -f2)
-                  updated_at=$(echo $line | cut -d'|' -f3)
-                  printf "Deleting (untagged): %s (updated at %s)\n" "$digest" "$updated_at"
-                  doctl registry repository delete-manifest $repo $digest --force
-              done <<< "$(echo -e "$untagged_list")"
-              ## Process TAGGED images
+              ## Process TAGGED images first: deleting an old image index frees up
+              ## the untagged child manifests it references, so they can go below
               echo "Processing tagged images..."
               keep_count=0
               while read -r line; do
@@ -98,9 +105,33 @@ jobs:
                   fi
                   ## Delete others
                   printf "Deleting (tagged, older): %s (updated at %s)\n" "$digest" "$updated_at"
-                  doctl registry repository delete-manifest $repo $digest --force
+                  delete_manifest "$repo" "$digest" || true
 
               done <<< "$(echo -e "$tagged_list" | sort -rn)" # Sort tagged list newest first
+              ## Process UNTAGGED images
+              ## docker/build-push-action pushes an image index whose platform image and
+              ## attestation manifests show up here as untagged; those can't be deleted
+              ## while a tagged index still references them, so skip them. Untagged
+              ## indexes can reference each other too, so retry until nothing changes.
+              echo "Processing untagged images..."
+              pending=$(echo -e "$untagged_list")
+              while [ -n "$pending" ]; do
+                  remaining=""
+                  deleted_any=false
+                  while read -r line; do
+                      [ -z "$line" ] && continue
+                      digest=$(echo $line | cut -d'|' -f2)
+                      updated_at=$(echo $line | cut -d'|' -f3)
+                      printf "Deleting (untagged): %s (updated at %s)\n" "$digest" "$updated_at"
+                      if delete_manifest "$repo" "$digest"; then
+                          deleted_any=true
+                      else
+                          remaining+="$line"$'\n'
+                      fi
+                  done <<< "$pending"
+                  [ "$deleted_any" = true ] || break
+                  pending="$remaining"
+              done
               echo "Completed cleanup for repository: $repo"
           done
           echo "=== Running Garbage collection ==="

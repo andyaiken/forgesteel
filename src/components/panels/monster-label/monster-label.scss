@@ -1,70 +1,58 @@
 @use '../../../style/colors.scss';
 @use "sass:color";
 
+// Each role shows as a pale wash of its colour, with a solid edge in a deeper shade
+$roles: (
+	ambusher: colors.$monster-ambusher,
+	artillery: colors.$monster-artillery,
+	brute: colors.$monster-brute,
+	controller: colors.$monster-controller,
+	defender: colors.$monster-defender,
+	harrier: colors.$monster-harrier,
+	hexer: colors.$monster-hexer,
+	mount: colors.$monster-mount,
+	support: colors.$monster-support
+);
+
 .monster-label,
 .terrain-label,
 .fixture-label {
+	--role-wash: #{rgba(colors.$monster-default, 0.35)};
+	--role-edge: #{color.scale(colors.$monster-default, $lightness: -35%)};
+
 	margin: 5px 0;
-	border-radius: 10px;
+	border-radius: 0 10px 10px 0;
+	border-left: 5px solid var(--role-edge);
 	padding: 10px 15px;
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
-	color: rgb(0, 0, 0);
-	background-color: colors.$monster-default;
-	box-shadow: var(--fs-shadow-raised);
+	background-color: var(--role-wash);
 
-	&.ambusher {
-		background: linear-gradient(color.scale(colors.$monster-ambusher, $lightness: 10%), color.scale(colors.$monster-ambusher, $lightness: -10%));
-	}
-
-	&.artillery {
-		background: linear-gradient(color.scale(colors.$monster-artillery, $lightness: 10%), color.scale(colors.$monster-artillery, $lightness: -10%));
-	}
-
-	&.brute {
-		background: linear-gradient(color.scale(colors.$monster-brute, $lightness: 10%), color.scale(colors.$monster-brute, $lightness: -10%));
-	}
-
-	&.controller {
-		background: linear-gradient(color.scale(colors.$monster-controller, $lightness: 10%), color.scale(colors.$monster-controller, $lightness: -10%));
-	}
-
-	&.defender {
-		background: linear-gradient(color.scale(colors.$monster-defender, $lightness: 10%), color.scale(colors.$monster-defender, $lightness: -10%));
-	}
-
-	&.harrier {
-		background: linear-gradient(color.scale(colors.$monster-harrier, $lightness: 10%), color.scale(colors.$monster-harrier, $lightness: -10%));
-	}
-
-	&.hexer {
-		background: linear-gradient(color.scale(colors.$monster-hexer, $lightness: 10%), color.scale(colors.$monster-hexer, $lightness: -10%));
-	}
-
-	&.mount {
-		background: linear-gradient(color.scale(colors.$monster-mount, $lightness: 10%), color.scale(colors.$monster-mount, $lightness: -10%));
-	}
-
-	&.support {
-		background: linear-gradient(color.scale(colors.$monster-support, $lightness: 10%), color.scale(colors.$monster-support, $lightness: -10%));
+	@each $role, $color in $roles {
+		&.#{$role} {
+			--role-wash: #{rgba($color, 0.35)};
+			--role-edge: #{color.scale($color, $lightness: -35%)};
+		}
 	}
 
 	>* {
 		flex: 0 0 auto;
 	}
+}
 
-	.ds-text {
-		color: rgba(0, 0, 0, 0.88) !important;
-	}
+html[data-theme="dark"] {
+	.monster-label,
+	.terrain-label,
+	.fixture-label {
+		--role-wash: #{rgba(colors.$monster-default, 0.12)};
+		--role-edge: #{colors.$monster-default};
 
-	.field {
-		.field-label {
-			color: rgb(0, 0, 0) !important;
-		}
-
-		.field-value {
-			color: rgba(0, 0, 0, 0.88) !important;
+		@each $role, $color in $roles {
+			&.#{$role} {
+				--role-wash: #{rgba($color, 0.16)};
+				--role-edge: #{$color};
+			}
 		}
 	}
 }

@@ -8,18 +8,8 @@
 		padding-top: 10px;
 		display: flex;
 		flex-direction: column;
-		border-left: 1px solid rgba(5, 5, 5, 0.06);
+		border-left: 1px solid var(--fs-border);
 		padding-left: 10px;
 	}
 
-}
-
-html[data-theme="dark"] {
-	.condition-panel {
-		.action-buttons {
-			button {
-				color: rgb(255, 255, 255);
-			}
-		}
-	}
 }

@@ -5,6 +5,17 @@
 	height: 100%;
 
 	&.is-small {
+		// Round, Initiative and Malice don't fit side by side on a phone: Initiative gets a row of
+		// its own on top, with the two counters sharing the row beneath it
+		.stats-row-content {
+			flex-wrap: wrap;
+		}
+
+		.initiative-button {
+			flex: 1 1 100%;
+			order: -1;
+		}
+
 		.encounter-groups {
 			.encounter-group {
 				flex-direction: column;

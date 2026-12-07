@@ -8,7 +8,8 @@
 
 	>.ant-collapse-item {
 		>.ant-collapse-header {
-			background-color: rgb(255, 255, 255);
+			background-color: var(--fs-surface-raised);
+			color: var(--fs-text) !important;
 			border-radius: 8px !important;
 			align-items: center;
 			user-select: none;
@@ -34,7 +35,7 @@
 
 		>.ant-collapse-item {
 			>.ant-collapse-header {
-				background-color: rgb(230, 244, 255);
+				background-color: var(--fs-accent-wash);
 			}
 		}
 	}
@@ -48,31 +49,4 @@
 	padding: 15px;
 	background: var(--fs-surface-raised);
 	border-radius: 0 0 8px 8px;
-}
-
-html[data-theme="dark"] {
-	.ant-collapse {
-		>.ant-collapse-item {
-			>.ant-collapse-header {
-				background-color: rgb(80, 80, 80);
-				color: rgba(255, 255, 255, 0.88) !important;
-			}
-
-			>.ant-collapse-panel {
-				background-color: unset;
-			}
-		}
-
-		&:hover {
-			>.ant-collapse-item {
-				>.ant-collapse-header {
-					background-color: rgb(100, 100, 100);
-				}
-			}
-		}
-	}
-
-	.ant-collapse .ant-collapse-panel>.ant-collapse-body {
-		background: unset;
-	}
 }

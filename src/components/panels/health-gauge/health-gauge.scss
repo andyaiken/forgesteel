@@ -26,11 +26,6 @@
 		position: absolute;
 		text-align: center;
 		font-size: 13px;
-	}
-}
-
-html[data-theme="dark"] {
-	.gauge-info {
-		color: rgb(255, 255, 255);
+		color: var(--fs-text-strong);
 	}
 }

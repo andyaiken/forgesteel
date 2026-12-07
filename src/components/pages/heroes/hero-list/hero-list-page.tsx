@@ -61,6 +61,10 @@ export const HeroListPage = (props: Props) => {
 		folders.push('');
 	}
 
+	// No folder in the URL (as from the footer's Heroes button) means the unfiled heroes - but when
+	// every hero is in a folder there's no such tab, so show the first folder rather than nothing
+	const activeTab = folders.includes(currentTab) ? currentTab : folders[0];
+
 	const getHeroes = (folder: string) => {
 		return heroes
 			.filter(h => h.folder === folder)
@@ -130,7 +134,7 @@ export const HeroListPage = (props: Props) => {
 								primary: true,
 								popover: (
 									<Space orientation='vertical' style={{ width: '300px' }}>
-										<Button type='primary' block={true} icon={<PlusOutlined />} onClick={() => props.addHero(currentTab)}>
+										<Button type='primary' block={true} icon={<PlusOutlined />} onClick={() => props.addHero(activeTab)}>
 											Create a New Hero
 										</Button>
 										<Divider />
@@ -146,7 +150,7 @@ export const HeroListPage = (props: Props) => {
 													Promise.all(fileList.map(f => f.text()))
 														.then(texts => {
 															const heroes = texts.map(json => JSON.parse(json) as Hero);
-															props.importHeroes(heroes, currentTab);
+															props.importHeroes(heroes, activeTab);
 														});
 												}
 												return false;
@@ -156,7 +160,7 @@ export const HeroListPage = (props: Props) => {
 												Import Hero Files
 											</Button>
 										</Upload>
-										<Button block={true} icon={<ThunderboltOutlined />} onClick={() => props.importHero(HeroLogic.createRandomHero(props.sourcebooks.filter(sb => !hiddenSourcebookIDs.includes(sb.id))), currentTab)}>
+										<Button block={true} icon={<ThunderboltOutlined />} onClick={() => props.importHero(HeroLogic.createRandomHero(props.sourcebooks.filter(sb => !hiddenSourcebookIDs.includes(sb.id))), activeTab)}>
 											Generate a Random Hero
 										</Button>
 										<Expander title='Use a premade example'>
@@ -169,7 +173,7 @@ export const HeroListPage = (props: Props) => {
 															block={true}
 															onClick={() => {
 																const hero = PregenLogic.pregenToHero(p, props.sourcebooks, options);
-																props.importHero(hero, currentTab);
+																props.importHero(hero, activeTab);
 															}}
 														>
 															<PregenInfo pregen={p} />
@@ -185,8 +189,8 @@ export const HeroListPage = (props: Props) => {
 								type: 'button',
 								label: isSmall ? undefined : 'Party',
 								icon: <TeamOutlined />,
-								disabled: getHeroes(currentTab).filter(h => h.isActive).length < 2,
-								onClick: () => props.showParty(currentTab)
+								disabled: getHeroes(activeTab).filter(h => h.isActive).length < 2,
+								onClick: () => props.showParty(activeTab)
 							}
 						]}
 					/>
@@ -194,7 +198,7 @@ export const HeroListPage = (props: Props) => {
 				<ErrorBoundary>
 					<div className='hero-list-page-content'>
 						<Tabs
-							activeKey={currentTab}
+							activeKey={activeTab}
 							items={folders.map(f => ({
 								key: f,
 								label: (

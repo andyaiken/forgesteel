@@ -1,7 +1,7 @@
 .selectable-panel {
 	position: relative;
 	width: 100%;
-	border: 1px solid transparent;
+	border: 1px solid var(--fs-card-outline);
 	background: var(--fs-surface-raised);
 	border-radius: 10px;
 	padding: 5px 20px 20px 20px;
@@ -41,12 +41,5 @@
 		position: absolute;
 		top: 18px;
 		right: 20px;
-	}
-}
-
-html[data-theme="dark"] {
-	// A hairline rather than a bright outline - and not on a selected panel, so its accent border still shows
-	.selectable-panel:not(.selected) {
-		border-color: var(--fs-border);
 	}
 }

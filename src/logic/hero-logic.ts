@@ -1,5 +1,6 @@
 import { Feature, FeatureAbility, FeatureAbilityDamage, FeatureClassAbility, FeatureForController, FeatureHeroicResource, FeatureHeroicResourceThreshold, FeatureLanguageChoice, FeatureSwitchOptions, FeatureSwitchValue } from '@/models/feature';
 import { Hero, HeroOverview } from '@/models/hero';
+import { HeroClass } from '@/models/class';
 import { Kit, KitDamageBonus } from '@/models/kit';
 import { Ability } from '@/models/ability';
 import { AbilityData } from '@/data/ability-data';
@@ -1440,6 +1441,26 @@ export class HeroLogic {
 		}
 
 		return true;
+	};
+
+	/**
+	 * Works out a class's primary characteristics when they were never recorded, as with heroes made from a pregen.
+	 * A class with one option can only have that one; otherwise the hero's values have to single out exactly one
+	 * option (every characteristic in it at 2 or more), or the choice is left to the player.
+	 */
+	static inferPrimaryCharacteristics = (heroClass: HeroClass): Characteristic[] => {
+		if (heroClass.primaryCharacteristics.length > 0) {
+			return heroClass.primaryCharacteristics;
+		}
+
+		const options = heroClass.primaryCharacteristicsOptions;
+		if (options.length === 1) {
+			return [ ...options[0] ];
+		}
+
+		const getValue = (ch: Characteristic) => heroClass.characteristics.find(c => c.characteristic === ch)?.value ?? 0;
+		const matches = options.filter(option => option.every(ch => getValue(ch) >= 2));
+		return matches.length === 1 ? [ ...matches[0] ] : [];
 	};
 
 	static getCharacteristicArrays = (primaryCount: number) => {

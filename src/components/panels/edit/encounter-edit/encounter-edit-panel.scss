@@ -17,9 +17,10 @@
 
 			.slot-row,
 			.terrain-row {
-				border: 1px solid rgb(220, 220, 220);
+				border: 1px solid var(--fs-border-strong);
 				border-radius: 10px;
 				background-color: var(--fs-surface);
+				color: var(--fs-text);
 				padding: 10px;
 				display: flex;
 				flex-direction: row;
@@ -28,7 +29,7 @@
 
 				.content {
 					flex: 1 1 0;
-					border-right: 1px solid rgb(220, 220, 220);
+					border-right: 1px solid var(--fs-border-strong);
 					padding-right: 10px;
 					min-height: 40px;
 				}
@@ -43,7 +44,7 @@
 				}
 
 				&:hover {
-					background-color: rgba(0, 0, 0, 0.05);
+					background-color: var(--fs-hover-fill);
 				}
 			}
 
@@ -53,13 +54,14 @@
 				flex-direction: column;
 				gap: 5px;
 				padding: 10px;
-				border: 1px solid rgb(220, 220, 220);
+				border: 1px solid var(--fs-border-strong);
 				border-radius: 0 0 10px 10px;
 				background-color: var(--fs-surface);
+				color: var(--fs-text);
 			}
 
 			.group-edit-row {
-				border: 1px solid rgb(220, 220, 220);
+				border: 1px solid var(--fs-border-strong);
 				border-radius: 10px;
 				background-color: var(--fs-surface);
 				padding: 10px;
@@ -68,7 +70,7 @@
 				gap: 5px;
 
 				&:hover {
-					background-color: rgba(0, 0, 0, 0.05);
+					background-color: var(--fs-hover-fill);
 				}
 			}
 
@@ -90,7 +92,7 @@
 					justify-content: center;
 
 					.drop-info {
-						background: white;
+						background: var(--fs-surface-raised);
 						padding: 5px 10px;
 						border-radius: 5px;
 						box-shadow: var(--fs-shadow-raised);
@@ -128,9 +130,10 @@
 
 .monster-list-item,
 .terrain-list-item {
-	border: 1px solid rgb(220, 220, 220);
+	border: 1px solid var(--fs-border-strong);
 	border-radius: 10px;
 	background-color: var(--fs-surface);
+	color: var(--fs-text);
 	padding: 5px 10px;
 	display: flex;
 	flex-direction: row;
@@ -148,32 +151,6 @@
 	}
 
 	&:hover {
-		background-color: rgba(0, 0, 0, 0.05);
-	}
-}
-
-html[data-theme="dark"] {
-	.encounter-edit-panel {
-		.encounter-workspace-column {
-			.encounter-group-panel,
-			.encounter-terrain-panel {
-				.slot-row,
-				.terrain-row,
-				.customize-panel {
-					color: rgba(255, 255, 255, 0.88);
-				}
-			}
-		}
-
-		.encounter-list-column {
-			.filter-button {
-				color: rgba(255, 255, 255, 0.88);
-			}
-		}
-
-		.monster-list-item,
-		.terrain-list-item {
-			color: rgba(255, 255, 255, 0.88);
-		}
+		background-color: var(--fs-hover-fill);
 	}
 }

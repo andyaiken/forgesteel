@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { ErrorBoundary } from '@/components/controls/error-boundary/error-boundary';
 import { Utils } from '@/utils/utils';
 import { useDebounce } from '@/hooks/use-debounce';
+import { useTheme } from '@/hooks/use-theme';
 
 import '@mdxeditor/editor/style.css';
 import './markdown.scss';
@@ -41,6 +42,7 @@ export const MarkdownEditor = (props: MarkdownEditorProps) => {
 	const [ initialMarkdown ] = useState(() => props.value.replaceAll('<', '\\<'));
 	const [ value, setValue ] = useState(props.value);
 	const debouncedValue = useDebounce(value);
+	const { theme } = useTheme();
 
 	// Only report upwards when the debounced value settles - depending on the callback too would
 	// re-notify the parent every time it re-renders with a fresh inline handler
@@ -63,7 +65,8 @@ export const MarkdownEditor = (props: MarkdownEditorProps) => {
 
 	return (
 		<MDXEditor
-			className={props.fill ? 'markdown-editor fill' : 'markdown-editor'}
+			// The editor's own dark palette, so its toolbar icons and pickers match the app
+			className={[ 'markdown-editor', props.fill ? 'fill' : '', theme === 'dark' ? 'dark-theme' : '' ].filter(Boolean).join(' ')}
 			placeholder={props.placeholder}
 			plugins={[
 				headingsPlugin(),

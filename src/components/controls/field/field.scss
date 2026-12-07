@@ -72,7 +72,7 @@
 	}
 
 	.field-label {
-		color: rgb(0, 0, 0);
+		color: var(--fs-text-strong);
 	}
 
 	.field-value {
@@ -85,14 +85,5 @@
 				display: block;
 			}
 		}
-	}
-}
-
-html[data-theme="dark"] {
-	.field {
-		.field-label {
-			color: rgb(255, 255, 255);
-		}
-
 	}
 }

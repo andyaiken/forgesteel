@@ -11,15 +11,3 @@
 		box-shadow: var(--fs-shadow-raised);
 	}
 }
-
-html[data-theme="dark"] {
-	.selection-box {
-		button {
-			color: rgba(255, 255, 255, 0.88);
-
-			&:hover {
-				color: rgba(255, 255, 255, 0.88) !important;
-			}
-		}
-	}
-}

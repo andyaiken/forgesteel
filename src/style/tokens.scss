@@ -5,16 +5,13 @@
 /// what a colour means and the theme decides what it is. That replaces the
 /// `html[data-theme="dark"]` block a component would otherwise need.
 ///
-/// Components move onto the tokens one role at a time; anything still using
-/// a literal colour won't follow a change made here.
+/// Literal colours remain only where the colour is the same on purpose in
+/// both themes: the classic sheet (printed paper), the role and ability
+/// palette in colors.scss, the tactical map, and pale chips such as pills
+/// and plot boxes.
 ///
 /// The accent is also set as antd's colorPrimary in app-theme.tsx - keep the
 /// two in step.
-///
-/// Only roles whose light and dark values are both already established are
-/// defined. Several dark overrides in the app set a colour that light mode
-/// never sets (borders and body text, mainly); those need a light value
-/// chosen deliberately rather than derived, so they are not tokens yet.
 ////
 
 :root {
@@ -33,8 +30,19 @@
 	/// A raised panel - cards, expander bodies.
 	--fs-surface-raised: rgb(255, 255, 255);
 
+	/// The outline of a card. None in light mode, where the shadow marks the
+	/// edge; a hairline in dark mode, where a shadow can't show.
+	--fs-card-outline: transparent;
+
+	/// A panel set into a card - power rolls, ability details, stat strips.
+	/// A step darker than the card it sits in, in both themes.
+	--fs-surface-sunken: rgb(242, 243, 245);
+
 	/// A neutral wash for hovered rows and pressed states.
 	--fs-hover-fill: rgba(0, 0, 0, 0.06);
+
+	/// A firmer neutral wash, for something switched on or picked out.
+	--fs-pressed-fill: rgba(0, 0, 0, 0.1);
 
 	/// An accent wash marking a hovered or selected element.
 	///
@@ -52,8 +60,17 @@
 	/// Body text.
 	--fs-text: rgba(0, 0, 0, 0.88);
 
+	/// Full-strength text, for labels that sit above body text.
+	--fs-text-strong: rgb(0, 0, 0);
+
+	/// Text for something unavailable or secondary.
+	--fs-text-muted: rgb(120, 120, 120);
+
 	/// Hairline separating or outlining content.
 	--fs-border: rgba(16, 24, 40, 0.08);
+
+	/// A firmer outline, for rows whose border is their only edge.
+	--fs-border-strong: rgb(220, 220, 220);
 
 	/// Surface of a control
 	--fs-control-surface: rgb(236, 238, 241);
@@ -82,9 +99,15 @@ html[data-theme='dark'] {
 	--fs-chrome: rgb(17, 18, 20);
 	--fs-surface: rgb(34, 37, 42);
 	--fs-surface-raised: rgb(34, 37, 42);
+	--fs-card-outline: rgba(255, 255, 255, 0.12);
+	--fs-surface-sunken: rgb(28, 30, 34);
 	--fs-hover-fill: rgba(255, 255, 255, 0.08);
+	--fs-pressed-fill: rgba(255, 255, 255, 0.1);
 	--fs-accent-wash: rgba(91, 143, 214, 0.18);
 	--fs-text: rgba(255, 255, 255, 0.88);
+	--fs-text-strong: rgb(255, 255, 255);
+	--fs-text-muted: rgba(255, 255, 255, 0.45);
 	--fs-border: rgba(255, 255, 255, 0.12);
+	--fs-border-strong: rgba(255, 255, 255, 0.2);
 	--fs-control-surface: rgb(44, 48, 54);
 }

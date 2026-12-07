@@ -29,7 +29,7 @@
 }
 
 .reward-hero-row {
-	border: 1px solid rgba(5, 5, 5, 0.1);
+	border: 1px solid var(--fs-border-strong);
 	border-radius: 5px;
 	padding: 8px 10px;
 }
@@ -40,11 +40,5 @@
 	.ant-statistic-content {
 		font-size: 24px;
 		line-height: 1.2;
-	}
-}
-
-html[data-theme="dark"] {
-	.reward-hero-row {
-		border-color: rgba(255, 255, 255, 0.2);
 	}
 }

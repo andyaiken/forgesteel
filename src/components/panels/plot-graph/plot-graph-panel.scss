@@ -9,7 +9,7 @@
 		padding: 10px 20px;
 		position: sticky;
 		top: 0;
-		background-color: rgba(255, 255, 255, 0.5);
+		background-color: color-mix(in srgb, var(--fs-surface-raised) 50%, transparent);
 		backdrop-filter: blur(5px);
 	}
 
@@ -28,6 +28,8 @@
 				border: 1px solid rgba(5, 5, 5, 0.06);
 				border-radius: 5px;
 				background: linear-gradient(rgb(230, 230, 230), rgb(220, 220, 220));
+				// A pale chip in both themes, so its text stays dark
+				color: rgb(0, 0, 0);
 				padding: 10px;
 				display: flex;
 				align-items: center;
@@ -74,28 +76,7 @@
 				align-items: center;
 				justify-content: center;
 				font-weight: 600;
-			}
-		}
-	}
-}
-
-html[data-theme="dark"] {
-	.plot-graph-panel {
-		.header-row {
-			background-color: rgba(25, 25, 25, 0.5);
-		}
-
-		.plot-container {
-			.plot-box-container {
-				.plot-box {
-					color: rgb(0, 0, 0);
-				}
-			}
-
-			.link-label-container {
-				.link-label {
-					color: rgba(255, 255, 255, 0.88);
-				}
+				color: var(--fs-text);
 			}
 		}
 	}

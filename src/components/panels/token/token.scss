@@ -1,56 +1,31 @@
 @use '../../../style/colors.scss';
 @use "sass:color";
 
+// Each role shows as a flat ring of its colour
+$roles: (
+	ambusher: colors.$monster-ambusher,
+	artillery: colors.$monster-artillery,
+	brute: colors.$monster-brute,
+	controller: colors.$monster-controller,
+	defender: colors.$monster-defender,
+	harrier: colors.$monster-harrier,
+	hexer: colors.$monster-hexer,
+	mount: colors.$monster-mount,
+	support: colors.$monster-support
+);
+
 .token {
 	aspect-ratio: 1/1;
 	border-radius: 50%;
-	background: linear-gradient(color.scale(colors.$monster-default, $lightness: 10%), color.scale(colors.$monster-default, $lightness: -10%));
+	background: colors.$monster-default;
 	border: 1px solid color.scale(colors.$monster-default, $lightness: -50%);
 	box-shadow: 0 2px 3px 0 rgba(0, 0, 0, 0.25);
 
-	&.ambusher {
-		background: linear-gradient(color.scale(colors.$monster-ambusher, $lightness: 10%), color.scale(colors.$monster-ambusher, $lightness: -10%));
-		border-color: color.scale(colors.$monster-ambusher, $lightness: -50%);
-	}
-
-	&.artillery {
-		background: linear-gradient(color.scale(colors.$monster-artillery, $lightness: 10%), color.scale(colors.$monster-artillery, $lightness: -10%));
-		border-color: color.scale(colors.$monster-artillery, $lightness: -50%);
-	}
-
-	&.brute {
-		background: linear-gradient(color.scale(colors.$monster-brute, $lightness: 10%), color.scale(colors.$monster-brute, $lightness: -10%));
-		border-color: color.scale(colors.$monster-brute, $lightness: -50%);
-	}
-
-	&.controller {
-		background: linear-gradient(color.scale(colors.$monster-controller, $lightness: 10%), color.scale(colors.$monster-controller, $lightness: -10%));
-		border-color: color.scale(colors.$monster-controller, $lightness: -50%);
-	}
-
-	&.defender {
-		background: linear-gradient(color.scale(colors.$monster-defender, $lightness: 10%), color.scale(colors.$monster-defender, $lightness: -10%));
-		border-color: color.scale(colors.$monster-defender, $lightness: -50%);
-	}
-
-	&.harrier {
-		background: linear-gradient(color.scale(colors.$monster-harrier, $lightness: 10%), color.scale(colors.$monster-harrier, $lightness: -10%));
-		border-color: color.scale(colors.$monster-harrier, $lightness: -50%);
-	}
-
-	&.hexer {
-		background: linear-gradient(color.scale(colors.$monster-hexer, $lightness: 10%), color.scale(colors.$monster-hexer, $lightness: -10%));
-		border-color: color.scale(colors.$monster-hexer, $lightness: -50%);
-	}
-
-	&.mount {
-		background: linear-gradient(color.scale(colors.$monster-mount, $lightness: 10%), color.scale(colors.$monster-mount, $lightness: -10%));
-		border-color: color.scale(colors.$monster-mount, $lightness: -50%);
-	}
-
-	&.support {
-		background: linear-gradient(color.scale(colors.$monster-support, $lightness: 10%), color.scale(colors.$monster-support, $lightness: -10%));
-		border-color: color.scale(colors.$monster-support, $lightness: -50%);
+	@each $role, $color in $roles {
+		&.#{$role} {
+			background: $color;
+			border-color: color.scale($color, $lightness: -50%);
+		}
 	}
 
 	&.clickable {
@@ -71,11 +46,11 @@
 		overflow: hidden;
 
 		&.hero {
-			background: linear-gradient(rgb(0, 100, 0), rgb(0, 60, 0));
+			background: rgb(0, 80, 0);
 		}
 
 		&.monster {
-			background: linear-gradient(rgb(100, 0, 0), rgb(60, 0, 0));
+			background: rgb(80, 0, 0);
 		}
 
 		&.defeated {

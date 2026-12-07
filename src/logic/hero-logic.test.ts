@@ -1298,3 +1298,39 @@ describe('createRandomHero', () => {
 		});
 	});
 });
+
+describe('inferPrimaryCharacteristics', () => {
+	const makeClass = (options: Characteristic[][], values: Partial<Record<Characteristic, number>>) => {
+		const heroClass = FactoryLogic.createClass();
+		heroClass.primaryCharacteristicsOptions = options;
+		heroClass.primaryCharacteristics = [];
+		heroClass.characteristics = Object.entries(values).map(([ characteristic, value ]) => ({ characteristic: characteristic as Characteristic, value: value! }));
+		return heroClass;
+	};
+
+	it('keeps primary characteristics that were already chosen', () => {
+		const heroClass = makeClass([ [ Characteristic.Might ], [ Characteristic.Reason ] ], {});
+		heroClass.primaryCharacteristics = [ Characteristic.Reason ];
+		expect(HeroLogic.inferPrimaryCharacteristics(heroClass)).toEqual([ Characteristic.Reason ]);
+	});
+
+	it('uses the only option a class has', () => {
+		const heroClass = makeClass([ [ Characteristic.Agility, Characteristic.Presence ] ], {});
+		expect(HeroLogic.inferPrimaryCharacteristics(heroClass)).toEqual([ Characteristic.Agility, Characteristic.Presence ]);
+	});
+
+	it('picks the one option the characteristic values point to', () => {
+		const heroClass = makeClass([ [ Characteristic.Might ], [ Characteristic.Reason ] ], { [Characteristic.Might]: 1, [Characteristic.Reason]: 2 });
+		expect(HeroLogic.inferPrimaryCharacteristics(heroClass)).toEqual([ Characteristic.Reason ]);
+	});
+
+	it('leaves the choice open when the values fit more than one option', () => {
+		const heroClass = makeClass([ [ Characteristic.Might ], [ Characteristic.Reason ] ], { [Characteristic.Might]: 2, [Characteristic.Reason]: 2 });
+		expect(HeroLogic.inferPrimaryCharacteristics(heroClass)).toEqual([]);
+	});
+
+	it('leaves the choice open before any values are set', () => {
+		const heroClass = makeClass([ [ Characteristic.Might ], [ Characteristic.Reason ] ], {});
+		expect(HeroLogic.inferPrimaryCharacteristics(heroClass)).toEqual([]);
+	});
+});

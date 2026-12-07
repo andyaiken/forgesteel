@@ -26,17 +26,13 @@
 
 		.gain-condition,
 		.gain-description {
-			color: var(--color-text-lightest);
+			color: var(--fs-text-muted);
 			font-size: 12px;
 		}
 
 		.gain-condition {
 			font-style: italic;
 		}
-	}
-
-	.alert-text {
-		color: rgba(0, 0, 0, 0.88) !important;
 	}
 }
 

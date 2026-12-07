@@ -112,6 +112,8 @@ export class PregenLogic {
 
 			hero.class.level = pregen.level;
 			hero.class.characteristics = [ ...pregen.characteristics ];
+			// Pregens don't record primary characteristics, so work them out from the class
+			hero.class.primaryCharacteristics = HeroLogic.inferPrimaryCharacteristics(hero.class);
 			hero.class.subclasses.forEach(sc => {
 				sc.selected = pregen.selectedSubclassIDs.includes(sc.id);
 			});

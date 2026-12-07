@@ -12,11 +12,13 @@ export const AppTheme = (props: Props) => {
 
 	return (
 		<ConfigProvider
+			// colorInfo matches the accent too: antd uses it for Progress (the stamina gauge),
+			// info alerts and icons, and it would otherwise stay antd's default blue
 			theme={{
 				algorithm: isDark ? antdTheme.darkAlgorithm : antdTheme.defaultAlgorithm,
 				token: isDark ?
-					{ colorPrimary: '#4a86e8', colorLink: '#7ba7e0', colorBgBase: '#18191b' }
-					: { colorPrimary: '#1e5bb8', colorLink: '#1e5bb8', colorBgLayout: '#e6e8ec' }
+					{ colorPrimary: '#4a86e8', colorInfo: '#4a86e8', colorLink: '#7ba7e0', colorBgBase: '#18191b' }
+					: { colorPrimary: '#1e5bb8', colorInfo: '#1e5bb8', colorLink: '#1e5bb8', colorBgLayout: '#e6e8ec' }
 			}}
 		>
 			{props.children}

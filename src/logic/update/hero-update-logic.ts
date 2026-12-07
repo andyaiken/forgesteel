@@ -326,6 +326,8 @@ export class HeroUpdateLogic {
 					// Characteristics
 					hero.class.primaryCharacteristics = original.class.primaryCharacteristics;
 					hero.class.characteristics = original.class.characteristics;
+					// Heroes made from a pregen were saved without them
+					hero.class.primaryCharacteristics = HeroLogic.inferPrimaryCharacteristics(hero.class);
 
 					// Update subclass
 					hero.class.subclasses.forEach(sc => {

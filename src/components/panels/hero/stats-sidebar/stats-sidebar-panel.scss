@@ -13,6 +13,7 @@
 		align-items: center;
 		justify-content: space-evenly;
 		background: var(--fs-surface-raised);
+		color: var(--fs-text);
 		border-radius: 6px;
 		opacity: 1;
 		transition: opacity ease-in-out 0.25s;
@@ -31,7 +32,7 @@
 		font-weight: 600;
 		text-transform: uppercase;
 		letter-spacing: 3px;
-		color: rgb(0, 0, 0);
+		color: var(--fs-text-strong);
 		opacity: 0.5;
 		writing-mode: sideways-lr;
 		text-orientation: sideways;
@@ -46,22 +47,7 @@
 			border-radius: 5px;
 
 			&:hover {
-				background-color: rgba(0, 0, 0, 0.1);
-			}
-		}
-	}
-}
-
-html[data-theme="dark"] {
-	.stats-sidebar-panel {
-		.stats-info,
-		.stats-section {
-			color: rgba(255, 255, 255, 0.88);
-
-			.characteristic-btn {
-				&:hover {
-					background-color: rgba(255, 255, 255, 0.1);
-				}
+				background-color: var(--fs-pressed-fill);
 			}
 		}
 	}

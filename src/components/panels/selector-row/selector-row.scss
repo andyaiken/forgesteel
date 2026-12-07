@@ -2,17 +2,17 @@
 	display: flex;
 	flex-direction: column;
 	gap: 3px;
-	background-color: rgb(255, 255, 255);
+	background-color: var(--fs-surface);
 	border-radius: 5px;
 	padding: 4px 8px;
 	cursor: pointer;
 
 	&:hover {
-		background-color: rgba(5, 5, 5, 0.06);
+		background-color: var(--fs-hover-fill);
 	}
 
 	&.selected {
-		background-color: rgb(230, 244, 255);
+		background-color: var(--fs-accent-wash);
 
 		.content {
 			font-weight: 600;
@@ -23,15 +23,5 @@
 		text-align: right;
 		font-size: 12px;
 		opacity: 0.5;
-	}
-}
-
-html[data-theme="dark"] {
-	.selector-row {
-		background-color: rgba(5, 5, 5, 0.06);
-
-		&.selected {
-			background-color: rgb(55, 55, 55);
-		}
 	}
 }

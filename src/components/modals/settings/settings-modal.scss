@@ -10,7 +10,7 @@
 		padding: 0 10px;
 
 		&:hover {
-			background-color: rgba(5, 5, 5, 0.06);
+			background-color: var(--fs-hover-fill);
 		}
 	}
 }

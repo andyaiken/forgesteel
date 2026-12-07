@@ -1,5 +1,5 @@
 import { Alert, Button, Divider, Drawer, Flex, Space, Tabs } from 'antd';
-import { EditFilled, EditOutlined, InfoCircleOutlined, PlusOutlined } from '@ant-design/icons';
+import { EditFilled, EditOutlined, InfoCircleOutlined, PlusOutlined, UsergroupAddOutlined } from '@ant-design/icons';
 import { Encounter, EncounterGroup } from '@/models/encounter';
 import { EncounterGroupHero, EncounterGroupMonster, EncounterGroupTerrain } from '@/components/panels/encounter-group/encounter-group-panel';
 import { ReactNode, useState } from 'react';
@@ -45,6 +45,7 @@ import { Terrain } from '@/models/terrain';
 import { TerrainModal } from '@/components/modals/terrain/terrain-modal';
 import { Utils } from '@/utils/utils';
 import { useIsSmall } from '@/hooks/use-is-small';
+import { useMediaQuery } from '@/hooks/use-media-query';
 import { useOptions } from '@/contexts/data-context';
 
 import './encounter-run-panel.scss';
@@ -67,7 +68,11 @@ export const EncounterRunPanel = (props: Props) => {
 	const options = useOptions();
 	const [ encounter, setEncounter ] = useState<Encounter>(Utils.copy(props.encounter));
 	const [ tab, setTab ] = useState<string>('combatants');
-	const [ showSidebar, setShowSidebar ] = useState<boolean>(true);
+	// The sidebar takes a fixed 400px, which squeezes the combatant list on a tablet, so it starts
+	// hidden on narrower screens - until the director picks for themselves, which then sticks
+	const isNarrow = useMediaQuery('(max-width: 1200px)');
+	const [ sidebarChoice, setSidebarChoice ] = useState<boolean | null>(null);
+	const showSidebar = sidebarChoice ?? !isNarrow;
 	const [ addingHeroes, setAddingHeroes ] = useState<boolean>(false);
 	const [ addingMonsters, setAddingMonsters ] = useState<boolean>(false);
 	const [ selectingGroup, setSelectingGroup ] = useState<boolean>(false);
@@ -882,7 +887,7 @@ export const EncounterRunPanel = (props: Props) => {
 								<ButtonGroup
 									buttons={[
 										{ type: 'button', label: 'Minis', disabled: !props.showTools, onClick: () => props.showTools!('minis') },
-										{ type: 'button', label: showSidebar ? 'Hide Sidebar' : 'Show Sidebar', onClick: () => setShowSidebar(!showSidebar) }
+										{ type: 'button', label: showSidebar ? 'Hide Sidebar' : 'Show Sidebar', onClick: () => setSidebarChoice(!showSidebar) }
 									]}
 								/>
 							}
@@ -909,8 +914,9 @@ export const EncounterRunPanel = (props: Props) => {
 								tab === 'combatants' ?
 									<ButtonGroup
 										buttons={[
-											{ type: 'button', label: 'Add hero(es)', onClick: () => setAddingHeroes(true) },
-											{ type: 'button', label: 'Add a monster', onClick: () => setAddingMonsters(true) }
+											// Icon-only on a phone, or the labels push the Combatants and Terrain tabs off-screen
+											{ type: 'button', label: isSmall ? undefined : 'Add hero(es)', icon: isSmall ? <UsergroupAddOutlined /> : undefined, tooltip: isSmall ? 'Add hero(es)' : undefined, onClick: () => setAddingHeroes(true) },
+											{ type: 'button', label: isSmall ? undefined : 'Add a monster', icon: isSmall ? <PlusOutlined /> : undefined, tooltip: isSmall ? 'Add a monster' : undefined, onClick: () => setAddingMonsters(true) }
 										]}
 									/>
 									: null
@@ -918,7 +924,7 @@ export const EncounterRunPanel = (props: Props) => {
 						/>
 					</div>
 					{
-						showSidebar ?
+						showSidebar && !isSmall ?
 							<div style={{ flex: '0 0 400px', height: '100%', overflowY: 'auto' }}>
 								{getSidebar()}
 							</div>
@@ -926,6 +932,12 @@ export const EncounterRunPanel = (props: Props) => {
 					}
 				</Flex>
 			</div>
+			{/* There's no room beside the encounter on a phone, so there the sidebar opens over it */}
+			<Drawer open={isSmall && showSidebar} onClose={() => setSidebarChoice(false)} closeIcon={null}>
+				<div style={{ padding: '10px' }}>
+					{getSidebar()}
+				</div>
+			</Drawer>
 			<Drawer open={addingHeroes} onClose={() => setAddingHeroes(false)} closeIcon={null} size={500}>
 				<HeroSelectModal
 					sourcebooks={props.sourcebooks}

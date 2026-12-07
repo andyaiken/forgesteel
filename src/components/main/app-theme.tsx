@@ -14,7 +14,9 @@ export const AppTheme = (props: Props) => {
 		<ConfigProvider
 			theme={{
 				algorithm: isDark ? antdTheme.darkAlgorithm : antdTheme.defaultAlgorithm,
-				token: isDark ? { colorBgBase: '#373737' } : {}
+				token: isDark ?
+					{ colorPrimary: '#4a86e8', colorLink: '#7ba7e0', colorBgBase: '#18191b' }
+					: { colorPrimary: '#1e5bb8', colorLink: '#1e5bb8', colorBgLayout: '#e6e8ec' }
 			}}
 		>
 			{props.children}

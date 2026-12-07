@@ -94,6 +94,7 @@ export const HeroListPage = (props: Props) => {
 							>
 								<HeroOverviewPanel
 									hero={hero}
+									hideFolder={true}
 									visibility={
 										fullHero ?
 											{

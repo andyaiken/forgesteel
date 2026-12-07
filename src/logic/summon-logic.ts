@@ -59,6 +59,18 @@ export class SummonLogic {
 				.forEach(f => copy.features.push(f));
 		}
 
+		if (copy.role.organization === MonsterOrganizationType.Companion) {
+			// The controller's 'for companion' features (such as the spark beastheart's damage immunities) apply to the companion
+			// Skip any already present, in case an older save has them baked into the stored monster
+			const existingIDs = MonsterLogic.getFeatures(copy).map(f => f.id);
+			HeroLogic.getFeatures(controller)
+				.map(f => f.feature)
+				.filter(f => f.type === FeatureType.ForCompanion)
+				.map(f => Utils.copy(f.data.feature))
+				.filter(f => !existingIDs.includes(f.id))
+				.forEach(f => copy.features.push(f));
+		}
+
 		MonsterLogic.getFeatures(copy).forEach(f => {
 			switch (f.type) {
 				case FeatureType.Ability:

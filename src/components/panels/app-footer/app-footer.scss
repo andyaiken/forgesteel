@@ -2,6 +2,7 @@
 	flex: 0 0 50px;
 	padding: 0 20px;
 	background-color: var(--fs-chrome);
+	border-top: 1px solid var(--fs-border);
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
@@ -14,12 +15,12 @@
 
 	.navigation-buttons-panel {
 		border-radius: 8px;
-		background-color: rgb(245, 245, 245);
+		background-color: var(--fs-control-surface);
 		padding: 2px;
 
 		.ant-btn-text {
 			&.selected {
-				background-color: rgba(0, 0, 0, 0.04);
+				background-color: var(--fs-hover-fill);
 				font-weight: 600;
 			}
 		}
@@ -34,12 +35,3 @@
 	}
 }
 
-html[data-theme="dark"] {
-	.app-footer {
-		.navigation-buttons-panel {
-			.ant-btn-text {
-				color: rgba(0, 0, 0, 0.88);
-			}
-		}
-	}
-}

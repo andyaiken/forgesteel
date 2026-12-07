@@ -8,6 +8,13 @@ export default defineConfig({
 	build: {
 		chunkSizeWarningLimit: 10000,
 		rollupOptions: {
+			experimental: {
+				// Rolldown 1.3 (Vite 8.4) moves modules shared by lazily-loaded chunks into index.js by default,
+				// which takes it from ~350 kB to ~4.7 MB, over the service worker's 2 MiB precache limit
+				chunkOptimization: {
+					avoidRedundantChunkLoads: false
+				}
+			},
 			output: {
 				assetFileNames: chunkInfo => {
 					if (chunkInfo.names && chunkInfo.names[0].match(/\.(ttf|otf)$/)) {
@@ -31,7 +38,7 @@ export default defineConfig({
 				start_url: '/',
 				display: 'standalone',
 				background_color: '#ffffff',
-				theme_color: '#1890ff',
+				theme_color: '#1e5bb8',
 				orientation: 'any',
 				scope: '/',
 				categories: [ 'games', 'entertainment', 'utilities' ],

@@ -618,15 +618,7 @@ export class SheetFormatter {
 			const benefitText = this.getThresholdBenefitText(f.data.feature).join('\n');
 			size = headerSize + this.countLines(benefitText, lineWidth, 0, 0.88);
 			size += bottomMargin;
-		} else if ([ FeatureType.Choice,
-			FeatureType.ItemChoice,
-			FeatureType.SkillCancelChoice,
-			FeatureType.SkillChoice,
-			FeatureType.LanguageChoice,
-			FeatureType.Perk,
-			FeatureType.Domain,
-			FeatureType.DomainFeature,
-			FeatureType.ClassAbility ].includes(f.type)) {
+		} else if ([ FeatureType.Choice, FeatureType.ItemChoice, FeatureType.SkillCancelChoice, FeatureType.SkillChoice, FeatureType.LanguageChoice, FeatureType.Perk, FeatureType.Domain, FeatureType.DomainFeature, FeatureType.ClassAbility ].includes(f.type)) {
 			if (f.data && (Object.hasOwn(f.data, 'selected') || Object.hasOwn(f.data, 'selectedIds'))) {
 				size += 0.2; // choices with selections are sliiightly taller than a single line
 			}
@@ -1093,7 +1085,9 @@ export class SheetFormatter {
 	};
 
 	static keywordOrder: string[] = [
-		'Melee', 'Ranged', 'Magic'
+		'Melee',
+		'Ranged',
+		'Magic'
 	];
 
 	static sortKeywords = (a: string, b: string): number => {
@@ -1163,7 +1157,11 @@ export class SheetFormatter {
 	};
 
 	static characteristicOrder: string[] = [
-		'M', 'A', 'R', 'I', 'P'
+		'M',
+		'A',
+		'R',
+		'I',
+		'P'
 	];
 
 	static sortCharacteristics = (a: string | Characteristic, b: string | Characteristic): number => {
@@ -1173,7 +1171,8 @@ export class SheetFormatter {
 	};
 
 	static resourceGainTriggerOrder: string[] = [
-		'when', 'the first time'
+		'when',
+		'the first time'
 	];
 
 	static sortHeroicResourceGains = (a: { tag: string, trigger: string, value: string; }, b: { tag: string, trigger: string, value: string; }): number => {

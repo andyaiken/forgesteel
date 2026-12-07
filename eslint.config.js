@@ -57,10 +57,6 @@ export default defineConfig({
 			'error',
 			'single'
 		],
-		'@stylistic/array-bracket-spacing': [
-			'error',
-			'always'
-		],
 		'@stylistic/arrow-parens': [
 			'error',
 			'as-needed'
@@ -74,6 +70,27 @@ export default defineConfig({
 			'tab',
 			{
 				'SwitchCase': 1
+			}
+		],
+		'@stylistic/list-style': [
+			'error',
+			{
+				singleLine: {
+					spacing: 'never'
+				},
+				overrides: {
+					'()': 'off',
+					'[]': {
+						singleLine: {
+							spacing: 'always'
+						}
+					},
+					'{}': {
+						singleLine: {
+							spacing: 'always'
+						}
+					}
+				}
 			}
 		],
 		'@stylistic/jsx-quotes': [

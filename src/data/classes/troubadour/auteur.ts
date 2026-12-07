@@ -86,7 +86,7 @@ export const auteur: SubClass = {
 									description: 'We offered them a percentage of the gross. So they’re working for free!',
 									type: FactoryLogic.type.createMain(),
 									keywords: [ AbilityKeyword.Magic, AbilityKeyword.Ranged ],
-									distance: [ FactoryLogic.distance.createMelee() ],
+									distance: [ FactoryLogic.distance.createRanged(10) ],
 									target: 'Special',
 									cost: 5,
 									sections: [

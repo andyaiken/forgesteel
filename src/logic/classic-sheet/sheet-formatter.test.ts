@@ -278,11 +278,16 @@ describe.concurrent('sortFeatures', () => {
 		const extra = FactoryLogic.feature.create({ id: 'extra', name: 'Extra', description: 'Extra benefit.' });
 		const unrelated = FactoryLogic.feature.create({ id: 'unrelated', name: 'Unrelated', description: 'An unrelated feature.' });
 		const threshold = FactoryLogic.feature.createHeroicResourceThreshold({
-			id: 'threshold', resource: 'Discipline', value: 2,
+			id: 'threshold',
+			resource: 'Discipline',
+			value: 2,
 			feature: FactoryLogic.feature.create({ id: 'threshold-benefit', name: 'Benefit', description: 'Threshold benefit.' })
 		});
 		const group = FactoryLogic.feature.createMultiple({
-			id: 'group', name: 'Mastery', description: 'Mastery introduction.', features: [ extra, threshold ]
+			id: 'group',
+			name: 'Mastery',
+			description: 'Mastery introduction.',
+			features: [ extra, threshold ]
 		});
 		const features = ClassicSheetLogic.flattenMultiples([ unrelated, group ]);
 		const result = SheetFormatter.enhanceFeatures(SheetFormatter.convertFeaturesShort(features));

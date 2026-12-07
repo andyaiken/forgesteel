@@ -99,6 +99,7 @@ export const InfoFeature = (props: InfoProps) => {
 			return <InfoDomainFeature data={props.feature.data} feature={props.feature} hero={props.hero} sourcebooks={props.sourcebooks} />;
 		case FeatureType.Fixture:
 			return <InfoFixture data={props.feature.data} feature={props.feature} hero={props.hero} sourcebooks={props.sourcebooks} />;
+		case FeatureType.ForCompanion:
 		case FeatureType.ForController:
 			return <InfoForController data={props.feature.data} feature={props.feature} hero={props.hero} sourcebooks={props.sourcebooks} />;
 		case FeatureType.HeroicResource:
@@ -210,6 +211,7 @@ export const EditFeature = (props: EditProps) => {
 			return <EditFixture data={props.feature.data} sourcebooks={props.sourcebooks} setData={props.setData} />;
 		case FeatureType.Follower:
 			return <EditFollower data={props.feature.data} sourcebooks={props.sourcebooks} setData={props.setData} />;
+		case FeatureType.ForCompanion:
 		case FeatureType.ForController:
 			return <EditForController data={props.feature.data} sourcebooks={props.sourcebooks} setData={props.setData} />;
 		case FeatureType.HeroicResource:

@@ -1,8 +1,22 @@
 import { AbilityDistanceType } from '@/enums/ability-distance-type';
 import { AbilityKeyword } from '@/enums/ability-keyword';
 import { Characteristic } from '@/enums/characteristic';
+import { DamageModifierType } from '@/enums/damage-modifier-type';
+import { DamageType } from '@/enums/damage-type';
 import { FactoryLogic } from '@/logic/factory-logic';
 import { SubClass } from '@/models/subclass';
+
+const natureWillNotHarmUs = FactoryLogic.feature.createDamageModifier({
+	id: 'beastheart-sub-4-8-1',
+	name: 'Nature Will Not Harm Us',
+	description: 'You and your companion have damage immunity 10 to cold, fire, lightning, and sonic damage.',
+	modifiers: [
+		FactoryLogic.damageModifier.create({ damageType: DamageType.Cold, modifierType: DamageModifierType.Immunity, value: 10 }),
+		FactoryLogic.damageModifier.create({ damageType: DamageType.Fire, modifierType: DamageModifierType.Immunity, value: 10 }),
+		FactoryLogic.damageModifier.create({ damageType: DamageType.Lightning, modifierType: DamageModifierType.Immunity, value: 10 }),
+		FactoryLogic.damageModifier.create({ damageType: DamageType.Sonic, modifierType: DamageModifierType.Immunity, value: 10 })
+	]
+});
 
 export const spark: SubClass = {
 	id: 'beastheart-sub-4',
@@ -220,11 +234,8 @@ Your companion’s transformation lasts until the start of your next turn. At th
 		{
 			level: 8,
 			features: [
-				FactoryLogic.feature.create({
-					id: 'beastheart-sub-4-8-1',
-					name: 'Nature Will Not Harm Us',
-					description: 'You and your companion have damage immunity 10 to cold, fire, lightning, and sonic damage.'
-				})
+				natureWillNotHarmUs,
+				FactoryLogic.feature.createForCompanion({ feature: natureWillNotHarmUs })
 			]
 		},
 		{

@@ -330,7 +330,10 @@ describe('buildHeroSheet', () => {
 
 		expect(introduction).toBeGreaterThanOrEqual(0);
 		expect(ids.slice(introduction, introduction + 4)).toEqual([
-			'fury-sub-1-1-5', 'fury-sub-1-1-5-2', 'fury-sub-1-1-5-4', 'fury-sub-1-1-5-6'
+			'fury-sub-1-1-5',
+			'fury-sub-1-1-5-2',
+			'fury-sub-1-1-5-4',
+			'fury-sub-1-1-5-6'
 		]);
 	});
 
@@ -345,7 +348,10 @@ describe('buildHeroSheet', () => {
 
 		expect(introduction).toBeGreaterThanOrEqual(0);
 		expect(ids.slice(introduction, introduction + 4)).toEqual([
-			'null-sub-1-1-2', 'null-sub-1-1-2-2', 'null-sub-1-1-2-4', 'null-sub-1-1-2-6'
+			'null-sub-1-1-2',
+			'null-sub-1-1-2-2',
+			'null-sub-1-1-2-4',
+			'null-sub-1-1-2-6'
 		]);
 		expect(ids).not.toContain('null-sub-1-1-2b');
 		const inertialShield = result.abilities?.find(a => a.name === 'Inertial Shield');

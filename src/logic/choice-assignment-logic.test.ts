@@ -2,7 +2,11 @@ import { ChoiceAssignmentLogic, ChoiceSlot } from '@/logic/choice-assignment-log
 import { describe, expect, test } from 'vitest';
 
 const slot = (id: string, rank: number, accepts: string[], selected: string[] = [], capacity = 1): ChoiceSlot => ({
-	id, rank, capacity, selected, accepts: n => accepts.includes(n)
+	id,
+	rank,
+	capacity,
+	selected,
+	accepts: n => accepts.includes(n)
 });
 
 describe('ChoiceAssignmentLogic', () => {

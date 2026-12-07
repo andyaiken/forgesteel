@@ -9,6 +9,8 @@ import './hero-overview-panel.scss';
 
 interface Props {
 	hero: HeroOverview;
+	// Set where the hero is already shown under its folder, so the folder tag would only repeat it
+	hideFolder?: boolean;
 	visibility?: {
 		visible: boolean;
 		onSetVisibility: (value: boolean) => void;
@@ -21,8 +23,8 @@ export const HeroOverviewPanel = (props: Props) => {
 			<HeaderText
 				level={1}
 				strikethrough={!props.hero.isActive}
-				ribbon={props.hero.picture ? <HeroOverviewToken hero={props.hero} size={34} /> : null}
-				tags={props.hero.folder ? [ props.hero.folder ] : []}
+				ribbon={<HeroOverviewToken hero={props.hero} size={34} />}
+				tags={props.hero.folder && !props.hideFolder ? [ props.hero.folder ] : []}
 				extra={
 					<ButtonGroup
 						buttons={[

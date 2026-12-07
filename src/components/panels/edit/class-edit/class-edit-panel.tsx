@@ -118,10 +118,12 @@ export const ClassEditPanel = (props: Props) => {
 					block={true}
 					options={[
 						{
-							value: 'standard', label: 'Class'
+							value: 'standard',
+							label: 'Class'
 						},
 						{
-							value: 'master', label: 'Master Class'
+							value: 'master',
+							label: 'Master Class'
 						}
 					]}
 					value={heroClass.type}

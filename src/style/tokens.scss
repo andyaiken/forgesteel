@@ -5,9 +5,11 @@
 /// what a colour means and the theme decides what it is. That replaces the
 /// `html[data-theme="dark"]` block a component would otherwise need.
 ///
-/// The values here are exactly the ones the app already uses - this file on
-/// its own changes nothing on screen. Components move onto the tokens one
-/// role at a time.
+/// Components move onto the tokens one role at a time; anything still using
+/// a literal colour won't follow a change made here.
+///
+/// The accent is also set as antd's colorPrimary in app-theme.tsx - keep the
+/// two in step.
 ///
 /// Only roles whose light and dark values are both already established are
 /// defined. Several dark overrides in the app set a colour that light mode
@@ -17,20 +19,19 @@
 
 :root {
 	/// The page behind everything.
-	--fs-canvas: rgb(230, 230, 230);
+	--fs-canvas: rgb(243, 244, 246);
 
 	/// The app frame: header and footer bars.
-	--fs-chrome: rgb(200, 200, 200);
+	--fs-chrome: rgb(255, 255, 255);
 
 	/// A flat card or list item sitting on the canvas.
 	///
-	/// Note this is *darker* than the canvas in dark mode, which is the
-	/// convention the app already follows - see --fs-surface-raised, whose
-	/// gradient also ends darker than the page behind it.
+	/// In both themes a surface sits a step *lighter* than the canvas, so
+	/// cards read as raised in dark mode too, where a shadow can't show it.
 	--fs-surface: rgb(255, 255, 255);
 
-	/// A raised panel - cards, expander bodies - with its slight sheen.
-	--fs-surface-raised: linear-gradient(rgb(255, 255, 255), rgb(250, 250, 250));
+	/// A raised panel - cards, expander bodies.
+	--fs-surface-raised: rgb(255, 255, 255);
 
 	/// A neutral wash for hovered rows and pressed states.
 	--fs-hover-fill: rgba(0, 0, 0, 0.06);
@@ -46,16 +47,16 @@
 	/// This is for state on a themed surface. Elements that deliberately stay
 	/// a pale chip in dark mode - pills, plot boxes, chart bars, tactical map
 	/// overlays - keep the literal colour instead.
-	--fs-accent-wash: rgb(230, 244, 255);
+	--fs-accent-wash: rgb(233, 241, 247);
 
 	/// Body text.
 	--fs-text: rgba(0, 0, 0, 0.88);
 
 	/// Hairline separating or outlining content.
-	--fs-border: rgba(5, 5, 5, 0.06);
+	--fs-border: rgba(16, 24, 40, 0.08);
 
 	/// Surface of a control
-	--fs-control-surface: rgb(245, 245, 245);
+	--fs-control-surface: rgb(236, 238, 241);
 
 	// ---------------------------------------------------------------
 	// Theme-invariant tokens.
@@ -66,25 +67,24 @@
 	// ---------------------------------------------------------------
 
 	/// The accent, and its lighter partner used for selection outlines.
-	--fs-accent: rgb(22, 119, 255);
-	--fs-accent-light: rgb(64, 150, 255);
+	--fs-accent: rgb(30, 91, 184);
+	--fs-accent-light: rgb(63, 121, 196);
 
 	/// Elevation. Two styles, not two levels: raised casts downward, ambient
-	/// is an offsetless halo. Both are unchanged in dark mode, where a black
-	/// shadow does little against a black card - worth revisiting, and now a
-	/// one-line change rather than a sixteen-file one.
-	--fs-shadow-raised: 0 1px 1px 0 rgba(0, 0, 0, 0.1), 0 3px 6px 0 rgba(0, 0, 0, 0.12);
+	/// is an offsetless halo. Both are unchanged in dark mode, where elevation
+	/// comes from the lighter surface colour instead.
+	--fs-shadow-raised: 0 1px 2px 0 rgba(16, 24, 40, 0.06), 0 2px 8px 0 rgba(16, 24, 40, 0.08);
 	--fs-shadow-ambient: 0 0 5px 0 rgba(0, 0, 0, 0.25);
 }
 
 html[data-theme='dark'] {
-	--fs-canvas: rgb(55, 55, 55);
-	--fs-chrome: rgb(0, 0, 0);
-	--fs-surface: rgb(0, 0, 0);
-	--fs-surface-raised: linear-gradient(rgb(25, 25, 25), rgb(0, 0, 0));
-	--fs-hover-fill: rgba(250, 250, 250, 0.3);
-	--fs-accent-wash: rgba(22, 119, 255, 0.2);
+	--fs-canvas: rgb(24, 25, 27);
+	--fs-chrome: rgb(17, 18, 20);
+	--fs-surface: rgb(34, 37, 42);
+	--fs-surface-raised: rgb(34, 37, 42);
+	--fs-hover-fill: rgba(255, 255, 255, 0.08);
+	--fs-accent-wash: rgba(91, 143, 214, 0.18);
 	--fs-text: rgba(255, 255, 255, 0.88);
-	--fs-border: rgba(250, 250, 250, 0.6);
-	--fs-control-surface: rgb(80, 80, 80);
+	--fs-border: rgba(255, 255, 255, 0.12);
+	--fs-control-surface: rgb(44, 48, 54);
 }

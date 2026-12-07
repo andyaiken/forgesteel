@@ -6,10 +6,14 @@
 	justify-content: space-between;
 	gap: 10px;
 
+	& > :not(.header-text-content) {
+		flex: 0 0 auto;
+	}
+
 	&.level-1 {
 		margin: 15px 0;
 		padding-bottom: 10px;
-		border-bottom-width: 5px;
+		border-bottom-width: 2px;
 
 		.header-text-content {
 			.header-text {
@@ -32,11 +36,19 @@
 	}
 
 	.header-text-content {
+		flex: 1 1 0;
+		min-width: 0;
 		min-height: 32px;
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
 		gap: 10px;
-	
+
+		.header-text {
+			min-width: 0;
+			overflow-wrap: anywhere;
+		}
+
 		.header-text {
 			color: var(--fs-text);
 			font-weight: 600;

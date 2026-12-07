@@ -10,7 +10,7 @@ export const columnOfBlades: Terrain = {
 	id: 'terrain-column-of-blades',
 	name: 'Column of Blades',
 	description:
-    'A spinning wooden column is affixed with sharp blades to slash the unwary.',
+		'A spinning wooden column is affixed with sharp blades to slash the unwary.',
 	category: TerrainCategory.Mechanism,
 	level: 3,
 	role: FactoryLogic.createTerrainRole(
@@ -46,7 +46,7 @@ export const columnOfBlades: Terrain = {
 					id: 'activate',
 					name: 'Activate',
 					description:
-            'A creature or object moves adjacent to the column of blades.'
+						'A creature or object moves adjacent to the column of blades.'
 				}),
 				FactoryLogic.feature.create({
 					id: 'effect',
@@ -209,7 +209,7 @@ export const dartTrap: Terrain = {
 					id: 'activate',
 					name: 'Activate',
 					description:
-            'A pressure plate, switch, or other linked trigger is activated.'
+						'A pressure plate, switch, or other linked trigger is activated.'
 				}),
 				FactoryLogic.feature.create({
 					id: 'effect',
@@ -289,7 +289,7 @@ export const pillar: Terrain = {
 	id: 'terrain-pillar',
 	name: 'Pillar',
 	description:
-    'This stone pillar can be toppled onto unsuspecting foes with the right amount of damage or a well-engineered trigger mechanism.',
+		'This stone pillar can be toppled onto unsuspecting foes with the right amount of damage or a well-engineered trigger mechanism.',
 	category: TerrainCategory.Mechanism,
 	level: 2,
 	role: FactoryLogic.createTerrainRole(
@@ -325,7 +325,7 @@ export const pillar: Terrain = {
 					id: 'trigger',
 					name: 'Trigger',
 					description:
-            'The pillar is destroyed, or a pressure plate, switch, or other linked trigger is activated.'
+						'The pillar is destroyed, or a pressure plate, switch, or other linked trigger is activated.'
 				}),
 				FactoryLogic.feature.create({
 					id: 'effect',
@@ -394,7 +394,7 @@ export const hiddenPortcullis: Terrain = {
 	id: 'terrain-portcullis',
 	name: 'Portcullis',
 	description:
-    'A portcullis is hidden in the ceiling of a passage or choke point waiting to drop when activated.',
+		'A portcullis is hidden in the ceiling of a passage or choke point waiting to drop when activated.',
 	category: TerrainCategory.Mechanism,
 	level: 3,
 	role: FactoryLogic.createTerrainRole(
@@ -434,7 +434,7 @@ export const hiddenPortcullis: Terrain = {
 					id: 'activate',
 					name: 'Activate',
 					description:
-            'A pressure plate, switch, or other linked trigger is activated.'
+						'A pressure plate, switch, or other linked trigger is activated.'
 				}),
 				FactoryLogic.feature.create({
 					id: 'effect',
@@ -495,7 +495,7 @@ export const pressurePlate: Terrain = {
 	id: 'terrain-pressure-plate',
 	name: 'Pressure Plate',
 	description:
-    'This mechanism acts as a trigger for another linked mechanism, and is skillfully hidden from view in the floor.',
+		'This mechanism acts as a trigger for another linked mechanism, and is skillfully hidden from view in the floor.',
 	category: TerrainCategory.Mechanism,
 	level: 1,
 	role: FactoryLogic.createTerrainRole(
@@ -535,7 +535,7 @@ export const pressurePlate: Terrain = {
 					id: 'activate',
 					name: 'Activate',
 					description:
-            'The pressure plate is calibrated to be triggered by creatures or objects of a particular size. The pressure plate triggers when a creature or object of the appropriate size enters its area.'
+						'The pressure plate is calibrated to be triggered by creatures or objects of a particular size. The pressure plate triggers when a creature or object of the appropriate size enters its area.'
 				})
 			]
 		},
@@ -546,7 +546,7 @@ export const pressurePlate: Terrain = {
 					id: 'effect',
 					name: 'Effect',
 					description:
-            'The linked mechanism is activated. A pressure plate automatically resets and can be triggered repeatedly.'
+						'The linked mechanism is activated. A pressure plate automatically resets and can be triggered repeatedly.'
 				})
 			]
 		},
@@ -557,7 +557,7 @@ export const pressurePlate: Terrain = {
 					id: 'hidden',
 					name: 'Hidden',
 					description:
-            'The pressure plate is hidden until triggered or detected.'
+						'The pressure plate is hidden until triggered or detected.'
 				})
 			]
 		}
@@ -581,7 +581,7 @@ export const pulley: Terrain = {
 	id: 'terrain-pulley',
 	name: 'Pulley',
 	description:
-    'A counterweighted pulley system can be used to quickly ascend to the top of a wall, scaffold, tower, or other structure.',
+		'A counterweighted pulley system can be used to quickly ascend to the top of a wall, scaffold, tower, or other structure.',
 	category: TerrainCategory.Mechanism,
 	level: 1,
 	role: FactoryLogic.createTerrainRole(
@@ -621,13 +621,13 @@ export const pulley: Terrain = {
 					id: 'activate',
 					name: 'Activate',
 					description:
-            'A creature adjacent to the pulley uses a maneuver to release the pulley.'
+						'A creature adjacent to the pulley uses a maneuver to release the pulley.'
 				}),
 				FactoryLogic.feature.create({
 					id: 'effect',
 					name: 'Effect',
 					description:
-            'The triggering creature is lifted to the top of the structure the pulley is attached to. The pulley must be manually reset.'
+						'The triggering creature is lifted to the top of the structure the pulley is attached to. The pulley must be manually reset.'
 				})
 			]
 		},
@@ -638,7 +638,7 @@ export const pulley: Terrain = {
 					id: 'climbable',
 					name: 'Climbable',
 					description:
-            'A creature adjacent to the pulley can climb its ropes with an **easy Agility test** to ascend to the top of the structure it’s attached to.'
+						'A creature adjacent to the pulley can climb its ropes with an **easy Agility test** to ascend to the top of the structure it’s attached to.'
 				})
 			]
 		}
@@ -662,7 +662,7 @@ export const ram: Terrain = {
 	id: 'terrain-ram',
 	name: 'Ram',
 	description:
-    'A heavy wooden ram drops down or swings into the fray, crushing all in its path.',
+		'A heavy wooden ram drops down or swings into the fray, crushing all in its path.',
 	category: TerrainCategory.Mechanism,
 	level: 2,
 	role: FactoryLogic.createTerrainRole(
@@ -702,7 +702,7 @@ export const ram: Terrain = {
 					id: 'trigger',
 					name: 'Trigger',
 					description:
-            'A pressure plate, switch, or other linked trigger is activated.'
+						'A pressure plate, switch, or other linked trigger is activated.'
 				}),
 				FactoryLogic.feature.create({
 					id: 'effect',
@@ -799,7 +799,7 @@ export const switchTerrain: Terrain = {
 	id: 'terrain-switch',
 	name: 'Switch',
 	description:
-    'Set into any surface, this mechanism acts as a trigger for another linked mechanism.',
+		'Set into any surface, this mechanism acts as a trigger for another linked mechanism.',
 	category: TerrainCategory.Mechanism,
 	level: 1,
 	role: FactoryLogic.createTerrainRole(
@@ -839,13 +839,13 @@ export const switchTerrain: Terrain = {
 					id: 'activate',
 					name: 'Activate',
 					description:
-            'A creature adjacent to the switch uses a maneuver to trigger it.'
+						'A creature adjacent to the switch uses a maneuver to trigger it.'
 				}),
 				FactoryLogic.feature.create({
 					id: 'effect',
 					name: 'Effect',
 					description:
-            'The linked mechanism is activated. A switch automatically resets and can be triggered repeatedly.'
+						'The linked mechanism is activated. A switch automatically resets and can be triggered repeatedly.'
 				})
 			]
 		}

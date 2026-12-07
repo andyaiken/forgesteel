@@ -20,6 +20,7 @@ export enum FeatureType {
 	DomainFeature = 'Domain Feature',
 	Fixture = 'Fixture',
 	Follower = 'Follower',
+	ForCompanion = 'For Companion',
 	ForController = 'For Controller',
 	HeroicResource = 'Heroic Resource',
 	HeroicResourceGain = 'Heroic Resource Gain',

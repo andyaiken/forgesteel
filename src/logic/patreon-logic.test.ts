@@ -42,7 +42,7 @@ describe('PatreonLogic', () => {
 					id: 'forgesteel',
 					status: {
 						patron: true,
-						tiers: ([] as PatronTier[])
+						tiers: [] as PatronTier[]
 					}
 				} ]
 			} as PatreonSession;

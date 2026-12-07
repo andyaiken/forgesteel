@@ -149,4 +149,42 @@ describe('Beastheart companion', () => {
 		expect(fireImmunity(buildBeastheart())).toBe(0);
 		expect(fireImmunity(buildBeastheart(1, 'Hellhound'))).toBe(3);
 	});
+
+	// Nature Will Not Harm Us: the spark beastheart and their companion both gain immunity 10 to cold, fire, lightning, and sonic damage
+	it('gives the spark beastheart\'s companion the level 8 damage immunities', () => {
+		const buildSpark = (level: number) => {
+			const hero = buildBeastheart(level);
+			hero.class!.subclasses.forEach(sc => sc.selected = (sc.id === 'beastheart-sub-4'));
+			return hero;
+		};
+		const immunities = (modifiers: { damageType: string, modifierType: DamageModifierType, value: number }[]) => [ DamageType.Cold, DamageType.Fire, DamageType.Lightning, DamageType.Sonic ]
+			.map(type => modifiers.find(dm => (dm.damageType === type) && (dm.modifierType === DamageModifierType.Immunity))?.value || 0);
+		const companionOf = (hero: Hero) => HeroLogic.getSummons(hero).find(s => s.monster.id === 'beastheart-companion-1')!.monster;
+
+		const level7 = buildSpark(7);
+		expect(immunities(HeroLogic.getDamageModifiers(level7))).toEqual([ 0, 0, 0, 0 ]);
+		expect(immunities(MonsterLogic.getDamageModifiers(companionOf(level7)))).toEqual([ 0, 0, 0, 0 ]);
+
+		const level8 = buildSpark(8);
+		expect(immunities(HeroLogic.getDamageModifiers(level8))).toEqual([ 10, 10, 10, 10 ]);
+		expect(immunities(MonsterLogic.getDamageModifiers(companionOf(level8)))).toEqual([ 10, 10, 10, 10 ]);
+
+		// Not applied twice when the summon is processed again
+		expect(MonsterLogic.getFeatures(companionOf(level8)).filter(f => f.id === 'beastheart-sub-4-8-1')).toHaveLength(1);
+	});
+
+	// Born to Run: the prowler beastheart and their companion both gain a +2 bonus to speed
+	it('gives the prowler beastheart and their companion +2 speed at level 8', () => {
+		const buildProwler = (level: number) => {
+			const hero = buildBeastheart(level);
+			hero.class!.subclasses.forEach(sc => sc.selected = (sc.id === 'beastheart-sub-2'));
+			return hero;
+		};
+		const companionOf = (hero: Hero) => HeroLogic.getSummons(hero).find(s => s.monster.id === 'beastheart-companion-1')!.monster;
+
+		const level7 = buildProwler(7);
+		const level8 = buildProwler(8);
+		expect(HeroLogic.getSpeed(level8).value).toBe(HeroLogic.getSpeed(level7).value + 2);
+		expect(MonsterLogic.getSpeed(companionOf(level8)).value).toBe(MonsterLogic.getSpeed(companionOf(level7)).value + 2);
+	});
 });

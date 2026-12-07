@@ -25,7 +25,7 @@ export const HeaderText = (props: Props) => {
 				<div className={props.strikethrough ? 'header-text strikethrough' : 'header-text'}>{props.children}</div>
 				{
 					props.tags ?
-						<Flex gap={3}>{props.tags.map((t, n) => <Tag key={n} variant='outlined'>{t}</Tag>)}</Flex>
+						<Flex gap={3} wrap={true}>{props.tags.map((t, n) => <Tag key={n} variant='outlined'>{t}</Tag>)}</Flex>
 						: null
 				}
 			</div>

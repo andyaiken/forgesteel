@@ -1,4 +1,4 @@
-import { Feature, FeatureForControllerData } from '@/models/feature';
+import { Feature } from '@/models/feature';
 import { FeatureEditPanel } from '@/components/panels/edit/feature-edit/feature-edit-panel';
 import { Hero } from '@/models/hero';
 import { InfoFeature } from '../feature';
@@ -7,8 +7,13 @@ import { Space } from 'antd';
 import { Utils } from '@/utils/utils';
 import { useState } from 'react';
 
+// Shared by the 'for controller' and 'for companion' features, which both wrap a single feature
+interface WrapperData {
+	feature: Feature;
+}
+
 interface InfoProps {
-	data: FeatureForControllerData;
+	data: WrapperData;
 	feature: Feature;
 	hero?: Hero;
 	sourcebooks?: Sourcebook[];
@@ -21,13 +26,13 @@ export const InfoForController = (props: InfoProps) => {
 };
 
 interface EditProps {
-	data: FeatureForControllerData;
+	data: WrapperData;
 	sourcebooks: Sourcebook[];
-	setData: (data: FeatureForControllerData) => void;
+	setData: (data: WrapperData) => void;
 }
 
 export const EditForController = (props: EditProps) => {
-	const [ data, setData ] = useState<FeatureForControllerData>(Utils.copy(props.data));
+	const [ data, setData ] = useState<WrapperData>(Utils.copy(props.data));
 
 	const setFeature = (value: Feature) => {
 		const copy = Utils.copy(data);

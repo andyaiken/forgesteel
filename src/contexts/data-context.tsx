@@ -11,20 +11,20 @@ import { SourcebookLogic } from '@/logic/sourcebook-logic';
 import { Utils } from '@/utils/utils';
 
 interface DataManagerDispatchers {
-	options: ActionDispatch<[ReducerAction<Options>]>;
-	session: ActionDispatch<[ReducerAction<Session>]>;
-	hiddenSourcebooks: ActionDispatch<[ReducerAction<string[]>]>;
-	hero: ActionDispatch<[ReducerAction<Hero>]>;
-	sourcebooks: ActionDispatch<[ReducerAction<Sourcebook>]>;
+	options: ActionDispatch<[ ReducerAction<Options> ]>;
+	session: ActionDispatch<[ ReducerAction<Session> ]>;
+	hiddenSourcebooks: ActionDispatch<[ ReducerAction<string[]> ]>;
+	hero: ActionDispatch<[ ReducerAction<Hero> ]>;
+	sourcebooks: ActionDispatch<[ ReducerAction<Sourcebook> ]>;
 }
 
 export class DataManager {
 	private readonly dataService: DataService;
-	private readonly optionsDispatch: ActionDispatch<[ReducerAction<Options>]>;
-	private readonly sessionDispatch: ActionDispatch<[ReducerAction<Session>]>;
-	private readonly hiddenSourcebooksDispatch:	ActionDispatch<[ReducerAction<string[]>]>;
-	private readonly heroDispatch: ActionDispatch<[ReducerAction<Hero>]>;
-	private readonly sourcebookDispatch: ActionDispatch<[ReducerAction<Sourcebook>]>;
+	private readonly optionsDispatch: ActionDispatch<[ ReducerAction<Options> ]>;
+	private readonly sessionDispatch: ActionDispatch<[ ReducerAction<Session> ]>;
+	private readonly hiddenSourcebooksDispatch:	ActionDispatch<[ ReducerAction<string[]> ]>;
+	private readonly heroDispatch: ActionDispatch<[ ReducerAction<Hero> ]>;
+	private readonly sourcebookDispatch: ActionDispatch<[ ReducerAction<Sourcebook> ]>;
 
 	constructor(service: DataService, dispatchers: DataManagerDispatchers) {
 		this.dataService = service;

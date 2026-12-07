@@ -267,6 +267,7 @@ export class ExtensionLogic {
 		switch (feature.type) {
 			case FeatureType.Choice:
 				return feature.data.options.flatMap(single);
+			case FeatureType.ForCompanion:
 			case FeatureType.ForController:
 			case FeatureType.HeroicResourceThreshold:
 			case FeatureType.TaggedFeature:

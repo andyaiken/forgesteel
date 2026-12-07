@@ -2,7 +2,16 @@ import { AbilityDistanceType } from '@/enums/ability-distance-type';
 import { AbilityKeyword } from '@/enums/ability-keyword';
 import { Characteristic } from '@/enums/characteristic';
 import { FactoryLogic } from '@/logic/factory-logic';
+import { FeatureField } from '@/enums/feature-field';
 import { SubClass } from '@/models/subclass';
+
+const bornToRun = FactoryLogic.feature.createBonus({
+	id: 'beastheart-sub-2-8-1',
+	name: 'Born to Run',
+	description: 'You and your companion gain a +2 bonus to speed.',
+	field: FeatureField.Speed,
+	value: 2
+});
 
 export const prowler: SubClass = {
 	id: 'beastheart-sub-2',
@@ -211,11 +220,8 @@ export const prowler: SubClass = {
 		{
 			level: 8,
 			features: [
-				FactoryLogic.feature.create({
-					id: 'beastheart-sub-2-8-1',
-					name: 'Born to Run',
-					description: 'You and your companion gain a +2 bonus to speed.'
-				})
+				bornToRun,
+				FactoryLogic.feature.createForCompanion({ feature: bornToRun })
 			]
 		},
 		{

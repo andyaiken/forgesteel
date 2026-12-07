@@ -19,9 +19,9 @@
  */
 
 // The hero screen's side panels (Resources, Vitals, Inventory, ...) open in a drawer from a
-// row of buttons. The drawer covers the button that opened it, so there's nothing useful to
+// horizontal menu. The drawer covers the item that opened it, so there's nothing useful to
 // call out - these shots crop to the drawer instead.
-const heroPanelButton = name => `.header-text-panel .button-group button:has-text("${name}")`;
+const heroPanelButton = name => `.header-text-panel .ant-menu-item:has-text("${name}")`;
 const openHeroPanel = name => async page => page.locator(heroPanelButton(name)).click();
 const heroPanelDrawer = '.ant-drawer-section';
 // The app header and footer sit above the drawer, so crops have to dodge them
@@ -44,12 +44,17 @@ const editorTab = name => async page => page.locator('.ant-tabs-tab', { hasText:
 const footerButton = name => `.app-footer button:has-text("${name}")`;
 const clickFooter = name => async page => page.locator(footerButton(name)).click();
 
-// Customize, Conditional Features and Settings live behind the '...' button at the end of the
-// hero's tool row, rather than having a button of their own
+// The hero's tool row is an antd Menu: whatever doesn't fit collapses into a '...' submenu at
+// the end, so the item is clicked directly when it's showing, and through the submenu otherwise
 const openHeroOverflow = name => async (page, settle) => {
-	await page.locator('.header-text-panel .button-group button:has(.anticon-ellipsis)').click();
+	const item = page.locator(heroPanelButton(name));
+	if (await item.isVisible()) {
+		await item.click();
+		return;
+	}
+	await page.locator('.header-text-panel .ant-menu-submenu:has(.anticon-ellipsis)').hover();
 	await settle();
-	await page.getByRole('button', { name: name, exact: true }).click();
+	await page.locator('.ant-menu-submenu-popup .ant-menu-item', { hasText: name }).click();
 };
 
 // The Library's Add button opens a popover of collapsed sections - premade examples, random
@@ -64,6 +69,8 @@ export const shots = [
 	{
 		name: 'hero-sheet-interactive',
 		route: state => `/hero/view/${state.heroes.troubadour.id}`,
+		// The view selector renders after the rest of the header, and highlighting doesn't wait
+		prepare: async page => page.locator(viewSelector).waitFor(),
 		highlight: '.app-header .ant-segmented'
 	},
 	{
@@ -355,7 +362,7 @@ export const shots = [
 	{
 		name: 'monster-builder-genesplice',
 		route: state => `/library/edit/monster-group/${state.homebrew.id}/${state.homebrew.monsterGroup}/${state.homebrew.monster}`,
-		// Genesplice sits behind the tool icon on the Similar Monsters panel, which is only
+		// Genesplice is the lightning icon on the Similar Monsters panel, which is only
 		// reachable once a specific monster is picked out of the group
 		prepare: async (page, settle) => {
 			await page.locator('.ant-select').first().click();
@@ -365,13 +372,8 @@ export const shots = [
 			await editorTab('Stats')(page);
 			await page.locator('.ant-tabs-tab', { hasText: 'Similar Monsters' }).click();
 			await settle();
-			await page.locator('button:has(.anticon-tool)').last().click();
-			// The popover's own open animation has to finish here, before the pipeline's later
-			// style pass forces every transition to 1ms - interrupting it mid-flight leaves the
-			// popover full-size but misaligned, pinned to the left edge of the viewport
-			await settle();
 		},
-		highlight: 'button:has-text("Genesplice")'
+		highlight: '.header-text-panel:has-text("Similar Monsters") button:has(.anticon-thunderbolt)'
 	},
 	{
 		name: 'homebrew',

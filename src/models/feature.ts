@@ -176,6 +176,11 @@ export interface FeatureFollowerData extends _FeatureData {
 };
 export type FeatureFollower = FeatureOf<FeatureType.Follower, FeatureFollowerData>;
 
+export interface FeatureForCompanionData extends _FeatureData {
+	feature: Feature;
+};
+export type FeatureForCompanion = FeatureOf<FeatureType.ForCompanion, FeatureForCompanionData>;
+
 export interface FeatureForControllerData extends _FeatureData {
 	feature: Feature;
 };
@@ -423,6 +428,7 @@ export type Feature =
 	| FeatureDomainFeature
 	| FeatureFixture
 	| FeatureFollower
+	| FeatureForCompanion
 	| FeatureForController
 	| FeatureHeroicResource
 	| FeatureHeroicResourceGain

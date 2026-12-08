@@ -52,3 +52,36 @@
 		gap: 5px;
 	}
 }
+
+.reinforcement-caption {
+	font-size: 13px;
+	color: var(--fs-text-muted);
+}
+
+// On a narrow screen the rescale button drops under the text rather than squeezing it
+.rescale-notice {
+	flex-wrap: wrap;
+	row-gap: 8px;
+
+	.ant-alert-section {
+		flex: 1 1 220px;
+	}
+
+	.ant-alert-actions {
+		margin-inline-start: auto;
+	}
+}
+
+// The finish button sits under the result rather than squeezing it
+.victory-alert {
+	flex-wrap: wrap;
+	row-gap: 8px;
+
+	.ant-alert-section {
+		flex: 1 1 160px;
+	}
+
+	.ant-alert-actions {
+		margin-inline-start: auto;
+	}
+}

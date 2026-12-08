@@ -1,9 +1,32 @@
 import { Collections } from '@/utils/collections';
+import { Encounter } from '@/models/encounter';
 import { Hero } from '@/models/hero';
 import { HeroLogic } from '@/logic/hero-logic';
 import { Options } from '@/models/options';
 
 export class OptionsLogic {
+	/** Returns options with the encounter's own party (if it has one) in place of the Settings party */
+	static forEncounter = (options: Options, encounter: Encounter): Options => {
+		if (!encounter.party) {
+			return options;
+		}
+
+		if (encounter.party.heroFolder) {
+			return {
+				...options,
+				heroParty: encounter.party.heroFolder
+			};
+		}
+
+		return {
+			...options,
+			heroParty: '',
+			heroCount: encounter.party.count,
+			heroLevel: encounter.party.level,
+			heroVictories: encounter.party.victories
+		};
+	};
+
 	static getPartyDescription = (options: Options) => {
 		if (options.heroParty) {
 			return `the heroes in ${options.heroParty}`;

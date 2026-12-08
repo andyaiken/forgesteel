@@ -1,6 +1,8 @@
-import { SharedElement, SharedElementKind, SharingLogic } from '@/logic/sharing-logic';
+import { SharedElement, SharedElementKind, SharedReference, SharingLogic } from '@/logic/sharing-logic';
 import { useEffect, useState } from 'react';
 import { Alert } from 'antd';
+import { Encounter } from '@/models/encounter';
+import { EncounterPanel } from '@/components/panels/elements/encounter-panel/encounter-panel';
 import { HeaderText } from '@/components/controls/header-text/header-text';
 import { Hero } from '@/models/hero';
 import { Item } from '@/models/item';
@@ -25,7 +27,25 @@ const describe = (kind: SharedElementKind) => {
 			return 'a title';
 		case 'monster':
 			return 'a monster';
+		case 'encounter':
+			return 'an encounter';
 	}
+};
+
+const describeMissing = (missing: SharedReference[]) => {
+	const named = missing.filter(m => m.name);
+	const unnamed = missing.filter(m => !m.name);
+
+	const lines = named.map(m => `${m.name} (${m.type}, from ${m.sourcebook})`);
+	[ 'monster', 'terrain', 'item' ].forEach(type => {
+		const count = unnamed.filter(m => m.type === type).length;
+		if (count > 0) {
+			const noun = type === 'terrain' ? 'terrain object' : type;
+			lines.push(`${count} ${noun}${count === 1 ? '' : 's'} from a sourcebook you don't have`);
+		}
+	});
+
+	return lines;
 };
 
 interface Props {
@@ -37,7 +57,7 @@ interface Props {
 	// the retainer picker will read any monster code, but only a retainer is any use to it
 	validate?: (element: SharedElement) => string | null;
 	onClose: () => void;
-	onImport: (element: Item | Title | Monster) => void;
+	onImport: (element: Item | Title | Monster | Encounter) => void;
 };
 
 export const ImportCodeModal = (props: Props) => {
@@ -125,6 +145,36 @@ export const ImportCodeModal = (props: Props) => {
 				</SelectablePanel>
 			);
 		};
+
+		if (decoded.encounter) {
+			const encounter = decoded.encounter;
+			const missing = describeMissing(SharingLogic.getMissingContent(encounter, decoded.references, props.sourcebooks));
+
+			return (
+				<>
+					{
+						missing.length > 0 ?
+							<Alert
+								type='warning'
+								showIcon={true}
+								title='Some of this encounter is missing'
+								description={
+									<>
+										<div>This encounter uses things that aren't in your library. You can still import it; they will show up once you import the sourcebook they come from.</div>
+										<ul>
+											{missing.map(line => <li key={line}>{line}</li>)}
+										</ul>
+									</>
+								}
+							/>
+							: null
+					}
+					<SelectablePanel onSelect={() => props.onImport(encounter)}>
+						<EncounterPanel encounter={encounter} sourcebooks={props.sourcebooks} mode={PanelMode.Full} />
+					</SelectablePanel>
+				</>
+			);
+		};
 	};
 
 	return (
@@ -133,7 +183,11 @@ export const ImportCodeModal = (props: Props) => {
 				<div className='import-code-modal'>
 					<HeaderText>Import A Code</HeaderText>
 					<div className='ds-text'>
-						If your director has sent you a code, paste it below.
+						{
+							kind === 'encounter' ?
+								'If another director has sent you a code for an encounter, paste it below.'
+								: 'If your director has sent you a code, paste it below.'
+						}
 					</div>
 					<MultiLine
 						value={code}

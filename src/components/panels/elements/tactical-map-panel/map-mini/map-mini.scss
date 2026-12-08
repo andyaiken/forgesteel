@@ -27,6 +27,19 @@
 		opacity: 0.3;
 	}
 
+	&.pending {
+		opacity: 0.4;
+
+		.mini-content {
+			outline: 2px dashed var(--fs-accent-light);
+			outline-offset: 2px;
+		}
+	}
+
+	&.colored .mini-content {
+		box-shadow: 0 0 0 3px var(--group-color);
+	}
+
 	&.size-t {
 		transform: scale(0.3);
 	}

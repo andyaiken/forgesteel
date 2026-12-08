@@ -1,13 +1,14 @@
 import { BarsOutlined, CloseOutlined, DownloadOutlined, DragOutlined, FileTextOutlined, InfoCircleOutlined, LinkOutlined, RotateRightOutlined } from '@ant-design/icons';
 import { Button, ColorPicker, Divider, Drawer, Popover, Segmented, Select, Space, Upload } from 'antd';
+import { CSSProperties, ReactNode, useState } from 'react';
 import { HeroToken, MonsterToken } from '@/components/panels/token/token';
 import { MapBoundaries, MapItem, MapLight, MapMini, MapPosition, MapTexture, MapTile, MapWall, MapWallTexture, MapZone, TacticalMap } from '@/models/tactical-map';
-import { ReactNode, useState } from 'react';
 import { Collections } from '@/utils/collections';
 import { ConditionExtractionLogic } from '@/logic/condition-extraction-logic';
 import { DangerButton } from '@/components/controls/danger-button/danger-button';
 import { Empty } from '@/components/controls/empty/empty';
 import { Encounter } from '@/models/encounter';
+import { EncounterLogic } from '@/logic/encounter-logic';
 import { ErrorBoundary } from '@/components/controls/error-boundary/error-boundary';
 import { FactoryLogic } from '@/logic/factory-logic';
 import { Field } from '@/components/controls/field/field';
@@ -39,8 +40,11 @@ import { TacticalMapEditMode } from '@/enums/tactical-map-edit-mode';
 import { TacticalMapLogic } from '@/logic/tactical-map-logic';
 import { TextInput } from '@/components/controls/text-input/text-input';
 import { Toggle } from '@/components/controls/toggle/toggle';
+import { UndoButtons } from '@/components/controls/undo-buttons/undo-buttons';
 import { Utils } from '@/utils/utils';
+import { getEncounterGroupColor } from '@/data/encounter-group-colors';
 import { useOptions } from '@/contexts/data-context';
+import { useUndoHistory } from '@/hooks/use-undo-history';
 
 import './tactical-map-panel.scss';
 
@@ -73,7 +77,14 @@ interface Props {
 
 export const TacticalMapPanel = (props: Props) => {
 	const options = useOptions();
-	const [ map, setMap ] = useState<TacticalMap>(Utils.copy(props.map));
+	const history = useUndoHistory<TacticalMap>(Utils.copy(props.map), value => props.updateMap?.(value), { keyboard: !!props.updateMap });
+	const map = history.value;
+	const updateMap = (value: TacticalMap) => {
+		history.set(value);
+		if (props.updateMap) {
+			props.updateMap(value);
+		}
+	};
 	const [ editMode, setEditMode ] = useState<TacticalMapEditMode>(TacticalMapEditMode.Map);
 	const [ editAdding, setEditAdding ] = useState<boolean>(false);
 	const [ selectionStartSquare, setSelectionStartSquare ] = useState<MapPosition | null>(null);
@@ -105,19 +116,13 @@ export const TacticalMapPanel = (props: Props) => {
 		if (index !== -1) {
 			copy.items[index] = item;
 		}
-		setMap(copy);
-		if (props.updateMap) {
-			props.updateMap(copy);
-		}
+		updateMap(copy);
 	};
 
 	const deleteMapItem = (item: MapItem) => {
 		const copy = Utils.copy(map);
 		copy.items = copy.items.filter(i => i.id !== item.id);
-		setMap(copy);
-		if (props.updateMap) {
-			props.updateMap(copy);
-		}
+		updateMap(copy);
 	};
 
 	// #region Grid squares
@@ -146,10 +151,7 @@ export const TacticalMapPanel = (props: Props) => {
 
 			const copy = Utils.copy(map) as TacticalMap;
 			copy.items.push(tile);
-			setMap(copy);
-			if (props.updateMap) {
-				props.updateMap(copy);
-			}
+			updateMap(copy);
 		};
 
 		const addZone = (points: MapPosition[]) => {
@@ -164,10 +166,7 @@ export const TacticalMapPanel = (props: Props) => {
 
 			const copy = Utils.copy(map) as TacticalMap;
 			copy.items.push(zone);
-			setMap(copy);
-			if (props.updateMap) {
-				props.updateMap(copy);
-			}
+			updateMap(copy);
 		};
 
 		const addMini = (points: MapPosition[]) => {
@@ -202,10 +201,7 @@ export const TacticalMapPanel = (props: Props) => {
 
 			const copy = Utils.copy(map) as TacticalMap;
 			copy.items.push(mini);
-			setMap(copy);
-			if (props.updateMap) {
-				props.updateMap(copy);
-			}
+			updateMap(copy);
 		};
 
 		const addLight = (pos: MapPosition) => {
@@ -214,12 +210,9 @@ export const TacticalMapPanel = (props: Props) => {
 
 			const copy = Utils.copy(map) as TacticalMap;
 			copy.items.push(light);
-			setMap(copy);
+			updateMap(copy);
 			setSelectedMapItemID(light.id);
 			setEditAdding(false);
-			if (props.updateMap) {
-				props.updateMap(copy);
-			}
 		};
 
 		const toggleFog = (points: MapPosition[]) => {
@@ -249,10 +242,7 @@ export const TacticalMapPanel = (props: Props) => {
 				}
 			}
 
-			setMap(copy);
-			if (props.updateMap) {
-				props.updateMap(copy);
-			}
+			updateMap(copy);
 		};
 
 		if (selectionStartSquare) {
@@ -317,10 +307,7 @@ export const TacticalMapPanel = (props: Props) => {
 
 			const copy = Utils.copy(map) as TacticalMap;
 			copy.items.push(wall);
-			setMap(copy);
-			if (props.updateMap) {
-				props.updateMap(copy);
-			}
+			updateMap(copy);
 		};
 
 		if (wallStartVertex) {
@@ -386,6 +373,24 @@ export const TacticalMapPanel = (props: Props) => {
 				const hero = props.heroes.find(h => h.id === mini.content!.id);
 				if (hero) {
 					return hero;
+				}
+			}
+		}
+
+		return null;
+	};
+
+	const getMiniGroupInfo = (mini: MapMini) => {
+		if (mini.content && (mini.content.type === 'monster') && props.encounters) {
+			const enc = props.encounters.find(e => e.id === mini.content!.encounterID);
+			if (enc) {
+				const group = enc.groups.find(g => g.slots.some(s => s.monsters.some(m => m.id === mini.content!.id)));
+				if (group) {
+					return {
+						pending: EncounterLogic.isGroupPending(group, enc),
+						arrivesInRound: group.arrivesInRound,
+						color: getEncounterGroupColor(group.color)?.value
+					};
 				}
 			}
 		}
@@ -492,82 +497,55 @@ export const TacticalMapPanel = (props: Props) => {
 		const rotateMap = () => {
 			const copy = Utils.copy(map) as TacticalMap;
 			TacticalMapLogic.rotateMap(copy);
-			setMap(copy);
-			if (props.updateMap) {
-				props.updateMap(copy);
-			}
+			updateMap(copy);
 		};
 
 		const clearMap = () => {
 			const copy = Utils.copy(map) as TacticalMap;
 			copy.items = [];
-			setMap(copy);
-			if (props.updateMap) {
-				props.updateMap(copy);
-			}
+			updateMap(copy);
 		};
 
 		const clearTiles = () => {
 			const copy = Utils.copy(map) as TacticalMap;
 			copy.items = copy.items.filter(i => i.type !== 'tile');
-			setMap(copy);
-			if (props.updateMap) {
-				props.updateMap(copy);
-			}
+			updateMap(copy);
 		};
 
 		const clearWalls = () => {
 			const copy = Utils.copy(map) as TacticalMap;
 			copy.items = copy.items.filter(i => i.type !== 'wall');
-			setMap(copy);
-			if (props.updateMap) {
-				props.updateMap(copy);
-			}
+			updateMap(copy);
 		};
 
 		const clearZones = () => {
 			const copy = Utils.copy(map) as TacticalMap;
 			copy.items = copy.items.filter(i => i.type !== 'zone');
-			setMap(copy);
-			if (props.updateMap) {
-				props.updateMap(copy);
-			}
+			updateMap(copy);
 		};
 
 		const clearMinis = () => {
 			const copy = Utils.copy(map) as TacticalMap;
 			copy.items = copy.items.filter(i => i.type !== 'mini');
-			setMap(copy);
-			if (props.updateMap) {
-				props.updateMap(copy);
-			}
+			updateMap(copy);
 		};
 
 		const clearLights = () => {
 			const copy = Utils.copy(map) as TacticalMap;
 			copy.items = copy.items.filter(i => i.type !== 'light');
-			setMap(copy);
-			if (props.updateMap) {
-				props.updateMap(copy);
-			}
+			updateMap(copy);
 		};
 
 		const clearFog = () => {
 			const copy = Utils.copy(map) as TacticalMap;
 			copy.items = copy.items.filter(i => i.type !== 'fog');
-			setMap(copy);
-			if (props.updateMap) {
-				props.updateMap(copy);
-			}
+			updateMap(copy);
 		};
 
 		const addSurroundingWalls = () => {
 			const copy = Utils.copy(map) as TacticalMap;
 			TacticalMapLogic.addWalls(copy, true, false);
-			setMap(copy);
-			if (props.updateMap) {
-				props.updateMap(copy);
-			}
+			updateMap(copy);
 		};
 
 		const fillFog = () => {
@@ -586,10 +564,7 @@ export const TacticalMapPanel = (props: Props) => {
 				}
 			}
 
-			setMap(copy);
-			if (props.updateMap) {
-				props.updateMap(copy);
-			}
+			updateMap(copy);
 		};
 
 		const editModes = [
@@ -606,6 +581,8 @@ export const TacticalMapPanel = (props: Props) => {
 
 		return (
 			<div className='tactical-map-toolbar top-toolbar'>
+				<UndoButtons history={history} />
+				<Divider orientation='vertical' />
 				<Segmented
 					name='edit'
 					options={editModes}
@@ -693,10 +670,7 @@ export const TacticalMapPanel = (props: Props) => {
 			const setName = (value: string) => {
 				const copy = Utils.copy(map) as TacticalMap;
 				copy.name = value;
-				setMap(copy);
-				if (props.updateMap) {
-					props.updateMap(copy);
-				}
+				updateMap(copy);
 			};
 
 			return (
@@ -1310,10 +1284,7 @@ export const TacticalMapPanel = (props: Props) => {
 				encounterMonsters.forEach(m => tokens.push({ type: 'monster', encounterID: m.encounter.id, id: m.monster.id, size: m.monster.size.value }));
 				TacticalMapLogic.scatterCombatants(copy, tokens);
 
-				setMap(copy);
-				if (props.updateMap) {
-					props.updateMap(copy);
-				}
+				updateMap(copy);
 			};
 
 			const tokens = [
@@ -1341,14 +1312,24 @@ export const TacticalMapPanel = (props: Props) => {
 						onClick={() => setSelectedMini({ type: 'hero', encounterID: h.encounter.id, id: h.hero.id })}
 					/>
 				)),
-				...encounterMonsters.map(m => (
-					<MonsterToken
-						key={m.monster.id}
-						monster={m.monster}
-						size={30}
-						onClick={() => setSelectedMini({ type: 'monster', encounterID: m.encounter.id, id: m.monster.id })}
-					/>
-				))
+				...encounterMonsters.map(m => {
+					// Ring the token in its group's colour, to match the minis already on the map
+					const group = m.encounter.groups.find(g => g.slots.some(sl => sl.monsters.some(mon => mon.id === m.monster.id)));
+					const color = getEncounterGroupColor(group?.color)?.value;
+					return (
+						<span
+							key={m.monster.id}
+							className={color ? 'picker-token colored' : 'picker-token'}
+							style={color ? { '--group-color': color } as CSSProperties : undefined}
+						>
+							<MonsterToken
+								monster={m.monster}
+								size={30}
+								onClick={() => setSelectedMini({ type: 'monster', encounterID: m.encounter.id, id: m.monster.id })}
+							/>
+						</span>
+					);
+				})
 			];
 
 			return (
@@ -1479,8 +1460,15 @@ export const TacticalMapPanel = (props: Props) => {
 				if (props.display === TacticalMapDisplayType.Player) {
 					// Don't show hidden minis
 					const content = getMiniContent(mini);
-					if (content) {
-						return !content.state.hidden;
+					if (content && content.state.hidden) {
+						return false;
+					}
+				}
+
+				if ((props.display === TacticalMapDisplayType.Player) || (props.display === TacticalMapDisplayType.Thumbnail)) {
+					// Don't show reinforcements that haven't arrived yet
+					if (getMiniGroupInfo(mini)?.pending) {
+						return false;
 					}
 				}
 
@@ -1488,11 +1476,14 @@ export const TacticalMapPanel = (props: Props) => {
 			})
 			.map(mini => {
 				const content = getMiniContent(mini);
+				const groupInfo = getMiniGroupInfo(mini);
 				return (
 					<MapMiniPanel
 						key={content ? JSON.stringify(content) : JSON.stringify(mini)}
 						mini={mini}
 						content={content}
+						groupColor={groupInfo?.color}
+						arrivesInRound={groupInfo?.pending ? groupInfo.arrivesInRound : undefined}
 						display={props.display}
 						selectable={(editMode === TacticalMapEditMode.Minis) && !editAdding}
 						selected={selectedMapItemID === mini.id}

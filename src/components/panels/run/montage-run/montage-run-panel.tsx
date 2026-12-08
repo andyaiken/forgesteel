@@ -10,8 +10,9 @@ import { Markdown } from '@/components/controls/markdown/markdown';
 import { MontageLogic } from '@/logic/montage-logic';
 import { Pill } from '@/components/controls/pill/pill';
 import { StatsRow } from '@/components/panels/stats-row/stats-row';
+import { UndoButtons } from '@/components/controls/undo-buttons/undo-buttons';
 import { Utils } from '@/utils/utils';
-import { useState } from 'react';
+import { useUndoHistory } from '@/hooks/use-undo-history';
 
 import './montage-run-panel.scss';
 
@@ -21,7 +22,12 @@ interface Props {
 }
 
 export const MontageRunPanel = (props: Props) => {
-	const [ montage, setMontage ] = useState<Montage>(Utils.copy(props.montage));
+	const history = useUndoHistory<Montage>(Utils.copy(props.montage), props.onChange);
+	const montage = history.value;
+	const updateMontage = (value: Montage) => {
+		history.set(value);
+		props.onChange(value);
+	};
 	const options = useOptions();
 	const heroes = useHeroes();
 
@@ -33,8 +39,7 @@ export const MontageRunPanel = (props: Props) => {
 
 			challenge.successes += 1;
 
-			setMontage(copy);
-			props.onChange(copy);
+			updateMontage(copy);
 		};
 
 		const addFailure = () => {
@@ -44,8 +49,7 @@ export const MontageRunPanel = (props: Props) => {
 
 			challenge.failures += 1;
 
-			setMontage(copy);
-			props.onChange(copy);
+			updateMontage(copy);
 		};
 
 		const reset = () => {
@@ -56,8 +60,7 @@ export const MontageRunPanel = (props: Props) => {
 			challenge.successes = 0;
 			challenge.failures = 0;
 
-			setMontage(copy);
-			props.onChange(copy);
+			updateMontage(copy);
 		};
 
 		const getIcons = () => {
@@ -166,7 +169,7 @@ export const MontageRunPanel = (props: Props) => {
 
 	return (
 		<div className='montage-run-panel' id={montage.id}>
-			<HeaderText level={1}>{montage.name || 'Unnamed Montage'}</HeaderText>
+			<HeaderText level={1} extra={<UndoButtons history={history} />}>{montage.name || 'Unnamed Montage'}</HeaderText>
 			<Markdown text={montage.description} />
 			<StatsRow>
 				<Field

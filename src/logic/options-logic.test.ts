@@ -75,3 +75,45 @@ describe('getHeroVictories', () => {
 		expect(OptionsLogic.getHeroVictories(options, heroes)).toBe(3);
 	});
 });
+
+describe('forEncounter', () => {
+	test('returns the settings unchanged when the encounter has no party of its own', () => {
+		const options = { heroParty: '', heroCount: 4, heroLevel: 1, heroVictories: 0 } as Options;
+		const encounter = FactoryLogic.createEncounter();
+
+		expect(OptionsLogic.forEncounter(options, encounter)).toBe(options);
+	});
+
+	test('uses the encounter party in place of the settings party', () => {
+		const heroes: Hero[] = [
+			createPartyHero('test', 3, 2),
+			createPartyHero('test', 3, 2)
+		];
+		const options = { heroParty: 'test', heroCount: 4, heroLevel: 1, heroVictories: 0 } as Options;
+		const encounter = FactoryLogic.createEncounter();
+		encounter.party = { count: 6, level: 5, victories: 4 };
+
+		const result = OptionsLogic.forEncounter(options, encounter);
+		expect(OptionsLogic.getHeroCount(result, heroes)).toBe(6);
+		expect(OptionsLogic.getHeroLevel(result, heroes)).toBe(5);
+		expect(OptionsLogic.getHeroVictories(result, heroes)).toBe(4);
+		expect(options.heroParty).toBe('test');
+	});
+
+	test('uses the heroes in the encounter party folder', () => {
+		const heroes: Hero[] = [
+			createPartyHero('table-a', 2, 0),
+			createPartyHero('table-b', 6, 4),
+			createPartyHero('table-b', 6, 4),
+			createPartyHero('table-b', 6, 4, false)
+		];
+		const options = { heroParty: 'table-a', heroCount: 4, heroLevel: 1, heroVictories: 0 } as Options;
+		const encounter = FactoryLogic.createEncounter();
+		encounter.party = { heroFolder: 'table-b', count: 9, level: 9, victories: 9 };
+
+		const result = OptionsLogic.forEncounter(options, encounter);
+		expect(OptionsLogic.getHeroCount(result, heroes)).toBe(2);
+		expect(OptionsLogic.getHeroLevel(result, heroes)).toBe(6);
+		expect(OptionsLogic.getHeroVictories(result, heroes)).toBe(4);
+	});
+});

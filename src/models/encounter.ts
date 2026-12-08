@@ -31,8 +31,12 @@ export interface EncounterGroup {
 	id: string;
 	name: string;
 	faction: FactionType;
+	/** One of the keys in EncounterGroupColors; used to match a group to its minis or tokens */
+	color?: string;
 	slots: EncounterSlot[];
 	minHeroCount: number | undefined;
+	/** Reinforcements: the group stays out of the fight until this round starts */
+	arrivesInRound?: number;
 	encounterState: 'ready' | 'current' | 'finished';
 }
 
@@ -51,7 +55,17 @@ export interface EncounterObjective extends Element {
 	victories: string;
 };
 
+export interface EncounterParty {
+	/** When set, the party is the active heroes in this folder, and the numbers below are ignored */
+	heroFolder?: string;
+	count: number;
+	level: number;
+	victories: number;
+}
+
 export interface Encounter extends Element {
+	/** When set, difficulty is calculated for this party instead of the one in Settings */
+	party?: EncounterParty | null;
 	groups: EncounterGroup[];
 	terrain: TerrainSlot[];
 	heroes: Hero[];

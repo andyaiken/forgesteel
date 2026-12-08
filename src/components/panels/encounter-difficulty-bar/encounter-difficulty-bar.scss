@@ -1,0 +1,177 @@
+.encounter-difficulty-bar {
+	--diff-trivial: #9a9a9a;
+	--diff-easy: #3f9c5a;
+	--diff-standard: #d4a017;
+	--diff-hard: #d0453b;
+	--diff-extreme: #8e5bd6;
+
+	flex: 0 0 auto;
+	border: 1px solid var(--fs-border-strong);
+	border-radius: 10px;
+	background-color: var(--fs-surface);
+	color: var(--fs-text);
+	padding: 10px 12px;
+	margin-bottom: 10px;
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+
+	.difficulty-summary {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 10px;
+
+		.difficulty-name {
+			font-size: 20px;
+			font-weight: 700;
+
+			&.empty { color: var(--fs-text-muted); font-weight: 400; font-size: 16px; }
+			&.trivial { color: var(--diff-trivial); }
+			&.easy { color: var(--diff-easy); }
+			&.standard { color: var(--diff-standard); }
+			&.hard { color: var(--diff-hard); }
+			&.extreme { color: var(--diff-extreme); }
+		}
+
+		.difficulty-stats {
+			display: flex;
+			gap: 14px;
+
+			.stat {
+				display: flex;
+				align-items: baseline;
+				gap: 4px;
+
+				.stat-value { font-size: 18px; font-weight: 700; color: var(--fs-text-strong); }
+				.stat-label { font-size: 12px; color: var(--fs-text-muted); }
+			}
+		}
+	}
+
+	.difficulty-track {
+		position: relative;
+		height: 12px;
+		margin-top: 4px;
+
+		.band {
+			position: absolute;
+			top: 2px;
+			height: 8px;
+			opacity: 0.35;
+			border-right: 2px solid var(--fs-surface);
+
+			&.trivial { background: var(--diff-trivial); border-radius: 4px 0 0 4px; }
+			&.easy { background: var(--diff-easy); }
+			&.standard { background: var(--diff-standard); }
+			&.hard { background: var(--diff-hard); }
+			&.extreme { background: var(--diff-extreme); border-radius: 0 4px 4px 0; border-right: none; }
+			&.current { opacity: 1; }
+		}
+
+		.marker {
+			position: absolute;
+			top: -2px;
+			width: 4px;
+			height: 16px;
+			margin-left: -2px;
+			border-radius: 2px;
+			background: var(--fs-text-strong);
+			box-shadow: 0 0 0 2px var(--fs-surface);
+			transition: left 0.2s;
+		}
+	}
+
+	.difficulty-ticks {
+		position: relative;
+		height: 14px;
+
+		.tick {
+			position: absolute;
+			transform: translateX(-50%);
+			font-size: 11px;
+			color: var(--fs-text-muted);
+		}
+	}
+
+	.difficulty-hint {
+		font-size: 13px;
+		color: var(--fs-text);
+	}
+
+	.difficulty-party {
+		border-top: 1px solid var(--fs-border);
+		padding-top: 6px;
+		font-size: 13px;
+		color: var(--fs-text-muted);
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+
+		.party-line {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+
+			.party-source { opacity: 0.8; }
+		}
+
+		.party-heroes {
+			display: flex;
+			flex-wrap: wrap;
+			gap: 4px;
+
+			.party-hero {
+				border: 1px solid var(--fs-border);
+				border-radius: 10px;
+				padding: 0 8px;
+				color: var(--fs-text);
+				font-size: 12px;
+
+				.party-hero-detail {
+					color: var(--fs-text-muted);
+				}
+			}
+		}
+
+		.party-note {
+			font-size: 12px;
+		}
+
+		.party-editor {
+			display: grid;
+			grid-template-columns: 1fr 1fr 1fr;
+			gap: 4px 10px;
+
+			// NumberSpin is sized for full-width forms; shrink it to sit three across
+			> :not(.party-buttons):not(.party-rescale) {
+				font-size: 12px;
+				transform-origin: top center;
+			}
+
+			.party-buttons,
+			.party-folder {
+				grid-column: 1 / -1;
+			}
+
+			.party-buttons {
+				display: flex;
+				justify-content: flex-end;
+				gap: 6px;
+			}
+		}
+	}
+}
+
+.encounter-difficulty-bar .party-editor > .party-rescale {
+	grid-column: 1 / -1;
+	font-size: inherit;
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 6px;
+	width: 100%;
+	padding: 8px 10px;
+	border-radius: 6px;
+	background-color: var(--fs-accent-wash);
+}

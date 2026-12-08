@@ -7,7 +7,9 @@
 
 	.encounter-workspace-column {
 		flex: 1 1 0;
+		min-width: 0;
 		overflow-y: auto;
+		container-type: inline-size;
 
 		.encounter-group-panel,
 		.encounter-terrain-panel {
@@ -35,8 +37,22 @@
 				}
 
 				.actions {
-					min-width: 120px;
+					min-width: 150px;
 					flex: 0 0 auto;
+				}
+
+				// In a narrow column the count moves under the monster rather than squeezing it
+				@container (max-width: 520px) {
+					flex-direction: column;
+					align-items: stretch;
+
+					.content {
+						flex: 0 0 auto;
+						border-right: none;
+						border-bottom: 1px solid var(--fs-border-strong);
+						padding-right: 0;
+						padding-bottom: 10px;
+					}
 				}
 
 				&.customizing {
@@ -122,6 +138,7 @@
 
 	.encounter-list-column {
 		flex: 1 1 0;
+		min-width: 0;
 		display: flex;
 		flex-direction: column;
 		padding: 0 5px;
@@ -152,5 +169,100 @@
 
 	&:hover {
 		background-color: var(--fs-hover-fill);
+	}
+}
+
+// --- prototype: Stawl-style feedback ---
+.encounter-edit-panel {
+	.encounter-group-panel {
+		border-radius: 10px;
+
+		.add-target-tag {
+			margin-left: 8px;
+			font-size: 11px;
+			font-weight: 400;
+			color: var(--fs-accent);
+			text-transform: none;
+		}
+
+		.group-ev-badge {
+			font-size: 13px;
+			font-weight: 700;
+			padding: 1px 8px;
+			border-radius: 10px;
+			white-space: nowrap;
+			color: #fff;
+
+			&.ok { background: #3f9c5a; }
+			&.low { background: #d4a017; }
+			&.high { background: #d0453b; }
+
+			.ev-symbol { font-size: 10px; }
+		}
+	}
+
+	.slot-row {
+		.ev-pill {
+			font-size: 12px;
+			font-weight: 700;
+			padding: 1px 8px;
+			border-radius: 10px;
+			border: 1px solid var(--fs-border-strong);
+			color: var(--fs-text-strong);
+			white-space: nowrap;
+		}
+
+		.slot-changes {
+			margin-top: 6px;
+		}
+	}
+
+	.monster-list-toolbar {
+		display: flex;
+		gap: 8px;
+		align-items: center;
+
+		> :first-child { flex: 1 1 0; }
+	}
+}
+
+.monster-list-item,
+.terrain-list-item {
+	gap: 8px;
+
+	.ev-pill {
+		flex: 0 0 auto;
+		font-size: 12px;
+		font-weight: 700;
+		padding: 1px 8px;
+		border-radius: 10px;
+		border: 1px solid var(--fs-border-strong);
+		color: var(--fs-text-strong);
+		white-space: nowrap;
+	}
+}
+
+.squad-count {
+	flex: 1 1 0;
+	text-align: center;
+	line-height: 1.2;
+}
+
+.encounter-list-count {
+	font-size: 12px;
+	color: var(--fs-text-muted);
+}
+
+// In a narrow column the group's buttons drop under its name rather than squeezing it
+.encounter-group-panel > .header-text-panel {
+	flex-wrap: wrap;
+	row-gap: 5px;
+
+	.header-text-content {
+		flex: 1 1 90px;
+	}
+
+	& > :not(.header-text-content) {
+		margin-inline-start: auto;
 	}
 }

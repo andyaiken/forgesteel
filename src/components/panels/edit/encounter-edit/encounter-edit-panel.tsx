@@ -1,8 +1,9 @@
-import { Alert, Button, Divider, Drawer, Flex, Popover, Segmented, Select, Space, Tabs } from 'antd';
-import { CaretDownOutlined, CaretUpOutlined, CheckCircleOutlined, CloseCircleOutlined, CopyOutlined, EditFilled, EditOutlined, EllipsisOutlined, FilterFilled, FilterOutlined, InfoCircleOutlined, PlusOutlined, ToolFilled, ToolOutlined } from '@ant-design/icons';
+import { Alert, Button, Divider, Drawer, Flex, Popover, Segmented, Select, Space, Tabs, Tooltip } from 'antd';
+import { CaretDownOutlined, CaretUpOutlined, CheckCircleOutlined, CloseCircleOutlined, CopyOutlined, EditFilled, EditOutlined, EllipsisOutlined, FilterFilled, FilterOutlined, InfoCircleOutlined, PlusOutlined, ThunderboltOutlined, ToolFilled, ToolOutlined } from '@ant-design/icons';
 import { DndContext, DragEndEvent, DragOverlay, DragStartEvent, useDraggable, useDroppable } from '@dnd-kit/core';
-import { Encounter, EncounterGroup, EncounterObjective, EncounterSlot, EncounterSlotCustomization, TerrainSlot } from '@/models/encounter';
+import { Encounter, EncounterGroup, EncounterObjective, EncounterParty, EncounterSlot, EncounterSlotCustomization, TerrainSlot } from '@/models/encounter';
 import { Fragment, ReactNode, useState } from 'react';
+import { GroupColorDot, GroupColorPicker } from '@/components/controls/group-color/group-color';
 import { MonsterFilter, TerrainFilter } from '@/models/filter';
 import { MonsterInfo, TerrainInfo } from '@/components/panels/token/token';
 import { useHeroes, useHiddenSourcebookIDs, useOptions } from '@/contexts/data-context';
@@ -11,14 +12,16 @@ import { Collections } from '@/utils/collections';
 import { Condition } from '@/models/condition';
 import { ConditionAddMenu } from '@/components/panels/condition-add-menu/condition-add-menu';
 import { ConditionExtractionLogic } from '@/logic/condition-extraction-logic';
+import { ConditionLogic } from '@/logic/condition-logic';
 import { ConditionPanel } from '@/components/panels/condition/condition-panel';
 import { DangerButton } from '@/components/controls/danger-button/danger-button';
 import { DropdownButton } from '@/components/controls/dropdown-button/dropdown-button';
 import { Element } from '@/models/element';
 import { ElementEditPanel } from '@/components/panels/edit/element-edit/element-edit-panel';
 import { Empty } from '@/components/controls/empty/empty';
+import { EncounterDifficultyBar } from '@/components/panels/encounter-difficulty-bar/encounter-difficulty-bar';
 import { EncounterDifficultyLogic } from '@/logic/encounter-difficulty-logic';
-import { EncounterDifficultyPanel } from '@/components/panels/encounter-difficulty/encounter-difficulty-panel';
+import { EncounterGeneratePanel } from '@/components/panels/encounter-generate/encounter-generate-panel';
 import { EncounterLogic } from '@/logic/encounter-logic';
 import { EncounterObjectiveData } from '@/data/encounter-objective-data';
 import { EncounterPanel } from '@/components/panels/elements/encounter-panel/encounter-panel';
@@ -47,7 +50,9 @@ import { TerrainFilterPanel } from '@/components/panels/terrain-filter/terrain-f
 import { TerrainLogic } from '@/logic/terrain-logic';
 import { TextInput } from '@/components/controls/text-input/text-input';
 import { Toggle } from '@/components/controls/toggle/toggle';
+import { UndoButtons } from '@/components/controls/undo-buttons/undo-buttons';
 import { Utils } from '@/utils/utils';
+import { useUndoHistory } from '@/hooks/use-undo-history';
 
 import './encounter-edit-panel.scss';
 
@@ -60,18 +65,30 @@ interface Props {
 }
 
 export const EncounterEditPanel = (props: Props) => {
-	const [ encounter, setEncounter ] = useState<Encounter>(props.encounter);
-	const [ activeLeftTabKey, setActiveLeftTabKey ] = useState<string>('encounter');
-	const [ activeRightTabKey, setActiveRightTabKey ] = useState<string>('preview');
+	const history = useUndoHistory<Encounter>(props.encounter, props.onChange);
+	const encounter = history.value;
+	const updateEncounter = (value: Encounter) => {
+		history.set(value);
+		props.onChange(value);
+	};
+	const [ activeLeftTabKey, setActiveLeftTabKey ] = useState<string>('monsters');
+	const [ activeRightTabKey, setActiveRightTabKey ] = useState<string>('monsters');
 	const [ filterVisible, setFilterVisible ] = useState<boolean>(false);
 	const [ monsterFilter, setMonsterFilter ] = useState<MonsterFilter>(FactoryLogic.createMonsterFilter());
 	const [ terrainFilter, setTerrainFilter ] = useState<TerrainFilter>(FactoryLogic.createTerrainFilter());
 	const [ draggedMonster, setDraggedMonster ] = useState<Monster | null>(null);
 	const [ draggedTerrain, setDraggedTerrain ] = useState<Terrain | null>(null);
+	const [ targetGroupID, setTargetGroupID ] = useState<string | null>(null);
+	const [ monsterSort, setMonsterSort ] = useState<'name' | 'ev' | 'level'>('name');
+	const [ terrainSort, setTerrainSort ] = useState<'name' | 'ev' | 'level'>('name');
 	const options = useOptions();
 	const heroes = useHeroes();
 	const hiddenSourcebookIDs = useHiddenSourcebookIDs();
 	const visibleSourcebooks = props.sourcebooks.filter(sb => !hiddenSourcebookIDs.includes(sb.id));
+	const encounterOptions = OptionsLogic.forEncounter(options, encounter);
+	const partyHeroLevel = OptionsLogic.getHeroLevel(encounterOptions, heroes);
+	// One-click add goes to the group you last chose (or the last group), like Stawl's "active" group
+	const targetGroup = encounter.groups.find(g => g.id === targetGroupID) || encounter.groups[encounter.groups.length - 1] || null;
 
 	const switchLeftTab = (key: string) => {
 		setActiveLeftTabKey(key);
@@ -103,18 +120,24 @@ export const EncounterEditPanel = (props: Props) => {
 		if (encounterGroupID) {
 			const group = copy.groups.find(g => g.id === encounterGroupID);
 			if (group) {
-				group.slots.push(FactoryLogic.createEncounterSlot(monster.id));
+				const existing = group.slots.find(s => (s.monsterID === monster.id) && !s.customization.convertToSolo);
+				if (existing) {
+					existing.count += 1;
+				} else {
+					group.slots.push(FactoryLogic.createEncounterSlot(monster.id));
+				}
+				setTargetGroupID(group.id);
 			};
 		} else {
 			const group = FactoryLogic.createEncounterGroup();
 			group.slots.push(FactoryLogic.createEncounterSlot(monster.id));
 			copy.groups.push(group);
+			setTargetGroupID(group.id);
 		}
 
 		copy.groups = copy.groups.filter(g => g.slots.length > 0);
 
-		setEncounter(copy);
-		props.onChange(copy);
+		updateEncounter(copy);
 	};
 
 	const addTerrain = (terrain: Terrain) => {
@@ -133,8 +156,7 @@ export const EncounterEditPanel = (props: Props) => {
 			});
 		}
 
-		setEncounter(copy);
-		props.onChange(copy);
+		updateEncounter(copy);
 	};
 
 	const getNameAndDescriptionSection = () => {
@@ -142,8 +164,7 @@ export const EncounterEditPanel = (props: Props) => {
 			const copy = Utils.copy(encounter);
 			copy.name = name;
 			copy.description = desc;
-			setEncounter(copy);
-			props.onChange(copy);
+			updateEncounter(copy);
 		};
 
 		return (
@@ -158,29 +179,41 @@ export const EncounterEditPanel = (props: Props) => {
 		const setName = (group: EncounterGroup, value: string) => {
 			const copy = Utils.copy(encounter);
 			copy.groups.filter(g => g.id === group.id).forEach(g => g.name = value);
-			setEncounter(copy);
-			props.onChange(copy);
+			updateEncounter(copy);
 		};
 
 		const setFaction = (group: EncounterGroup, value: FactionType) => {
 			const copy = Utils.copy(encounter);
 			copy.groups.filter(g => g.id === group.id).forEach(g => g.faction = value);
-			setEncounter(copy);
-			props.onChange(copy);
+			updateEncounter(copy);
+		};
+
+		const setColor = (group: EncounterGroup, value: string | undefined) => {
+			const copy = Utils.copy(encounter);
+			copy.groups.filter(g => g.id === group.id).forEach(g => g.color = value);
+			updateEncounter(copy);
+		};
+
+		const setArrivesInRound = (group: EncounterGroup, value: number | undefined) => {
+			const copy = Utils.copy(encounter);
+			copy.groups.filter(g => g.id === group.id).forEach(g => g.arrivesInRound = value);
+			updateEncounter(copy);
 		};
 
 		const setMinHeroCount = (group: EncounterGroup, value: number | undefined) => {
 			const copy = Utils.copy(encounter);
 			copy.groups.filter(g => g.id === group.id).forEach(g => g.minHeroCount = value);
-			setEncounter(copy);
-			props.onChange(copy);
+			updateEncounter(copy);
+		};
+
+		const generate = (generated: Encounter) => {
+			updateEncounter(generated);
 		};
 
 		const addGroup = () => {
 			const copy = Utils.copy(encounter);
 			copy.groups.push(FactoryLogic.createEncounterGroup());
-			setEncounter(copy);
-			props.onChange(copy);
+			updateEncounter(copy);
 		};
 
 		const copyGroup = (group: EncounterGroup) => {
@@ -190,22 +223,19 @@ export const EncounterEditPanel = (props: Props) => {
 
 			const copy = Utils.copy(encounter);
 			copy.groups.push(groupCopy);
-			setEncounter(copy);
-			props.onChange(copy);
+			updateEncounter(copy);
 		};
 
 		const moveGroup = (index: number, direction: 'up' | 'down') => {
 			const copy = Utils.copy(encounter);
 			copy.groups = Collections.move(copy.groups, index, direction);
-			setEncounter(copy);
-			props.onChange(copy);
+			updateEncounter(copy);
 		};
 
 		const deleteGroup = (group: EncounterGroup) => {
 			const copy = Utils.copy(encounter);
 			copy.groups = copy.groups.filter(g => g.id !== group.id);
-			setEncounter(copy);
-			props.onChange(copy);
+			updateEncounter(copy);
 		};
 
 		const getSlot = (slot: EncounterSlot, group: EncounterGroup) => {
@@ -228,8 +258,7 @@ export const EncounterEditPanel = (props: Props) => {
 						toGroup.slots.push(slotCopy);
 					}
 				}
-				setEncounter(copy);
-				props.onChange(copy);
+				updateEncounter(copy);
 			};
 
 			const setSlotCount = (groupID: string, slotID: string, value: number) => {
@@ -249,8 +278,7 @@ export const EncounterEditPanel = (props: Props) => {
 						copy.groups = copy.groups.filter(g => g.id !== groupID);
 					}
 				}
-				setEncounter(copy);
-				props.onChange(copy);
+				updateEncounter(copy);
 			};
 
 			const setCustomization = (groupID: string, slotID: string, value: EncounterSlotCustomization) => {
@@ -262,8 +290,7 @@ export const EncounterEditPanel = (props: Props) => {
 						slot.customization = value;
 					}
 				}
-				setEncounter(copy);
-				props.onChange(copy);
+				updateEncounter(copy);
 			};
 
 			return (
@@ -309,21 +336,46 @@ export const EncounterEditPanel = (props: Props) => {
 				{warnings}
 				<HeaderText
 					extra={
-						<Button type='text' icon={<PlusOutlined />} onClick={addGroup} />
+						<Flex gap={4}>
+							<Popover
+								trigger='click'
+								placement='bottomRight'
+								content={<EncounterGeneratePanel encounter={encounter} sourcebooks={visibleSourcebooks} onGenerate={generate} />}
+							>
+								<Button type='text' icon={<ThunderboltOutlined />}>Generate</Button>
+							</Popover>
+							<Button type='text' icon={<PlusOutlined />} title='Add a group' onClick={addGroup} />
+						</Flex>
 					}
 				>
 					Monsters
 				</HeaderText>
 				{
+					encounter.groups.length === 0 ?
+						<SelectablePanel>
+							<HeaderText level={3}>Start from a budget</HeaderText>
+							<div className='ds-text dimmed-text' style={{ marginBottom: '10px' }}>
+								Pick a difficulty and we'll put together groups of monsters that fit it, or add monsters yourself: press + on a monster in the list, or drag it here.
+							</div>
+							<EncounterGeneratePanel encounter={encounter} sourcebooks={visibleSourcebooks} onGenerate={generate} />
+						</SelectablePanel>
+						: null
+				}
+				{
 					encounter.groups.map((group, n) => (
-						<SelectablePanel key={group.id}>
+						<SelectablePanel key={group.id} selected={!!targetGroup && (targetGroup.id === group.id)}>
 							<GroupPanel
 								group={group}
 								index={n}
 								sourcebooks={props.sourcebooks}
 								draggedMonster={draggedMonster}
+								heroLevel={partyHeroLevel}
+								isTarget={!!targetGroup && (targetGroup.id === group.id)}
+								setTarget={() => setTargetGroupID(group.id)}
 								setName={setName}
 								setFaction={setFaction}
+								setColor={setColor}
+								setArrivesInRound={setArrivesInRound}
 								setMinHeroCount={setMinHeroCount}
 								copyGroup={copyGroup}
 								moveGroup={moveGroup}
@@ -335,7 +387,7 @@ export const EncounterEditPanel = (props: Props) => {
 				}
 				{
 					encounter.groups.length === 0 ?
-						<div className='ds-text dimmed-text centered-text'>Add a monster from the list on the right.</div>
+						<div className='ds-text dimmed-text centered-text'>Add a monster from the list with +, or drag one here.</div>
 						: null
 				}
 			</Space>
@@ -354,8 +406,7 @@ export const EncounterEditPanel = (props: Props) => {
 						copy.terrain = copy.terrain.filter(t => t.id !== id);
 					}
 				}
-				setEncounter(copy);
-				props.onChange(copy);
+				updateEncounter(copy);
 			};
 
 			const setTerrainUpgradeIDs = (id: string, value: string[]) => {
@@ -364,8 +415,7 @@ export const EncounterEditPanel = (props: Props) => {
 				if (slot) {
 					slot.upgradeIDs = value;
 				}
-				setEncounter(copy);
-				props.onChange(copy);
+				updateEncounter(copy);
 			};
 
 			return (
@@ -404,8 +454,7 @@ export const EncounterEditPanel = (props: Props) => {
 				name: '',
 				description: ''
 			});
-			setEncounter(copy);
-			props.onChange(copy);
+			updateEncounter(copy);
 		};
 
 		const addObjective = (value: EncounterObjective) => {
@@ -432,8 +481,7 @@ ${value.failureCondition}
 
 ${value.victories}`
 			});
-			setEncounter(copy);
-			props.onChange(copy);
+			updateEncounter(copy);
 		};
 
 		const changeNote = (notes: Element) => {
@@ -442,23 +490,20 @@ ${value.victories}`
 			if (index !== -1) {
 				copy.notes[index] = notes;
 			}
-			setEncounter(copy);
-			props.onChange(copy);
+			updateEncounter(copy);
 		};
 
 		const moveNote = (notes: Element, direction: 'up' | 'down') => {
 			const copy = Utils.copy(encounter);
 			const index = copy.notes.findIndex(i => i.id === notes.id);
 			copy.notes = Collections.move(copy.notes, index, direction);
-			setEncounter(copy);
-			props.onChange(copy);
+			updateEncounter(copy);
 		};
 
 		const deleteNote = (notes: Element) => {
 			const copy = Utils.copy(encounter);
 			copy.notes = copy.notes.filter(i => i.id !== notes.id);
-			setEncounter(copy);
-			props.onChange(copy);
+			updateEncounter(copy);
 		};
 
 		return (
@@ -530,16 +575,14 @@ ${value.victories}`
 			const copy = Utils.copy(encounter);
 			copy.hiddenMaliceFeatures = [ ...copy.hiddenMaliceFeatures, ...ids.filter(id => !copy.hiddenMaliceFeatures.includes(id)) ];
 
-			setEncounter(copy);
-			props.onChange(copy);
+			updateEncounter(copy);
 		};
 
 		const addMaliceFeatureIds = (ids: string[]) => {
 			const copy = Utils.copy(encounter);
 			copy.hiddenMaliceFeatures = copy.hiddenMaliceFeatures.filter(f => !ids.includes(f));
 
-			setEncounter(copy);
-			props.onChange(copy);
+			updateEncounter(copy);
 		};
 
 		return (
@@ -597,17 +640,46 @@ ${value.victories}`
 	};
 
 	const getMonsterListSection = () => {
-		const groups = Collections.sort(visibleSourcebooks.flatMap(sb => sb.monsterGroups).filter(g => g.monsters.some(m => (m.role.organization !== MonsterOrganizationType.Retainer) && MonsterLogic.matches(m, monsterFilter))), g => g.name);
+		const monsters = visibleSourcebooks
+			.flatMap(sb => sb.monsterGroups)
+			.flatMap(g => g.monsters.map(m => ({ monster: m, group: g })))
+			.filter(x => x.monster.role.organization !== MonsterOrganizationType.Retainer)
+			.filter(x => MonsterLogic.matches(x.monster, monsterFilter));
+		const sorted = [ ...monsters ].sort((x, y) => {
+			const a = x.monster;
+			const b = y.monster;
+			switch (monsterSort) {
+				case 'ev':
+					return (a.encounterValue - b.encounterValue) || a.name.localeCompare(b.name);
+				case 'level':
+					return (a.level - b.level) || a.name.localeCompare(b.name);
+			}
+			return a.name.localeCompare(b.name);
+		});
+		const shown = sorted.slice(0, 200);
 
 		return (
 			<Space orientation='vertical' style={{ width: '100%', padding: '5px' }}>
+				<div className='monster-list-toolbar'>
+					<TextInput
+						placeholder='Search monsters'
+						allowClear={true}
+						value={monsterFilter.name}
+						onChange={value => setMonsterFilter({ ...monsterFilter, name: value })}
+					/>
+					<Segmented
+						options={[ { value: 'name', label: 'Name' }, { value: 'ev', label: 'EV' }, { value: 'level', label: 'Level' } ]}
+						value={monsterSort}
+						onChange={value => setMonsterSort(value as 'name' | 'ev' | 'level')}
+					/>
+				</div>
 				{
 					filterVisible ?
 						<>
 							<MonsterFilterPanel
 								monsterFilter={monsterFilter}
 								monsters={visibleSourcebooks.flatMap(sb => sb.monsterGroups).flatMap(g => g.monsters)}
-								includeNameFilter={true}
+								includeNameFilter={false}
 								includeOrgFilter={true}
 								includeEVFilter={true}
 								onChange={setMonsterFilter}
@@ -616,28 +688,24 @@ ${value.victories}`
 						</>
 						: null
 				}
+				<div className='encounter-list-count'>
+					{monsters.length} monsters{shown.length < monsters.length ? ` (showing first ${shown.length})` : ''} · <b>+</b> adds to {targetGroup ? (targetGroup.name || `Group ${encounter.groups.indexOf(targetGroup) + 1}`) : 'a new group'}, or drag onto any group
+				</div>
 				{
-					groups.map(g => (
-						<Expander key={g.id} title={g.name}>
-							<Space orientation='vertical' style={{ width: '100%' }}>
-								{
-									Collections.sort(g.monsters.filter(m => m.role.organization !== MonsterOrganizationType.Retainer).filter(m => MonsterLogic.matches(m, monsterFilter)), m => m.name).map(m => (
-										<MonsterListItem
-											key={m.id}
-											monster={m}
-											monsterGroup={SourcebookLogic.getMonsterGroup(visibleSourcebooks, m.id) as MonsterGroup}
-											encounter={encounter}
-											addMonster={addMonster}
-											showMonster={props.showMonster}
-										/>
-									))
-								}
-							</Space>
-						</Expander>
+					shown.map(x => (
+						<MonsterListItem
+							key={`${x.group.id}-${x.monster.id}`}
+							monster={x.monster}
+							monsterGroup={x.group}
+							encounter={encounter}
+							targetGroupID={targetGroup ? targetGroup.id : null}
+							addMonster={addMonster}
+							showMonster={props.showMonster}
+						/>
 					))
 				}
 				{
-					groups.length === 0 ?
+					monsters.length === 0 ?
 						<Empty />
 						: null
 				}
@@ -647,24 +715,50 @@ ${value.victories}`
 
 	const getTerrainListSection = () => {
 		const allTerrains = SourcebookLogic.getTerrains(visibleSourcebooks);
-		const terrains = Collections.sort(allTerrains.filter(m => TerrainLogic.matches(m, terrainFilter)), t => t.name);
+		const terrains = allTerrains.filter(t => TerrainLogic.matches(t, terrainFilter));
+		const sorted = [ ...terrains ].sort((a, b) => {
+			switch (terrainSort) {
+				case 'ev':
+					return (a.encounterValue - b.encounterValue) || a.name.localeCompare(b.name);
+				case 'level':
+					return (a.level - b.level) || a.name.localeCompare(b.name);
+			}
+			return a.name.localeCompare(b.name);
+		});
 
 		return (
 			<Space orientation='vertical' style={{ width: '100%', padding: '5px' }}>
+				<div className='monster-list-toolbar'>
+					<TextInput
+						placeholder='Search terrain'
+						allowClear={true}
+						value={terrainFilter.name}
+						onChange={value => setTerrainFilter({ ...terrainFilter, name: value })}
+					/>
+					<Segmented
+						options={[ { value: 'name', label: 'Name' }, { value: 'ev', label: 'EV' }, { value: 'level', label: 'Level' } ]}
+						value={terrainSort}
+						onChange={value => setTerrainSort(value as 'name' | 'ev' | 'level')}
+					/>
+				</div>
 				{
 					filterVisible ?
 						<>
 							<TerrainFilterPanel
 								terrainFilter={terrainFilter}
 								terrain={allTerrains}
+								includeNameFilter={false}
 								onChange={setTerrainFilter}
 							/>
 							<Divider size='small' />
 						</>
 						: null
 				}
+				<div className='encounter-list-count'>
+					{terrains.length} terrain {terrains.length === 1 ? 'object' : 'objects'} · <b>+</b> adds to the encounter, or drag it in
+				</div>
 				{
-					terrains.map(t => (
+					sorted.map(t => (
 						<TerrainListItem
 							key={t.id}
 							terrain={t}
@@ -683,17 +777,23 @@ ${value.victories}`
 	};
 
 	const getDifficultySection = () => {
-		const heroCount = OptionsLogic.getHeroCount(options, heroes);
-		const strength = EncounterDifficultyLogic.getStrength(encounter, props.sourcebooks, heroCount);
-		const difficulty = EncounterDifficultyLogic.getDifficulty(strength, options, heroes);
+		const setParty = (party: EncounterParty | null) => {
+			const copy = Utils.copy(encounter);
+			copy.party = party;
+			updateEncounter(copy);
+		};
 
 		return (
-			<Expander title='Difficulty' tags={[ difficulty ]} style={{ flex: '0 0 auto' }}>
-				<EncounterDifficultyPanel
-					encounter={encounter}
-					sourcebooks={props.sourcebooks}
-				/>
-			</Expander>
+			<EncounterDifficultyBar
+				encounter={encounter}
+				sourcebooks={props.sourcebooks}
+				onPartyChange={setParty}
+				onRescale={(from, to, difficulty) => {
+					const copy = Utils.copy(encounter);
+					EncounterLogic.rescaleEncounter(copy, props.sourcebooks, from, to, difficulty);
+					updateEncounter(copy);
+				}}
+			/>
 		);
 	};
 
@@ -704,8 +804,7 @@ ${value.victories}`
 				setDraggedMonster(data.element as Monster);
 				const copy = Utils.copy(encounter);
 				copy.groups.push(FactoryLogic.createEncounterGroup());
-				setEncounter(copy);
-				props.onChange(copy);
+				updateEncounter(copy);
 				break;
 			}
 			case 'terrain':
@@ -720,8 +819,7 @@ ${value.victories}`
 
 		const copy = Utils.copy(encounter);
 		copy.groups = copy.groups.filter(g => g.slots.length > 0);
-		setEncounter(copy);
-		props.onChange(copy);
+		updateEncounter(copy);
 	};
 
 	const onDragEnd = (event: DragEndEvent) => {
@@ -731,8 +829,7 @@ ${value.victories}`
 		} else {
 			const copy = Utils.copy(encounter);
 			copy.groups = copy.groups.filter(g => g.slots.length > 0);
-			setEncounter(copy);
-			props.onChange(copy);
+			updateEncounter(copy);
 		}
 
 		if (draggedTerrain && event.over) {
@@ -781,6 +878,7 @@ ${value.victories}`
 						]}
 						activeKey={activeLeftTabKey}
 						onChange={switchLeftTab}
+						tabBarExtraContent={<UndoButtons history={history} />}
 					/>
 				</div>
 				<div className='encounter-list-column'>
@@ -837,8 +935,13 @@ interface GroupPanelProps {
 	index: number;
 	sourcebooks: Sourcebook[];
 	draggedMonster: Monster | null;
+	heroLevel: number;
+	isTarget: boolean;
+	setTarget: () => void;
 	setName: (group: EncounterGroup, value: string) => void;
 	setFaction: (group: EncounterGroup, value: FactionType) => void;
+	setColor: (group: EncounterGroup, value: string | undefined) => void;
+	setArrivesInRound: (group: EncounterGroup, value: number | undefined) => void;
 	setMinHeroCount: (group: EncounterGroup, value: number | undefined) => void;
 	copyGroup: (group: EncounterGroup) => void;
 	moveGroup: (index: number, direction: 'up' | 'down') => void;
@@ -848,23 +951,44 @@ interface GroupPanelProps {
 
 const GroupPanel = (props: GroupPanelProps) => {
 	const [ editing, setEditing ] = useState<boolean>(false);
-	const options = useOptions();
+
+	const groupEV = Math.floor(EncounterDifficultyLogic.getGroupStrength(props.group, props.sourcebooks));
+	const minEV = EncounterDifficultyLogic.getHeroValue(props.heroLevel);
+	const maxEV = minEV * 2;
+	let evState = { className: 'ok', symbol: '✓', tip: `Within the recommended ${minEV}–${maxEV} EV per group` };
+	if (groupEV < minEV) {
+		evState = { className: 'low', symbol: '▼', tip: `Below the recommended ${minEV}–${maxEV} EV; add ${minEV - groupEV} EV or merge with another group` };
+	} else if (groupEV > maxEV) {
+		evState = { className: 'high', symbol: '▲', tip: `Above the recommended ${minEV}–${maxEV} EV; consider splitting this group` };
+	}
 
 	return (
-		<div className='encounter-group-panel'>
+		<div className={`encounter-group-panel ${props.isTarget ? 'add-target' : ''}`} onClick={props.setTarget}>
 			<HeaderText
 				level={3}
-				tags={props.group.faction === FactionType.Ally ? [ 'Ally' ] : []}
+				tags={[
+					...(props.group.faction === FactionType.Ally ? [ 'Ally' ] : []),
+					...(props.group.arrivesInRound ? [ `Arrives round ${props.group.arrivesInRound}` ] : [])
+				]}
 				extra={
-					<ButtonGroup
-						buttons={[
-							{ type: 'button', icon: editing ? <EditFilled style={{ color: 'var(--fs-accent)' }} /> : <EditOutlined />, tooltip: 'Edit Group', onClick: () => setEditing(!editing) },
-							{ type: 'button', icon: <CopyOutlined />, tooltip: 'Duplicate Group', onClick: () => props.copyGroup(props.group) },
-							{ type: 'button', icon: <CaretUpOutlined />, tooltip: 'Move Up', disabled: props.index === 0, onClick: () => props.moveGroup(props.index, 'up') },
-							{ type: 'button', icon: <CaretDownOutlined />, tooltip: 'Move Down', disabled: false, onClick: () => props.moveGroup(props.index, 'down') },
-							{ type: 'control', control: <DangerButton key='delete' mode='clear' label='Delete Group' onConfirm={() => props.deleteGroup(props.group)} /> }
-						]}
-					/>
+					<Flex align='center' gap={8}>
+						{
+							props.group.slots.length > 0 ?
+								<Tooltip title={evState.tip}>
+									<div className={`group-ev-badge ${evState.className}`}>EV {groupEV} <span className='ev-symbol'>{evState.symbol}</span></div>
+								</Tooltip>
+								: null
+						}
+						<ButtonGroup
+							buttons={[
+								{ type: 'button', icon: editing ? <EditFilled style={{ color: 'var(--fs-accent)' }} /> : <EditOutlined />, tooltip: 'Edit Group', onClick: () => setEditing(!editing) },
+								{ type: 'button', icon: <CopyOutlined />, tooltip: 'Duplicate Group', onClick: () => props.copyGroup(props.group) },
+								{ type: 'button', icon: <CaretUpOutlined />, tooltip: 'Move Up', disabled: props.index === 0, onClick: () => props.moveGroup(props.index, 'up') },
+								{ type: 'button', icon: <CaretDownOutlined />, tooltip: 'Move Down', disabled: false, onClick: () => props.moveGroup(props.index, 'down') },
+								{ type: 'control', control: <DangerButton key='delete' mode='clear' label='Delete Group' onConfirm={() => props.deleteGroup(props.group)} /> }
+							]}
+						/>
+					</Flex>
 				}
 			>
 				{
@@ -876,7 +1000,7 @@ const GroupPanel = (props: GroupPanelProps) => {
 							onChange={value => props.setName(props.group, value)}
 						/>
 						:
-						(props.group.name || `Group ${props.index + 1}`)
+						<><GroupColorDot color={props.group.color} />{props.group.name || `Group ${props.index + 1}`}{props.isTarget ? <span className='add-target-tag'>adding here</span> : null}</>
 				}
 			</HeaderText>
 			<MonsterDropTarget
@@ -893,6 +1017,25 @@ const GroupPanel = (props: GroupPanelProps) => {
 							value={props.group.faction}
 							onChange={value => props.setFaction(props.group, value)}
 						/>
+						<Flex align='center' gap={10}>
+							<div className='ds-text small-text'>Colour</div>
+							<GroupColorPicker value={props.group.color} onChange={value => props.setColor(props.group, value)} />
+						</Flex>
+						<Toggle
+							label={props.group.arrivesInRound ? `Reinforcements: joins the fight at the start of round ${props.group.arrivesInRound}` : 'In the fight from the start'}
+							value={!!props.group.arrivesInRound}
+							onChange={checked => props.setArrivesInRound(props.group, checked ? 2 : undefined)}
+						/>
+						{
+							props.group.arrivesInRound ?
+								<NumberSpin
+									label='Arrives in round'
+									value={props.group.arrivesInRound}
+									min={2}
+									onChange={value => props.setArrivesInRound(props.group, value)}
+								/>
+								: null
+						}
 						<Toggle
 							label={props.group.minHeroCount === undefined ? 'Depends on number of heroes' : `Only include this group when there are ${props.group.minHeroCount || 5} or more heroes`}
 							value={props.group.minHeroCount !== undefined}
@@ -917,24 +1060,6 @@ const GroupPanel = (props: GroupPanelProps) => {
 						type='info'
 						showIcon={true}
 						title={`Only used with groups of at least ${props.group.minHeroCount} heroes`}
-					/>
-					: null
-			}
-			{
-				(props.group.slots.length > 0) && (EncounterDifficultyLogic.getGroupStrength(props.group, props.sourcebooks) < EncounterDifficultyLogic.getHeroValue(options.heroLevel)) ?
-					<Alert
-						type='warning'
-						showIcon={true}
-						title='This group is probably not strong enough; you might want to add more monsters'
-					/>
-					: null
-			}
-			{
-				(props.group.slots.length > 0) && (EncounterDifficultyLogic.getGroupStrength(props.group, props.sourcebooks) > (EncounterDifficultyLogic.getHeroValue(options.heroLevel) * 2)) ?
-					<Alert
-						type='warning'
-						showIcon={true}
-						title='This group is probably too strong; you might want to split it into smaller groups'
 					/>
 					: null
 			}
@@ -968,7 +1093,7 @@ const MonsterDropTarget = (props: MonsterDropTargetProps) => {
 				{props.group.slots.map(slot => props.getSlot(slot, props.group))}
 				{
 					props.group.slots.length === 0 ?
-						<div className='ds-text dimmed-text centered-text'>No monsters</div>
+						<div className='ds-text dimmed-text centered-text'>No monsters yet: drag one here from the list.</div>
 						: null
 				}
 			</Space>
@@ -1007,7 +1132,7 @@ const TerrainDropTarget = (props: TerrainDropTargetProps) => {
 				{props.encounter.terrain.map(slot => props.getSlot(slot))}
 				{
 					props.encounter.terrain.length === 0 ?
-						<div className='ds-text dimmed-text centered-text'>Add terrain from the list on the right.</div>
+						<div className='ds-text dimmed-text centered-text'>Add terrain from the list with +, or drag it here.</div>
 						: null
 				}
 			</Space>
@@ -1053,7 +1178,76 @@ const MonsterSlotPanel = (props: MonsterSlotPanelProps) => {
 		);
 	}
 
+	const canPromote = (originalMonster.role.organization === MonsterOrganizationType.Elite) || (originalMonster.role.organization === MonsterOrganizationType.Leader);
+
+	const updateCustomization = (change: (copy: EncounterSlotCustomization) => void) => {
+		const copy = Utils.copy(props.slot.customization);
+		change(copy);
+		props.setCustomization(props.groupID, props.slot.id, copy);
+	};
+
+	// What has been changed from the stat block, so customizations are visible without opening the panel
+	const getChanges = () => {
+		const c = props.slot.customization;
+		const changes: string[] = [];
+		if (c.levelAdjustment !== 0) {
+			changes.push(`Level ${originalMonster.level + c.levelAdjustment}`);
+		}
+		if (c.staminaAdjustment !== 0) {
+			changes.push(`${c.staminaAdjustment > 0 ? '+' : ''}${c.staminaAdjustment} stamina`);
+		}
+		if (c.minionCountAdjustment !== 0) {
+			changes.push(`${c.minionCountAdjustment > 0 ? '+' : ''}${c.minionCountAdjustment} minions`);
+		}
+		if (c.convertToSolo) {
+			changes.push('Solo');
+		}
+		if (c.addOnIDs.length > 0) {
+			changes.push(`${c.addOnIDs.length} ${c.addOnIDs.length === 1 ? 'add-on' : 'add-ons'}`);
+		}
+		if (c.itemIDs.length > 0) {
+			changes.push(`${c.itemIDs.length} ${c.itemIDs.length === 1 ? 'treasure' : 'treasures'}`);
+		}
+		c.conditions.forEach(condition => changes.push(`Starts ${ConditionLogic.getName(condition)}`));
+		return changes;
+	};
+
 	const getCustomizePanel = () => {
+		const getPresets = () => {
+			return (
+				<Flex wrap={true} gap={6}>
+					<Button size='small' disabled={originalMonster.level + props.slot.customization.levelAdjustment <= 1} onClick={() => updateCustomization(c => c.levelAdjustment -= 1)}>One level weaker</Button>
+					<Button size='small' onClick={() => updateCustomization(c => c.levelAdjustment += 1)}>One level stronger</Button>
+					{
+						canPromote ?
+							<Button size='small' type={props.slot.customization.convertToSolo ? 'primary' : 'default'} onClick={() => updateCustomization(c => c.convertToSolo = !c.convertToSolo)}>
+								{props.slot.customization.convertToSolo ? 'Solo (undo)' : 'Make it a solo boss'}
+							</Button>
+							: null
+					}
+					{
+						getChanges().length > 0 ?
+							<Button
+								size='small'
+								type='text'
+								onClick={() => updateCustomization(c => {
+									c.levelAdjustment = 0;
+									c.staminaAdjustment = 0;
+									c.minionCountAdjustment = 0;
+									c.convertToSolo = false;
+									c.addOnIDs = [];
+									c.itemIDs = [];
+									c.conditions = [];
+								})}
+							>
+								Reset to stat block
+							</Button>
+							: null
+					}
+				</Flex>
+			);
+		};
+
 		const getLevelAdjust = () => {
 			const setAdjustment = (value: number) => {
 				const copy = Utils.copy(props.slot.customization);
@@ -1204,7 +1398,7 @@ const MonsterSlotPanel = (props: MonsterSlotPanelProps) => {
 				props.setCustomization(props.groupID, props.slot.id, copy);
 			};
 
-			if ((originalMonster.role.organization !== MonsterOrganizationType.Elite) && (originalMonster.role.organization !== MonsterOrganizationType.Leader)) {
+			if (!canPromote) {
 				return null;
 			}
 
@@ -1327,6 +1521,7 @@ const MonsterSlotPanel = (props: MonsterSlotPanelProps) => {
 
 		return (
 			<div className='customize-panel'>
+				{getPresets()}
 				{getLevelAdjust()}
 				{getStaminaAdjust()}
 				{getMinionCountAdjust()}
@@ -1371,23 +1566,55 @@ const MonsterSlotPanel = (props: MonsterSlotPanelProps) => {
 		<>
 			<div className={showCustomize ? 'slot-row customizing' : 'slot-row'}>
 				<div className='content'>
-					<Flex align='center' justify='space-between'>
+					<Flex align='center' justify='space-between' gap={8} wrap={true}>
 						<MonsterInfo monster={monster} />
-						<ButtonGroup
-							buttons={[
-								{ type: 'button', icon: <InfoCircleOutlined />, tooltip: 'Show stat block', onClick: () => props.showMonster(monster, monsterGroup) },
-								{ type: 'button', icon: showCustomize ? <ToolFilled style={{ color: 'var(--fs-accent-light)' }} /> : <ToolOutlined />, tooltip: 'Customize', onClick: () => setShowCustomize(!showCustomize) },
-								{ type: 'dropdown', icon: <EllipsisOutlined />, popover: getMenu() }
-							]}
-						/>
+						<Flex align='center' gap={8}>
+							<Tooltip title={`${monster.encounterValue} EV each`}>
+								<div className='ev-pill'>EV {Math.floor(EncounterDifficultyLogic.getGroupStrength({ ...FactoryLogic.createEncounterGroup(), slots: [ props.slot ] }, props.sourcebooks))}</div>
+							</Tooltip>
+							<Button
+								size='small'
+								type={showCustomize ? 'primary' : 'default'}
+								icon={showCustomize ? <ToolFilled /> : <ToolOutlined />}
+								onClick={() => setShowCustomize(!showCustomize)}
+							>
+								Adjust
+							</Button>
+							<ButtonGroup
+								buttons={[
+									{ type: 'button', icon: <InfoCircleOutlined />, tooltip: 'Show stat block', onClick: () => props.showMonster(monster, monsterGroup) },
+									{ type: 'dropdown', icon: <EllipsisOutlined />, popover: getMenu() }
+								]}
+							/>
+						</Flex>
 					</Flex>
+					{
+						getChanges().length > 0 ?
+							<Flex wrap={true} gap={4} className='slot-changes'>
+								{getChanges().map(change => <Pill key={change}>{change}</Pill>)}
+							</Flex>
+							: null
+					}
 				</div>
 				<div className='actions'>
-					<NumberSpin
-						value={props.slot.count}
-						format={value => ((value * MonsterLogic.getRoleMultiplier(monster.role.organization)) + props.slot.customization.minionCountAdjustment).toString()}
-						onChange={value => props.setSlotCount(props.groupID, props.slot.id, value)}
-					/>
+					{
+						monster.role.organization === MonsterOrganizationType.Minion ?
+							<NumberSpin
+								value={props.slot.count}
+								onChange={value => props.setSlotCount(props.groupID, props.slot.id, value)}
+							>
+								<div className='squad-count'>
+									<div className='ds-text bold-text'>{props.slot.count} {props.slot.count === 1 ? 'squad' : 'squads'}</div>
+									<div className='encounter-list-count'>{(props.slot.count * MonsterLogic.getRoleMultiplier(monster.role.organization)) + props.slot.customization.minionCountAdjustment} minions</div>
+								</div>
+							</NumberSpin>
+							:
+							<NumberSpin
+								value={props.slot.count}
+								format={value => ((value * MonsterLogic.getRoleMultiplier(monster.role.organization)) + props.slot.customization.minionCountAdjustment).toString()}
+								onChange={value => props.setSlotCount(props.groupID, props.slot.id, value)}
+							/>
+					}
 				</div>
 			</div>
 			{showCustomize ? getCustomizePanel() : null}
@@ -1438,7 +1665,7 @@ const TerrainSlotPanel = (props: TerrainSlotPanelProps) => {
 		<>
 			<div className={showCustomize ? 'terrain-row customizing' : 'terrain-row'}>
 				<div className='content'>
-					<Flex align='center' justify='space-between'>
+					<Flex align='center' justify='space-between' gap={8} wrap={true}>
 						<TerrainInfo terrain={terrain} />
 						<ButtonGroup
 							buttons={[
@@ -1468,6 +1695,7 @@ interface MonsterListItemProps {
 	monster: Monster;
 	monsterGroup?: MonsterGroup;
 	encounter?: Encounter;
+	targetGroupID?: string | null;
 	addMonster?: (monster: Monster, groupID: string | null) => void;
 	showMonster?: (monster: Monster, monsterGroup: MonsterGroup) => void;
 }
@@ -1475,29 +1703,32 @@ interface MonsterListItemProps {
 const MonsterListItem = (props: MonsterListItemProps) => {
 	const { attributes, listeners, setNodeRef } = useDraggable({ id: props.monster.id, data: { type: 'monster', element: props.monster } });
 
+	const otherGroups = props.encounter ? props.encounter.groups.filter(g => g.id !== props.targetGroupID) : [];
+
 	return (
 		<div className='monster-list-item'>
 			<div className='info-container' ref={setNodeRef} {...listeners} {...attributes}>
 				<MonsterInfo monster={props.monster} />
 			</div>
+			<div className='ev-pill'>EV {props.monster.encounterValue}</div>
 			<ButtonGroup
 				buttons={[
 					props.monsterGroup && props.showMonster ?
 						{ type: 'button', icon: <InfoCircleOutlined />, tooltip: 'Stat Block', onClick: () => props.showMonster!(props.monster, props.monsterGroup!) }
 						: null,
-					props.encounter && props.addMonster && (props.encounter.groups.length === 0) ?
-						{ type: 'button', icon: <PlusOutlined />, tooltip: 'Add', onClick: () => props.addMonster!(props.monster, null) }
+					props.encounter && props.addMonster ?
+						{ type: 'button', icon: <PlusOutlined />, tooltip: 'Add', onClick: () => props.addMonster!(props.monster, props.targetGroupID || null) }
 						: null,
-					props.encounter && props.addMonster && (props.encounter.groups.length !== 0) ?
+					props.encounter && props.addMonster ?
 						{
 							type: 'dropdown',
-							icon: <PlusOutlined />,
-							tooltip: 'Add',
+							icon: <EllipsisOutlined />,
+							tooltip: 'Add to...',
 							popover: (
 								<Space orientation='vertical'>
 									{
-										props.encounter!.groups.map((group, n) => (
-											<Button key={group.id} type='text' block={true} onClick={() => props.addMonster!(props.monster, group.id)}>Group {n + 1}</Button>
+										otherGroups.map(group => (
+											<Button key={group.id} type='text' block={true} onClick={() => props.addMonster!(props.monster, group.id)}>{group.name || `Group ${props.encounter!.groups.indexOf(group) + 1}`}</Button>
 										))
 									}
 									<Button key='' type='text' block={true} onClick={() => props.addMonster!(props.monster, null)}>New Group</Button>
@@ -1525,6 +1756,7 @@ const TerrainListItem = (props: TerrainListItemProps) => {
 			<div className='info-container' ref={setNodeRef} {...listeners} {...attributes}>
 				<TerrainInfo terrain={props.terrain} />
 			</div>
+			<div className='ev-pill'>EV {props.terrain.encounterValue}</div>
 			<ButtonGroup
 				buttons={[
 					props.showTerrain ?

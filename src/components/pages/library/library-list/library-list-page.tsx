@@ -27,6 +27,7 @@ import { Empty } from '@/components/controls/empty/empty';
 import { Encounter } from '@/models/encounter';
 import { EncounterPanel } from '@/components/panels/elements/encounter-panel/encounter-panel';
 import { EncounterSheetPage } from '@/components/panels/classic-sheet/encounter-sheet/encounter-sheet-page';
+import { EncounterSummary } from '@/components/pages/library/library-list/controls/encounter-summary';
 import { ErrorBoundary } from '@/components/controls/error-boundary/error-boundary';
 import { Extension } from '@/models/extension';
 import { ExtensionChangeType } from '@/enums/extension-change-type';
@@ -410,6 +411,25 @@ export const LibraryListPage = (props: Props) => {
 			return null;
 		};
 
+		const getListItemContent = (element: Element) => {
+			if ((category === 'monster-group') && showMonsters) {
+				return <MonsterInfo monster={element as Monster} />;
+			}
+
+			const name = element.name || `Unnamed ${Format.capitalize(category.split('-').join(' '))}`;
+
+			if (category === 'encounter') {
+				return (
+					<>
+						<div>{name}</div>
+						<EncounterSummary encounter={element as Encounter} sourcebooks={directorSourcebooks} />
+					</>
+				);
+			}
+
+			return name;
+		};
+
 		const getElementListItems = () => {
 			const listItems: ReactNode[] = [];
 
@@ -430,7 +450,7 @@ export const LibraryListPage = (props: Props) => {
 						<SelectorRow
 							key={a.id}
 							selected={selectedID === a.id}
-							content={(category === 'monster-group') && showMonsters ? <MonsterInfo monster={a as Monster} /> : a.name || `Unnamed ${Format.capitalize(category.split('-').join(' '))}`}
+							content={getListItemContent(a)}
 							info={LibraryLogic.getInfo(a, category, showMonsters)}
 							onSelect={() => {
 								if (isSmall) {
@@ -860,7 +880,7 @@ export const LibraryListPage = (props: Props) => {
 							Export as Data
 						</Button>
 						{
-							[ 'item', 'monster', 'title' ].includes(cat) ?
+							[ 'item', 'monster', 'title', 'encounter' ].includes(cat) ?
 								<Button onClick={() => props.copyElementCode(cat as SharedElementKind, element)}>
 									Copy Share Code
 								</Button>

@@ -1,11 +1,18 @@
 import { ConditionEndType, ConditionType } from '@/enums/condition-type';
 import { describe, expect, test } from 'vitest';
+import { EncounterData } from '@/data/encounter-data';
+import { EncounterDifficulty } from '@/enums/encounter-difficulty';
+import { EncounterDifficultyLogic } from '@/logic/encounter-difficulty-logic';
+import { EncounterLogic } from '@/logic/encounter-logic';
 import { FactoryLogic } from '@/logic/factory-logic';
 import { Hero } from '@/models/hero';
 import { MonsterData } from '@/data/monster-data';
+import { MonsterLogic } from '@/logic/monster-logic';
 import { Options } from '@/models/options';
 import { SessionLogic } from '@/logic/session-logic';
 import { Sourcebook } from '@/models/sourcebook';
+import { Utils } from '@/utils/utils';
+import { core } from '@/data/sourcebooks/official/core';
 
 const createPartyHero = (folder: string, isActive = true) => {
 	const hero = FactoryLogic.createHero();
@@ -107,5 +114,83 @@ describe('startEncounter without party', () => {
 		const started = SessionLogic.startEncounter(encounter, [], heroes, options);
 
 		expect(started.heroes).toHaveLength(0);
+	});
+});
+
+describe('rescaling a started encounter', () => {
+	const sourcebooks = [ core ];
+
+	const createLevelledHero = (level: number) => {
+		const hero = createPartyHero('party');
+		hero.class = FactoryLogic.createClass();
+		hero.class.level = level;
+		return hero;
+	};
+
+	const start = (heroLevel: number, heroCount: number) => {
+		const options = { ...FactoryLogic.createOptions(), party: 'party', heroParty: '', heroCount: 4, heroLevel: 1, heroVictories: 0 };
+		const heroes = Array.from({ length: heroCount }, () => createLevelledHero(heroLevel));
+		const encounter = Utils.copy(EncounterData.goblinAmbush);
+		encounter.party = { count: 4, level: 1, victories: 0 };
+		return { options: options, heroes: heroes, started: SessionLogic.startEncounter(encounter, sourcebooks, heroes, options) };
+	};
+
+	test('suggests nothing when the heroes match the party it was built for', () => {
+		const { options, heroes, started } = start(1, 4);
+
+		expect(SessionLogic.getRescaleSuggestion(started, sourcebooks, options, heroes)).toBeNull();
+	});
+
+	test('suggests a rescale for a stronger party, and the rescale keeps the difficulty', () => {
+		const { options, heroes, started } = start(3, 5);
+
+		const suggestion = SessionLogic.getRescaleSuggestion(started, sourcebooks, options, heroes)!;
+		expect(suggestion).not.toBeNull();
+		expect(suggestion.from).toEqual({ count: 4, level: 1, victories: 0 });
+		expect(suggestion.to).toEqual({ count: 5, level: 3, victories: 0 });
+		expect(suggestion.toDifficulty).not.toBe(suggestion.fromDifficulty);
+
+		const rescaled = SessionLogic.rescaleStartedEncounter(started, sourcebooks, suggestion.from, suggestion.to, suggestion.fromDifficulty);
+		const strength = EncounterDifficultyLogic.getStrength(rescaled, sourcebooks, 5);
+		expect(EncounterDifficultyLogic.getDifficultyForParty(strength, 5, 3, 0)).toBe(suggestion.fromDifficulty);
+		expect(SessionLogic.getRescaleSuggestion(rescaled, sourcebooks, options, heroes)).toBeNull();
+
+		// The monster copies match the new counts
+		rescaled.groups.flatMap(g => g.slots).forEach(slot => {
+			const monster = EncounterLogic.getCustomizedMonster(slot.monsterID, slot.customization, sourcebooks)!;
+			expect(slot.monsters).toHaveLength((slot.count * MonsterLogic.getRoleMultiplier(monster.role.organization)) + slot.customization.minionCountAdjustment);
+		});
+	});
+
+	test('keeps the IDs of monsters that survive, so map minis still find them', () => {
+		const { heroes, started } = start(3, 5);
+		const before = new Set(started.groups.flatMap(g => g.slots).flatMap(s => s.monsters).map(m => m.id));
+
+		const rescaled = SessionLogic.rescaleStartedEncounter(started, sourcebooks, { count: 4, level: 1, victories: 0 }, { count: heroes.length, level: 3, victories: 0 }, EncounterDifficulty.Standard);
+		const kept = rescaled.groups.flatMap(g => g.slots).flatMap(s => s.monsters).filter(m => before.has(m.id));
+
+		expect(kept.length).toBeGreaterThan(0);
+	});
+
+	test('suggests nothing once the director has chosen to keep the monsters', () => {
+		const { options, heroes, started } = start(3, 5);
+		const suggestion = SessionLogic.getRescaleSuggestion(started, sourcebooks, options, heroes)!;
+		started.party = { ...suggestion.to };
+
+		expect(SessionLogic.getRescaleSuggestion(started, sourcebooks, options, heroes)).toBeNull();
+	});
+
+	test('counts the heroes actually in the fight', () => {
+		const { started } = start(3, 5);
+
+		expect(SessionLogic.getPlayingParty(started)).toEqual({ count: 5, level: 3, victories: 0 });
+		expect(SessionLogic.getPlayingParty({ ...started, heroes: [] })).toBeNull();
+	});
+
+	test('suggests nothing once the fight has begun', () => {
+		const { options, heroes, started } = start(3, 5);
+		started.initiative = 'heroes';
+
+		expect(SessionLogic.getRescaleSuggestion(started, sourcebooks, options, heroes)).toBeNull();
 	});
 });

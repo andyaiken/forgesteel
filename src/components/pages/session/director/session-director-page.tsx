@@ -1,6 +1,7 @@
 import { Alert, Button, Drawer, Flex, Segmented, Space } from 'antd';
 import { AppFooter, FooterParams } from '@/components/panels/app-footer/app-footer';
 import { PlayCircleOutlined, ReadOutlined } from '@ant-design/icons';
+import { useHeroes, useOptions, useSession } from '@/contexts/data-context';
 import { AdventureLogic } from '@/logic/adventure-logic';
 import { AppHeader } from '@/components/panels/app-header/app-header';
 import { ButtonGroup } from '@/components/controls/button-group/button-group';
@@ -9,6 +10,8 @@ import { CounterRunPanel } from '@/components/panels/run/counter-run/counter-run
 import { Empty } from '@/components/controls/empty/empty';
 import { Encounter } from '@/models/encounter';
 import { EncounterData } from '@/data/encounter-data';
+import { EncounterDifficultyLogic } from '@/logic/encounter-difficulty-logic';
+import { EncounterLogic } from '@/logic/encounter-logic';
 import { EncounterRunPanel } from '@/components/panels/run/encounter-run/encounter-run-panel';
 import { ErrorBoundary } from '@/components/controls/error-boundary/error-boundary';
 import { Format } from '@/utils/format';
@@ -22,7 +25,9 @@ import { Negotiation } from '@/models/negotiation';
 import { NegotiationData } from '@/data/negotiation-data';
 import { NegotiationRunPanel } from '@/components/panels/run/negotiation-run/negotiation-run-panel';
 import { NumberSpin } from '@/components/controls/number-spin/number-spin';
+import { OptionsLogic } from '@/logic/options-logic';
 import { PanelMode } from '@/enums/panel-mode';
+import { SessionLogic } from '@/logic/session-logic';
 import { Sourcebook } from '@/models/sourcebook';
 import { SourcebookLogic } from '@/logic/sourcebook-logic';
 import { TacticalMap } from '@/models/tactical-map';
@@ -32,7 +37,6 @@ import { TextInput } from '@/components/controls/text-input/text-input';
 import { Utils } from '@/utils/utils';
 import { useIsSmall } from '@/hooks/use-is-small';
 import { useNavigation } from '@/hooks/use-navigation';
-import { useSession } from '@/contexts/data-context';
 import { useState } from 'react';
 import { useTitle } from '@/hooks/use-title';
 
@@ -73,6 +77,8 @@ const emptyRewards: EncounterRewards = {
 
 export const SessionDirectorPage = (props: Props) => {
 	const isSmall = useIsSmall();
+	const settings = useOptions();
+	const heroes = useHeroes();
 	const navigation = useNavigation();
 	const session = useSession();
 	const [ selectedElementID, setSelectedElementID ] = useState<string | null>(() => {
@@ -121,6 +127,7 @@ export const SessionDirectorPage = (props: Props) => {
 							sourcebooks={props.sourcebooks}
 							onChange={props.updateEncounter}
 							showTools={tool => props.showEncounterTools(encounter, tool)}
+							onFinish={finish}
 						/>
 					</div>
 				);
@@ -379,12 +386,36 @@ export const SessionDirectorPage = (props: Props) => {
 		}
 	};
 
+	// The victories the encounter is worth by its difficulty for the heroes who fought it, or none if they lost
+	const getEncounterWorth = (encounter: Encounter) => {
+		const getDifficulty = () => {
+			const party = SessionLogic.getPlayingParty(encounter);
+			if (party) {
+				const strength = EncounterDifficultyLogic.getStrength(encounter, props.sourcebooks, party.count);
+				return EncounterDifficultyLogic.getDifficultyForParty(strength, party.count, party.level, party.victories);
+			}
+
+			const encounterOptions = OptionsLogic.forEncounter(settings, encounter);
+			const heroCount = OptionsLogic.getHeroCount(encounterOptions, heroes);
+			const strength = EncounterDifficultyLogic.getStrength(encounter, props.sourcebooks, heroCount);
+			return EncounterDifficultyLogic.getDifficulty(strength, encounterOptions, heroes);
+		};
+
+		const difficulty = getDifficulty();
+		const outcome = EncounterLogic.getEncounterVictory(encounter);
+		return {
+			difficulty: difficulty,
+			outcome: outcome,
+			victories: outcome === 'monsters' ? 0 : EncounterDifficultyLogic.getVictories(difficulty)
+		};
+	};
+
 	const finish = () => {
 		if (selectedElementID) {
 			const encounter = session.encounters.find(e => e.id === selectedElementID);
 			if (encounter && (encounter.heroes.length > 0)) {
 				setFinishingEncounter(encounter);
-				setEncounterRewards(Utils.copy(emptyRewards));
+				setEncounterRewards({ ...Utils.copy(emptyRewards), victories: getEncounterWorth(encounter).victories });
 				return;
 			}
 
@@ -446,6 +477,21 @@ export const SessionDirectorPage = (props: Props) => {
 							<div className='ds-text'>
 								Choose the rewards to grant to each hero in {finishingEncounter.name || 'this encounter'}.
 							</div>
+							{
+								(() => {
+									const worth = getEncounterWorth(finishingEncounter);
+									if (worth.outcome === 'monsters') {
+										return <Alert type='warning' showIcon={true} title='The heroes were defeated, so no victories are awarded by default.' />;
+									}
+									return (
+										<Alert
+											type='info'
+											showIcon={true}
+											title={`This was ${/^[aeiou]/i.test(worth.difficulty) ? 'an' : 'a'} ${worth.difficulty.toLowerCase()} encounter, worth ${worth.victories} ${worth.victories === 1 ? 'victory' : 'victories'} for each hero.${worth.outcome === null ? ' The fight isn\'t over yet.' : ''}`}
+										/>
+									);
+								})()
+							}
 							<Space orientation='vertical' style={{ width: '100%' }}>
 								<HeaderText>Heroes</HeaderText>
 								{
@@ -453,7 +499,7 @@ export const SessionDirectorPage = (props: Props) => {
 										<Flex key={hero.id} align='center' justify='space-between' gap={10} className='reward-hero-row'>
 											<div className='ds-text bold-text'>{hero.name || 'Unnamed Hero'}</div>
 											<div className='ds-text compact-text'>
-												Victories {hero.state.victories}; Wealth {hero.state.wealth}; Renown {hero.state.renown}; Hero Tokens {hero.state.heroTokens}
+												Victories {hero.state.victories}{encounterRewards.victories > 0 ? ` → ${hero.state.victories + encounterRewards.victories}` : ''}; Wealth {hero.state.wealth}; Renown {hero.state.renown}; Hero Tokens {hero.state.heroTokens}
 											</div>
 										</Flex>
 									))

@@ -1,5 +1,5 @@
-import { Alert, Button, Flex, Popover, Segmented, Select, Space, Upload } from 'antd';
-import { DownOutlined, DownloadOutlined, PlusOutlined, ThunderboltOutlined } from '@ant-design/icons';
+import { Alert, Button, Drawer, Flex, Popover, Segmented, Select, Space, Upload } from 'antd';
+import { DownOutlined, DownloadOutlined, PlusOutlined, SnippetsOutlined, ThunderboltOutlined } from '@ant-design/icons';
 import { Sourcebook, SourcebookElementKind } from '@/models/sourcebook';
 import { useHeroes, useHiddenSourcebookIDs, useOptions } from '@/contexts/data-context';
 import { Collections } from '@/utils/collections';
@@ -12,6 +12,7 @@ import { EncounterLogic } from '@/logic/encounter-logic';
 import { Expander } from '@/components/controls/expander/expander';
 import { FactoryLogic } from '@/logic/factory-logic';
 import { Field } from '@/components/controls/field/field';
+import { ImportCodeModal } from '@/components/modals/import-code/import-code-modal';
 import { NumberSpin } from '@/components/controls/number-spin/number-spin';
 import { OptionsLogic } from '@/logic/options-logic';
 import { SourcebookLogic } from '@/logic/sourcebook-logic';
@@ -38,6 +39,7 @@ export const AddBtn = (props: Props) => {
 	const [ mapImportHeight, setMapImportHeight ] = useState<number>(5);
 	const [ mapGenerateType, setMapGenerateType ] = useState<'dungeon' | 'cavern'>('dungeon');
 	const [ mapGenerateSize, setMapGenerateSize ] = useState<number>(5);
+	const [ codeVisible, setCodeVisible ] = useState<boolean>(false);
 	const options = useOptions();
 	const heroes = useHeroes();
 	const hiddenSourcebookIDs = useHiddenSourcebookIDs();
@@ -76,17 +78,15 @@ export const AddBtn = (props: Props) => {
 		const heroLevel = OptionsLogic.getHeroLevel(options, heroes);
 
 		const budgets = EncounterDifficultyLogic.getBudgets(options, heroes);
-		switch (difficulty) {
-			case EncounterDifficulty.Easy:
-				EncounterLogic.generateEncounter(enc, visibleSourcebooks, heroCount, keywords, budgets.maxTrivial, heroLevel, heroLevel + 1);
-				break;
-			case EncounterDifficulty.Standard:
-				EncounterLogic.generateEncounter(enc, visibleSourcebooks, heroCount, keywords, budgets.maxEasy, heroLevel, heroLevel + 1);
-				break;
-			case EncounterDifficulty.Hard:
-				EncounterLogic.generateEncounter(enc, visibleSourcebooks, heroCount, keywords, budgets.maxStandard, heroLevel, heroLevel + 2);
-				break;
-		}
+		const range = EncounterDifficultyLogic.getStrengthRange(budgets, difficulty);
+		EncounterLogic.generateEncounter(enc, visibleSourcebooks, {
+			heroCount: heroCount,
+			heroLevel: heroLevel,
+			keywords: keywords,
+			minStrength: range.min,
+			maxStrength: range.max,
+			maxLevel: heroLevel + (difficulty === EncounterDifficulty.Hard ? 2 : 1)
+		});
 
 		props.createElement(props.category, props.sourcebookID, enc);
 	};
@@ -245,38 +245,56 @@ export const AddBtn = (props: Props) => {
 	};
 
 	return (
-		<Popover
-			trigger='click'
-			content={(
-				<div style={{ display: 'flex', flexDirection: 'column', gap: '10px', minWidth: '300px' }}>
-					<DestinationSelector sourcebooks={props.sourcebooks} sourcebookID={props.sourcebookID} setSourcebookID={props.setSourcebookID} />
-					<Space orientation='vertical' style={{ width: '100%' }}>
-						<Button type='primary' block={true} icon={<PlusOutlined />} onClick={() => props.createElement(props.category, props.sourcebookID, null)}>Create</Button>
-						<Upload
-							style={{ width: '100%' }}
-							accept={`.drawsteel-${props.category.toLowerCase()},.ds-${props.category.toLowerCase()}`}
-							showUploadList={false}
-							beforeUpload={file => {
-								file
-									.text()
-									.then(json => {
-										const e = JSON.parse(json) as Element;
-										props.importElement(props.category, props.sourcebookID, e);
-									});
-								return false;
-							}}
-						>
-							<Button block={true} icon={<DownloadOutlined />}>Import</Button>
-						</Upload>
-						{getOptions()}
-					</Space>
-				</div>
-			)}
-		>
-			<Button type='primary'>
-				Add
-				<DownOutlined />
-			</Button>
-		</Popover>
+		<>
+			<Popover
+				trigger='click'
+				content={(
+					<div style={{ display: 'flex', flexDirection: 'column', gap: '10px', minWidth: '300px' }}>
+						<DestinationSelector sourcebooks={props.sourcebooks} sourcebookID={props.sourcebookID} setSourcebookID={props.setSourcebookID} />
+						<Space orientation='vertical' style={{ width: '100%' }}>
+							<Button type='primary' block={true} icon={<PlusOutlined />} onClick={() => props.createElement(props.category, props.sourcebookID, null)}>Create</Button>
+							<Upload
+								style={{ width: '100%' }}
+								accept={`.drawsteel-${props.category.toLowerCase()},.ds-${props.category.toLowerCase()}`}
+								showUploadList={false}
+								beforeUpload={file => {
+									file
+										.text()
+										.then(json => {
+											const e = JSON.parse(json) as Element;
+											props.importElement(props.category, props.sourcebookID, e);
+										});
+									return false;
+								}}
+							>
+								<Button block={true} icon={<DownloadOutlined />}>Import</Button>
+							</Upload>
+							{
+								props.category === 'encounter' ?
+									<Button block={true} icon={<SnippetsOutlined />} onClick={() => setCodeVisible(true)}>Paste a Share Code</Button>
+									: null
+							}
+							{getOptions()}
+						</Space>
+					</div>
+				)}
+			>
+				<Button type='primary'>
+					Add
+					<DownOutlined />
+				</Button>
+			</Popover>
+			<Drawer open={codeVisible} onClose={() => setCodeVisible(false)} closeIcon={null} size={500}>
+				<ImportCodeModal
+					kind='encounter'
+					sourcebooks={props.sourcebooks}
+					onImport={element => {
+						setCodeVisible(false);
+						props.importElement(props.category, props.sourcebookID, element);
+					}}
+					onClose={() => setCodeVisible(false)}
+				/>
+			</Drawer>
+		</>
 	);
 };

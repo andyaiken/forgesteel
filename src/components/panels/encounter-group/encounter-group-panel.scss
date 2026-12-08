@@ -49,6 +49,12 @@
 			margin: 0 5px;
 			font-weight: 600;
 		}
+
+		// A coloured edge so the group can be matched to its minis or tokens at a glance
+		&.colored {
+			box-shadow: inset 4px 0 0 var(--group-color);
+			padding-left: 9px;
+		}
 	}
 
 	.encounter-slots {

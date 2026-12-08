@@ -1,15 +1,19 @@
 import { describe, expect, test } from 'vitest';
 
 import { MAX_CHAT_CODE_LENGTH, SharingLogic } from '@/logic/sharing-logic';
+import { EncounterData } from '@/data/encounter-data';
+import { FactoryLogic } from '@/logic/factory-logic';
 import { ImbuedItemData } from '@/data/items/imbued-item-data';
 import { ImbuedWeaponData } from '@/data/imbuements/imbued-weapon-data';
 import { Item } from '@/models/item';
 import { MonsterOrganizationType } from '@/enums/monster-organization-type';
 import { SharingDictionary } from '@/logic/sharing-dictionary';
+import { SourcebookType } from '@/enums/sourcebook-type';
 import { Title } from '@/models/title';
 import { TitleData } from '@/data/title-data';
 import { TrinketData } from '@/data/items/trinket-data';
 import { Utils } from '@/utils/utils';
+import { core } from '@/data/sourcebooks/official/core';
 import { deflateSync } from 'fflate';
 import { retainer } from '@/data/monsters/retainer';
 
@@ -215,5 +219,88 @@ describe('the dictionary', () => {
 		const checksum = Utils.hashCode(bomb).toString(36);
 
 		await expect(SharingLogic.decode([ parts[0], parts[1], bomb, checksum ].join('.'))).rejects.toThrow('far too much data');
+	});
+});
+
+describe('encounters', () => {
+	const getHomebrew = () => {
+		const sourcebook = FactoryLogic.createSourcebook();
+		sourcebook.name = 'My Homebrew';
+		sourcebook.type = SourcebookType.Homebrew;
+		const group = FactoryLogic.createMonsterGroup();
+		const monster = Utils.copy(core.monsterGroups[0].monsters[0]);
+		monster.id = 'homebrew-monster';
+		monster.name = 'Bog Hag';
+		group.monsters.push(monster);
+		sourcebook.monsterGroups.push(group);
+		return sourcebook;
+	};
+
+	test('round-trips an encounter inside a chat message', async () => {
+		const original = Utils.copy(EncounterData.goblinAmbush);
+
+		const code = await SharingLogic.encode('encounter', original, [ core ]);
+		const result = await SharingLogic.decode(code);
+
+		expect(result.kind).toBe('encounter');
+		expect(result.encounter!.name).toBe(original.name);
+		expect(result.encounter!.groups.flatMap(g => g.slots).map(s => [ s.monsterID, s.count ]))
+			.toEqual(original.groups.flatMap(g => g.slots).map(s => [ s.monsterID, s.count ]));
+		expect(result.references).toEqual([]);
+		expect(code.length).toBeLessThan(MAX_CHAT_CODE_LENGTH);
+	});
+
+	test('leaves out everything from running it', async () => {
+		const encounter = Utils.copy(EncounterData.goblinAmbush);
+		encounter.round = 3;
+		encounter.malice = 7;
+		encounter.initiative = 'heroes';
+		encounter.party = { heroFolder: 'My Party', count: 4, level: 2, victories: 1 };
+		encounter.groups[0].encounterState = 'finished';
+		encounter.groups[0].slots[0].monsters = [ Utils.copy(core.monsterGroups[0].monsters[0]) ];
+		encounter.groups[0].slots[0].state.defeated = true;
+
+		const result = await SharingLogic.decode(await SharingLogic.encode('encounter', encounter, [ core ]));
+		const shared = result.encounter!;
+
+		expect(shared.round).toBe(0);
+		expect(shared.malice).toBe(0);
+		expect(shared.initiative).toBeUndefined();
+		expect(shared.party).toEqual({ count: 4, level: 2, victories: 1 });
+		expect(shared.groups[0].encounterState).toBe('ready');
+		expect(shared.groups[0].slots[0].monsters).toEqual([]);
+		expect(shared.groups[0].slots[0].state.defeated).toBe(false);
+	});
+
+	test('names what it uses from homebrew, and finds nothing missing for someone who has it', async () => {
+		const homebrew = getHomebrew();
+		const encounter = FactoryLogic.createEncounter();
+		encounter.name = 'Swamp';
+		const group = FactoryLogic.createEncounterGroup();
+		group.slots.push(FactoryLogic.createEncounterSlot('homebrew-monster'));
+		group.slots.push(FactoryLogic.createEncounterSlot(core.monsterGroups[0].monsters[1].id));
+		encounter.groups.push(group);
+
+		const result = await SharingLogic.decode(await SharingLogic.encode('encounter', encounter, [ core, homebrew ]));
+
+		expect(result.references).toEqual([ { id: 'homebrew-monster', type: 'monster', name: 'Bog Hag', sourcebook: 'My Homebrew' } ]);
+		expect(SharingLogic.getMissingContent(result.encounter!, result.references, [ core, homebrew ])).toEqual([]);
+		expect(SharingLogic.getMissingContent(result.encounter!, result.references, [ core ]).map(m => m.name)).toEqual([ 'Bog Hag' ]);
+	});
+
+	test('counts what it cannot name', () => {
+		const encounter = FactoryLogic.createEncounter();
+		const group = FactoryLogic.createEncounterGroup();
+		group.slots.push(FactoryLogic.createEncounterSlot('nobody-knows'));
+		encounter.groups.push(group);
+
+		expect(SharingLogic.getMissingContent(encounter, [], [ core ])).toEqual([ { id: 'nobody-knows', type: 'monster', name: '', sourcebook: '' } ]);
+	});
+
+	test('rejects an encounter code which holds no encounter', async () => {
+		const code = await SharingLogic.encode('item', TrinketData.colorCloakBlue);
+		const parts = code.split('.');
+
+		await expect(SharingLogic.decode([ parts[0], 'encounter', parts[2], parts[3] ].join('.'))).rejects.toThrow('does not contain an encounter');
 	});
 });

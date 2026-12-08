@@ -1042,7 +1042,7 @@ export const useLibraryActions = (props: Props) => {
 	const copyLibraryElementCode = async (kind: SharedElementKind, element: Element) => {
 		let code: string;
 		try {
-			code = await SharingLogic.encode(kind, element);
+			code = await SharingLogic.encode(kind, element, sourcebooks);
 		} catch {
 			notify.error({
 				title: 'Not Copied',
@@ -1074,7 +1074,9 @@ export const useLibraryActions = (props: Props) => {
 
 		notify.info({
 			title: `${element.name || Format.capitalize(kind)} Copied`,
-			description: `A code for this ${kind} is now in your clipboard; anyone you send it to can paste it into their hero.`,
+			description: kind === 'encounter'
+				? 'A code for this encounter is now in your clipboard; anyone you send it to can paste it into their library.'
+				: `A code for this ${kind} is now in your clipboard; anyone you send it to can paste it into their hero.`,
 			placement: 'top'
 		});
 	};

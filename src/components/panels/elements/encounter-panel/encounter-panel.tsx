@@ -13,6 +13,7 @@ import { FactionType } from '@/enums/faction-type';
 import { FeaturePanel } from '@/components/panels/elements/feature-panel/feature-panel';
 import { FeatureType } from '@/enums/feature-type';
 import { Field } from '@/components/controls/field/field';
+import { GroupColorDot } from '@/components/controls/group-color/group-color';
 import { HeaderText } from '@/components/controls/header-text/header-text';
 import { Markdown } from '@/components/controls/markdown/markdown';
 import { MonsterLogic } from '@/logic/monster-logic';
@@ -39,7 +40,7 @@ interface Props {
 
 export const EncounterPanel = (props: Props) => {
 	const [ page, setPage ] = useState<string>('overview');
-	const options = useOptions();
+	const options = OptionsLogic.forEncounter(useOptions(), props.encounter);
 	const heroes = useHeroes();
 
 	const heroCount = OptionsLogic.getHeroCount(options, heroes);
@@ -84,8 +85,8 @@ export const EncounterPanel = (props: Props) => {
 				{
 					groups.map((group, n) => (
 						<SelectablePanel key={group.id} style={{ paddingTop: '0' }}>
-							<HeaderText tags={group.faction === FactionType.Ally ? [ 'Ally' ] : []}>
-								{group.name || (groups.length > 1 ? `Group ${n + 1}` : 'Monsters')}
+							<HeaderText tags={[ ...(group.faction === FactionType.Ally ? [ 'Ally' ] : []), ...(group.arrivesInRound ? [ `Arrives round ${group.arrivesInRound}` ] : []) ]}>
+								<GroupColorDot color={group.color} />{group.name || (groups.length > 1 ? `Group ${n + 1}` : 'Monsters')}
 							</HeaderText>
 							<Space orientation='vertical'>
 								{

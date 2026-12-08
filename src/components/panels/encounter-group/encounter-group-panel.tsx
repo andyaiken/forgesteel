@@ -1,6 +1,8 @@
 import { Alert, Button, Flex, Popover, Segmented, Space, Tag, Tooltip } from 'antd';
+import { CSSProperties, useState } from 'react';
 import { DownOutlined, EllipsisOutlined, HeartFilled, PlusOutlined } from '@ant-design/icons';
 import { Encounter, EncounterGroup } from '@/models/encounter';
+import { GroupColorDot, GroupColorPicker } from '@/components/controls/group-color/group-color';
 import { HeroInfo, MonsterInfo, TerrainInfo } from '@/components/panels/token/token';
 import { Characteristic } from '@/enums/characteristic';
 import { Condition } from '@/models/condition';
@@ -16,14 +18,15 @@ import { Markdown } from '@/components/controls/markdown/markdown';
 import { Monster } from '@/models/monster';
 import { MonsterLogic } from '@/logic/monster-logic';
 import { MonsterOrganizationType } from '@/enums/monster-organization-type';
+import { NumberSpin } from '@/components/controls/number-spin/number-spin';
 import { Sourcebook } from '@/models/sourcebook';
 import { SourcebookLogic } from '@/logic/sourcebook-logic';
 import { Terrain } from '@/models/terrain';
 import { TerrainLogic } from '@/logic/terrain-logic';
 import { TextInput } from '@/components/controls/text-input/text-input';
 import { Toggle } from '@/components/controls/toggle/toggle';
+import { getEncounterGroupColor } from '@/data/encounter-group-colors';
 import { useDimensions } from '@/hooks/use-dimensions';
-import { useState } from 'react';
 
 import './encounter-group-panel.scss';
 
@@ -290,6 +293,8 @@ interface EncounterGroupMonsterProps {
 	onSelectMinionSlot: (slot: EncounterSlot) => void;
 	onSetName: (group: EncounterGroup, value: string) => void;
 	onSetFaction: (group: EncounterGroup, value: FactionType) => void;
+	onSetColor: (group: EncounterGroup, value: string | undefined) => void;
+	onSetArrivesInRound: (group: EncounterGroup, value: number | undefined) => void;
 	onSetState: (group: EncounterGroup, value: 'ready' | 'current' | 'finished') => void;
 	onDuplicate: (group: EncounterGroup) => void;
 	onDelete: (group: EncounterGroup) => void;
@@ -311,9 +316,13 @@ export const EncounterGroupMonster = (props: EncounterGroupMonsterProps) => {
 
 	return (
 		<div className={className}>
-			<div className={`group-column ${props.group.faction.toLowerCase()}`}>
+			<div
+				className={`group-column ${props.group.faction.toLowerCase()}${getEncounterGroupColor(props.group.color) ? ' colored' : ''}`}
+				style={getEncounterGroupColor(props.group.color) ? { '--group-color': getEncounterGroupColor(props.group.color)!.value } as CSSProperties : undefined}
+			>
 				<Flex align='center' justify='space-between'>
 					<div className='group-name'>
+						<GroupColorDot color={props.group.color} />
 						{props.group.name || `Group ${props.index + 1}`}
 					</div>
 					<Popover
@@ -344,6 +353,31 @@ export const EncounterGroupMonster = (props: EncounterGroupMonsterProps) => {
 									value={props.group.faction}
 									onChange={value => props.onSetFaction(props.group, value)}
 								/>
+								<GroupColorPicker
+									disabled={defeated}
+									value={props.group.color}
+									onChange={value => props.onSetColor(props.group, value)}
+								/>
+								{
+									(props.group.arrivesInRound || 0) > props.encounter.round || props.group.encounterState === 'ready' ?
+										<Toggle
+											disabled={defeated}
+											label={(props.group.arrivesInRound || 0) > props.encounter.round ? `Reinforcements: joins at the start of round ${props.group.arrivesInRound}` : 'Hold back as reinforcements'}
+											value={(props.group.arrivesInRound || 0) > props.encounter.round}
+											onChange={checked => props.onSetArrivesInRound(props.group, checked ? Math.max(2, props.encounter.round + 1) : undefined)}
+										/>
+										: null
+								}
+								{
+									(props.group.arrivesInRound || 0) > props.encounter.round ?
+										<NumberSpin
+											label='Arrives in round'
+											value={props.group.arrivesInRound!}
+											min={Math.max(2, props.encounter.round + 1)}
+											onChange={value => props.onSetArrivesInRound(props.group, value)}
+										/>
+										: null
+								}
 								{
 									props.group.slots.map(slot => (
 										<DropdownButton

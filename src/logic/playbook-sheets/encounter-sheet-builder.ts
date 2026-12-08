@@ -16,9 +16,11 @@ import { SheetFormatter } from '@/logic/classic-sheet/sheet-formatter';
 import { Sourcebook } from '@/models/sourcebook';
 import { SourcebookLogic } from '@/logic/sourcebook-logic';
 import { Utils } from '@/utils/utils';
+import { getEncounterGroupColor } from '@/data/encounter-group-colors';
 
 export class EncounterSheetBuilder {
-	static buildEncounterSheet = (encounter: Encounter, sourcebooks: Sourcebook[], heroes: Hero[], options: Options): EncounterSheet => {
+	static buildEncounterSheet = (encounter: Encounter, sourcebooks: Sourcebook[], heroes: Hero[], settings: Options): EncounterSheet => {
+		const options = OptionsLogic.forEncounter(settings, encounter);
 		const heroCount = OptionsLogic.getHeroCount(options, heroes);
 		const strength = EncounterDifficultyLogic.getStrength(encounter, sourcebooks, heroCount);
 		const difficulty = EncounterDifficultyLogic.getDifficulty(strength, options, heroes);
@@ -28,9 +30,9 @@ export class EncounterSheetBuilder {
 			id: encounter.id,
 			name: encounter.name,
 			description: encounter.description,
-			heroCount: options.heroCount,
-			heroLvl: options.heroLevel,
-			heroVictories: options.heroVictories,
+			heroCount: heroCount,
+			heroLvl: OptionsLogic.getHeroLevel(options, heroes),
+			heroVictories: OptionsLogic.getHeroVictories(options, heroes),
 			difficulty: difficulty.toString(),
 			encounterVictories: victories,
 			encounterEv: strength
@@ -146,6 +148,14 @@ export class EncounterSheetBuilder {
 			slots: adjustedSlots,
 			groupEv: group.faction === FactionType.Ally ? -groupEv : groupEv
 		};
+
+		const color = getEncounterGroupColor(group.color);
+		if (color) {
+			sheet.color = { name: color.name, value: color.value };
+		}
+		if (group.arrivesInRound) {
+			sheet.arrivesInRound = group.arrivesInRound;
+		}
 
 		return sheet;
 	};

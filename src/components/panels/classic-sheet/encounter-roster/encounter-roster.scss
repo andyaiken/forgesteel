@@ -107,6 +107,17 @@
             @include common.font-serif;
             font-size: round(0.7rem, 1px);
             font-style: italic;
+
+            .group-color {
+                display: inline-block;
+                width: 0.6rem;
+                height: 0.6rem;
+                border-radius: 50%;
+                margin-right: 3px;
+                vertical-align: middle;
+                print-color-adjust: exact;
+                -webkit-print-color-adjust: exact;
+            }
         }
     }
 

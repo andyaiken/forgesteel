@@ -10,8 +10,8 @@
 /// palette in colors.scss, the tactical map, and pale chips such as pills
 /// and plot boxes.
 ///
-/// The accent is also set as antd's colorPrimary in app-theme.tsx - keep the
-/// two in step.
+/// The accent is also set as antd's colorPrimary in app-theme.tsx, and dark
+/// body text as its colorText - keep each pair in step.
 ////
 
 :root {
@@ -104,9 +104,9 @@ html[data-theme='dark'] {
 	--fs-hover-fill: rgba(255, 255, 255, 0.08);
 	--fs-pressed-fill: rgba(255, 255, 255, 0.1);
 	--fs-accent-wash: rgba(91, 143, 214, 0.18);
-	--fs-text: rgba(255, 255, 255, 0.88);
+	--fs-text: rgba(255, 255, 255, 0.95);
 	--fs-text-strong: rgb(255, 255, 255);
-	--fs-text-muted: rgba(255, 255, 255, 0.45);
+	--fs-text-muted: rgba(255, 255, 255, 0.6);
 	--fs-border: rgba(255, 255, 255, 0.12);
 	--fs-border-strong: rgba(255, 255, 255, 0.2);
 	--fs-control-surface: rgb(44, 48, 54);

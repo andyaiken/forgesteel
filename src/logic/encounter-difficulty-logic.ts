@@ -73,6 +73,21 @@ export class EncounterDifficultyLogic {
 		};
 	};
 
+	/** The range of encounter strength that gives the requested difficulty */
+	static getStrengthRange = (budgets: { maxTrivial: number, maxEasy: number, maxStandard: number, maxHard: number }, difficulty: EncounterDifficulty) => {
+		switch (difficulty) {
+			case EncounterDifficulty.Trivial:
+				return { min: 1, max: budgets.maxTrivial };
+			case EncounterDifficulty.Easy:
+				return { min: budgets.maxTrivial + 1, max: budgets.maxEasy };
+			case EncounterDifficulty.Hard:
+				return { min: budgets.maxStandard + 1, max: budgets.maxHard };
+			case EncounterDifficulty.Extreme:
+				return { min: budgets.maxHard + 1, max: Math.round(budgets.maxHard * 1.25) };
+		}
+		return { min: budgets.maxEasy + 1, max: budgets.maxStandard };
+	};
+
 	static getDifficulty = (encounterStrength: number, options: Options, heroes: Hero[]) => {
 		const budgets = EncounterDifficultyLogic.getBudgets(options, heroes);
 

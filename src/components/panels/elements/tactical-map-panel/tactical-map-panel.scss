@@ -21,6 +21,16 @@
 	&.bottom-toolbar {
 		bottom: 10px;
 	}
+
+	.picker-token {
+		display: inline-flex;
+		margin: 0 2px;
+		border-radius: 50%;
+
+		&.colored {
+			box-shadow: 0 0 0 3px var(--group-color);
+		}
+	}
 }
 
 .tactical-map-panel {

@@ -1,4 +1,4 @@
-import { Button, Divider, Flex, Space } from 'antd';
+import { Alert, Button, Divider, Flex, Space } from 'antd';
 import { ConditionEndType, ConditionType } from '@/enums/condition-type';
 import { Encounter, EncounterGroup } from '@/models/encounter';
 import { HeroInfo, MonsterInfo } from '@/components/panels/token/token';
@@ -11,6 +11,7 @@ import { EncounterLogic } from '@/logic/encounter-logic';
 import { FactionType } from '@/enums/faction-type';
 import { Field } from '@/components/controls/field/field';
 import { Format } from '@/utils/format';
+import { GroupColorDot } from '@/components/controls/group-color/group-color';
 import { HeaderText } from '@/components/controls/header-text/header-text';
 import { Hero } from '@/models/hero';
 import { Markdown } from '@/components/controls/markdown/markdown';
@@ -177,7 +178,7 @@ export const EncounterTurnModal = (props: Props) => {
 			return (
 				<SelectablePanel key={group.id} onSelect={onClick}>
 					<HeaderText tags={group.faction === FactionType.Ally ? [ 'Ally' ] : []} style={{ marginTop: '0' }}>
-						{group.name ? group.name : `Group ${encounter.groups.indexOf(group) + 1}`}
+						<GroupColorDot color={group.color} />{group.name ? group.name : `Group ${encounter.groups.indexOf(group) + 1}`}
 					</HeaderText>
 					<Space orientation='vertical' style={{ width: '100%' }}>
 						{
@@ -211,8 +212,11 @@ export const EncounterTurnModal = (props: Props) => {
 			);
 		};
 
-		const activeEnemyGroups = encounter.groups.filter(g => (g.faction === FactionType.Enemy) && !EncounterLogic.isGroupDefeated(g));
-		const activeAllyGroups = encounter.groups.filter(g => (g.faction === FactionType.Ally) && !EncounterLogic.isGroupDefeated(g));
+		// Reinforcements that haven't arrived yet don't take turns
+		const inFight = encounter.groups.filter(g => !EncounterLogic.isGroupDefeated(g) && !EncounterLogic.isGroupPending(g, encounter));
+		const activeEnemyGroups = inFight.filter(g => g.faction === FactionType.Enemy);
+		const activeAllyGroups = inFight.filter(g => g.faction === FactionType.Ally);
+		const arrivingNextRound = encounter.groups.filter(g => (g.slots.length > 0) && (g.arrivesInRound === encounter.round + 1));
 		const activeHeroes = encounter.heroes.filter(h => !h.state.defeated);
 
 		if (!encounter.initiative) {
@@ -260,18 +264,28 @@ export const EncounterTurnModal = (props: Props) => {
 				content.push(
 					<div key='start-round'>
 						<HeaderText>Round {encounter.round + 1}</HeaderText>
+						{
+							arrivingNextRound.length > 0 ?
+								<Alert
+									type='warning'
+									showIcon={true}
+									style={{ marginBottom: '10px' }}
+									title={`Reinforcements arrive this round: ${arrivingNextRound.map(g => g.name || `Group ${encounter.groups.indexOf(g) + 1}`).join(', ')}`}
+								/>
+								: null
+						}
 						<div className='ds-text'>
 							Select a {encounter.initiative === 'monsters' ? 'monster group' : 'hero or ally'} to start the round and gain <b>{EncounterLogic.getMaliceGained(encounter)} malice</b>.
 						</div>
 						<Space orientation='vertical' style={{ width: '100%' }}>
 							{
 								encounter.initiative === 'monsters' ?
-									activeEnemyGroups
+									[ ...activeEnemyGroups, ...arrivingNextRound.filter(g => g.faction === FactionType.Enemy) ]
 										.filter(g => g.encounterState === 'ready')
 										.map(g => getGroupButton(g, () => startRound(g.id)))
 									:
 									[
-										...activeAllyGroups
+										...[ ...activeAllyGroups, ...arrivingNextRound.filter(g => g.faction === FactionType.Ally) ]
 											.filter(g => g.encounterState === 'ready')
 											.map(g => getGroupButton(g, () => startRound(g.id))),
 										...activeHeroes

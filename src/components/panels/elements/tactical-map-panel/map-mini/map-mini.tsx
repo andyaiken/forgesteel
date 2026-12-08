@@ -1,5 +1,6 @@
 import { HeroHealthPanel, MonsterHealthPanel } from '@/components/panels/health/health-panel';
 import { HeroInfo, HeroToken, MonsterInfo, MonsterToken } from '@/components/panels/token/token';
+import { CSSProperties } from 'react';
 import { ErrorBoundary } from '@/components/controls/error-boundary/error-boundary';
 import { FactoryLogic } from '@/logic/factory-logic';
 import { Hero } from '@/models/hero';
@@ -16,6 +17,8 @@ import './map-mini.scss';
 interface Props {
 	mini: MapMini;
 	content: Hero | Monster | null;
+	groupColor?: string;
+	arrivesInRound?: number;
 	display: TacticalMapDisplayType;
 	selectable: boolean;
 	selected: boolean;
@@ -95,6 +98,12 @@ export const MapMiniPanel = (props: Props) => {
 			}
 		}
 
+		if (props.arrivesInRound) {
+			content.push(
+				<div key='arrives' className='ds-text'>Reinforcement: arrives in round {props.arrivesInRound}. Players can't see this mini yet.</div>
+			);
+		}
+
 		if (props.mini.notes) {
 			content.push(
 				<Markdown
@@ -133,13 +142,19 @@ export const MapMiniPanel = (props: Props) => {
 	if (props.content && props.content.state.hidden) {
 		className += ' hidden';
 	}
+	if (props.arrivesInRound) {
+		className += ' pending';
+	}
+	if (props.groupColor) {
+		className += ' colored';
+	}
 
 	return (
 		<ErrorBoundary>
 			<Popover content={getInfo()}>
 				<div
 					className={className}
-					style={props.style}
+					style={props.groupColor ? { ...props.style, '--group-color': props.groupColor } as CSSProperties : props.style}
 					onClick={e => {
 						if (props.selectable) {
 							e.stopPropagation();

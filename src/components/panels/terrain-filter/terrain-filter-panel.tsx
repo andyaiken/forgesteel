@@ -14,6 +14,8 @@ import './terrain-filter-panel.scss';
 interface Props {
 	terrainFilter: TerrainFilter;
 	terrain: Terrain[];
+	/** Leave out the name box, where the caller has its own search */
+	includeNameFilter?: boolean;
 	onChange: (terrainFilter: TerrainFilter) => void;
 }
 
@@ -86,14 +88,14 @@ export const TerrainFilterPanel = (props: Props) => {
 		<div className='terrain-filter-panel'>
 			<Space orientation='vertical' style={{ width: '100%' }}>
 				<Flex align='center' justify='center' gap={5}>
-					<Tag.CheckableTag checked={showName} onChange={toggleName}>Name</Tag.CheckableTag>
+					{props.includeNameFilter !== false ? <Tag.CheckableTag checked={showName} onChange={toggleName}>Name</Tag.CheckableTag> : null}
 					<Tag.CheckableTag checked={showRole} onChange={toggleRoles}>Role</Tag.CheckableTag>
 					<Tag.CheckableTag checked={showType} onChange={toggleType}>Terrain Type</Tag.CheckableTag>
 					<Tag.CheckableTag checked={showLevel} onChange={toggleLevel}>Level</Tag.CheckableTag>
 					<Tag.CheckableTag checked={showEV} onChange={toggleEV}>EV</Tag.CheckableTag>
 				</Flex>
 				{
-					showName ?
+					showName && (props.includeNameFilter !== false) ?
 						<TextInput
 							placeholder='Name'
 							allowClear={true}

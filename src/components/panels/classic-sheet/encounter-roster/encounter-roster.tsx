@@ -64,6 +64,12 @@ export const EncounterRosterCard = (props: Props) => {
 									{group.faction === FactionType.Ally ?
 										<div className='group-faction'>(Ally)</div>
 										: null}
+									{group.color ?
+										<div className='group-faction'><span className='group-color' style={{ backgroundColor: group.color.value }} />{group.color.name}</div>
+										: null}
+									{group.arrivesInRound ?
+										<div className='group-faction'>Arrives round {group.arrivesInRound}</div>
+										: null}
 									<div className='turn-tracker'>
 										Turn
 										<br />

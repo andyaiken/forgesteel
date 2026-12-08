@@ -37,6 +37,18 @@ The Reference screen shows all languages for every sourcebook
   * Encounters should pull in monsters, rather than storing monster / group IDs
   * Set number of squares for per-square terrain
   * Use encounter templates
+  * Structured objectives (they are currently just notes, so they don't affect difficulty, the victory check, or victories awarded)
+    * Keep the notes for the prose; add an optional `objective` reference alongside them: `objectiveID` (one of the ten built-in objectives), plus `targetSlotIDs` (designated foe / ward / thing), `duration` (Hold Them Off rounds) and `flags` (hidden, held, no guard, etc)
+    * Custom objectives stay as plain notes, with no mechanics
+    * Phase 1 (builder):
+      * Objective picker at the top of the Encounter tab; it also adds the rules note, as the Notes menu does now
+      * Difficulty bar applies the objective's step (e.g. "Standard → Easy (Defeat a Specific Foe)"), computed where possible (designated foes' share of EV, a guard worth at least ⅓ of EV), toggles otherwise
+      * Rescaling and the rescale-on-start note use the adjusted difficulty
+    * Phase 2 (runner):
+      * Objective bar under the round counter, showing the success condition and progress ("Boss: 2 of 2 standing", "Hold for 3 rounds: round 2", "Foes left: 5 of 12")
+      * The victory check follows the objective, so "Finish and award victories" appears at the right moment
+      * Finish suggests victories by the objective's rules, with a tick box for each bonus condition (e.g. "No hero took damage", "Escort in under 3 rounds")
+    * Phase 3 (optional): Hold Them Off works out its end-of-round reinforcement budget (EV killed that round + one hero's worth) and offers to add a group
 * Tactical Maps:
   * Add / move minis using drag-and-drop
   * Switch map Z level

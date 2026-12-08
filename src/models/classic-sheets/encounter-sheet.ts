@@ -38,6 +38,10 @@ export interface EncounterGroupSheet {
 	faction: FactionType;
 	slots: EncounterSlotSheet[];
 	groupEv: number;
+	/** The group's colour, as on its minis and in the runner */
+	color?: { name: string, value: string };
+	/** Reinforcements: the group joins at the start of this round */
+	arrivesInRound?: number;
 }
 
 export interface EncounterSlotSheet {

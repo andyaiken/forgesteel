@@ -7,8 +7,9 @@ import { Negotiation } from '@/models/negotiation';
 import { NegotiationLogic } from '@/logic/negotiation-logic';
 import { NumberSpin } from '@/components/controls/number-spin/number-spin';
 import { StatsRow } from '@/components/panels/stats-row/stats-row';
+import { UndoButtons } from '@/components/controls/undo-buttons/undo-buttons';
 import { Utils } from '@/utils/utils';
-import { useState } from 'react';
+import { useUndoHistory } from '@/hooks/use-undo-history';
 
 import './negotiation-run-panel.scss';
 
@@ -18,25 +19,28 @@ interface Props {
 }
 
 export const NegotiationRunPanel = (props: Props) => {
-	const [ negotiation, setNegotiation ] = useState<Negotiation>(Utils.copy(props.negotiation));
+	const history = useUndoHistory<Negotiation>(Utils.copy(props.negotiation), props.onChange);
+	const negotiation = history.value;
+	const updateNegotiation = (value: Negotiation) => {
+		history.set(value);
+		props.onChange(value);
+	};
 
 	const setInterest = (value: number) => {
 		const copy = Utils.copy(negotiation);
 		copy.interest = value;
-		setNegotiation(copy);
-		props.onChange(copy);
+		updateNegotiation(copy);
 	};
 
 	const setPatience = (value: number) => {
 		const copy = Utils.copy(negotiation);
 		copy.patience = value;
-		setNegotiation(copy);
-		props.onChange(copy);
+		updateNegotiation(copy);
 	};
 
 	return (
 		<div className='negotiation-run-panel' id={negotiation.id}>
-			<HeaderText level={1}>{props.negotiation.name || 'Unnamed Negotiation'}</HeaderText>
+			<HeaderText level={1} extra={<UndoButtons history={history} />}>{props.negotiation.name || 'Unnamed Negotiation'}</HeaderText>
 			<Markdown text={props.negotiation.description} />
 			<StatsRow>
 				<NumberSpin min={0} max={5} value={negotiation.interest} onChange={setInterest}>

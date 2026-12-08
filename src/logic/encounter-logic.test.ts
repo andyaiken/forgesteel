@@ -1,13 +1,18 @@
 import { FeatureMalice, FeatureMaliceAbility } from '@/models/feature';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { Encounter } from '@/models/encounter';
+import { EncounterDifficulty } from '@/enums/encounter-difficulty';
+import { EncounterDifficultyLogic } from '@/logic/encounter-difficulty-logic';
 import { EncounterLogic } from '@/logic/encounter-logic';
 import { FactoryLogic } from '@/logic/factory-logic';
+import { Monster } from '@/models/monster';
 import { MonsterData } from '@/data/monster-data';
 import { MonsterGroup } from '@/models/monster-group';
 import { MonsterLogic } from '@/logic/monster-logic';
 import { MonsterOrganizationType } from '@/enums/monster-organization-type';
+import { SourcebookLogic } from '@/logic/sourcebook-logic';
 import { Utils } from '@/utils/utils';
+import { core } from '@/data/sourcebooks/official/core';
 
 describe('getAllMaliceFeatures', () => {
 	afterEach(() => {
@@ -111,5 +116,196 @@ describe('removeMonsterFromSlot', () => {
 		EncounterLogic.removeMonsterFromSlot(slot, 'not-a-monster');
 
 		expect(slot.monsters.length).toBe(4);
+	});
+});
+
+describe('generateEncounter', () => {
+	const sourcebooks = [ core ];
+	const seeded = (seed: number) => {
+		let value = seed;
+		return () => {
+			value = (value * 9301 + 49297) % 233280;
+			return value / 233280;
+		};
+	};
+
+	test.each([ 1, 2, 3, 4, 5, 6, 7, 8 ])('reaches the target strength with sensible groups (seed %i)', seed => {
+		const encounter = FactoryLogic.createEncounter();
+		EncounterLogic.generateEncounter(encounter, sourcebooks, {
+			heroCount: 4,
+			heroLevel: 1,
+			keywords: [],
+			minStrength: 25,
+			maxStrength: 30,
+			maxLevel: 2,
+			rng: seeded(seed)
+		});
+
+		const strength = EncounterDifficultyLogic.getStrength(encounter, sourcebooks, 4);
+		expect(strength).toBeGreaterThanOrEqual(25);
+		expect(strength).toBeLessThanOrEqual(30);
+
+		const monsters = encounter.groups.flatMap(g => g.slots).map(s => SourcebookLogic.getMonster(sourcebooks, s.monsterID)!);
+		expect(new Set(monsters.map(m => m.id)).size).toBeLessThanOrEqual(6);
+		expect(monsters.filter(m => m.role.organization === MonsterOrganizationType.Leader).length).toBeLessThanOrEqual(1);
+		expect(monsters.some(m => m.role.organization === MonsterOrganizationType.Solo)).toBe(false);
+		encounter.groups.forEach(g => {
+			expect(EncounterDifficultyLogic.getGroupStrength(g, sourcebooks)).toBeLessThanOrEqual(12);
+		});
+	});
+
+	test('only uses monsters with the given keywords', () => {
+		const encounter = FactoryLogic.createEncounter();
+		EncounterLogic.generateEncounter(encounter, sourcebooks, {
+			heroCount: 4,
+			heroLevel: 1,
+			keywords: [ 'Goblin' ],
+			minStrength: 25,
+			maxStrength: 30,
+			maxLevel: 2,
+			rng: seeded(3)
+		});
+
+		const monsters = encounter.groups.flatMap(g => g.slots).map(s => SourcebookLogic.getMonster(sourcebooks, s.monsterID)!);
+		expect(monsters.length).toBeGreaterThan(0);
+		monsters.forEach(m => expect(m.keywords).toContain('Goblin'));
+	});
+
+	test('keeps existing groups', () => {
+		const encounter = FactoryLogic.createEncounter();
+		const existing = FactoryLogic.createEncounterGroup();
+		existing.slots.push(FactoryLogic.createEncounterSlot(MonsterData.goblin.monsters[0].id));
+		encounter.groups.push(existing);
+
+		EncounterLogic.generateEncounter(encounter, sourcebooks, {
+			heroCount: 4,
+			heroLevel: 1,
+			keywords: [],
+			minStrength: 25,
+			maxStrength: 30,
+			maxLevel: 2,
+			rng: seeded(5)
+		});
+
+		expect(encounter.groups[0]).toBe(existing);
+		expect(encounter.groups.length).toBeGreaterThan(1);
+	});
+});
+
+describe('reinforcements', () => {
+	const createEncounterWithGroups = () => {
+		const encounter = FactoryLogic.createEncounter();
+		const present = FactoryLogic.createEncounterGroup();
+		present.slots.push(FactoryLogic.createEncounterSlot('present'));
+		present.slots[0].monsters.push({ id: 'm1', state: { defeated: false } } as Monster);
+		const reinforcements = FactoryLogic.createEncounterGroup();
+		reinforcements.arrivesInRound = 3;
+		reinforcements.slots.push(FactoryLogic.createEncounterSlot('reinforcement'));
+		reinforcements.slots[0].monsters.push({ id: 'm2', state: { defeated: false } } as Monster);
+		encounter.groups.push(present, reinforcements);
+		return { encounter, present, reinforcements };
+	};
+
+	test('a group is pending until its arrival round starts', () => {
+		const { encounter, reinforcements } = createEncounterWithGroups();
+
+		encounter.round = 2;
+		expect(EncounterLogic.isGroupPending(reinforcements, encounter)).toBe(true);
+		expect(EncounterLogic.getArrivingGroups(encounter)).toEqual([]);
+
+		encounter.round = 3;
+		expect(EncounterLogic.isGroupPending(reinforcements, encounter)).toBe(false);
+		expect(EncounterLogic.getArrivingGroups(encounter)).toEqual([ reinforcements ]);
+
+		encounter.round = 4;
+		expect(EncounterLogic.getArrivingGroups(encounter)).toEqual([]);
+	});
+
+	test('pending groups are listed as reinforcements, not ready to act', () => {
+		const { encounter, present, reinforcements } = createEncounterWithGroups();
+		encounter.round = 1;
+
+		const combatants = EncounterLogic.getCombatants(encounter);
+		expect(combatants.find(c => c.id === present.id)?.section).toBe('ready');
+		expect(combatants.find(c => c.id === reinforcements.id)?.section).toBe('reinforcements');
+	});
+
+	test('the heroes have not won while reinforcements are still to come', () => {
+		const { encounter, present } = createEncounterWithGroups();
+		encounter.round = 1;
+		present.slots[0].monsters.forEach(m => m.state.defeated = true);
+
+		expect(EncounterLogic.getEncounterVictory(encounter)).toBeNull();
+	});
+});
+
+describe('rescaleEncounter', () => {
+	const sourcebooks = [ core ];
+	const seeded = (seed: number) => {
+		let value = seed;
+		return () => {
+			value = (value * 9301 + 49297) % 233280;
+			return value / 233280;
+		};
+	};
+
+	const build = (seed: number) => {
+		const encounter = FactoryLogic.createEncounter();
+		EncounterLogic.generateEncounter(encounter, sourcebooks, {
+			heroCount: 4,
+			heroLevel: 1,
+			keywords: [],
+			minStrength: 25,
+			maxStrength: 30,
+			maxLevel: 2,
+			rng: seeded(seed)
+		});
+		return encounter;
+	};
+
+	test.each([
+		{ count: 5, level: 1, victories: 0 },
+		{ count: 3, level: 1, victories: 0 },
+		{ count: 4, level: 3, victories: 2 },
+		{ count: 6, level: 5, victories: 4 }
+	])('keeps a standard encounter standard for $count heroes at level $level', to => {
+		[ 1, 2, 3, 4, 5, 6, 7, 8 ].forEach(seed => {
+			const encounter = build(seed);
+			const from = { count: 4, level: 1, victories: 0 };
+			expect(EncounterDifficultyLogic.getDifficultyForParty(EncounterDifficultyLogic.getStrength(encounter, sourcebooks, 4), 4, 1, 0)).toBe(EncounterDifficulty.Standard);
+
+			EncounterLogic.rescaleEncounter(encounter, sourcebooks, from, to, EncounterDifficulty.Standard);
+
+			const strength = EncounterDifficultyLogic.getStrength(encounter, sourcebooks, to.count);
+			expect(EncounterDifficultyLogic.getDifficultyForParty(strength, to.count, to.level, to.victories)).toBe(EncounterDifficulty.Standard);
+			encounter.groups.flatMap(g => g.slots).forEach(slot => {
+				expect(slot.count).toBeGreaterThanOrEqual(1);
+				const monster = SourcebookLogic.getMonster(sourcebooks, slot.monsterID)!;
+				if (to.level !== from.level) {
+					expect(monster.level + slot.customization.levelAdjustment).toBe(Math.min(10, monster.level + (to.level - from.level)));
+				}
+			});
+		});
+	});
+});
+
+describe('rescaleEncounter into a narrow band', () => {
+	const sourcebooks = [ core ];
+
+	test.each([ 1, 2, 3, 4, 5, 6, 7, 8 ])('keeps an easy encounter easy for 5 heroes at level 3 (seed %i)', seed => {
+		let value = seed;
+		const rng = () => {
+			value = (value * 9301 + 49297) % 233280;
+			return value / 233280;
+		};
+
+		const encounter = FactoryLogic.createEncounter();
+		EncounterLogic.generateEncounter(encounter, sourcebooks, { heroCount: 4, heroLevel: 1, keywords: [], minStrength: 18, maxStrength: 23, maxLevel: 2, rng: rng });
+		expect(EncounterDifficultyLogic.getDifficultyForParty(EncounterDifficultyLogic.getStrength(encounter, sourcebooks, 4), 4, 1, 0)).toBe(EncounterDifficulty.Easy);
+
+		EncounterLogic.rescaleEncounter(encounter, sourcebooks, { count: 4, level: 1, victories: 0 }, { count: 5, level: 3, victories: 0 }, EncounterDifficulty.Easy);
+
+		const strength = EncounterDifficultyLogic.getStrength(encounter, sourcebooks, 5);
+		expect(EncounterDifficultyLogic.getDifficultyForParty(strength, 5, 3, 0)).toBe(EncounterDifficulty.Easy);
 	});
 });

@@ -1,7 +1,7 @@
 import { BarsOutlined, CloseOutlined, DownloadOutlined, DragOutlined, FileTextOutlined, InfoCircleOutlined, LinkOutlined, RotateRightOutlined } from '@ant-design/icons';
 import { Button, ColorPicker, Divider, Drawer, Popover, Segmented, Select, Space, Upload } from 'antd';
 import { HeroToken, MonsterToken } from '@/components/panels/token/token';
-import { MapBoundaries, MapItem, MapMini, MapPosition, MapTile, MapWall, MapZone, TacticalMap } from '@/models/tactical-map';
+import { MapBoundaries, MapItem, MapLight, MapMini, MapPosition, MapTexture, MapTile, MapWall, MapWallTexture, MapZone, TacticalMap } from '@/models/tactical-map';
 import { ReactNode, useState } from 'react';
 import { Collections } from '@/utils/collections';
 import { ConditionExtractionLogic } from '@/logic/condition-extraction-logic';
@@ -16,6 +16,8 @@ import { HeaderText } from '@/components/controls/header-text/header-text';
 import { Hero } from '@/models/hero';
 import { HeroLogic } from '@/logic/hero-logic';
 import { HeroVitalsModal } from '@/components/modals/hero-vitals/hero-vitals-modal';
+import { MapCanvas } from '@/components/panels/elements/tactical-map-panel/map-canvas/map-canvas';
+import { MapLightPanel } from '@/components/panels/elements/tactical-map-panel/map-light/map-light';
 import { MapMiniPanel } from '@/components/panels/elements/tactical-map-panel/map-mini/map-mini';
 import { MapTilePanel } from '@/components/panels/elements/tactical-map-panel/map-tile/map-tile';
 import { MapWallPanel } from '@/components/panels/elements/tactical-map-panel/map-wall/map-wall';
@@ -206,6 +208,20 @@ export const TacticalMapPanel = (props: Props) => {
 			}
 		};
 
+		const addLight = (pos: MapPosition) => {
+			const light = FactoryLogic.createMapLight();
+			light.position = { x: pos.x, y: pos.y, z: zLevel };
+
+			const copy = Utils.copy(map) as TacticalMap;
+			copy.items.push(light);
+			setMap(copy);
+			setSelectedMapItemID(light.id);
+			setEditAdding(false);
+			if (props.updateMap) {
+				props.updateMap(copy);
+			}
+		};
+
 		const toggleFog = (points: MapPosition[]) => {
 			const copy = Utils.copy(map) as TacticalMap;
 
@@ -248,6 +264,9 @@ export const TacticalMapPanel = (props: Props) => {
 			}
 			if ((editMode === TacticalMapEditMode.Minis) && editAdding) {
 				addMini([ selectionStartSquare, pos ]);
+			}
+			if ((editMode === TacticalMapEditMode.Lights) && editAdding) {
+				addLight(pos);
 			}
 			if (editMode === TacticalMapEditMode.Fog) {
 				toggleFog([ selectionStartSquare, pos ]);
@@ -524,6 +543,15 @@ export const TacticalMapPanel = (props: Props) => {
 			}
 		};
 
+		const clearLights = () => {
+			const copy = Utils.copy(map) as TacticalMap;
+			copy.items = copy.items.filter(i => i.type !== 'light');
+			setMap(copy);
+			if (props.updateMap) {
+				props.updateMap(copy);
+			}
+		};
+
 		const clearFog = () => {
 			const copy = Utils.copy(map) as TacticalMap;
 			copy.items = copy.items.filter(i => i.type !== 'fog');
@@ -568,7 +596,8 @@ export const TacticalMapPanel = (props: Props) => {
 			{ value: TacticalMapEditMode.Map, label: 'Map' },
 			{ value: TacticalMapEditMode.Tiles, label: 'Tiles' },
 			{ value: TacticalMapEditMode.Walls, label: 'Walls' },
-			{ value: TacticalMapEditMode.Zones, label: 'Overlays' }
+			{ value: TacticalMapEditMode.Zones, label: 'Overlays' },
+			{ value: TacticalMapEditMode.Lights, label: 'Lights' }
 		];
 		if (props.heroes || props.encounters) {
 			editModes.push({ value: TacticalMapEditMode.Minis, label: 'Minis' });
@@ -590,7 +619,7 @@ export const TacticalMapPanel = (props: Props) => {
 						: null
 				}
 				{
-					(editMode === TacticalMapEditMode.Tiles) || (editMode === TacticalMapEditMode.Walls) || (editMode === TacticalMapEditMode.Zones) || (editMode === TacticalMapEditMode.Minis) ?
+					(editMode === TacticalMapEditMode.Tiles) || (editMode === TacticalMapEditMode.Walls) || (editMode === TacticalMapEditMode.Zones) || (editMode === TacticalMapEditMode.Minis) || (editMode === TacticalMapEditMode.Lights) ?
 						<Segmented
 							options={[
 								{ value: false, label: 'Select' },
@@ -602,7 +631,7 @@ export const TacticalMapPanel = (props: Props) => {
 						: null
 				}
 				{
-					(editMode === TacticalMapEditMode.Tiles) || (editMode === TacticalMapEditMode.Walls) || (editMode === TacticalMapEditMode.Zones) || (editMode === TacticalMapEditMode.Minis) ?
+					(editMode === TacticalMapEditMode.Tiles) || (editMode === TacticalMapEditMode.Walls) || (editMode === TacticalMapEditMode.Zones) || (editMode === TacticalMapEditMode.Minis) || (editMode === TacticalMapEditMode.Lights) ?
 						<Divider orientation='vertical' />
 						: null
 				}
@@ -639,6 +668,11 @@ export const TacticalMapPanel = (props: Props) => {
 				{
 					editMode === TacticalMapEditMode.Minis ?
 						<DangerButton disabled={map.items.filter(i => i.type === 'mini').length === 0} label='Clear Minis' onConfirm={clearMinis} />
+						: null
+				}
+				{
+					editMode === TacticalMapEditMode.Lights ?
+						<DangerButton disabled={map.items.filter(i => i.type === 'light').length === 0} label='Clear Lights' onConfirm={clearLights} />
 						: null
 				}
 				{
@@ -681,7 +715,7 @@ export const TacticalMapPanel = (props: Props) => {
 		const item = map.items.find(i => i.id === selectedMapItemID);
 		if (item) {
 			const move = (dx: number, dy: number) => {
-				const copy = Utils.copy(item) as MapTile | MapZone | MapMini;
+				const copy = Utils.copy(item) as MapTile | MapZone | MapMini | MapLight;
 				copy.position.x += dx;
 				copy.position.y += dy;
 				updateMapItem(copy);
@@ -714,9 +748,12 @@ export const TacticalMapPanel = (props: Props) => {
 				updateMapItem(copy);
 			};
 
-			const setContentType = (value: 'color' | 'image' | 'video' | 'link') => {
+			const setContentType = (value: 'texture' | 'color' | 'image' | 'video' | 'link') => {
 				const copy = Utils.copy(item) as MapTile;
 				switch (value) {
+					case 'texture':
+						copy.content = { type: 'texture', texture: 'flagstone' };
+						break;
 					case 'color':
 						copy.content = { type: 'color', color: 'C8C8C8FF' };
 						break;
@@ -729,6 +766,14 @@ export const TacticalMapPanel = (props: Props) => {
 					case 'link':
 						copy.content = { type: 'link', url: '', isVideo: false };
 						break;
+				}
+				updateMapItem(copy);
+			};
+
+			const setContentTexture = (value: MapTexture) => {
+				const copy = Utils.copy(item) as MapTile;
+				if (copy.content.type === 'texture') {
+					copy.content.texture = value;
 				}
 				updateMapItem(copy);
 			};
@@ -797,9 +842,16 @@ export const TacticalMapPanel = (props: Props) => {
 				updateMapItem(copy);
 			};
 
-			const setIsOpenable = (value: boolean) => {
+			// The texture also sets what the wall does: doors open, and you can see (and light passes) through windows and bars
+			const setWallTexture = (value: MapWallTexture) => {
 				const copy = Utils.copy(item) as MapWall;
-				copy.isOpenable = value;
+				copy.texture = value;
+				copy.isOpenable = TacticalMapLogic.isDoor(value);
+				if (!copy.isOpenable) {
+					copy.isConcealed = false;
+				}
+				copy.blocksLineOfSight = (value !== 'window') && (value !== 'bars');
+				copy.blocksMovement = true;
 				updateMapItem(copy);
 			};
 
@@ -853,8 +905,20 @@ export const TacticalMapPanel = (props: Props) => {
 				}
 			};
 
+			const setLightRadius = (value: number) => {
+				const copy = Utils.copy(item) as MapLight;
+				copy.radius = value;
+				updateMapItem(copy);
+			};
+
+			const setLightColor = (value: string) => {
+				const copy = Utils.copy(item) as MapLight;
+				copy.color = value;
+				updateMapItem(copy);
+			};
+
 			const setNotes = (value: string) => {
-				const copy = Utils.copy(item) as MapTile | MapWall | MapZone | MapMini;
+				const copy = Utils.copy(item) as MapTile | MapWall | MapZone | MapMini | MapLight;
 				copy.notes = value;
 				updateMapItem(copy);
 			};
@@ -887,6 +951,7 @@ export const TacticalMapPanel = (props: Props) => {
 								/>
 								<Select
 									options={[
+										{ value: 'texture', label: 'Textured' },
 										{ value: 'color', label: 'Color' },
 										{ value: 'image', label: 'Image' },
 										{ value: 'video', label: 'Animated' },
@@ -896,6 +961,25 @@ export const TacticalMapPanel = (props: Props) => {
 									value={item.content.type}
 									onChange={setContentType}
 								/>
+								{
+									item.content.type === 'texture' ?
+										<Select
+											options={[
+												{ value: 'flagstone', label: 'Flagstones' },
+												{ value: 'wood', label: 'Floorboards' },
+												{ value: 'cave', label: 'Cave floor' },
+												{ value: 'dirt', label: 'Dirt' },
+												{ value: 'grass', label: 'Grass' },
+												{ value: 'snow', label: 'Snow and ice' },
+												{ value: 'water', label: 'Water' },
+												{ value: 'metal', label: 'Metal deck' }
+											]}
+											optionRender={option => <div className='ds-text'>{option.data.label}</div>}
+											value={item.content.texture}
+											onChange={setContentTexture}
+										/>
+										: null
+								}
 								{
 									item.content.type === 'color' ?
 										<ColorPicker
@@ -1003,6 +1087,24 @@ export const TacticalMapPanel = (props: Props) => {
 											<Field label='Length' value={item.pointB.x - item.pointA.x} />
 										</NumberSpin>
 								}
+								<Select
+									options={[
+										{ value: 'masonry', label: 'Masonry' },
+										{ value: 'rock', label: 'Rock' },
+										{ value: 'wood', label: 'Timber' },
+										{ value: 'earth', label: 'Earth bank' },
+										{ value: 'hedge', label: 'Hedge' },
+										{ value: 'ice', label: 'Ice' },
+										{ value: 'metal', label: 'Metal bulkhead' },
+										{ value: 'door', label: 'Door (wood)' },
+										{ value: 'metal-door', label: 'Door (metal)' },
+										{ value: 'window', label: 'Window' },
+										{ value: 'bars', label: 'Bars' }
+									]}
+									optionRender={option => <div className='ds-text'>{option.data.label}</div>}
+									value={item.texture}
+									onChange={setWallTexture}
+								/>
 								<Popover
 									content={
 										<>
@@ -1019,13 +1121,8 @@ export const TacticalMapPanel = (props: Props) => {
 												onChange={setBlocksLOS}
 											/>
 											<Toggle
-												label='Openable'
-												value={item.isOpenable}
-												onChange={setIsOpenable}
-											/>
-											<Toggle
-												disabled={!item.isOpenable}
-												label='Concealed'
+												disabled={!TacticalMapLogic.isDoor(item.texture)}
+												label='Concealed door'
 												value={item.isConcealed}
 												onChange={setIsConcealed}
 											/>
@@ -1089,11 +1186,32 @@ export const TacticalMapPanel = (props: Props) => {
 							</>
 							: null
 					}
+					{
+						item.type === 'light' ?
+							<>
+								<Popover content={<Radial onChange={move} />}>
+									<Button>
+										<DragOutlined />
+									</Button>
+								</Popover>
+								<NumberSpin min={1} max={20} value={item.radius} onChange={setLightRadius}>
+									<Field label='Radius' value={item.radius} />
+								</NumberSpin>
+								<ColorPicker
+									style={{ flex: '0 0 auto' }}
+									format='hex'
+									disabledAlpha={true}
+									value={item.color}
+									onChange={c => setLightColor(c.toHex())}
+								/>
+							</>
+							: null
+					}
 					<Popover
 						content={
 							<MarkdownEditor
 								placeholder='Notes'
-								value={(item as MapTile | MapWall | MapZone | MapMini).notes}
+								value={(item as MapTile | MapWall | MapZone | MapMini | MapLight).notes}
 								onChange={setNotes}
 							/>
 						}
@@ -1277,6 +1395,9 @@ export const TacticalMapPanel = (props: Props) => {
 			case TacticalMapEditMode.Minis:
 				message = editAdding ? 'Click on a square to create a mini token.' : 'Double-click on a hero or monster mini to edit it.';
 				break;
+			case TacticalMapEditMode.Lights:
+				message = editAdding ? 'Click on a square to place a light.' : 'Click on a light to select it.';
+				break;
 			case TacticalMapEditMode.Fog:
 				message = 'Click on a square and drag to create a zone of fog.';
 				break;
@@ -1406,6 +1527,26 @@ export const TacticalMapPanel = (props: Props) => {
 			});
 	};
 
+	const getLights = (boundaries: MapBoundaries) => {
+		if ((props.display !== TacticalMapDisplayType.DirectorEdit) || (editMode !== TacticalMapEditMode.Lights)) {
+			return null;
+		}
+
+		return map.items
+			.filter(i => i.type === 'light')
+			.map(light => (
+				<MapLightPanel
+					key={light.id}
+					light={light}
+					display={props.display}
+					selectable={!editAdding}
+					selected={selectedMapItemID === light.id}
+					style={getMapItemStyle(light.position.x, light.position.y, 1, 1, 'square', boundaries)}
+					selectLight={light => setSelectedMapItemID(light.id)}
+				/>
+			));
+	};
+
 	const getFog = (boundaries: MapBoundaries) => {
 		return map.items
 			.filter(i => i.type === 'fog')
@@ -1435,6 +1576,9 @@ export const TacticalMapPanel = (props: Props) => {
 				break;
 			case TacticalMapEditMode.Minis:
 				showGrid = editAdding && !!selectedMini;
+				break;
+			case TacticalMapEditMode.Lights:
+				showGrid = editAdding;
 				break;
 			case TacticalMapEditMode.Fog:
 				showGrid = true;
@@ -1532,10 +1676,12 @@ export const TacticalMapPanel = (props: Props) => {
 				style={{ width: widthInPixels + 'px', height: heightInPixels + 'px' }}
 			>
 				<div className='grid' onClick={() => setSelectedMapItemID(null)}>
+					<MapCanvas map={map} boundaries={boundaries} size={size} display={props.display} />
 					{getTiles(boundaries)}
 					{getWalls(boundaries)}
 					{getZones(boundaries)}
 					{getMinis(boundaries)}
+					{getLights(boundaries)}
 					{getFog(boundaries)}
 					{getGrid(boundaries)}
 					{getWallVertices(boundaries)}

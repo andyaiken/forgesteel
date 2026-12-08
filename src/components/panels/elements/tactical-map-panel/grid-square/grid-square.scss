@@ -11,14 +11,16 @@
 	}
 
 	&.cell {
-		border: 0.1px solid rgba(0, 0, 0, 0.1);
+		border: 0.1px solid rgba(128, 128, 128, 0.25);
 	}
 
 	&.fog {
-		background-color: rgba(0, 0, 0, 0.5);
+		background-color: rgba(10, 10, 14, 0.55);
+		backdrop-filter: blur(3px) saturate(0.4);
 
 		&.player {
-			background-color: rgb(0, 0, 0);
+			background-color: rgba(10, 10, 14, 0.94);
+			backdrop-filter: blur(8px);
 		}
 	}
 }

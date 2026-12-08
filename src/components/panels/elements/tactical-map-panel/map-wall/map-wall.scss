@@ -22,28 +22,4 @@
 	&.selected {
 		outline: 3px solid var(--fs-accent-light);
 	}
-
-	.wall-content {
-		position: absolute;
-		width: 100%;
-		height: 100%;
-		background-color: rgb(50, 50, 50);
-
-		.outline {
-			stroke: rgb(50, 50, 50);
-			fill: rgb(150, 150, 150);
-		}
-	}
-}
-
-html[data-theme="dark"] {
-	.map-wall-panel {
-		.wall-content {
-			background-color: rgb(240, 240, 240);
-
-			.outline {
-				stroke: rgb(240, 240, 240);
-			}
-		}
-	}	
 }

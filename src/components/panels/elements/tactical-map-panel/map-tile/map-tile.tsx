@@ -20,12 +20,21 @@ interface Props {
 export const MapTilePanel = (props: Props) => {
 	const getContent = () => {
 		switch (props.tile.content.type) {
+			case 'texture':
+				return (
+					// Textured and colour floors are painted by the map canvas
+					<div
+						className='tile-content painted'
+						style={{
+							borderRadius: props.style.borderRadius
+						}}
+					/>
+				);
 			case 'color':
 				return (
 					<div
-						className='tile-content'
+						className='tile-content painted'
 						style={{
-							backgroundColor: `#${props.tile.content.color}`,
 							borderRadius: props.style.borderRadius
 						}}
 					/>

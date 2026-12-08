@@ -25,7 +25,9 @@ export interface MapDimensions {
 	depth: number;
 }
 
-export type MapItem = MapTile | MapWall | MapZone | MapMini | MapFog;
+export type MapItem = MapTile | MapWall | MapZone | MapMini | MapFog | MapLight;
+
+export type MapTexture = 'flagstone' | 'wood' | 'cave' | 'dirt' | 'grass' | 'snow' | 'water' | 'metal';
 
 export interface MapTile {
 	id: string;
@@ -35,11 +37,14 @@ export interface MapTile {
 	dimensions: MapDimensions;
 	corners: 'square' | 'rounded' | 'circle';
 	content:
+		{ type: 'texture', texture: MapTexture } |
 		{ type: 'color', color: string } |
 		{ type: 'image', imageData: string } |
 		{ type: 'video', videoData: string } |
 		{ type: 'link', url: string, isVideo: boolean };
 }
+
+export type MapWallTexture = 'masonry' | 'rock' | 'wood' | 'earth' | 'hedge' | 'ice' | 'metal' | 'door' | 'metal-door' | 'window' | 'bars';
 
 export interface MapWall {
 	id: string;
@@ -47,6 +52,7 @@ export interface MapWall {
 	notes: string;
 	pointA: MapPosition;
 	pointB: MapPosition;
+	texture: MapWallTexture;
 	blocksLineOfSight: boolean;
 	blocksMovement: boolean;
 	isOpenable: boolean;
@@ -80,4 +86,13 @@ export interface MapFog {
 	id: string;
 	type: 'fog';
 	position: MapPosition;
+}
+
+export interface MapLight {
+	id: string;
+	type: 'light';
+	notes: string;
+	position: MapPosition;
+	radius: number;
+	color: string;
 }

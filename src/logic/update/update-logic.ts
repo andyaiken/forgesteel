@@ -1075,6 +1075,14 @@ ${encounter.objective.victories}`
 					tile.content = { type: 'color', color: 'C8C8C8FF' };
 				}
 			});
+
+		map.items
+			.filter(item => item.type === 'wall')
+			.forEach(wall => {
+				if (wall.texture === undefined) {
+					wall.texture = wall.isOpenable ? 'door' : 'masonry';
+				}
+			});
 	};
 
 	static updateTerrain = (terrain: Terrain) => {

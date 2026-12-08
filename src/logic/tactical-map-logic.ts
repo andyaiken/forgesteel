@@ -1,4 +1,4 @@
-import { MapBoundaries, MapItem, MapPosition, MapTile, MapWall, TacticalMap } from '@/models/tactical-map';
+import { MapBoundaries, MapItem, MapPosition, MapTile, MapWall, MapWallTexture, TacticalMap } from '@/models/tactical-map';
 import { Collections } from '@/utils/collections';
 import { FactoryLogic } from '@/logic/factory-logic';
 import { Random } from '@/utils/random';
@@ -29,6 +29,7 @@ export class TacticalMapLogic {
 						i.pointB
 					];
 				case 'fog':
+				case 'light':
 					return [ i.position ];
 			}
 		});
@@ -315,7 +316,7 @@ export class TacticalMapLogic {
 			});
 
 		map.items
-			.filter(item => item.type === 'fog')
+			.filter(item => (item.type === 'fog') || (item.type === 'light'))
 			.forEach(item => {
 				const newX = (item.position.y) * -1;
 				const newY = item.position.x;
@@ -336,6 +337,27 @@ export class TacticalMapLogic {
 		}
 
 		this.addWalls(map, true, true);
+		this.addLights(map);
+	}
+
+	static addLights(map: TacticalMap) {
+		// Put a torch on the north wall of most rooms (not corridors)
+		map.items
+			.filter(i => i.type === 'tile')
+			.filter(tile => (tile.dimensions.width >= 3) && (tile.dimensions.height >= 3))
+			.forEach(tile => {
+				if (Random.randomNumber(4) === 0) {
+					return;
+				}
+				const light = FactoryLogic.createMapLight();
+				light.position = {
+					x: tile.position.x + Math.floor(tile.dimensions.width / 2),
+					y: tile.position.y,
+					z: tile.position.z
+				};
+				light.radius = Math.max(4, Math.min(8, Math.ceil(Math.max(tile.dimensions.width, tile.dimensions.height) * 0.8)));
+				map.items.push(light);
+			});
 	}
 
 	static generateCavern = (size: number, map: TacticalMap) => {
@@ -388,6 +410,7 @@ export class TacticalMapLogic {
 			const tile = FactoryLogic.createMapTile();
 			tile.position = square;
 			tile.dimensions = { width: 1, height: 1, depth: 1 };
+			tile.content = { type: 'texture', texture: 'cave' };
 
 			map.items.push(tile);
 			blob.push(tile);
@@ -568,6 +591,10 @@ export class TacticalMapLogic {
 		return null;
 	}
 
+	static isDoor(texture: MapWallTexture) {
+		return (texture === 'door') || (texture === 'metal-door');
+	}
+
 	static getWallOrientation(wall: MapWall) {
 		if (wall.pointA.x === wall.pointB.x) {
 			return 'vertical';
@@ -588,12 +615,41 @@ export class TacticalMapLogic {
 		return 0;
 	}
 
+	// The wall that suits a tile's floor, so 'Add Surrounding Walls' gives a wooden room timber walls, and so on
+	static getMatchingWallTexture(tile: MapTile): MapWallTexture {
+		if (tile.content.type !== 'texture') {
+			return 'masonry';
+		}
+
+		switch (tile.content.texture) {
+			case 'wood':
+				return 'wood';
+			case 'cave':
+				return 'rock';
+			case 'dirt':
+				return 'earth';
+			case 'grass':
+				return 'hedge';
+			case 'snow':
+				return 'ice';
+			case 'metal':
+				return 'metal';
+			default:
+				return 'masonry';
+		}
+	}
+
+	static getMatchingDoorTexture(tile: MapTile): MapWallTexture {
+		return this.getMatchingWallTexture(tile) === 'metal' ? 'metal-door' : 'door';
+	}
+
 	static addWalls(map: TacticalMap, addWalls: boolean, addDoors: boolean) {
 		const walls: MapWall[] = [];
 
-		const addDoor = (xA: number, yA: number, xB: number, yB: number) => {
+		const addDoor = (tile: MapTile, xA: number, yA: number, xB: number, yB: number) => {
 			const door = FactoryLogic.createMapWall();
 			door.isOpenable = true;
+			door.texture = this.getMatchingDoorTexture(tile);
 			door.pointA = { x: xA, y: yA, z: 0 };
 			door.pointB = { x: xB, y: yB, z: 0 };
 			if (this.getWallLength(door) <= 2) {
@@ -627,7 +683,7 @@ export class TacticalMapLogic {
 			// Find tiles adjacent to the north edge
 			tiles.filter(t => (t.position.y + t.dimensions.height - 1 === top - 1) && (t.position.x <= right) && (t.position.x + t.dimensions.width - 1 >= left))
 				.forEach(t => {
-					const door = addDoor(Math.max(left, t.position.x), top, Math.min(right + 1, t.position.x + t.dimensions.width), top);
+					const door = addDoor(tile, Math.max(left, t.position.x), top, Math.min(right + 1, t.position.x + t.dimensions.width), top);
 					for (let x = door.pointA.x; x < door.pointB.x; ++x) {
 						north = north.filter(val => val !== x);
 					}
@@ -636,7 +692,7 @@ export class TacticalMapLogic {
 			// Find tiles adjacent to the east edge
 			tiles.filter(t => (t.position.x === right + 1) && (t.position.y <= bottom) && (t.position.y + t.dimensions.height - 1 >= top))
 				.forEach(t => {
-					const door = addDoor(right + 1, Math.max(top, t.position.y), right + 1, Math.min(bottom + 1, t.position.y + t.dimensions.height));
+					const door = addDoor(tile, right + 1, Math.max(top, t.position.y), right + 1, Math.min(bottom + 1, t.position.y + t.dimensions.height));
 					for (let y = door.pointA.y; y < door.pointB.y; ++y) {
 						east = east.filter(val => val !== y);
 					}
@@ -645,7 +701,7 @@ export class TacticalMapLogic {
 			// Find tiles adjacent to the south edge
 			tiles.filter(t => (t.position.y === bottom + 1) && (t.position.x <= right) && (t.position.x + t.dimensions.width - 1 >= left))
 				.forEach(t => {
-					const door = addDoor(Math.max(left, t.position.x), bottom + 1, Math.min(right + 1, t.position.x + t.dimensions.width), bottom + 1);
+					const door = addDoor(tile, Math.max(left, t.position.x), bottom + 1, Math.min(right + 1, t.position.x + t.dimensions.width), bottom + 1);
 					for (let x = door.pointA.x; x < door.pointB.x; ++x) {
 						south = south.filter(val => val !== x);
 					}
@@ -654,7 +710,7 @@ export class TacticalMapLogic {
 			// Find tiles adjacent to the west edge
 			tiles.filter(t => (t.position.x + t.dimensions.width - 1 === left - 1) && (t.position.y <= bottom) && (t.position.y + t.dimensions.height - 1 >= top))
 				.forEach(t => {
-					const door = addDoor(left, Math.max(top, t.position.y), left, Math.min(bottom + 1, t.position.y + t.dimensions.height));
+					const door = addDoor(tile, left, Math.max(top, t.position.y), left, Math.min(bottom + 1, t.position.y + t.dimensions.height));
 					for (let y = door.pointA.y; y < door.pointB.y; ++y) {
 						west = west.filter(val => val !== y);
 					}
@@ -667,6 +723,7 @@ export class TacticalMapLogic {
 					north.splice(0, 1);
 
 					const wall = FactoryLogic.createMapWall();
+					wall.texture = this.getMatchingWallTexture(tile);
 					wall.pointA.x = val;
 					wall.pointA.y = top;
 					wall.pointB.x = val + 1;
@@ -685,6 +742,7 @@ export class TacticalMapLogic {
 					east.splice(0, 1);
 
 					const wall = FactoryLogic.createMapWall();
+					wall.texture = this.getMatchingWallTexture(tile);
 					wall.pointA.x = right + 1;
 					wall.pointA.y = val;
 					wall.pointB.x = right + 1;
@@ -703,6 +761,7 @@ export class TacticalMapLogic {
 					south.splice(0, 1);
 
 					const wall = FactoryLogic.createMapWall();
+					wall.texture = this.getMatchingWallTexture(tile);
 					wall.pointA.x = val;
 					wall.pointA.y = bottom + 1;
 					wall.pointB.x = val + 1;
@@ -721,6 +780,7 @@ export class TacticalMapLogic {
 					west.splice(0, 1);
 
 					const wall = FactoryLogic.createMapWall();
+					wall.texture = this.getMatchingWallTexture(tile);
 					wall.pointA.x = left;
 					wall.pointA.y = val;
 					wall.pointB.x = left;

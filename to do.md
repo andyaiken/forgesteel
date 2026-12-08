@@ -42,6 +42,11 @@ The Reference screen shows all languages for every sourcebook
   * Switch map Z level
     * Show (blurred, translucent, no pointer events) levels below / above
   * Ability to destroy tile squares / wall sections
+  * Illustrated maps:
+    * Flickering torches (cache the floor / wall layer first, so only lighting is redrawn each frame)
+    * Light presets: torch, candle, brazier, magical (blue), sickly (green)
+    * Random dungeons with varied rooms (flooded, wooden, overgrown) and matching walls
+    * Optional floor details: puddles, rubble, moss, sigils - as stickers?
 * Regional Maps
 
 ### Session

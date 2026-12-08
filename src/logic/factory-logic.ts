@@ -1,7 +1,7 @@
 import { Ability, AbilityDistance, AbilitySectionField, AbilitySectionPackage, AbilitySectionRoll, AbilitySectionText, AbilityType } from '@/models/ability';
 import { Encounter, EncounterGroup, EncounterObjective } from '@/models/encounter';
 import { Kit, KitDamageBonus } from '@/models/kit';
-import { MapFog, MapMini, MapTile, MapWall, MapZone, TacticalMap } from '@/models/tactical-map';
+import { MapFog, MapLight, MapMini, MapTile, MapWall, MapZone, TacticalMap } from '@/models/tactical-map';
 import { MonsterFilter, TerrainFilter } from '@/models/filter';
 import { Montage, MontageChallenge, MontageSection } from '@/models/montage';
 import { Project, ProjectProgress } from '@/models/project';
@@ -996,8 +996,8 @@ export class FactoryLogic {
 			},
 			corners: 'square',
 			content: {
-				type: 'color',
-				color: 'C8C8C8FF'
+				type: 'texture',
+				texture: 'flagstone'
 			}
 		};
 	};
@@ -1009,6 +1009,7 @@ export class FactoryLogic {
 			notes: '',
 			pointA: { x: 0, y: 0, z: 0 },
 			pointB: { x: 0, y: 0, z: 0 },
+			texture: 'masonry',
 			blocksLineOfSight: true,
 			blocksMovement: true,
 			isOpenable: false,
@@ -1052,6 +1053,21 @@ export class FactoryLogic {
 				depth: 1
 			},
 			content: null
+		};
+	};
+
+	static createMapLight = (): MapLight => {
+		return {
+			id: Utils.guid(),
+			type: 'light',
+			notes: '',
+			position: {
+				x: 0,
+				y: 0,
+				z: 0
+			},
+			radius: 6,
+			color: 'FFA040'
 		};
 	};
 

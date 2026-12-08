@@ -26,30 +26,6 @@ export const MapWallPanel = (props: Props) => {
 		className += ' selected';
 	}
 
-	let content = null;
-	let displayAs = props.wall.isOpenable ? 'door' : 'wall';
-	switch (props.display) {
-		case TacticalMapDisplayType.Player:
-			if (props.wall.isConcealed) {
-				displayAs = 'wall';
-			}
-			break;
-	}
-	switch (displayAs) {
-		case 'wall':
-			content = (
-				<div className='wall-content' />
-			);
-			break;
-		case 'door':
-			content = (
-				<svg className='wall-content'>
-					<rect className='outline' x='10%' y='10%' width='80%' height='80%' />
-				</svg>
-			);
-			break;
-	}
-
 	return (
 		<ErrorBoundary>
 			<Popover content={props.wall.notes ? <Markdown text={props.wall.notes} /> : null}>
@@ -62,9 +38,7 @@ export const MapWallPanel = (props: Props) => {
 							props.selectWall(props.wall);
 						}
 					}}
-				>
-					{content}
-				</div>
+				/>
 			</Popover>
 		</ErrorBoundary>
 	);

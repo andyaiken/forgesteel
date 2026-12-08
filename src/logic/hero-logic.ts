@@ -1,6 +1,5 @@
 import { Feature, FeatureAbility, FeatureAbilityDamage, FeatureClassAbility, FeatureForController, FeatureHeroicResource, FeatureHeroicResourceThreshold, FeatureLanguageChoice, FeatureSwitchOptions, FeatureSwitchValue } from '@/models/feature';
 import { Hero, HeroOverview } from '@/models/hero';
-import { HeroClass } from '@/models/class';
 import { Kit, KitDamageBonus } from '@/models/kit';
 import { Ability } from '@/models/ability';
 import { AbilityData } from '@/data/ability-data';
@@ -21,6 +20,7 @@ import { FactoryLogic } from '@/logic/factory-logic';
 import { FeatureField } from '@/enums/feature-field';
 import { FeatureLogic } from '@/logic/feature-logic';
 import { FeatureType } from '@/enums/feature-type';
+import { HeroClass } from '@/models/class';
 import { Item } from '@/models/item';
 import { ItemLogic } from '@/logic/item-logic';
 import { ItemType } from '@/enums/item-type';

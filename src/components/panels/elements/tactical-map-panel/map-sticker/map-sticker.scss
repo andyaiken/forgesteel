@@ -1,0 +1,48 @@
+.map-sticker-panel {
+	position: absolute;
+	touch-action: none;
+
+	&.selectable {
+		cursor: move;
+
+		&:hover {
+			outline: 2px dashed var(--fs-accent-light);
+		}
+	}
+
+	&.selected {
+		outline: 2px solid var(--fs-accent-light);
+	}
+
+	.sticker-handle {
+		position: absolute;
+		width: 16px;
+		height: 16px;
+		border-radius: 50%;
+		background-color: white;
+		border: 2px solid var(--fs-accent-light);
+		box-sizing: border-box;
+		touch-action: none;
+	}
+
+	.rotate-handle {
+		left: calc(50% - 8px);
+		top: -28px;
+		cursor: grab;
+	}
+
+	.rotate-stem {
+		position: absolute;
+		left: calc(50% - 1px);
+		top: -14px;
+		width: 2px;
+		height: 14px;
+		background-color: var(--fs-accent-light);
+	}
+
+	.scale-handle {
+		right: -8px;
+		bottom: -8px;
+		cursor: nwse-resize;
+	}
+}

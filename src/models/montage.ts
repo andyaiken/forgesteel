@@ -22,6 +22,12 @@ export interface Montage extends Element {
 	successLimitOverride?: number;
 	failureLimitOverride?: number;
 	scene: string;
+	// Run state; all optional so existing montages keep working
+	roundLimit?: number;
+	roundsCompleted?: number;
+	bonusSuccesses?: number;
+	bonusFailures?: number;
+	skillsUsed?: string[];
 	sections: MontageSection[];
 	outcomes: {
 		totalSuccess: string;

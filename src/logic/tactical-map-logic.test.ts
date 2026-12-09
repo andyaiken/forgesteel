@@ -14,12 +14,17 @@ const texturedTile = (texture: MapTexture, x = 0, y = 0, width = 3, height = 3):
 describe('getMatchingWallTexture', () => {
 	test.each<[ MapTexture, MapWallTexture ]>([
 		[ 'flagstone', 'masonry' ],
+		[ 'brick', 'brick' ],
 		[ 'wood', 'wood' ],
 		[ 'cave', 'rock' ],
 		[ 'dirt', 'earth' ],
+		[ 'mud', 'earth' ],
+		[ 'sand', 'earth' ],
 		[ 'grass', 'hedge' ],
+		[ 'undergrowth', 'hedge' ],
 		[ 'snow', 'ice' ],
 		[ 'water', 'masonry' ],
+		[ 'lava', 'rock' ],
 		[ 'metal', 'metal' ]
 	])('a %s floor gets %s walls', (floor, wall) => {
 		expect(TacticalMapLogic.getMatchingWallTexture(texturedTile(floor))).toBe(wall);
@@ -57,5 +62,67 @@ describe('addWalls', () => {
 		doors.forEach(door => expect(door.isOpenable).toBe(true));
 		expect(doors.find(d => d.pointA.x === 0)!.texture).toBe('metal-door');
 		expect(doors.find(d => d.pointA.x === 10)!.texture).toBe('door');
+	});
+});
+
+describe('stickers', () => {
+	test('only the square holding the centre counts towards the map boundaries', () => {
+		const map = FactoryLogic.createTacticalMap();
+		map.items.push(texturedTile('flagstone', 0, 0, 2, 2));
+		const sticker = FactoryLogic.createMapSticker('sigil');
+		sticker.position = { x: 1.7, y: 0.3, z: 0 };
+		sticker.size = 8;
+		map.items.push(sticker);
+
+		const boundaries = TacticalMapLogic.getMapBoundaries(map)!;
+		expect([ boundaries.minX, boundaries.maxX, boundaries.minY, boundaries.maxY ]).toEqual([ 0, 1, 0, 1 ]);
+	});
+
+	test('rotating the map turns stickers with it', () => {
+		const map = FactoryLogic.createTacticalMap();
+		map.items.push(texturedTile('flagstone', 0, 0, 4, 2));
+		const sticker = FactoryLogic.createMapSticker('portal');
+		sticker.position = { x: 3.5, y: 0.5, z: 0 };
+		sticker.rotation = 300;
+		map.items.push(sticker);
+
+		TacticalMapLogic.rotateMap(map);
+
+		// The tile covers x -1..0, y 0..3 after rotating, and the sticker must stay on the same spot of it
+		expect(sticker.position.x).toBeCloseTo(0.5);
+		expect(sticker.position.y).toBeCloseTo(3.5);
+		expect(sticker.rotation).toBe(30);
+	});
+});
+
+describe('furniture', () => {
+	test('blocking furniture stops minis being placed, but a rug does not', () => {
+		const map = FactoryLogic.createTacticalMap();
+		map.items.push(texturedTile('flagstone', 0, 0, 4, 4));
+		const table = FactoryLogic.createMapFurniture('table');
+		table.position = { x: 1, y: 1, z: 0 };
+		const rug = FactoryLogic.createMapFurniture('rug');
+		rug.position = { x: 0, y: 3, z: 0 };
+		rug.dimensions = { width: 2, height: 1, depth: 1 };
+		map.items.push(table, rug);
+
+		expect(TacticalMapLogic.isBlocked(map, 2, 1)).toBe(true);
+		expect(TacticalMapLogic.isBlocked(map, 3, 1)).toBe(false);
+		expect(TacticalMapLogic.canAddMonsterHere(map, 1, 1, 1)).toBe(false);
+		expect(TacticalMapLogic.canAddMonsterHere(map, 0, 3, 1)).toBe(true);
+	});
+
+	test('rotating the map turns furniture with it', () => {
+		const map = FactoryLogic.createTacticalMap();
+		const bed = FactoryLogic.createMapFurniture('bed');
+		bed.position = { x: 2, y: 0, z: 0 };
+		bed.dimensions = { width: 1, height: 2, depth: 1 };
+		map.items.push(bed);
+
+		TacticalMapLogic.rotateMap(map);
+
+		expect(bed.position).toEqual({ x: -1, y: 2, z: 0 });
+		expect(bed.dimensions).toEqual({ width: 2, height: 1, depth: 1 });
+		expect(bed.rotation).toBe(90);
 	});
 });

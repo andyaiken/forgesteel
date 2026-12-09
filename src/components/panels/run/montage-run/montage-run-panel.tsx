@@ -1,9 +1,10 @@
-import { Button, Flex, Space } from 'antd';
-import { CheckOutlined, CloseOutlined, SyncOutlined } from '@ant-design/icons';
+import { Alert, Button, Flex, Input, Space, Tag } from 'antd';
+import { CheckOutlined, CloseOutlined, PlusOutlined, SyncOutlined } from '@ant-design/icons';
 import { Montage, MontageChallenge, MontageSection } from '@/models/montage';
 import { useHeroes, useOptions } from '@/contexts/data-context';
 import { CheckIcon } from '@/components/controls/check-icon/check-icon';
 import { Collections } from '@/utils/collections';
+import { EncounterDifficulty } from '@/enums/encounter-difficulty';
 import { Field } from '@/components/controls/field/field';
 import { HeaderText } from '@/components/controls/header-text/header-text';
 import { Markdown } from '@/components/controls/markdown/markdown';
@@ -12,6 +13,7 @@ import { Pill } from '@/components/controls/pill/pill';
 import { StatsRow } from '@/components/panels/stats-row/stats-row';
 import { UndoButtons } from '@/components/controls/undo-buttons/undo-buttons';
 import { Utils } from '@/utils/utils';
+import { useState } from 'react';
 import { useUndoHistory } from '@/hooks/use-undo-history';
 
 import './montage-run-panel.scss';
@@ -30,6 +32,35 @@ export const MontageRunPanel = (props: Props) => {
 	};
 	const options = useOptions();
 	const heroes = useHeroes();
+	const [ skillText, setSkillText ] = useState('');
+
+	const successes = MontageLogic.getSuccesses(montage);
+	const failures = MontageLogic.getFailures(montage);
+	const successLimit = MontageLogic.getSuccessLimit(montage, heroes, options);
+	const failureLimit = MontageLogic.getFailureLimit(montage, heroes, options);
+	const outcome = MontageLogic.getOutcome(montage, heroes, options);
+	const victories = MontageLogic.getVictories(montage, outcome);
+	const ended = outcome !== 'In Progress';
+	const roundLimit = MontageLogic.getRoundLimit(montage);
+	const roundsCompleted = montage.roundsCompleted ?? 0;
+	const skillsUsed = montage.skillsUsed ?? [];
+	const duplicateSkill = skillsUsed.some(s => s.trim().toLowerCase() === skillText.trim().toLowerCase());
+
+	const change = (mutate: (copy: Montage) => void) => {
+		const copy = Utils.copy(montage);
+		mutate(copy);
+		updateMontage(copy);
+	};
+
+	const addSkill = () => {
+		const text = skillText.trim();
+		if (text) {
+			change(m => {
+				m.skillsUsed = [ ...(m.skillsUsed ?? []), text ];
+			});
+			setSkillText('');
+		}
+	};
 
 	const getChallenge = (challenge: MontageChallenge, sectionIndex: number, challengeIndex: number) => {
 		const addSuccess = () => {
@@ -81,6 +112,8 @@ export const MontageRunPanel = (props: Props) => {
 			return icons;
 		};
 
+		const used = (challenge.successes + challenge.failures) >= challenge.uses;
+
 		return (
 			<div key={challenge.id} className='montage-challenge'>
 				<Flex align='center' justify='space-between' gap={10}>
@@ -103,8 +136,8 @@ export const MontageRunPanel = (props: Props) => {
 						</ul>
 					</Flex>
 					<Flex gap={3}>
-						<Button title='Add a success' icon={<CheckOutlined />} onClick={addSuccess} />
-						<Button title='Add a failure' icon={<CloseOutlined />} onClick={addFailure} />
+						<Button title='Add a success' icon={<CheckOutlined />} disabled={ended || used} onClick={addSuccess} />
+						<Button title='Add a failure' icon={<CloseOutlined />} disabled={ended || used} onClick={addFailure} />
 						<Button title='Reset' icon={<SyncOutlined />} onClick={reset} />
 					</Flex>
 				</Flex>
@@ -120,28 +153,30 @@ export const MontageRunPanel = (props: Props) => {
 			<div key={section.id} className='montage-section'>
 				<HeaderText>{section.name}</HeaderText>
 				<Markdown text={section.description} />
-				<StatsRow>
-					<Field
-						orientation='vertical'
-						label='Successes'
-						value={(
-							<Space>
-								{successes}
-								<CheckIcon state='success' />
-							</Space>
-						)}
-					/>
-					<Field
-						orientation='vertical'
-						label='Failures'
-						value={(
-							<Space>
-								{failures}
-								<CheckIcon state='failure' />
-							</Space>
-						)}
-					/>
-				</StatsRow>
+				{montage.sections.length > 1 && (
+					<StatsRow>
+						<Field
+							orientation='vertical'
+							label='Successes'
+							value={(
+								<Space>
+									{successes}
+									<CheckIcon state='success' />
+								</Space>
+							)}
+						/>
+						<Field
+							orientation='vertical'
+							label='Failures'
+							value={(
+								<Space>
+									{failures}
+									<CheckIcon state='failure' />
+								</Space>
+							)}
+						/>
+					</StatsRow>
+				)}
 				<HeaderText>{section.name || 'Montage'} Challenges</HeaderText>
 				{section.challenges.map((c, n) => getChallenge(c, index, n))}
 				{(section.twists.length > 0) || (section.twistInfo !== '') ? <HeaderText>Optional Twists</HeaderText> : null}
@@ -161,12 +196,6 @@ export const MontageRunPanel = (props: Props) => {
 		);
 	};
 
-	const successes = Collections.sum(montage.sections, s => Collections.sum(s.challenges, c => c.successes));
-	const failures = Collections.sum(montage.sections, s => Collections.sum(s.challenges, c => c.failures));
-	const successLimit = MontageLogic.getSuccessLimit(props.montage, heroes, options);
-	const failureLimit = MontageLogic.getFailureLimit(props.montage, heroes, options);
-	const outcome = MontageLogic.getOutcome(props.montage, heroes, options);
-
 	return (
 		<div className='montage-run-panel' id={montage.id}>
 			<HeaderText level={1} extra={<UndoButtons history={history} />}>{montage.name || 'Unnamed Montage'}</HeaderText>
@@ -175,7 +204,7 @@ export const MontageRunPanel = (props: Props) => {
 				<Field
 					orientation='vertical'
 					label='Difficulty'
-					value={props.montage.difficulty}
+					value={montage.difficulty === EncounterDifficulty.Standard ? 'Moderate' : montage.difficulty}
 				/>
 				<Field
 					orientation='vertical'
@@ -202,15 +231,55 @@ export const MontageRunPanel = (props: Props) => {
 					label='Outcome'
 					value={outcome}
 				/>
+				<Field
+					orientation='vertical'
+					label='Round'
+					value={`${Math.min(roundsCompleted + 1, roundLimit)} / ${roundLimit}`}
+				/>
+				<Field
+					orientation='vertical'
+					label='Victories'
+					value={ended ? victories : '-'}
+				/>
 			</StatsRow>
+			{ended ? <Alert type={victories > 0 ? 'success' : 'error'} showIcon={true} title={`Montage ended: ${outcome}${victories > 0 ? ` (${victories} ${victories === 1 ? 'Victory' : 'Victories'})` : ''}`} /> : null}
+			<Flex gap={5} wrap='wrap'>
+				<Button disabled={ended} onClick={() => change(m => { m.roundsCompleted = (m.roundsCompleted ?? 0) + 1; })}>End Round</Button>
+				<Button disabled={roundLimit <= 1 || roundLimit <= roundsCompleted} onClick={() => change(m => { m.roundLimit = roundLimit - 1; })}>Fewer Rounds</Button>
+				<Button onClick={() => change(m => { m.roundLimit = roundLimit + 1; })}>More Rounds</Button>
+				<Button disabled={ended} icon={<CheckOutlined />} onClick={() => change(m => { m.bonusSuccesses = (m.bonusSuccesses ?? 0) + 1; })}>Automatic Success</Button>
+				<Button disabled={ended} icon={<CloseOutlined />} onClick={() => change(m => { m.bonusFailures = (m.bonusFailures ?? 0) + 1; })}>Automatic Failure</Button>
+				<Button
+					disabled={(montage.bonusSuccesses ?? 0) + (montage.bonusFailures ?? 0) === 0}
+					onClick={() => change(m => { m.bonusSuccesses = 0; m.bonusFailures = 0; })}
+				>
+					Clear Automatic ({montage.bonusSuccesses ?? 0} / {montage.bonusFailures ?? 0})
+				</Button>
+			</Flex>
+			<HeaderText>Skills Used</HeaderText>
+			<div className='ds-text dimmed-text'>A hero can't use the same skill more than once (e.g. “Urdoncara: Nature”).</div>
+			<Flex gap={5} wrap='wrap' align='center'>
+				{skillsUsed.map((s, n) => <Tag key={n} closable={true} onClose={() => change(m => { m.skillsUsed = (m.skillsUsed ?? []).filter((_, i) => i !== n); })}>{s}</Tag>)}
+				<Space.Compact>
+					<Input
+						placeholder='Hero: skill'
+						status={duplicateSkill ? 'warning' : undefined}
+						value={skillText}
+						onChange={e => setSkillText(e.target.value)}
+						onPressEnter={addSkill}
+					/>
+					<Button icon={<PlusOutlined />} disabled={skillText.trim() === ''} onClick={addSkill} />
+				</Space.Compact>
+				{duplicateSkill ? <span className='ds-text dimmed-text'>Already used</span> : null}
+			</Flex>
 			<HeaderText>Setting the Scene</HeaderText>
 			<Markdown text={montage.scene} />
 			{montage.sections.map(getSection)}
 			<div>
 				<HeaderText>Montage Test Outcomes</HeaderText>
-				<Field label='Total Success' value={<Markdown text={montage.outcomes.totalSuccess} useSpan={true} />} />
-				<Field label='Partial Success' value={<Markdown text={montage.outcomes.partialSuccess} useSpan={true} />} />
-				<Field label='Total Failure' value={<Markdown text={montage.outcomes.totalFailure} useSpan={true} />} />
+				<Field highlight={outcome === 'Total Success'} label='Total Success' value={<Markdown text={montage.outcomes.totalSuccess} useSpan={true} />} />
+				<Field highlight={outcome === 'Partial Success'} label='Partial Success' value={<Markdown text={montage.outcomes.partialSuccess} useSpan={true} />} />
+				<Field highlight={outcome === 'Total Failure'} label='Total Failure' value={<Markdown text={montage.outcomes.totalFailure} useSpan={true} />} />
 			</div>
 		</div>
 	);

@@ -79,7 +79,7 @@ export const buildSeedState = async (page, keys = StorageKeys, heroes = heroPick
 			// gridSize is the map zoom - the same value the - and + buttons under
 			// Settings > Tactical Maps change. Zoomed out from the default 50, because there's
 			// no zoom-to-fit and at 50 even a small dungeon runs off the edge of the shot.
-			gridSize: 15
+			gridSize: 20
 		};
 		const sourcebooks = SourcebookLogic.getSourcebooks(builtInSourcebooks);
 		const pregens = PregenData.getPregens();

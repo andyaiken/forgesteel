@@ -4,6 +4,7 @@ import { MapZone } from '@/models/tactical-map';
 import { Markdown } from '@/components/controls/markdown/markdown';
 import { Popover } from 'antd';
 import { TacticalMapDisplayType } from '@/enums/tactical-map-display-type';
+import { useGridDrag } from '@/hooks/use-grid-drag';
 
 import './map-zone.scss';
 
@@ -13,11 +14,15 @@ interface Props {
 	selectable: boolean;
 	selected: boolean;
 	style: MapItemStyle;
+	squareSize: number;
+	moveZone: (dx: number, dy: number) => void;
 	selectZone: (zone: MapZone) => void;
 	updateZone: (zone: MapZone) => void;
 }
 
 export const MapZonePanel = (props: Props) => {
+	const drag = useGridDrag(props.selected && props.selectable, props.squareSize, props.moveZone);
+
 	let className = 'map-zone-panel ' + props.display;
 	if (props.selectable) {
 		className += ' selectable';
@@ -31,7 +36,8 @@ export const MapZonePanel = (props: Props) => {
 			<Popover content={props.zone.notes ? <Markdown text={props.zone.notes} /> : null}>
 				<div
 					className={className}
-					style={props.style}
+					style={{ ...props.style, ...drag.style }}
+					{...drag.handlers}
 					onClick={e => {
 						if (props.selectable) {
 							e.stopPropagation();

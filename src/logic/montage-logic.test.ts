@@ -148,3 +148,35 @@ describe('getOutcome', () => {
 		expect(result).toBe('In Progress');
 	});
 });
+
+describe('rounds and bonus results', () => {
+	const options = { heroCount: 5 } as Options;
+	const make = (roundsCompleted: number, successes: number, failures: number, extra: Partial<Montage> = {}) => ({
+		difficulty: EncounterDifficulty.Standard,
+		roundsCompleted,
+		sections: [ { challenges: [ { successes, failures } as MontageChallenge ] } as MontageSection ],
+		...extra
+	}) as Montage;
+
+	test('time runs out only when the round limit is completed', () => {
+		expect(MontageLogic.getOutcome(make(1, 3, 0), [], options)).toBe('In Progress');
+		expect(MontageLogic.getOutcome(make(2, 3, 0), [], options)).toBe('Partial Success');
+		expect(MontageLogic.getOutcome(make(2, 1, 0), [], options)).toBe('Total Failure');
+		expect(MontageLogic.getOutcome(make(2, 3, 0, { roundLimit: 3 }), [], options)).toBe('In Progress');
+	});
+
+	test('bonus results count towards the totals', () => {
+		expect(MontageLogic.getOutcome(make(0, 4, 0, { bonusSuccesses: 2 }), [], options)).toBe('Total Success');
+		expect(MontageLogic.getOutcome(make(0, 0, 3, { bonusFailures: 1 }), [], options)).toBe('Total Failure');
+	});
+
+	test.each([
+		[ EncounterDifficulty.Easy, 'Total Success', 1 ],
+		[ EncounterDifficulty.Hard, 'Total Success', 2 ],
+		[ EncounterDifficulty.Easy, 'Partial Success', 0 ],
+		[ EncounterDifficulty.Standard, 'Partial Success', 1 ],
+		[ EncounterDifficulty.Hard, 'Total Failure', 0 ]
+	])('victories for %s %s', (difficulty, outcome, expected) => {
+		expect(MontageLogic.getVictories({ difficulty } as Montage, outcome)).toBe(expected);
+	});
+});

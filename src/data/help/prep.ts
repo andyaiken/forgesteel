@@ -139,9 +139,11 @@ In the map builder, the toolbar has a mode for each kind of thing you can add:
 * **Tiles** - floors of different kinds: flagstones, grass, water, ice, and so on.
 * **Walls** - walls, doors, windows, bars and hedges. Walls can block movement, line of sight, or both, and doors can be concealed.
 * **Overlays** - zones such as difficult terrain, hazards and areas of effect.
-* **Lights** - light sources.
+* **Lights** - light sources. Choose a preset such as a torch, candle or magical light, then adjust its radius, color and flicker.
+* **Furniture** - objects such as tables, chairs, barrels, rugs and pools. Click a square to place one, or drag to set its size. You can set whether it blocks movement or line of sight.
+* **Stickers** - decorative details such as blood, footprints, rubble and arcane sigils. Place one anywhere on the map, then adjust its size, rotation and color.
 
-The undo and redo buttons at the left of the toolbar step back and forward through your changes.
+Select an item, then drag it on the map to move it. You can also change its properties, add notes or delete it. The undo and redo buttons at the left of the toolbar step back and forward through your changes.
 
 Click **Start** to add the map to the session. There you get two more modes: **Minis**, to place tokens for the heroes, monsters and terrain from your encounters, and **Fog**, to hide parts of the map from your players and reveal it as they explore. See [The player view](#/help/player-view).
 

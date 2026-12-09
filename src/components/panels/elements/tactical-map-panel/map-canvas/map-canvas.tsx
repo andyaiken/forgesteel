@@ -18,7 +18,7 @@ const MAX_PIXELS = 16_000_000;
 export const MapCanvas = (props: Props) => {
 	const canvasRef = useRef<HTMLCanvasElement>(null);
 
-	// Only tiles, walls and lights are painted here, so moving a mini or editing an overlay shouldn't
+	// Only tiles, walls, stickers, furniture and lights are painted here, so moving a mini or editing an overlay shouldn't
 	// trigger a full repaint. Image and video data is left out of the key: it can be huge and isn't painted
 	const paintKey = JSON.stringify(props.map.items.map(i => {
 		switch (i.type) {
@@ -27,7 +27,11 @@ export const MapCanvas = (props: Props) => {
 			case 'wall':
 				return [ i.id, i.pointA, i.pointB, i.texture, i.isOpenable, i.isConcealed, i.blocksLineOfSight ];
 			case 'light':
-				return [ i.id, i.position, i.radius, i.color ];
+				return [ i.id, i.position, i.radius, i.color, i.flicker ];
+			case 'furniture':
+				return [ i.id, i.position, i.dimensions, i.rotation, i.kind, i.color, i.seed, i.blocksLineOfSight ];
+			case 'sticker':
+				return [ i.id, i.position, i.size, i.rotation, i.kind, i.color, i.seed ];
 			default:
 				return null;
 		}
@@ -53,7 +57,25 @@ export const MapCanvas = (props: Props) => {
 		}
 		ctx.setTransform(scale, 0, 0, scale, 0, 0);
 
-		new MapCanvasRenderer(ctx, props.map, props.boundaries, props.size, props.display).render();
+		const renderer = new MapCanvasRenderer(ctx, props.map, props.boundaries, props.size, props.display);
+
+		// Flicker only animates in the live map, never in thumbnails, and not if the user prefers reduced motion
+		const animate = renderer.hasFlicker && (props.display !== TacticalMapDisplayType.Thumbnail) && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+		if (!animate) {
+			renderer.render();
+			return;
+		}
+
+		renderer.prepareFrames();
+		renderer.frame(0.001);
+		const FRAME_MS = 80;
+		const started = performance.now();
+		const timer = window.setInterval(() => {
+			if (!document.hidden) {
+				renderer.frame((performance.now() - started) / 1000);
+			}
+		}, FRAME_MS);
+		return () => window.clearInterval(timer);
 	// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [ paintKey, props.boundaries.minX, props.boundaries.minY, props.boundaries.maxX, props.boundaries.maxY, props.size, props.display ]);
 

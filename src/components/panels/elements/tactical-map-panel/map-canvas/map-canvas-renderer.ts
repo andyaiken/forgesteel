@@ -1,6 +1,8 @@
-import { MapBoundaries, MapLight, MapTile, MapWall, MapWallTexture, TacticalMap } from '@/models/tactical-map';
+import { MapBoundaries, MapFurniture, MapLight, MapSticker, MapTile, MapWall, MapWallTexture, TacticalMap } from '@/models/tactical-map';
+import { drawFurnitureArt, isFlatFurniture } from '@/components/panels/elements/tactical-map-panel/map-canvas/map-furniture-art';
 import { TacticalMapDisplayType } from '@/enums/tactical-map-display-type';
 import { TacticalMapLogic } from '@/logic/tactical-map-logic';
+import { drawStickerArt } from '@/components/panels/elements/tactical-map-panel/map-canvas/map-sticker-art';
 
 // #region Helpers
 
@@ -71,20 +73,89 @@ export class MapCanvasRenderer {
 		return this.map.items.filter(i => i.type === 'wall');
 	}
 
+	private get furniture() {
+		return this.map.items.filter(i => i.type === 'furniture');
+	}
+
 	private get lights() {
 		return this.map.items.filter(i => i.type === 'light');
 	}
 
+	// Lighting is the only thing that animates, so for flickering lights everything beneath it is painted once and cached
+	private baseSnapshot: HTMLCanvasElement | null = null;
+	private darkBase: HTMLCanvasElement | null = null;
+	private frameLayer: { layer: HTMLCanvasElement, lctx: CanvasRenderingContext2D } | null = null;
+	private lightGeometry: { light: MapLight, centre: Point, radius: number, polygon: Point[], phase: number }[] | null = null;
+	private floorPath: Path2D | null = null;
+
+	get hasFlicker() {
+		return this.lights.some(l => !!l.flicker);
+	}
+
 	render = () => {
+		this.paintBase();
+		this.drawLighting(0);
+	};
+
+	prepareFrames = () => {
+		this.paintBase();
+		const canvas = this.ctx.canvas;
+		const snapshot = document.createElement('canvas');
+		snapshot.width = canvas.width;
+		snapshot.height = canvas.height;
+		snapshot.getContext('2d')!.drawImage(canvas, 0, 0);
+		this.baseSnapshot = snapshot;
+	};
+
+	// Seconds since the animation started
+	frame = (time: number) => {
+		if (!this.baseSnapshot) {
+			this.prepareFrames();
+		}
+		const ctx = this.ctx;
+		ctx.save();
+		ctx.setTransform(1, 0, 0, 1, 0, 0);
+		ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+		ctx.drawImage(this.baseSnapshot!, 0, 0);
+		ctx.restore();
+		this.drawLighting(time);
+	};
+
+	private paintBase = () => {
 		const ctx = this.ctx;
 		ctx.clearRect(0, 0, this.width, this.height);
 
 		this.tiles.forEach(this.drawFloor);
+		this.map.items.filter(i => i.type === 'sticker').forEach(this.drawSticker);
+		this.furniture.filter(f => isFlatFurniture(f.kind)).forEach(this.drawFurniture);
+		this.furniture.filter(f => !isFlatFurniture(f.kind)).forEach(this.drawFurniture);
 		if (this.detailed) {
 			this.drawWallOcclusion();
 		}
 		this.walls.forEach(this.drawWall);
-		this.drawLighting();
+	};
+
+	private drawFurniture = (item: MapFurniture) => {
+		const ctx = this.ctx;
+		const w = item.dimensions.width;
+		const h = item.dimensions.height;
+		ctx.save();
+		ctx.translate(this.px(item.position.x + (w / 2)), this.py(item.position.y + (h / 2)));
+		ctx.rotate((item.rotation * Math.PI) / 180);
+		ctx.scale(this.size, this.size);
+		const quarterTurn = (item.rotation % 180) !== 0;
+		drawFurnitureArt(ctx, item.kind, quarterTurn ? h : w, quarterTurn ? w : h, item.seed, item.color);
+		ctx.restore();
+	};
+
+	private drawSticker = (sticker: MapSticker) => {
+		const ctx = this.ctx;
+		ctx.save();
+		ctx.translate(this.px(sticker.position.x), this.py(sticker.position.y));
+		ctx.rotate((sticker.rotation * Math.PI) / 180);
+		ctx.scale(sticker.size * this.size, sticker.size * this.size);
+		drawStickerArt(ctx, sticker.kind, sticker.seed, sticker.color);
+		ctx.restore();
 	};
 
 	// #region Floors
@@ -154,8 +225,23 @@ export class MapCanvasRenderer {
 			case 'dirt':
 				this.drawDirt(tile, path, base);
 				break;
+			case 'mud':
+				this.drawMud(tile, path, base);
+				break;
+			case 'sand':
+				this.drawSand(tile, path, base);
+				break;
+			case 'brick':
+				this.drawBrickwork(tile, path, base);
+				break;
+			case 'lava':
+				this.drawLava(tile, path, base);
+				break;
 			case 'grass':
 				this.drawGrass(tile, path, base);
+				break;
+			case 'undergrowth':
+				this.drawUndergrowth(tile, path, base);
 				break;
 			case 'snow':
 				this.drawSnow(tile, path, base);
@@ -176,12 +262,17 @@ export class MapCanvasRenderer {
 
 	private static readonly textureColors: Record<string, RGB> = {
 		flagstone: { r: 88, g: 78, b: 66 },
+		brick: { r: 132, g: 66, b: 48 },
 		wood: { r: 116, g: 80, b: 50 },
 		cave: { r: 76, g: 70, b: 62 },
 		water: { r: 24, g: 58, b: 70 },
 		dirt: { r: 104, g: 80, b: 56 },
+		mud: { r: 73, g: 59, b: 43 },
+		sand: { r: 190, g: 157, b: 91 },
 		grass: { r: 66, g: 96, b: 44 },
+		undergrowth: { r: 43, g: 65, b: 34 },
 		snow: { r: 222, g: 228, b: 236 },
+		lava: { r: 88, g: 27, b: 18 },
 		metal: { r: 72, g: 78, b: 86 }
 	};
 
@@ -210,6 +301,175 @@ export class MapCanvasRenderer {
 				g.addColorStop(1, rgbaShade(color, f, 0));
 				ctx.fillStyle = g;
 				ctx.fillRect(x - r, y - r, r * 2, r * 2);
+			}
+		});
+	};
+
+	// #region Sand, mud, brick and lava
+
+	private drawSand = (tile: MapTile, path: Path2D, base: RGB) => {
+		const ctx = this.ctx;
+		const s = this.size;
+		ctx.fillStyle = shade(base, 1);
+		ctx.fill(path);
+		this.mottle(tile, base, { count: 3, radius: 0.3, spread: 0.45, light: 0.82, range: 0.35, alpha: 0.28, seed: 400 });
+
+		ctx.lineWidth = Math.max(0.75, s * 0.012);
+		this.forEachCellWithMargin(tile, (cx, cy) => {
+			for (let i = 0; i < 4; ++i) {
+				const x = this.px(cx) + (hash(cx, cy, 410 + i) * s);
+				const y = this.py(cy) + (hash(cx, cy, 420 + i) * s);
+				const length = s * (0.18 + (hash(cx, cy, 430 + i) * 0.2));
+				ctx.strokeStyle = `rgba(255, 232, 175, ${0.12 + (hash(cx, cy, 440 + i) * 0.12)})`;
+				ctx.beginPath();
+				ctx.moveTo(x, y);
+				ctx.quadraticCurveTo(x + (length / 2), y - (s * 0.025), x + length, y);
+				ctx.stroke();
+			}
+		});
+	};
+
+	private drawMud = (tile: MapTile, path: Path2D, base: RGB) => {
+		const ctx = this.ctx;
+		const s = this.size;
+		ctx.fillStyle = shade(base, 1);
+		ctx.fill(path);
+		this.mottle(tile, base, { count: 4, radius: 0.4, spread: 0.55, light: 0.55, range: 0.35, alpha: 0.48, seed: 450 });
+
+		this.forEachCellWithMargin(tile, (cx, cy) => {
+			const count = 1 + ((hash(cx, cy, 460) * 3) | 0);
+			for (let i = 0; i < count; ++i) {
+				const x = this.px(cx) + (hash(cx, cy, 461 + i) * s);
+				const y = this.py(cy) + (hash(cx, cy, 466 + i) * s);
+				const rx = s * (0.08 + (hash(cx, cy, 471 + i) * 0.12));
+				const ry = rx * (0.35 + (hash(cx, cy, 476 + i) * 0.3));
+				ctx.fillStyle = rgbaShade({ r: 31, g: 35, b: 27 }, 0.9, 0.38);
+				ctx.beginPath();
+				ctx.ellipse(x, y, rx, ry, hash(cx, cy, 481 + i) * Math.PI, 0, Math.PI * 2);
+				ctx.fill();
+			}
+		});
+	};
+
+	private drawBrickwork = (tile: MapTile, path: Path2D, base: RGB) => {
+		const ctx = this.ctx;
+		const s = this.size;
+		const brickWidth = s / 2;
+		const brickHeight = s / 4;
+		const gap = Math.max(1, s * 0.02);
+		ctx.fillStyle = shade(base, 0.38);
+		ctx.fill(path);
+
+		const firstRow = tile.position.y * 4;
+		const lastRow = (tile.position.y + tile.dimensions.height) * 4;
+		for (let row = firstRow; row < lastRow; ++row) {
+			const rowOffset = (((row % 2) + 2) % 2) / 2;
+			const firstBrick = Math.floor((tile.position.x * 2) - rowOffset) - 1;
+			const lastBrick = Math.ceil(((tile.position.x + tile.dimensions.width) * 2) - rowOffset) + 1;
+			for (let brick = firstBrick; brick < lastBrick; ++brick) {
+				const x = this.px(0) + ((brick + rowOffset) * brickWidth);
+				const y = this.py(0) + (row * brickHeight);
+				const bright = 0.82 + (hash(brick, row, 490) * 0.34);
+				ctx.fillStyle = shade(base, bright, hash(brick, row, 491) * 8);
+				ctx.fillRect(x + (gap / 2), y + (gap / 2), brickWidth - gap, brickHeight - gap);
+				ctx.strokeStyle = 'rgba(255, 205, 170, 0.12)';
+				ctx.lineWidth = Math.max(0.5, s * 0.012);
+				ctx.beginPath();
+				ctx.moveTo(x + gap, y + gap);
+				ctx.lineTo(x + brickWidth - gap, y + gap);
+				ctx.stroke();
+			}
+		}
+	};
+
+	private drawLava = (tile: MapTile, path: Path2D, base: RGB) => {
+		const ctx = this.ctx;
+		const s = this.size;
+		ctx.fillStyle = shade(base, 1);
+		ctx.fill(path);
+		this.mottle(tile, base, { count: 3, radius: 0.35, spread: 0.5, light: 0.55, range: 0.5, alpha: 0.42, seed: 500 });
+
+		this.forEachCellWithMargin(tile, (cx, cy) => {
+			const count = 1 + ((hash(cx, cy, 510) * 2) | 0);
+			for (let i = 0; i < count; ++i) {
+				let x = this.px(cx) + (hash(cx, cy, 511 + i) * s);
+				let y = this.py(cy) + (hash(cx, cy, 516 + i) * s);
+				ctx.save();
+				ctx.lineCap = 'round';
+				ctx.lineJoin = 'round';
+				ctx.shadowColor = 'rgba(255, 80, 0, 0.8)';
+				ctx.shadowBlur = s * 0.12;
+				ctx.strokeStyle = 'rgba(255, 92, 12, 0.9)';
+				ctx.lineWidth = Math.max(1.5, s * 0.075);
+				ctx.beginPath();
+				ctx.moveTo(x, y);
+				for (let step = 0; step < 4; ++step) {
+					x += (hash(cx, cy, 521 + (i * 8) + step) - 0.5) * s * 0.42;
+					y += (hash(cx, cy, 522 + (i * 8) + step) - 0.5) * s * 0.42;
+					ctx.lineTo(x, y);
+				}
+				ctx.stroke();
+				ctx.shadowBlur = 0;
+				ctx.strokeStyle = 'rgba(255, 204, 65, 0.9)';
+				ctx.lineWidth = Math.max(0.75, s * 0.025);
+				ctx.stroke();
+				ctx.restore();
+			}
+		});
+	};
+
+	// #endregion
+
+	private drawUndergrowth = (tile: MapTile, path: Path2D, base: RGB) => {
+		const ctx = this.ctx;
+		const s = this.size;
+		ctx.fillStyle = shade(base, 0.85);
+		ctx.fill(path);
+		this.mottle(tile, base, { count: 4, radius: 0.4, spread: 0.6, light: 0.65, range: 0.55, alpha: 0.55, seed: 550 });
+		this.mottle(tile, { r: 111, g: 91, b: 50 }, { count: 2, radius: 0.2, spread: 0.35, light: 0.75, range: 0.4, alpha: 0.3, seed: 590 });
+
+		this.forEachCellWithMargin(tile, (cx, cy) => {
+			const clumps = 2 + ((hash(cx, cy, 600) * 3) | 0);
+			for (let i = 0; i < clumps; ++i) {
+				const x = this.px(cx) + (hash(cx, cy, 601 + i) * s);
+				const y = this.py(cy) + (hash(cx, cy, 606 + i) * s);
+				const heading = hash(cx, cy, 611 + i) * Math.PI * 2;
+				const fronds = 3 + ((hash(cx, cy, 616 + i) * 3) | 0);
+
+				for (let frond = 0; frond < fronds; ++frond) {
+					const angle = heading + ((frond - (fronds / 2)) * 0.35);
+					const length = s * (0.18 + (hash(cx, cy, 621 + i + frond) * 0.16));
+					const endX = x + (Math.cos(angle) * length);
+					const endY = y + (Math.sin(angle) * length);
+					ctx.lineWidth = Math.max(0.75, s * 0.018);
+					ctx.strokeStyle = shade({ r: 89, g: 112, b: 49 }, 0.7 + (hash(cx, cy, 630 + frond) * 0.45));
+					ctx.beginPath();
+					ctx.moveTo(x, y);
+					ctx.lineTo(endX, endY);
+					ctx.stroke();
+
+					for (let pair = 1; pair <= 3; ++pair) {
+						const t = pair / 4;
+						const stemX = x + ((endX - x) * t);
+						const stemY = y + ((endY - y) * t);
+						for (const side of [ -1, 1 ]) {
+							const leafAngle = angle + (side * 0.75);
+							const leafLength = s * (0.07 + (hash(cx, cy, 640 + (i * 12) + (frond * 6) + pair) * 0.05));
+							ctx.fillStyle = shade({ r: 70, g: 102, b: 39 }, 0.65 + (hash(cx, cy, 650 + (i * 12) + (frond * 6) + pair) * 0.55));
+							ctx.beginPath();
+							ctx.ellipse(
+								stemX + (Math.cos(leafAngle) * leafLength / 2),
+								stemY + (Math.sin(leafAngle) * leafLength / 2),
+								leafLength / 2,
+								Math.max(1, s * 0.025),
+								leafAngle,
+								0,
+								Math.PI * 2
+							);
+							ctx.fill();
+						}
+					}
+				}
 			}
 		});
 	};
@@ -949,8 +1209,9 @@ export class MapCanvasRenderer {
 		const seg = this.wallSegment(wall);
 		const t = this.wallThickness();
 		const horizontal = seg.a.y === seg.b.y;
+		const look = this.wallLook(wall);
 
-		switch (this.wallLook(wall)) {
+		switch (look) {
 			case 'door':
 				this.drawDoor(seg, t, horizontal);
 				return;
@@ -997,9 +1258,9 @@ export class MapCanvasRenderer {
 		ctx.lineCap = 'square';
 		ctx.lineWidth = t;
 		const g = horizontal ? ctx.createLinearGradient(0, seg.a.y - (t / 2), 0, seg.a.y + (t / 2)) : ctx.createLinearGradient(seg.a.x - (t / 2), 0, seg.a.x + (t / 2), 0);
-		g.addColorStop(0, '#5a534c');
-		g.addColorStop(0.45, '#46403a');
-		g.addColorStop(1, '#2c2825');
+		g.addColorStop(0, look === 'brick' ? '#965143' : '#5a534c');
+		g.addColorStop(0.45, look === 'brick' ? '#713a30' : '#46403a');
+		g.addColorStop(1, look === 'brick' ? '#4e2924' : '#2c2825');
 		ctx.strokeStyle = g;
 		ctx.beginPath();
 		ctx.moveTo(seg.a.x, seg.a.y);
@@ -1015,7 +1276,7 @@ export class MapCanvasRenderer {
 		ctx.save();
 		ctx.lineCap = 'square';
 		ctx.lineWidth = Math.max(1, t * 0.12);
-		ctx.strokeStyle = 'rgba(160, 148, 135, 0.35)';
+		ctx.strokeStyle = look === 'brick' ? 'rgba(235, 174, 143, 0.3)' : 'rgba(160, 148, 135, 0.35)';
 		ctx.beginPath();
 		const shift = -t * 0.38;
 		ctx.moveTo(seg.a.x + (horizontal ? 0 : shift), seg.a.y + (horizontal ? shift : 0));
@@ -1024,21 +1285,40 @@ export class MapCanvasRenderer {
 
 		// Block seams
 		const length = Math.hypot(seg.b.x - seg.a.x, seg.b.y - seg.a.y);
-		const step = this.size * 0.4;
+		const step = this.size * (look === 'brick' ? 0.45 : 0.4);
 		ctx.lineWidth = Math.max(1, this.size * 0.02);
-		ctx.strokeStyle = 'rgba(0, 0, 0, 0.6)';
+		ctx.strokeStyle = look === 'brick' ? 'rgba(42, 15, 12, 0.65)' : 'rgba(0, 0, 0, 0.6)';
 		ctx.beginPath();
-		for (let d = step; d < length; d += step) {
-			const jitter = (hash(Math.round(seg.a.x + d), Math.round(seg.a.y), 40) - 0.5) * step * 0.3;
-			const along = d + jitter;
-			if (horizontal) {
-				const x = Math.min(seg.a.x, seg.b.x) + along;
-				ctx.moveTo(x, seg.a.y - (t / 2));
-				ctx.lineTo(x, seg.a.y + (t / 2));
-			} else {
-				const y = Math.min(seg.a.y, seg.b.y) + along;
-				ctx.moveTo(seg.a.x - (t / 2), y);
-				ctx.lineTo(seg.a.x + (t / 2), y);
+		if (look === 'brick') {
+			if (length > 0) {
+				const dx = (seg.b.x - seg.a.x) / length;
+				const dy = (seg.b.y - seg.a.y) / length;
+				const nx = -dy;
+				const ny = dx;
+				for (let d = step; d < length + step; d += step) {
+					const along = Math.min(d, length);
+					const stagger = Math.min(d + (step / 2), length);
+					ctx.moveTo(seg.a.x + (dx * along) - (nx * t / 2), seg.a.y + (dy * along) - (ny * t / 2));
+					ctx.lineTo(seg.a.x + (dx * along), seg.a.y + (dy * along));
+					ctx.moveTo(seg.a.x + (dx * stagger), seg.a.y + (dy * stagger));
+					ctx.lineTo(seg.a.x + (dx * stagger) + (nx * t / 2), seg.a.y + (dy * stagger) + (ny * t / 2));
+				}
+				ctx.moveTo(seg.a.x - (nx * t * 0.08), seg.a.y - (ny * t * 0.08));
+				ctx.lineTo(seg.b.x - (nx * t * 0.08), seg.b.y - (ny * t * 0.08));
+			}
+		} else {
+			for (let d = step; d < length; d += step) {
+				const jitter = (hash(Math.round(seg.a.x + d), Math.round(seg.a.y), 40) - 0.5) * step * 0.3;
+				const along = d + jitter;
+				if (horizontal) {
+					const x = Math.min(seg.a.x, seg.b.x) + along;
+					ctx.moveTo(x, seg.a.y - (t / 2));
+					ctx.lineTo(x, seg.a.y + (t / 2));
+				} else {
+					const y = Math.min(seg.a.y, seg.b.y) + along;
+					ctx.moveTo(seg.a.x - (t / 2), y);
+					ctx.lineTo(seg.a.x + (t / 2), y);
+				}
 			}
 		}
 		ctx.stroke();
@@ -1661,9 +1941,52 @@ export class MapCanvasRenderer {
 		ctx.restore();
 	};
 
-	private drawLighting = () => {
-		const lights = this.lights;
-		if (lights.length === 0) {
+	private getFlicker = (light: MapLight, phase: number, time: number) => {
+		const amount = light.flicker || 0;
+		if ((amount <= 0) || (time === 0)) {
+			return { radius: 1, alpha: 1 };
+		}
+		const wave = (Math.sin((time * 9) + phase) + (Math.sin((time * 14.7) + (phase * 1.9)) * 0.6) + (Math.sin((time * 3.1) + (phase * 0.7)) * 0.8)) / 2.4;
+		return { radius: 1 + (wave * 0.1 * amount), alpha: 1 - (amount * 0.18 * (0.5 - (wave * 0.5))) };
+	};
+
+	private getLightGeometry = () => {
+		if (!this.lightGeometry) {
+			const segments = this.walls
+				.filter(w => w.blocksLineOfSight)
+				.map(this.wallSegment);
+			this.furniture
+				.filter(f => f.blocksLineOfSight)
+				.forEach(f => {
+					const left = this.px(f.position.x);
+					const top = this.py(f.position.y);
+					const right = left + (f.dimensions.width * this.size);
+					const bottom = top + (f.dimensions.height * this.size);
+					segments.push(
+						{ a: { x: left, y: top }, b: { x: right, y: top } },
+						{ a: { x: right, y: top }, b: { x: right, y: bottom } },
+						{ a: { x: right, y: bottom }, b: { x: left, y: bottom } },
+						{ a: { x: left, y: bottom }, b: { x: left, y: top } }
+					);
+				});
+
+			this.lightGeometry = this.lights.map(light => {
+				const centre = { x: this.px(light.position.x) + (this.size / 2), y: this.py(light.position.y) + (this.size / 2) };
+				const radius = light.radius * this.size;
+				// Flickering lights can swell beyond their radius
+				const polygon = MapCanvasRenderer.visibilityPolygon(centre, radius * (1 + (0.1 * (light.flicker || 0))), segments);
+				let phase = 0;
+				for (let n = 0; n < light.id.length; ++n) {
+					phase = (phase + (light.id.charCodeAt(n) * (n + 1))) % 628;
+				}
+				return { light, centre, radius, polygon, phase: phase / 100 };
+			});
+		}
+		return this.lightGeometry;
+	};
+
+	private drawLighting = (time: number) => {
+		if (this.lights.length === 0) {
 			this.drawVignette();
 			return;
 		}
@@ -1671,30 +1994,37 @@ export class MapCanvasRenderer {
 		const ctx = this.ctx;
 
 		// Darkness over the floors and walls, with holes cut where light reaches
-		const { layer: dark, lctx: dctx } = this.createLayer();
-		// Paint the shape solid, then tint it, so overlapping shapes don't darken twice
-		dctx.fillStyle = 'black';
-		this.paintMask(dctx);
-		dctx.globalCompositeOperation = 'source-in';
-		dctx.fillStyle = this.display === TacticalMapDisplayType.Player ? 'rgba(6, 5, 8, 0.9)' : 'rgba(6, 5, 8, 0.62)';
-		dctx.fillRect(0, 0, this.width, this.height);
+		if (!this.darkBase) {
+			const { layer: base, lctx: bctx } = this.createLayer();
+			// Paint the shape solid, then tint it, so overlapping shapes don't darken twice
+			bctx.fillStyle = 'black';
+			this.paintMask(bctx);
+			bctx.globalCompositeOperation = 'source-in';
+			bctx.fillStyle = this.display === TacticalMapDisplayType.Player ? 'rgba(6, 5, 8, 0.9)' : 'rgba(6, 5, 8, 0.62)';
+			bctx.fillRect(0, 0, this.width, this.height);
+			this.darkBase = base;
+		}
+		if (!this.frameLayer) {
+			this.frameLayer = this.createLayer();
+		}
+		const { layer: dark, lctx: dctx } = this.frameLayer;
+		dctx.save();
+		dctx.setTransform(1, 0, 0, 1, 0, 0);
+		dctx.globalCompositeOperation = 'source-over';
+		dctx.clearRect(0, 0, dark.width, dark.height);
+		dctx.drawImage(this.darkBase, 0, 0);
+		dctx.restore();
 		dctx.globalCompositeOperation = 'destination-out';
 
-		const segments = this.walls
-			.filter(w => w.blocksLineOfSight)
-			.map(this.wallSegment);
-
-		const lit = lights.map(light => {
-			const centre = { x: this.px(light.position.x) + (this.size / 2), y: this.py(light.position.y) + (this.size / 2) };
-			const radius = light.radius * this.size;
-			const polygon = MapCanvasRenderer.visibilityPolygon(centre, radius, segments);
-			return { light, centre, radius, polygon };
+		const lit = this.getLightGeometry().map(l => {
+			const flicker = this.getFlicker(l.light, l.phase, time);
+			return { ...l, radius: l.radius * flicker.radius, alpha: flicker.alpha };
 		});
 
-		lit.forEach(({ centre, radius, polygon }) => {
+		lit.forEach(({ centre, radius, polygon, alpha }) => {
 			const g = dctx.createRadialGradient(centre.x, centre.y, 0, centre.x, centre.y, radius);
-			g.addColorStop(0, 'rgba(0, 0, 0, 1)');
-			g.addColorStop(0.5, 'rgba(0, 0, 0, 0.6)');
+			g.addColorStop(0, `rgba(0, 0, 0, ${alpha})`);
+			g.addColorStop(0.5, `rgba(0, 0, 0, ${0.6 * alpha})`);
 			g.addColorStop(1, 'rgba(0, 0, 0, 0)');
 			dctx.fillStyle = g;
 			dctx.fill(MapCanvasRenderer.polygonPath(polygon));
@@ -1704,41 +2034,45 @@ export class MapCanvasRenderer {
 
 		// Warm colour bloom inside each light's reach
 		// Light only lands on the floor: through a window it must not spill onto the page behind
-		const floor = new Path2D();
-		this.tiles.forEach(tile => floor.addPath(this.tilePath(tile)));
+		if (!this.floorPath) {
+			const floor = new Path2D();
+			this.tiles.forEach(tile => floor.addPath(this.tilePath(tile)));
+			this.floorPath = floor;
+		}
+		const floor = this.floorPath;
 
-		lit.forEach(({ light, centre, radius, polygon }) => {
+		lit.forEach(({ light, centre, radius, polygon, alpha }) => {
 			const c = parseColor(light.color);
 			ctx.save();
 			ctx.clip(floor);
 			ctx.clip(MapCanvasRenderer.polygonPath(polygon));
 			ctx.globalCompositeOperation = 'soft-light';
 			let g = ctx.createRadialGradient(centre.x, centre.y, 0, centre.x, centre.y, radius);
-			g.addColorStop(0, rgba(c, 0.7));
+			g.addColorStop(0, rgba(c, 0.7 * alpha));
 			g.addColorStop(1, rgba(c, 0));
 			ctx.fillStyle = g;
 			ctx.fillRect(centre.x - radius, centre.y - radius, radius * 2, radius * 2);
 			ctx.globalCompositeOperation = 'lighter';
 			g = ctx.createRadialGradient(centre.x, centre.y, 0, centre.x, centre.y, radius * 0.6);
-			g.addColorStop(0, rgba(c, 0.18));
+			g.addColorStop(0, rgba(c, 0.18 * alpha));
 			g.addColorStop(1, rgba(c, 0));
 			ctx.fillStyle = g;
 			ctx.fillRect(centre.x - radius, centre.y - radius, radius * 2, radius * 2);
 			ctx.restore();
 		});
 
-		lit.forEach(({ light, centre }) => this.drawFlame(light, centre));
+		lit.forEach(({ light, centre, alpha }) => this.drawFlame(light, centre, alpha));
 	};
 
-	private drawFlame = (light: MapLight, centre: Point) => {
+	private drawFlame = (light: MapLight, centre: Point, alpha: number) => {
 		const ctx = this.ctx;
 		const c = parseColor(light.color);
-		const r = this.size * 0.45;
+		const r = this.size * 0.45 * (0.9 + (alpha * 0.1));
 		ctx.save();
 		ctx.globalCompositeOperation = 'lighter';
 		const g = ctx.createRadialGradient(centre.x, centre.y, 0, centre.x, centre.y, r);
-		g.addColorStop(0, 'rgba(255, 250, 230, 0.95)');
-		g.addColorStop(0.25, rgba(c, 0.8));
+		g.addColorStop(0, `rgba(255, 250, 230, ${0.95 * alpha})`);
+		g.addColorStop(0.25, rgba(c, 0.8 * alpha));
 		g.addColorStop(1, rgba(c, 0));
 		ctx.fillStyle = g;
 		ctx.beginPath();

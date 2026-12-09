@@ -1,7 +1,76 @@
 import { AttitudeType } from '@/enums/attitude-type';
+import { Negotiation } from '@/models/negotiation';
 import { NegotiationTrait } from '@/enums/negotiation-trait';
+import { Utils } from '@/utils/utils';
+
+export interface NegotiationAction {
+	id: string;
+	label: string;
+	interest: number;
+	patience: number;
+}
 
 export class NegotiationLogic {
+	static motivationActions: NegotiationAction[] = [
+		{ id: 'motivation-1', label: 'Tier 1', interest: 0, patience: -1 },
+		{ id: 'motivation-2', label: 'Tier 2', interest: 1, patience: -1 },
+		{ id: 'motivation-3', label: 'Tier 3', interest: 1, patience: 0 }
+	];
+
+	static noMotivationActions: NegotiationAction[] = [
+		{ id: 'none-1', label: 'Tier 1', interest: -1, patience: -1 },
+		{ id: 'none-2', label: 'Tier 2', interest: 0, patience: -1 },
+		{ id: 'none-3', label: 'Tier 3', interest: 1, patience: -1 },
+		{ id: 'none-nat', label: 'Natural 19 / 20', interest: 1, patience: 0 }
+	];
+
+	static otherActions: NegotiationAction[] = [
+		{ id: 'pitfall', label: 'Pitfall used', interest: -1, patience: -1 },
+		{ id: 'repeat-motivation', label: 'Repeated motivation', interest: 0, patience: -1 },
+		{ id: 'repeat-none', label: 'Repeated no-motivation argument', interest: -1, patience: -1 },
+		{ id: 'lie', label: 'Caught in a lie', interest: -1, patience: 0 },
+		{ id: 'read-fail', label: 'Failed to read NPC', interest: 0, patience: -1 }
+	];
+
+	static getDefaultOutcome = (interest: number) => {
+		return [ 'No, and...', 'No', 'No, but...', 'Yes, but...', 'Yes', 'Yes, and...' ][interest] ?? '';
+	};
+
+	static isOver = (negotiation: Negotiation) => {
+		return !!negotiation.ended || negotiation.patience <= 0;
+	};
+
+	static getInitialInterest = (negotiation: Negotiation) => {
+		return negotiation.initialInterest ?? NegotiationLogic.getInterest(negotiation.attitude);
+	};
+
+	static getInitialPatience = (negotiation: Negotiation) => {
+		return negotiation.initialPatience ?? NegotiationLogic.getPatience(negotiation.attitude);
+	};
+
+	// Applies an action (clamped to 0-5) and logs the change actually made
+	static applyAction = (negotiation: Negotiation, action: NegotiationAction, note?: string) => {
+		const copy = Utils.copy(negotiation);
+		copy.initialInterest = NegotiationLogic.getInitialInterest(negotiation);
+		copy.initialPatience = NegotiationLogic.getInitialPatience(negotiation);
+
+		const interest = Math.min(5, Math.max(0, negotiation.interest + action.interest));
+		const patience = Math.min(5, Math.max(0, negotiation.patience + action.patience));
+		copy.argumentLog = [
+			...(copy.argumentLog ?? []),
+			{
+				id: Utils.guid(),
+				text: note ? `${action.label} (${note})` : action.label,
+				interest: interest - negotiation.interest,
+				patience: patience - negotiation.patience
+			}
+		];
+		copy.interest = interest;
+		copy.patience = patience;
+
+		return copy;
+	};
+
 	static getInterest = (attitude: AttitudeType) => {
 		switch (attitude) {
 			case AttitudeType.Hostile:

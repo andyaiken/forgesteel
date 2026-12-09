@@ -31,6 +31,18 @@ export class TacticalMapLogic {
 				case 'fog':
 				case 'light':
 					return [ i.position ];
+				case 'furniture':
+					return [
+						i.position,
+						{
+							x: i.position.x + i.dimensions.width - 1,
+							y: i.position.y + i.dimensions.height - 1,
+							z: i.position.z + i.dimensions.depth - 1
+						}
+					];
+				case 'sticker':
+					// Only the square holding the sticker's centre counts, so a sticker never stretches the map
+					return [ { x: Math.floor(i.position.x), y: Math.floor(i.position.y), z: i.position.z } ];
 			}
 		});
 
@@ -76,12 +88,19 @@ export class TacticalMapLogic {
 			for (let y1 = y; y1 <= bottom; ++y1) {
 				// Is this square on an empty tile?
 				const occupants = this.itemsAt(map, x1, y1);
-				const canOccupy = (occupants.length > 0) && occupants.every(item => item.type === 'tile');
+				const canOccupy = (occupants.length > 0) && occupants.every(item => (item.type === 'tile') || ((item.type === 'furniture') && !item.blocksMovement));
 				coveredSquares.push(canOccupy);
 			}
 		}
 
 		return coveredSquares.every(square => square);
+	}
+
+	static isBlocked(map: TacticalMap, x: number, y: number) {
+		return map.items
+			.filter(item => item.type === 'furniture')
+			.filter(item => item.blocksMovement)
+			.some(item => (x >= item.position.x) && (x < item.position.x + item.dimensions.width) && (y >= item.position.y) && (y < item.position.y + item.dimensions.height));
 	}
 
 	static scatterCombatants(map: TacticalMap, tokens: { type: 'hero' | 'monster', encounterID: string, id: string, size: number }[]) {
@@ -254,10 +273,47 @@ export class TacticalMapLogic {
 			})
 			.forEach(item => items.push(item));
 
+		map.items
+			.filter(item => item.type === 'furniture')
+			.filter(item => {
+				const left = item.position.x;
+				const right = item.position.x + item.dimensions.width - 1;
+				const top = item.position.y;
+				const bottom = item.position.y + item.dimensions.height - 1;
+				return (x >= left) && (x <= right) && (y >= top) && (y <= bottom);
+			})
+			.forEach(item => items.push(item));
+
 		return items;
 	}
 
 	static rotateMap(map: TacticalMap) {
+		map.items
+			.filter(item => item.type === 'furniture')
+			.forEach(item => {
+				const newX = (item.position.y + item.dimensions.height - 1) * -1;
+				const newY = item.position.x;
+				const newWidth = item.dimensions.height;
+				const newHeight = item.dimensions.width;
+
+				item.position.x = newX;
+				item.position.y = newY;
+				item.dimensions.width = newWidth;
+				item.dimensions.height = newHeight;
+				item.rotation = (item.rotation + 90) % 360;
+			});
+
+		map.items
+			.filter(item => item.type === 'sticker')
+			.forEach(item => {
+				const newX = 1 - item.position.y;
+				const newY = item.position.x;
+
+				item.position.x = newX;
+				item.position.y = newY;
+				item.rotation = (item.rotation + 90) % 360;
+			});
+
 		map.items
 			.filter(item => item.type === 'tile')
 			.forEach(item => {
@@ -622,13 +678,19 @@ export class TacticalMapLogic {
 		}
 
 		switch (tile.content.texture) {
+			case 'brick':
+				return 'brick';
 			case 'wood':
 				return 'wood';
 			case 'cave':
+			case 'lava':
 				return 'rock';
 			case 'dirt':
+			case 'mud':
+			case 'sand':
 				return 'earth';
 			case 'grass':
+			case 'undergrowth':
 				return 'hedge';
 			case 'snow':
 				return 'ice';

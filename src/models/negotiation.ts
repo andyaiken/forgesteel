@@ -7,8 +7,20 @@ export interface Negotiation extends Element {
 	impression: number;
 	interest: number;
 	patience: number;
-	motivations: { trait: NegotiationTrait, description: string }[];
-	pitfalls: { trait: NegotiationTrait, description: string }[];
+	motivations: { trait: NegotiationTrait, description: string, revealed?: boolean, used?: boolean }[];
+	pitfalls: { trait: NegotiationTrait, description: string, revealed?: boolean }[];
 	languages: string[];
 	outcomes: string[];
+	// Run state; all optional so existing negotiations keep working
+	initialInterest?: number;
+	initialPatience?: number;
+	ended?: boolean;
+	argumentLog?: NegotiationLogEntry[];
+}
+
+export interface NegotiationLogEntry {
+	id: string;
+	text: string;
+	interest: number;
+	patience: number;
 }

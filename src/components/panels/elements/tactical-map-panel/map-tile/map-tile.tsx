@@ -4,6 +4,7 @@ import { MapTile } from '@/models/tactical-map';
 import { Markdown } from '@/components/controls/markdown/markdown';
 import { Popover } from 'antd';
 import { TacticalMapDisplayType } from '@/enums/tactical-map-display-type';
+import { useGridDrag } from '@/hooks/use-grid-drag';
 
 import './map-tile.scss';
 
@@ -13,11 +14,15 @@ interface Props {
 	selectable: boolean;
 	selected: boolean;
 	style: MapItemStyle;
+	squareSize: number;
+	moveTile: (dx: number, dy: number) => void;
 	selectTile: (tile: MapTile) => void;
 	updateTile: (tile: MapTile) => void;
 }
 
 export const MapTilePanel = (props: Props) => {
+	const drag = useGridDrag(props.selected && props.selectable, props.squareSize, props.moveTile);
+
 	const getContent = () => {
 		switch (props.tile.content.type) {
 			case 'texture':
@@ -102,7 +107,8 @@ export const MapTilePanel = (props: Props) => {
 			<Popover content={props.tile.notes ? <Markdown text={props.tile.notes} /> : null}>
 				<div
 					className={className}
-					style={props.style}
+					style={{ ...props.style, ...drag.style }}
+					{...drag.handlers}
 					onClick={e => {
 						if (props.selectable) {
 							e.stopPropagation();

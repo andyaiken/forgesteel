@@ -1,7 +1,7 @@
 import { Ability, AbilityDistance, AbilitySectionField, AbilitySectionPackage, AbilitySectionRoll, AbilitySectionText, AbilityType } from '@/models/ability';
 import { Encounter, EncounterGroup, EncounterObjective } from '@/models/encounter';
 import { Kit, KitDamageBonus } from '@/models/kit';
-import { MapFog, MapLight, MapMini, MapTile, MapWall, MapZone, TacticalMap } from '@/models/tactical-map';
+import { MapFog, MapFurniture, MapFurnitureKind, MapLight, MapMini, MapSticker, MapStickerKind, MapTile, MapWall, MapZone, TacticalMap } from '@/models/tactical-map';
 import { MonsterFilter, TerrainFilter } from '@/models/filter';
 import { Montage, MontageChallenge, MontageSection } from '@/models/montage';
 import { Project, ProjectProgress } from '@/models/project';
@@ -1067,6 +1067,65 @@ export class FactoryLogic {
 			},
 			radius: 6,
 			color: 'FFA040'
+		};
+	};
+
+	static createMapFurniture = (kind: MapFurnitureKind): MapFurniture => {
+		const defaults: Record<MapFurnitureKind, { width: number, height: number, blocksMovement: boolean, blocksLineOfSight: boolean }> = {
+			altar: { width: 2, height: 1, blocksMovement: true, blocksLineOfSight: false },
+			barrel: { width: 1, height: 1, blocksMovement: true, blocksLineOfSight: false },
+			bed: { width: 1, height: 2, blocksMovement: true, blocksLineOfSight: false },
+			bookshelf: { width: 2, height: 1, blocksMovement: true, blocksLineOfSight: true },
+			brazier: { width: 1, height: 1, blocksMovement: true, blocksLineOfSight: false },
+			chair: { width: 1, height: 1, blocksMovement: false, blocksLineOfSight: false },
+			chest: { width: 1, height: 1, blocksMovement: true, blocksLineOfSight: false },
+			crate: { width: 1, height: 1, blocksMovement: true, blocksLineOfSight: false },
+			pillar: { width: 1, height: 1, blocksMovement: true, blocksLineOfSight: true },
+			pool: { width: 3, height: 3, blocksMovement: false, blocksLineOfSight: false },
+			rug: { width: 3, height: 2, blocksMovement: false, blocksLineOfSight: false },
+			statue: { width: 1, height: 1, blocksMovement: true, blocksLineOfSight: true },
+			table: { width: 2, height: 1, blocksMovement: true, blocksLineOfSight: false }
+		};
+		const d = defaults[kind];
+
+		return {
+			id: Utils.guid(),
+			type: 'furniture',
+			notes: '',
+			kind: kind,
+			position: {
+				x: 0,
+				y: 0,
+				z: 0
+			},
+			dimensions: {
+				width: d.width,
+				height: d.height,
+				depth: 1
+			},
+			rotation: 0,
+			color: '',
+			seed: Math.floor(Math.random() * 100000),
+			blocksMovement: d.blocksMovement,
+			blocksLineOfSight: d.blocksLineOfSight
+		};
+	};
+
+	static createMapSticker = (kind: MapStickerKind): MapSticker => {
+		return {
+			id: Utils.guid(),
+			type: 'sticker',
+			notes: '',
+			kind: kind,
+			position: {
+				x: 0,
+				y: 0,
+				z: 0
+			},
+			size: 2,
+			rotation: 0,
+			color: '',
+			seed: Math.floor(Math.random() * 100000)
 		};
 	};
 

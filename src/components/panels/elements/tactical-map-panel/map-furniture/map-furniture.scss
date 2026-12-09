@@ -1,0 +1,15 @@
+.map-furniture-panel {
+	position: absolute;
+
+	&.selectable {
+		cursor: pointer;
+
+		&:hover {
+			outline: 4px solid var(--fs-accent-light);
+		}
+	}
+
+	&.selected {
+		outline: 5px solid var(--fs-accent-light);
+	}
+}

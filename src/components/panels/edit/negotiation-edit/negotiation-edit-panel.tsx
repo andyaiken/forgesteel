@@ -56,6 +56,8 @@ export const NegotiationEditPanel = (props: Props) => {
 			copy.attitude = value;
 			copy.interest = NegotiationLogic.getInterest(value);
 			copy.patience = NegotiationLogic.getPatience(value);
+			delete copy.initialInterest;
+			delete copy.initialPatience;
 			setNegotiation(copy);
 			props.onChange(copy);
 		};
@@ -63,6 +65,8 @@ export const NegotiationEditPanel = (props: Props) => {
 		const setInterest = (value: number) => {
 			const copy = Utils.copy(negotiation);
 			copy.interest = value;
+			delete copy.initialInterest;
+			delete copy.initialPatience;
 			setNegotiation(copy);
 			props.onChange(copy);
 		};
@@ -70,6 +74,8 @@ export const NegotiationEditPanel = (props: Props) => {
 		const setPatience = (value: number) => {
 			const copy = Utils.copy(negotiation);
 			copy.patience = value;
+			delete copy.initialInterest;
+			delete copy.initialPatience;
 			setNegotiation(copy);
 			props.onChange(copy);
 		};

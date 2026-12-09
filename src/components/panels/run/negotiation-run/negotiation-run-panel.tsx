@@ -1,10 +1,10 @@
-import { Divider, Progress, Space } from 'antd';
+import { Alert, Button, Checkbox, Divider, Flex, Progress, Space } from 'antd';
+import { Negotiation, NegotiationLogEntry } from '@/models/negotiation';
+import { NegotiationAction, NegotiationLogic } from '@/logic/negotiation-logic';
 import { Expander } from '@/components/controls/expander/expander';
 import { Field } from '@/components/controls/field/field';
 import { HeaderText } from '@/components/controls/header-text/header-text';
 import { Markdown } from '@/components/controls/markdown/markdown';
-import { Negotiation } from '@/models/negotiation';
-import { NegotiationLogic } from '@/logic/negotiation-logic';
 import { NumberSpin } from '@/components/controls/number-spin/number-spin';
 import { StatsRow } from '@/components/panels/stats-row/stats-row';
 import { UndoButtons } from '@/components/controls/undo-buttons/undo-buttons';
@@ -26,14 +26,68 @@ export const NegotiationRunPanel = (props: Props) => {
 		props.onChange(value);
 	};
 
+	const change = (mutate: (copy: Negotiation) => void) => {
+		const copy = Utils.copy(negotiation);
+		mutate(copy);
+		updateNegotiation(copy);
+	};
+
+	const over = NegotiationLogic.isOver(negotiation);
+	const log = negotiation.argumentLog ?? [];
+
+	const act = (action: NegotiationAction, note?: string) => {
+		updateNegotiation(NegotiationLogic.applyAction(negotiation, action, note));
+	};
+
+	const reset = () => {
+		change(n => {
+			n.interest = NegotiationLogic.getInitialInterest(negotiation);
+			n.patience = NegotiationLogic.getInitialPatience(negotiation);
+			n.ended = false;
+			n.argumentLog = [];
+		});
+	};
+
+	const getActionButtons = (title: string, actions: NegotiationAction[], note?: string) => (
+		<div>
+			<div className='ds-text'><b>{title}</b></div>
+			<Flex gap={5} wrap='wrap'>
+				{
+					actions.map(a => (
+						<Button
+							key={a.id}
+							size='small'
+							disabled={over}
+							title={`Interest ${a.interest >= 0 ? '+' : ''}${a.interest}, patience ${a.patience >= 0 ? '+' : ''}${a.patience}`}
+							onClick={() => act(a, note)}
+						>
+							{a.label}
+						</Button>
+					))
+				}
+			</Flex>
+		</div>
+	);
+
+	const getLogEntry = (entry: NegotiationLogEntry) => {
+		const fmt = (n: number) => (n > 0 ? `+${n}` : `${n}`);
+		return (
+			<li key={entry.id}>{entry.text}: interest {fmt(entry.interest)}, patience {fmt(entry.patience)}</li>
+		);
+	};
+
 	const setInterest = (value: number) => {
 		const copy = Utils.copy(negotiation);
+		copy.initialInterest = NegotiationLogic.getInitialInterest(negotiation);
+		copy.initialPatience = NegotiationLogic.getInitialPatience(negotiation);
 		copy.interest = value;
 		updateNegotiation(copy);
 	};
 
 	const setPatience = (value: number) => {
 		const copy = Utils.copy(negotiation);
+		copy.initialInterest = NegotiationLogic.getInitialInterest(negotiation);
+		copy.initialPatience = NegotiationLogic.getInitialPatience(negotiation);
 		copy.patience = value;
 		updateNegotiation(copy);
 	};
@@ -58,17 +112,46 @@ export const NegotiationRunPanel = (props: Props) => {
 					/>
 				</NumberSpin>
 			</StatsRow>
+			{
+				over
+					? (
+						<Alert
+							type={negotiation.interest >= 3 ? 'success' : 'warning'}
+							showIcon={true}
+							title={negotiation.patience <= 0 ? 'The NPC’s patience has run out; the negotiation ends.' : 'The negotiation has ended.'}
+							description={`Interest ${negotiation.interest}: ${negotiation.outcomes[negotiation.interest] || NegotiationLogic.getDefaultOutcome(negotiation.interest)}`}
+						/>
+					)
+					: null
+			}
+			<Flex gap={5} wrap='wrap'>
+				<Button onClick={() => change(n => { n.ended = !n.ended; })}>{negotiation.ended ? 'Resume Negotiation' : 'End Negotiation'}</Button>
+				<Button onClick={reset}>Reset</Button>
+			</Flex>
 			<Field label='Impression' value={`${negotiation.impression}: If a hero is famous to an NPC, they gain an edge on tests when making arguments to which the Flirt, Lead, or Persuade skill could be applied. If they are infamous to the NPC, they gain an edge on tests when making arguments to which the Brag, Interrogate, or Intimidate skill could be applied. A hero gains this edge even if they don’t have the appropriate skill.`} />
 			{negotiation.languages.length > 0 ? <Field label='Languages' value={negotiation.languages.join(', ')} /> : null}
 			<div className='negotiation-content'>
 				<div>
 					<HeaderText>Motivations</HeaderText>
-					{props.negotiation.motivations.map((t, n) => <Field key={n} label={t.trait} value={t.description || NegotiationLogic.getMotivationDescription(t.trait)} />)}
+					{props.negotiation.motivations.map((t, n) => (
+						<div key={n} style={{ opacity: t.used ? 0.5 : 1 }}>
+							<Field label={t.trait} value={t.description || NegotiationLogic.getMotivationDescription(t.trait)} />
+							<Flex gap={10}>
+								<Checkbox checked={!!negotiation.motivations[n].revealed} onChange={e => change(c => { c.motivations[n].revealed = e.target.checked; })}>Revealed</Checkbox>
+								<Checkbox checked={!!negotiation.motivations[n].used} onChange={e => change(c => { c.motivations[n].used = e.target.checked; })}>Appealed to</Checkbox>
+							</Flex>
+						</div>
+					))}
 					{props.negotiation.motivations.length === 0 ? <div className='ds-text dimmed-text'>None</div> : null}
 				</div>
 				<div>
 					<HeaderText>Pitfalls</HeaderText>
-					{props.negotiation.pitfalls.map((t, n) => <Field key={n} label={t.trait} value={t.description || NegotiationLogic.getPitfallDescription(t.trait)} />)}
+					{props.negotiation.pitfalls.map((t, n) => (
+						<div key={n}>
+							<Field label={t.trait} value={t.description || NegotiationLogic.getPitfallDescription(t.trait)} />
+							<Checkbox checked={!!negotiation.pitfalls[n].revealed} onChange={e => change(c => { c.pitfalls[n].revealed = e.target.checked; })}>Revealed</Checkbox>
+						</div>
+					))}
 					{props.negotiation.pitfalls.length === 0 ? <div className='ds-text dimmed-text'>None</div> : null}
 				</div>
 				<div>
@@ -81,6 +164,22 @@ export const NegotiationRunPanel = (props: Props) => {
 					<Field highlight={negotiation.interest === 0} label='0' value={<Markdown text={props.negotiation.outcomes[0] || 'No, and...'} useSpan={true} />} />
 				</div>
 			</div>
+			<Divider />
+			<HeaderText>Arguments</HeaderText>
+			<Space orientation='vertical' style={{ width: '100%' }}>
+				{getActionButtons('Appeals to a motivation (not yet appealed to)', NegotiationLogic.motivationActions)}
+				{getActionButtons('No motivation or pitfall', NegotiationLogic.noMotivationActions)}
+				{getActionButtons('Other', NegotiationLogic.otherActions)}
+				{
+					log.length > 0
+						? (
+							<Expander title={`Argument Log (${log.length})`}>
+								<ol>{log.map(getLogEntry)}</ol>
+							</Expander>
+						)
+						: null
+				}
+			</Space>
 			<Divider />
 			<Space orientation='vertical' style={{ width: '100%' }}>
 				<Expander title='Uncovering Motivations'>

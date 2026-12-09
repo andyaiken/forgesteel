@@ -66,29 +66,47 @@ export class MontageLogic {
 		return Math.max(value, 2);
 	};
 
+	static getRoundLimit = (montage: Montage) => {
+		return montage.roundLimit ?? 2;
+	};
+
+	static getSuccesses = (montage: Montage) => {
+		return Collections.sum(montage.sections, s => Collections.sum(s.challenges, c => c.successes)) + (montage.bonusSuccesses ?? 0);
+	};
+
+	static getFailures = (montage: Montage) => {
+		return Collections.sum(montage.sections, s => Collections.sum(s.challenges, c => c.failures)) + (montage.bonusFailures ?? 0);
+	};
+
 	static getOutcome = (montage: Montage, heroes: Hero[], options: Options) => {
-		const successes = Collections.sum(montage.sections, s => Collections.sum(s.challenges, c => c.successes));
-		const failures = Collections.sum(montage.sections, s => Collections.sum(s.challenges, c => c.failures));
+		const successes = MontageLogic.getSuccesses(montage);
+		const failures = MontageLogic.getFailures(montage);
 		const successLimit = MontageLogic.getSuccessLimit(montage, heroes, options);
 		const failureLimit = MontageLogic.getFailureLimit(montage, heroes, options);
 
-		const heroCount = OptionsLogic.getHeroCount(options, heroes);
-		// 2 rounds = 2 * number of heroes chances
-		const totalChances = heroCount * 2;
-		const testsUsed = successes + failures;
-		const timeRanOut = testsUsed >= totalChances;
-
-		// Time runs out or the heroes hit the failure limit
+		// Time runs out when the last round has been completed
+		const timeRanOut = (montage.roundsCompleted ?? 0) >= MontageLogic.getRoundLimit(montage);
 		const unsuccessful = timeRanOut || (failures >= failureLimit);
 
 		if (successes >= successLimit) {
 			return 'Total Success';
 		} else if (unsuccessful && (successes - failures >= 2)) { // at least two more successes than failures
 			return 'Partial Success';
-		} else if (unsuccessful && (successes - failures < 2)) {
+		} else if (unsuccessful) {
 			return 'Total Failure';
 		}
 
 		return 'In Progress';
+	};
+
+	static getVictories = (montage: Montage, outcome: string) => {
+		switch (outcome) {
+			case 'Total Success':
+				return montage.difficulty === EncounterDifficulty.Hard ? 2 : 1;
+			case 'Partial Success':
+				return montage.difficulty === EncounterDifficulty.Easy ? 0 : 1;
+		}
+
+		return 0;
 	};
 };

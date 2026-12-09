@@ -11,6 +11,7 @@ import { Markdown } from '@/components/controls/markdown/markdown';
 import { Monster } from '@/models/monster';
 import { Popover } from 'antd';
 import { TacticalMapDisplayType } from '@/enums/tactical-map-display-type';
+import { useGridDrag } from '@/hooks/use-grid-drag';
 
 import './map-mini.scss';
 
@@ -23,6 +24,8 @@ interface Props {
 	selectable: boolean;
 	selected: boolean;
 	style: MapItemStyle;
+	squareSize: number;
+	moveMini: (dx: number, dy: number) => void;
 	selectMini: (mini: MapMini) => void;
 	selectHero: (hero: Hero) => void;
 	selectMonster: (monster: Monster) => void;
@@ -30,6 +33,8 @@ interface Props {
 }
 
 export const MapMiniPanel = (props: Props) => {
+	const drag = useGridDrag(props.selected && props.selectable, props.squareSize, props.moveMini);
+
 	const getSize = () => {
 		let size = FactoryLogic.createSize(1, 'M');
 
@@ -154,7 +159,8 @@ export const MapMiniPanel = (props: Props) => {
 			<Popover content={getInfo()}>
 				<div
 					className={className}
-					style={props.groupColor ? { ...props.style, '--group-color': props.groupColor } as CSSProperties : props.style}
+					style={props.groupColor ? { ...props.style, ...drag.style, '--group-color': props.groupColor } as CSSProperties : { ...props.style, ...drag.style }}
+					{...drag.handlers}
 					onClick={e => {
 						if (props.selectable) {
 							e.stopPropagation();

@@ -2,11 +2,18 @@
 	flex: 0 0 50px;
 	padding: 0 20px;
 	background-color: var(--fs-chrome);
-	border-top: 1px solid var(--fs-border);
+	border-top: 1px solid var(--fs-chrome-edge);
+	color: var(--fs-chrome-text);
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
 	gap: 15px;
+
+	// On phones the buttons are icon-only, and five of them in the navigation bar leave little room
+	&.compact {
+		padding: 0 6px;
+		gap: 6px;
+	}
 
 	.logo-icon {
 		height: 18px;

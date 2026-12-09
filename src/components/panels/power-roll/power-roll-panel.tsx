@@ -30,16 +30,23 @@ export const PowerRollPanel = (props: Props) => {
 	const [ distance, setDistance ] = useState<AbilityDistanceType | undefined>(props.ability && props.ability.distance.length > 1 ? props.ability.distance[0].type : undefined);
 	const [ showOdds, setShowOdds ] = useState<boolean>(false);
 
-	const getHeader = () => {
+	// The roll on the left of the header, and the characteristic it uses on the right
+	const getHeader = (): { roll: string, characteristic: string } => {
 		if (props.test) {
 			if (props.powerRoll.characteristic.length === 0) {
-				return 'Test';
+				return { roll: 'Test', characteristic: '' };
 			}
 			if (props.powerRoll.characteristic.length === 5) {
-				return 'Highest Characteristic Test';
+				return { roll: 'Highest Characteristic Test', characteristic: '' };
 			}
-			return `${props.powerRoll.characteristic.join(' or ')} Test`;
+			return { roll: `${props.powerRoll.characteristic.join(' or ')} Test`, characteristic: '' };
 		}
+
+		let rollCharacteristics = props.powerRoll.characteristic;
+		if (props.ability) {
+			rollCharacteristics = AbilityLogic.getPowerRollCharacteristics(props.ability, props.creature);
+		}
+		const characteristic = rollCharacteristics.length === 5 ? 'Highest Characteristic' : rollCharacteristics.join(' or ');
 
 		if ((CreatureLogic.isHero(props.creature) || (CreatureLogic.isMonster(props.creature) && props.creature.retainer)) && props.autoCalc) {
 			let bonus;
@@ -50,26 +57,15 @@ export const PowerRollPanel = (props: Props) => {
 				bonus = Collections.max(values, v => v) || 0;
 			}
 			const sign = bonus >= 0 ? '+' : '';
-			return `2d10 ${sign} ${bonus}`;
-		}
-
-		let rollCharacteristics = props.powerRoll.characteristic;
-		if (props.ability) {
-			rollCharacteristics = AbilityLogic.getPowerRollCharacteristics(props.ability, props.creature);
+			return { roll: `2d10 ${sign} ${bonus}`, characteristic: characteristic };
 		}
 
 		if (rollCharacteristics.length > 0) {
-			if (rollCharacteristics.length === 0) {
-				return 'Power Roll';
-			}
-			if (rollCharacteristics.length === 5) {
-				return 'Power Roll + Highest Characteristic';
-			}
-			return `Power Roll + ${rollCharacteristics.join(' or ')}`;
+			return { roll: 'Power Roll', characteristic: characteristic };
 		}
 
 		const sign = props.powerRoll.bonus >= 0 ? '+' : '';
-		return `Power Roll ${sign} ${props.powerRoll.bonus}`;
+		return { roll: `Power Roll ${sign} ${props.powerRoll.bonus}`, characteristic: '' };
 	};
 
 	const getFooter = () => {
@@ -168,12 +164,14 @@ export const PowerRollPanel = (props: Props) => {
 		return value;
 	};
 
+	const header = getHeader();
 	const footer = getFooter();
 
 	return (
 		<div className='power-roll-panel'>
 			<div className='power-roll-row power-roll-header'>
-				{getHeader()}
+				<div className='power-roll-title'>{header.roll}</div>
+				{header.characteristic ? <div className='power-roll-characteristic'>{header.characteristic}</div> : null}
 				<Space onClick={e => e.stopPropagation()}>
 					{
 						props.autoCalc && props.ability && (props.ability.distance.length > 1) ?

@@ -1,12 +1,10 @@
 import { Ability } from '@/models/ability';
-import { AbilityKeyword } from '@/enums/ability-keyword';
 import { AbilityLogic } from '@/logic/ability-logic';
 import { AbilityUsage } from '@/enums/ability-usage';
-import { Field } from '@/components/controls/field/field';
 import { FormatLogic } from '@/logic/format-logic';
 import { Hero } from '@/models/hero';
 import { Markdown } from '@/components/controls/markdown/markdown';
-import { SashPanel } from '@/components/panels/sash/sash-panel';
+import { ReactNode } from 'react';
 
 import './ability-info-panel.scss';
 
@@ -20,76 +18,34 @@ export const AbilityInfoPanel = (props: Props) => {
 		return null;
 	}
 
-	const getMonogram = () => {
-		let monogram = '';
-
-		switch (props.ability.type.usage) {
-			case AbilityUsage.MainAction:
-				monogram = 'main';
-				break;
-			case AbilityUsage.Maneuver:
-				monogram = 'maneuver';
-				break;
-			case AbilityUsage.Trigger:
-				monogram = 'trigger';
-				break;
-			case AbilityUsage.Move:
-				monogram = 'move';
-				break;
-			case AbilityUsage.VillainAction:
-				monogram = 'villain';
-				break;
-			case AbilityUsage.ChampionAction:
-				monogram = 'champion';
-				break;
-		}
-
-		if (props.ability.type.free) {
-			monogram = 'free';
-		}
-
-		const keywords = AbilityLogic.getKeywords(props.ability, props.hero);
-		if (keywords.includes(AbilityKeyword.Performance)) {
-			monogram = 'perform';
-		}
-
-		return monogram;
+	const getBox = (label: string, value: ReactNode, className = '') => {
+		return (
+			<div className={`ability-info-box ${className}`}>
+				<div className='ability-info-label'>{label}</div>
+				<div className='ability-info-value'>{value}</div>
+			</div>
+		);
 	};
 
 	const distance = props.ability.distance.map(d => AbilityLogic.getDistance(d, props.ability, props.hero)).join(' or ');
-	const monogram = getMonogram();
+	const monogram = AbilityLogic.getUsageMonogram(props.ability, props.hero);
 
 	return (
 		<div className='ability-info-panel'>
-			{monogram ? <SashPanel monogram={monogram} /> : null}
-			<div className='ds-text compact-text bold-text' style={{ position: 'relative', zIndex: '10' }}>
-				{FormatLogic.getAbilityType(props.ability.type)}
-			</div>
+			{getBox('Action', FormatLogic.getAbilityType(props.ability.type), `usage-box type-${monogram || 'none'}`)}
 			{
 				distance ?
-					<Field
-						compact={true}
-						label={props.ability.target !== distance ? 'Distance' : 'Distance / Target'}
-						value={<Markdown useSpan={true} text={distance} />}
-					/>
+					getBox(props.ability.target !== distance ? 'Distance' : 'Distance / Target', <Markdown useSpan={true} text={distance} />)
 					: null
 			}
 			{
 				props.ability.target && (props.ability.target !== distance) ?
-					<Field
-						compact={true}
-						label='Target'
-						value={<Markdown useSpan={true} text={props.ability.target} />}
-					/>
+					getBox('Target', <Markdown useSpan={true} text={props.ability.target} />)
 					: null
 			}
 			{
 				props.ability.type.trigger ?
-					<Field
-						compact={true}
-						label='Trigger'
-						value={<Markdown useSpan={true} text={props.ability.type.trigger} />}
-					/>
+					getBox('Trigger', <Markdown useSpan={true} text={props.ability.type.trigger} />, 'full-width')
 					: null
 			}
 		</div>

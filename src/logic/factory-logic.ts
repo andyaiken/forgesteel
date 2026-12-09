@@ -67,7 +67,6 @@ import { SubClass } from '@/models/subclass';
 import { Summon } from '@/models/summon';
 import { TerrainCategory } from '@/enums/terrain-category';
 import { TerrainRoleType } from '@/enums/terrain-role-type';
-import { Tip } from '@/models/tip';
 import { Title } from '@/models/title';
 import { TutorialMode } from '@/enums/tutorial-mode';
 import { Utils } from '@/utils/utils';
@@ -1083,20 +1082,11 @@ export class FactoryLogic {
 		};
 	};
 
-	static createTip = (data: { content: string, image: string, isNew?: boolean }): Tip => {
-		return {
-			content: data.content,
-			image: data.image,
-			isNew: data.isNew || false
-		};
-	};
-
 	static createOptions = (): Options => {
 		return {
 			// App
 			cookieConsent: false,
 			showDataSource: false,
-			showTips: true,
 			show3DDice: true,
 			// Hero
 			shownStandardAbilities: [],
@@ -1104,7 +1094,6 @@ export class FactoryLogic {
 			// Hero: Modern Sheet
 			singlePage: false,
 			showSkillsInGroups: false,
-			showSources: true,
 			compactView: false,
 			abilityWidth: PanelWidth.Medium,
 			// Hero: Classic Sheet

@@ -50,6 +50,12 @@ export const useNavigation = () => {
 		},
 		goToClocktower: () => {
 			return navigate('/clocktower');
+		},
+		goToHelp: (topicID?: string) => {
+			if (topicID) {
+				return navigate(`/help/${topicID}`);
+			}
+			return navigate('/help');
 		}
 	};
 };

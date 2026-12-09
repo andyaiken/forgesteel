@@ -100,7 +100,7 @@ export const FeaturesPanel = (props: Props) => {
 		return (
 			<div key={data.feature.id} className='selectable-row clickable' onClick={() => props.onSelectFeature(data.feature)}>
 				<div><b>{data.feature.name}</b></div>
-				{options.showSources ? <Tag variant='outlined'>{data.source}</Tag> : null}
+				<Tag variant='outlined'>{data.source}</Tag>
 			</div>
 		);
 	};
@@ -163,7 +163,7 @@ export const FeaturesPanel = (props: Props) => {
 										<SelectablePanel key={f.feature.id} onSelect={() => props.onSelectFeature(f.feature)}>
 											<FeaturePanel
 												feature={f.feature}
-												source={options.showSources ? (f.level ? `${f.source} (level ${f.level})` : f.source) : undefined}
+												source={f.level ? `${f.source} (level ${f.level})` : f.source}
 												hero={props.hero}
 												sourcebooks={props.sourcebooks}
 												mode={PanelMode.Full}

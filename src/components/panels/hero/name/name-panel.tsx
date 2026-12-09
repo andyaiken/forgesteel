@@ -7,6 +7,8 @@ import { HeroToken } from '../../token/token';
 import { Menu } from 'antd';
 import { useOptions } from '@/contexts/data-context';
 
+import './name-panel.scss';
+
 interface Props {
 	hero: Hero;
 	onShowState: (type: HeroModalType) => void;
@@ -17,9 +19,10 @@ export const NamePanel = (props: Props) => {
 
 	return (
 		<HeaderText
+			className='name-panel'
 			style={{ margin: '0 5px 10px 5px' }}
 			level={options.compactView ? 2 : 1}
-			ribbon={props.hero.picture ? <HeroToken hero={props.hero} size={options.compactView ? 21 : 34} /> : null}
+			ribbon={<HeroToken hero={props.hero} size={options.compactView ? 21 : 34} />}
 			tags={props.hero.folder ? [ props.hero.folder ] : []}
 			extra={
 				<Menu

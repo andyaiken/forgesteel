@@ -1,7 +1,7 @@
 import { Alert, Button, Divider } from 'antd';
 import { AppFooter, FooterParams } from '@/components/panels/app-footer/app-footer';
 import { CloseOutlined, CopyOutlined, DeleteOutlined, EditOutlined, UploadOutlined } from '@ant-design/icons';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Ability } from '@/models/ability';
 import { Ancestry } from '@/models/ancestry';
 import { AppHeader } from '@/components/panels/app-header/app-header';
@@ -24,6 +24,7 @@ import { HeroSheetPage } from '@/components/pages/heroes/hero-sheet/hero-sheet-p
 import { Kit } from '@/models/kit';
 import { Monster } from '@/models/monster';
 import { NamePanel } from '@/components/panels/hero/name/name-panel';
+import { RecentLogic } from '@/logic/recent-logic';
 import { RulesPage } from '@/enums/rules-page';
 import { Sourcebook } from '@/models/sourcebook';
 import { StandardAbilitiesPage } from '@/components/pages/heroes/hero-sheet/standard-abilities-page';
@@ -85,6 +86,14 @@ export const HeroViewPage = (props: Props) => {
 		[ heroID, heroes ]
 	);
 	useTitle(hero?.name || 'Unnamed Hero');
+
+	// Remembered for the welcome page's recently viewed list
+	const recentID = hero?.id;
+	useEffect(() => {
+		if (recentID) {
+			RecentLogic.add({ type: 'hero', id: recentID });
+		}
+	}, [ recentID ]);
 
 	if (!hero) {
 		return (

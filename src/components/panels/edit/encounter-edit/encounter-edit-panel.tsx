@@ -1,5 +1,5 @@
 import { Alert, Button, Divider, Drawer, Flex, Popover, Segmented, Select, Space, Tabs, Tooltip } from 'antd';
-import { CaretDownOutlined, CaretUpOutlined, CheckCircleOutlined, CloseCircleOutlined, CopyOutlined, EditFilled, EditOutlined, EllipsisOutlined, FilterFilled, FilterOutlined, InfoCircleOutlined, PlusOutlined, ThunderboltOutlined, ToolFilled, ToolOutlined } from '@ant-design/icons';
+import { CaretDownOutlined, CaretUpOutlined, CheckCircleOutlined, CloseCircleOutlined, CopyOutlined, EditFilled, EditOutlined, EllipsisOutlined, FilterFilled, FilterOutlined, InfoCircleOutlined, PlusOutlined, ToolFilled, ToolOutlined } from '@ant-design/icons';
 import { DndContext, DragEndEvent, DragOverlay, DragStartEvent, useDraggable, useDroppable } from '@dnd-kit/core';
 import { Encounter, EncounterGroup, EncounterObjective, EncounterParty, EncounterSlot, EncounterSlotCustomization, TerrainSlot } from '@/models/encounter';
 import { Fragment, ReactNode, useState } from 'react';
@@ -336,16 +336,7 @@ export const EncounterEditPanel = (props: Props) => {
 				{warnings}
 				<HeaderText
 					extra={
-						<Flex gap={4}>
-							<Popover
-								trigger='click'
-								placement='bottomRight'
-								content={<EncounterGeneratePanel encounter={encounter} sourcebooks={visibleSourcebooks} onGenerate={generate} />}
-							>
-								<Button type='text' icon={<ThunderboltOutlined />}>Generate</Button>
-							</Popover>
-							<Button type='text' icon={<PlusOutlined />} title='Add a group' onClick={addGroup} />
-						</Flex>
+						<Button type='text' icon={<PlusOutlined />} title='Add a group' onClick={addGroup} />
 					}
 				>
 					Monsters

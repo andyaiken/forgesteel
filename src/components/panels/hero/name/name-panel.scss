@@ -1,0 +1,16 @@
+// The hero's tools menu sits beside the name. Left to size itself, the menu takes its full width
+// and squeezes the name down to a column of single letters on a phone; instead the name keeps
+// room to read, and the menu takes what's left, folding the rest of its items into its '...'
+.header-text-panel.name-panel {
+	& > .header-text-content {
+		flex: 0 1 auto;
+		min-width: min(240px, 100%);
+	}
+
+	& > .ant-menu {
+		flex: 1 1 0;
+		// Always room for the '...' button, however long the name
+		min-width: 48px;
+		justify-content: flex-end;
+	}
+}

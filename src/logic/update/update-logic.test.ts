@@ -4,14 +4,6 @@ import { Options } from '@/models/options';
 import { UpdateLogic } from '@/logic/update/update-logic';
 
 describe('updateOptions', () => {
-	it('shows tips by default when updating existing options', () => {
-		const options = {} as Options;
-
-		UpdateLogic.updateOptions(options);
-
-		expect(options.showTips).toBe(true);
-	});
-
 	it('shows 3D dice by default when updating existing options', () => {
 		const options = {} as Options;
 

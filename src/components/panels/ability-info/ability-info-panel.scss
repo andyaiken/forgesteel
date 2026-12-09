@@ -1,10 +1,56 @@
+@use '../../../style/ability-colors';
+
 .ability-info-panel {
-	min-height: 58px;
-	position: relative;
 	margin: 10px 0;
-	border: 1px solid var(--fs-border);
-	border-radius: 5px;
-	padding: 5px 30px 5px 10px;
-	background-color: var(--fs-surface-sunken);
-	overflow: hidden;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+
+	.ability-info-box {
+		// Each box grows from the width of its own text, so short values sit three to a row
+		// and a long one takes a row of its own instead of being squeezed into a narrow column
+		flex: 1 1 auto;
+		min-width: 90px;
+		border: 1px solid var(--fs-border);
+		border-top-color: var(--fs-sunken-edge-top);
+		border-bottom-color: var(--fs-sunken-edge-bottom);
+		border-radius: 6px;
+		padding: 5px 10px 6px 10px;
+		background-color: var(--fs-surface-sunken);
+		box-shadow: var(--fs-sunken-shadow);
+		overflow-wrap: anywhere;
+
+		&.full-width {
+			flex-basis: 100%;
+		}
+
+		.ability-info-label {
+			font-size: 10px;
+			font-weight: 600;
+			letter-spacing: 0.1em;
+			text-transform: uppercase;
+			color: var(--fs-text-muted);
+		}
+
+		.ability-info-value {
+			font-size: 14px;
+			color: var(--fs-text);
+
+			p {
+				margin: 0;
+			}
+		}
+
+		@each $name, $color in ability-colors.$usage-colors {
+			&.usage-box.type-#{$name} {
+				// Square on the left, so the coloured edge is a straight line rather than a curve
+				border-radius: 0 6px 6px 0;
+				box-shadow: inset 3px 0 0 $color, var(--fs-sunken-shadow);
+
+				.ability-info-label {
+					color: color-mix(in srgb, #{$color} 75%, var(--fs-text));
+				}
+			}
+		}
+	}
 }

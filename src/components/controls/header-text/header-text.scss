@@ -1,6 +1,8 @@
 .header-text-panel {
 	padding: 5px 0;
-	border-bottom: 1px solid var(--fs-border);
+	// Engraved underline: a dark line over a light one (see --fs-engrave-*)
+	border-bottom: 1px solid var(--fs-engrave-dark);
+	box-shadow: 0 1px 0 var(--fs-engrave-light);
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
@@ -13,7 +15,6 @@
 	&.level-1 {
 		margin: 15px 0;
 		padding-bottom: 10px;
-		border-bottom-width: 2px;
 
 		.header-text-content {
 			.header-text {
@@ -25,7 +26,6 @@
 
 	&.level-2 {
 		margin: 10px 0;
-		border-bottom-width: 1px;
 
 		.header-text-content {
 			.header-text {

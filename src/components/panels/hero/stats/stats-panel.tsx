@@ -31,7 +31,7 @@ export const StatsPanel = (props: Props) => {
 	const sizeSuffix = size.mod || undefined;
 
 	const speed = HeroLogic.getSpeed(props.hero);
-	const speedSuffix = HeroLogic.getSpeedModified(props.hero) ? <ArrowDownOutlined /> : undefined;
+	const speedPrefix = HeroLogic.getSpeedModified(props.hero) ? <ArrowDownOutlined /> : undefined;
 	const speedStr = speed.modes.length === 0 ? 'Speed' : `Speed (${FormatLogic.getSpeedModes(speed.modes).toLowerCase()})`;
 
 	const maxStamina = HeroLogic.getStamina(props.hero);
@@ -120,15 +120,15 @@ export const StatsPanel = (props: Props) => {
 						<Flex gap={10}>
 							<StatsRow caption='Statistics' style={{ flex: '5 5 0' }}>
 								<Statistic title='Size' value={size.value} suffix={sizeSuffix} />
-								<Statistic title={speedStr} value={speed.value} suffix={speedSuffix} />
+								<Statistic title={speedStr} value={speed.value} prefix={speedPrefix} suffix='sq' />
+								<Statistic title='Disengage' value={HeroLogic.getDisengage(props.hero)} suffix='sq' />
 								<Statistic title='Stability' value={HeroLogic.getStability(props.hero)} />
-								<Statistic title='Disengage' value={HeroLogic.getDisengage(props.hero)} />
-								<Statistic title='Save' value={HeroLogic.getSaveThreshold(props.hero)} suffix={HeroLogic.getSaveBonus(props.hero) ? `+${HeroLogic.getSaveBonus(props.hero)}` : undefined} />
+								<Statistic title='Save' value={HeroLogic.getSaveThreshold(props.hero)} suffix={HeroLogic.getSaveBonus(props.hero) ? `+${HeroLogic.getSaveBonus(props.hero)}` : '+'} />
 							</StatsRow>
 							<StatsRow caption='Vitals' onClick={() => props.onShowState(HeroModalType.Vitals)} style={{ flex: '3 3 0' }}>
 								<Statistic title='Stamina' value={stamina} suffix={staminaSuffix} />
 								<Statistic title='Recoveries' value={recoveries} suffix={recoveriesSuffix} />
-								<Statistic title='Recovery Value' value={HeroLogic.getRecoveryValue(props.hero)} />
+								<Statistic title='Rec Value' value={HeroLogic.getRecoveryValue(props.hero)} prefix='+' />
 							</StatsRow>
 						</Flex>
 					</>

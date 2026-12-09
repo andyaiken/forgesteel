@@ -1,15 +1,25 @@
-# Tip screenshots
+# Screenshots
 
-The images behind the tips on the welcome page (`src/data/tip-data.ts`) live in
-`src/assets/screenshots`. They used to be captured by hand, which meant they slowly drifted
-away from the actual UI. This regenerates them from the running app instead.
+The images on the Help screen are captured from the running app, so they don't drift away from
+the actual UI. There's one image per help topic (`src/data/help`, one file per section), in
+`src/assets/help`, declared in `manifest.mjs`. Each shot has the same name as the topic it
+illustrates. The project readme uses some of them too.
+
+The first time, and again whenever Playwright is upgraded, download the browser it drives
+(npm installs Playwright itself, but not its browser):
+
+```bash
+npm run screenshots:setup
+```
+
+Then:
 
 ```bash
 npm run screenshots
 ```
 
 That starts a Vite dev server, seeds a browser with real hero data, drives the app to each
-screen, and writes the PNGs back into `src/assets/screenshots`. Review the results with
+screen, and writes the PNGs back into `src/assets/help`. Review the results with
 `git diff` - if nothing about the UI changed, nothing changes on disk, because captures are
 byte-for-byte reproducible.
 
@@ -20,7 +30,12 @@ npm run screenshots -- --list            # show the shots without capturing
 npm run screenshots -- --only library    # capture one shot while you iterate on it
 npm run screenshots -- --out tmp/shots   # write somewhere else to compare before committing
 npm run screenshots -- --headed          # watch the browser do it
+npm run screenshots -- --chrome          # use installed Google Chrome, if Playwright's browser isn't downloaded
 ```
+
+`--chrome` renders fonts slightly differently from Playwright's own Chromium, so a run with it
+will show every image as changed. Prefer `npm run screenshots:setup` for captures you're going
+to commit.
 
 ## How it fits together
 
@@ -29,21 +44,27 @@ npm run screenshots -- --headed          # watch the browser do it
 - **`seed.mjs`** - builds the app state screenshots run against. It imports the app's own
   data and logic from the dev server - `PregenData`, `SessionLogic`, `EncounterData` and the
   rest - and writes the result into localforage's IndexedDB store, so the fixtures are always
-  current rather than a stale copy. It produces two heroes in a party, one of them roughed up
-  with damage, a condition, inventory and a project; a session with an encounter, a montage, a
-  negotiation and a counter already started; and a homebrew sourcebook, without which the
-  Library's director sections and every homebrew editor would open on an empty list.
-- **`capture.mjs`** - the runner. Renders at 2x and downsamples to 600px wide, which is the
-  size the tip panel displays.
+  current rather than a stale copy. It produces three heroes in a party, one of them roughed up
+  with damage, a condition, inventory, renown and a project; a session with an encounter, a
+  montage, a negotiation, a map and a counter already started; and a homebrew sourcebook, without
+  which the Library's director sections and every homebrew editor would open on an empty list.
+- **`capture.mjs`** - the runner. Renders at 2x and downsamples to 900px wide (the width of the
+  help page's content column). Shots of panels that open in a drawer are cropped to the drawer
+  and kept at 500px.
 
 ## Adding a shot
 
 Copy a manifest entry, point it at a route, and iterate with `--only <name>`. The name is the
-output filename, so it should match the import in `src/data/tip-data.ts`.
+output filename, so it should match the topic's ID, and the image import in the section's file
+in `src/data/help`.
+
+When you add a help topic, add its shot to `manifest.mjs` and run
+`npm run screenshots -- --only <topic-id>` before importing the image, or the build will fail on
+the missing file.
 
 ```js
 {
-    name: 'session-encounter',
+    name: 'run-encounter',
     route: '/session/director',
     prepare: selectSessionItem('Goblin Ambush'),   // or async (page, settle) => { ... }
     highlight: '.some-selector',

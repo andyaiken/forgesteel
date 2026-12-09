@@ -4,8 +4,11 @@
 	position: relative;
 	margin: 10px 0;
 	border: 1px solid var(--fs-border);
+	border-top-color: var(--fs-sunken-edge-top);
+	border-bottom-color: var(--fs-sunken-edge-bottom);
 	border-radius: 5px;
 	background-color: var(--fs-surface-sunken);
+	box-shadow: var(--fs-sunken-shadow);
 	color: var(--fs-text);
 	padding: 10px;
 
@@ -18,21 +21,36 @@
 			background-color 0.2s ease-in-out,
 			font-weight 0.2s ease-in-out;
 
+		// The rolled tier: a band in the ability's action colour (the accent outside an ability
+		// card) that fades to the right, square on the left so its edge is a straight line
 		&.highlight-row {
 			font-weight: 600;
-			background-color: rgba(64, 150, 255, 0.18);
-			box-shadow: inset 2px 0 0 var(--fs-accent);
+			border-radius: 0 5px 5px 0;
+			background: linear-gradient(90deg, color-mix(in srgb, var(--ability-color, var(--fs-accent)) 32%, transparent), transparent);
+			box-shadow: inset 3px 0 0 var(--ability-color, var(--fs-accent));
 		}
 
 		&.power-roll-header {
-			height: 30px;
+			min-height: 30px;
 			display: flex;
 			align-items: center;
-			justify-content: space-between;
+			gap: 10px;
 			font-weight: 600;
 			padding-bottom: 10px;
 			border-bottom: 1px solid var(--fs-border);
 			border-radius: 0;
+
+			.power-roll-title {
+				flex: 1 1 auto;
+			}
+
+			.power-roll-characteristic {
+				font-size: 10px;
+				letter-spacing: 0.1em;
+				text-transform: uppercase;
+				text-align: right;
+				color: var(--fs-text-muted);
+			}
 		}
 
 		&.power-roll-footer {
@@ -46,6 +64,8 @@
 			font-size: 22px;
 			flex: 0 0 35px;
 			height: 23px;
+			// Clear of the highlighted row's coloured edge
+			margin-left: 5px;
 		}
 
 		.effect {

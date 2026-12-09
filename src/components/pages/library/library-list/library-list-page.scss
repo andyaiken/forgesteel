@@ -59,13 +59,6 @@
 		.element-selected {
 			flex: 1 1 0;
 			overflow-y: auto;
-
-			p,
-			ul,
-			.ds-text:not(.centered-text),
-			.header-text-panel.level-2 {
-				max-width: 80ch;
-			}
 		}
 	}
 }

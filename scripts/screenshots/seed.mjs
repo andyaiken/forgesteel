@@ -56,6 +56,9 @@ export const buildSeedState = async (page, keys = StorageKeys, heroes = heroPick
 		const { ProjectData } = await import('/src/data/project-data.ts');
 		const { MonsterData } = await import('/src/data/monster-data.ts');
 		const { KitData } = await import('/src/data/kit-data.ts');
+		const { AncestryData } = await import('/src/data/ancestry-data.ts');
+		const { ClassData } = await import('/src/data/class-data.ts');
+		const { TerrainData } = await import('/src/data/terrain-data.ts');
 		const { TacticalMapLogic } = await import('/src/logic/tactical-map-logic.ts');
 		const { ConditionEndType, ConditionType } = await import('/src/enums/condition-type.ts');
 		const { Utils } = await import('/src/utils/utils.ts');
@@ -116,6 +119,8 @@ export const buildSeedState = async (page, keys = StorageKeys, heroes = heroPick
 				{ id: 'screenshot-condition-1', type: ConditionType.Bleeding, text: '', ends: ConditionEndType.UntilRemoved }
 			];
 			played.state.inventory = SourcebookLogic.getItems(sourcebooks).slice(0, 3);
+			// Enough renown for a follower, so the Resources panel offers to add one
+			played.state.renown = 3;
 			played.state.projects = [ { ...ProjectData.discoverLore, progress: { prerequisites: true, source: true, followerID: null, points: 24 } } ];
 
 			// The Retinue tab only appears once a hero has something in their retinue, so give
@@ -201,8 +206,17 @@ export const buildSeedState = async (page, keys = StorageKeys, heroes = heroPick
 			// Renamed as well as re-IDed, so it doesn't show up as a second identical 'Angulotl'
 			// next to the built-in group in monster pickers
 			monsterGroups: [ { ...Utils.copy(MonsterData.angulotl), id: 'screenshot-library-monster-group', name: 'Angulotl Warband' } ],
-			kits: [ { ...Utils.copy(KitData.battlemind), id: 'screenshot-library-kit' } ]
+			kits: [ { ...Utils.copy(KitData.battlemind), id: 'screenshot-library-kit' } ],
+			// One of each of the bigger editors, for the help's homebrew topics - renamed, like the
+			// monster group, so they don't sit next to an identical built-in copy in the Library
+			ancestries: [ { ...Utils.copy(AncestryData.dwarf), id: 'screenshot-library-ancestry', name: 'Deep Dwarf' } ],
+			classes: [ { ...Utils.copy(ClassData.fury), id: 'screenshot-library-class', name: 'Ravager' } ],
+			items: [ { ...Utils.copy(SourcebookLogic.getItems(sourcebooks).find(i => i.id === 'item-authoritys-end')), id: 'screenshot-library-item', name: 'Oathkeeper' } ],
+			terrain: [ { ...Utils.copy(TerrainData.angryBeehive), id: 'screenshot-library-terrain', name: 'Wasp Nest' } ]
 		};
+
+		// A map in the session, so the help can show minis and fog in play
+		sessionState.tacticalMaps = [ { ...Utils.copy(tacticalMap), id: 'screenshot-session-map' } ];
 
 		// #endregion
 
@@ -223,6 +237,10 @@ export const buildSeedState = async (page, keys = StorageKeys, heroes = heroPick
 				// The monster builder edits one monster within its group, so shots need its ID too
 				monster: homebrew.monsterGroups[0].monsters[0].id,
 				kit: homebrew.kits[0].id,
+				ancestry: homebrew.ancestries[0].id,
+				class: homebrew.classes[0].id,
+				item: homebrew.items[0].id,
+				terrain: homebrew.terrain[0].id,
 				adventure: homebrew.adventures[0].id,
 				map: homebrew.tacticalMaps[0].id
 			},

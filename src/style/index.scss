@@ -129,7 +129,7 @@ p,
 	}
 
 	&.dimmed-text {
-		opacity: 0.3;
+		opacity: 0.6;
 	}
 
 	&.centered-text {
@@ -263,11 +263,43 @@ td {
 	}
 }
 
+// A grid of tiles at most five to a row, fewer when there's less room. Lists shown one above the
+// other (as on the welcome page) all use this, so their tiles line up in the same columns. The
+// tracks stay even when a list has fewer tiles than there are columns.
+.tile-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(max(160px, calc((100% - 4 * 8px) / 5)), 1fr));
+	gap: 8px;
+}
+
 .ant-divider {
 	.ant-divider-inner-text {
 		font-size: 14px;
 		font-weight: 600;
 	}
+}
+
+// Horizontal dividers are engraved: a dark line over a light one (see --fs-engrave-*).
+// The light line is a shadow cast one pixel below the dark border.
+.ant-divider-horizontal {
+	&:not(.ant-divider-with-text) {
+		border-block-start-color: var(--fs-engrave-dark);
+		box-shadow: 0 1px 0 var(--fs-engrave-light);
+	}
+
+	&.ant-divider-with-text {
+		&::before,
+		&::after {
+			border-block-start-color: var(--fs-engrave-dark);
+			box-shadow: 0 1px 0 var(--fs-engrave-light);
+		}
+	}
+}
+
+// Vertical dividers likewise: a dark line with a light one to its right
+.ant-divider-vertical {
+	border-inline-start-color: var(--fs-engrave-dark);
+	box-shadow: 1px 0 0 var(--fs-engrave-light);
 }
 
 .ant-drawer {
@@ -336,6 +368,10 @@ td {
 		min-height: 24px;
 		line-height: 12px;
 		text-align: center;
+		font-size: 12px !important;
+		font-weight: 600;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
 	}
 
 	.ant-statistic-title,
@@ -344,6 +380,7 @@ td {
 		align-items: center;
 		justify-content: center;
 
+		.ant-statistic-content-prefix,
 		.ant-statistic-content-suffix {
 			font-size: 18px;
 			opacity: 0.5;
@@ -374,6 +411,20 @@ td {
 
 .ant-spin-dot {
 	color: rgb(140, 200, 250);
+}
+
+// Plain tags look pressed into the surface, like other sunken panels (see the
+// --fs-sunken-* tokens). Tags given a colour keep antd's own look.
+.ant-tag.ant-tag-outlined:not(
+	.ant-tag-red, .ant-tag-volcano, .ant-tag-orange, .ant-tag-gold, .ant-tag-yellow, .ant-tag-lime,
+	.ant-tag-green, .ant-tag-cyan, .ant-tag-blue, .ant-tag-geekblue, .ant-tag-purple, .ant-tag-magenta,
+	.ant-tag-pink, .ant-tag-success, .ant-tag-processing, .ant-tag-error, .ant-tag-warning, [style*='color']
+) {
+	border-color: var(--fs-border);
+	border-top-color: var(--fs-sunken-edge-top);
+	border-bottom-color: var(--fs-sunken-edge-bottom);
+	background-color: var(--fs-surface-sunken);
+	box-shadow: var(--fs-sunken-shadow);
 }
 
 html[data-theme="dark"] {

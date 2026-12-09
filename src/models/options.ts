@@ -5,7 +5,6 @@ export interface Options {
 	// App
 	cookieConsent: boolean;
 	showDataSource: boolean;
-	showTips: boolean;
 	show3DDice: boolean;
 	// Hero
 	shownStandardAbilities: string[];
@@ -13,7 +12,6 @@ export interface Options {
 	// Hero: Modern Sheet
 	singlePage: boolean;
 	showSkillsInGroups: boolean;
-	showSources: boolean;
 	compactView: boolean;
 	abilityWidth: PanelWidth;
 	// Hero: Classic Sheet

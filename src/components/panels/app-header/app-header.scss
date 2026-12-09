@@ -2,7 +2,8 @@
 	flex: 0 0 50px;
 	padding: 0 12px;
 	background-color: var(--fs-chrome);
-	border-bottom: 1px solid var(--fs-border);
+	border-bottom: 1px solid var(--fs-chrome-edge);
+	color: var(--fs-chrome-text);
 	display: flex;
 	align-items: center;
 	justify-content: space-between;

@@ -18,8 +18,11 @@
 	/// The page behind everything.
 	--fs-canvas: rgb(243, 244, 246);
 
-	/// The app frame: header and footer bars.
-	--fs-chrome: rgb(255, 255, 255);
+	/// The app frame: header and footer bars (the app's and each drawer's), the line where
+	/// they meet the content, and the text that sits directly on them.
+	--fs-chrome: rgb(214, 226, 243);
+	--fs-chrome-edge: rgba(30, 91, 184, 0.2);
+	--fs-chrome-text: var(--fs-text);
 
 	/// A flat card or list item sitting on the canvas.
 	///
@@ -75,6 +78,21 @@
 	/// Surface of a control
 	--fs-control-surface: rgb(236, 238, 241);
 
+	/// The edges of a panel set into a card (see --fs-surface-sunken): darker along the top
+	/// and lighter along the bottom, with a soft inner shadow, so it reads as pressed in.
+	--fs-sunken-edge-top: rgba(16, 24, 40, 0.14);
+	// On a white card a white edge vanishes, so light mode uses a faint grey: still lighter
+	// than the top edge, so the panel reads as pressed in, but with a defined bottom
+	--fs-sunken-edge-bottom: rgba(16, 24, 40, 0.07);
+	--fs-sunken-shadow: inset 0 1px 2px 0 rgba(16, 24, 40, 0.08);
+
+	/// An engraved rule: a dark line with a light line directly beneath it, so the rule
+	/// reads as cut into the surface. Used for horizontal dividers and heading underlines.
+	--fs-engrave-dark: rgba(16, 24, 40, 0.12);
+	// On a white card a white line vanishes, so light mode uses a faint grey: still lighter
+	// than the dark line, so the pair reads as engraved, but visible on white
+	--fs-engrave-light: rgba(16, 24, 40, 0.05);
+
 	// ---------------------------------------------------------------
 	// Theme-invariant tokens.
 	//
@@ -96,7 +114,9 @@
 
 html[data-theme='dark'] {
 	--fs-canvas: rgb(24, 25, 27);
-	--fs-chrome: rgb(17, 18, 20);
+	--fs-chrome: rgb(26, 38, 58);
+	--fs-chrome-edge: rgba(0, 0, 0, 0.4);
+	--fs-chrome-text: rgb(255, 255, 255);
 	--fs-surface: rgb(34, 37, 42);
 	--fs-surface-raised: rgb(34, 37, 42);
 	--fs-card-outline: rgba(255, 255, 255, 0.12);
@@ -110,4 +130,9 @@ html[data-theme='dark'] {
 	--fs-border: rgba(255, 255, 255, 0.12);
 	--fs-border-strong: rgba(255, 255, 255, 0.2);
 	--fs-control-surface: rgb(44, 48, 54);
+	--fs-sunken-edge-top: rgba(0, 0, 0, 0.55);
+	--fs-sunken-edge-bottom: rgba(255, 255, 255, 0.07);
+	--fs-sunken-shadow: inset 0 2px 3px 0 rgba(0, 0, 0, 0.3);
+	--fs-engrave-dark: rgba(0, 0, 0, 0.5);
+	--fs-engrave-light: rgba(255, 255, 255, 0.07);
 }

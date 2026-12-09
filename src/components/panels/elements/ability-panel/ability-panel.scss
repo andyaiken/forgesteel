@@ -1,8 +1,106 @@
+@use '../../../../style/ability-colors';
+
 .ability-panel {
+	// A stacking context of its own, so the villain action number can sit behind the content
+	position: relative;
+	z-index: 0;
 	overflow: hidden;
+
+	.ability-order {
+		position: absolute;
+		top: -6px;
+		right: 0;
+		z-index: -1;
+		font-size: 84px;
+		font-weight: 700;
+		line-height: 1;
+		color: var(--fs-text);
+		opacity: 0.08;
+		pointer-events: none;
+		user-select: none;
+	}
+
+	// The action colour, for parts of the card that pick it up (such as the rolled tier)
+	@each $name, $color in ability-colors.$usage-colors {
+		&[data-usage='#{$name}'] {
+			--ability-color: #{$color};
+		}
+	}
+
+	.ability-eyebrow {
+		margin-top: 10px;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 4px 8px;
+
+		.ability-source {
+			font-size: 10px;
+			font-weight: 600;
+			letter-spacing: 0.1em;
+			text-transform: uppercase;
+			color: var(--fs-text-muted);
+		}
+	}
+
+	// Keywords as small spaced capitals in squarer chips, matching the box labels
+	.ability-keywords .ant-tag {
+		margin: 0;
+		border-radius: 3px;
+		padding: 1px 6px;
+		font-size: 10px;
+		font-weight: 600;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+	}
 
 	.ability-description-text {
 		font-style: italic;
 		opacity: 0.7;
+	}
+}
+
+// An ability card glows at the top in the colour of its action type
+.selectable-panel:has(> .ability-panel[data-usage]) {
+	overflow: hidden;
+
+	&::before {
+		content: '';
+		position: absolute;
+		inset: 0;
+		border-radius: inherit;
+		pointer-events: none;
+		background:
+			linear-gradient(90deg, transparent, var(--ability-glow-edge) 50%, transparent) top / 100% 2px no-repeat,
+			radial-gradient(130% 160px at 50% 0, var(--ability-glow), transparent);
+	}
+
+	@each $name, $color in ability-colors.$usage-colors {
+		&:has(> .ability-panel[data-usage='#{$name}']) {
+			--ability-glow: #{rgba($color, 0.12)};
+			--ability-glow-edge: #{rgba($color, 0.7)};
+			--ability-outline: #{rgba($color, 0.45)};
+		}
+	}
+}
+
+// Signature abilities get a gold frame, and abilities that cost a heroic resource a faint
+// outline in their action colour, so what is free to use stands out without reading the pill.
+// A selected card keeps its accent border.
+.selectable-panel:not(.selected):has(> .ability-panel[data-cost='signature']) {
+	border-color: ability-colors.$signature-gold;
+	box-shadow: var(--fs-shadow-raised), inset 0 0 0 1px #{rgba(ability-colors.$signature-gold, 0.35)};
+}
+
+.selectable-panel:not(.selected):has(> .ability-panel[data-cost='resource'][data-usage]) {
+	border-color: var(--ability-outline);
+}
+
+html[data-theme='dark'] .selectable-panel:has(> .ability-panel[data-usage]) {
+	@each $name, $color in ability-colors.$usage-colors {
+		&:has(> .ability-panel[data-usage='#{$name}']) {
+			--ability-glow: #{rgba($color, 0.26)};
+			--ability-glow-edge: #{rgba($color, 0.9)};
+		}
 	}
 }

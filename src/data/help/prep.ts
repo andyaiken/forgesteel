@@ -1,0 +1,248 @@
+import { HelpSection, HelpTopic } from '@/models/help';
+
+import adventuresImage from '@/assets/help/adventures.png';
+import encounterBuilderImage from '@/assets/help/encounter-builder.png';
+import encounterDifficultyImage from '@/assets/help/encounter-difficulty.png';
+import encounterGroupsImage from '@/assets/help/encounter-groups.png';
+import encounterObjectivesImage from '@/assets/help/encounter-objectives.png';
+import encounterRandomImage from '@/assets/help/encounter-random.png';
+import encountersImage from '@/assets/help/encounters.png';
+import mapsImage from '@/assets/help/maps.png';
+import montagesImage from '@/assets/help/montages.png';
+import negotiationsImage from '@/assets/help/negotiations.png';
+
+const encounters: HelpTopic = {
+	id: 'encounters',
+	title: 'Encounters',
+	summary: 'Designing balanced combat encounters.',
+	image: encountersImage,
+	content: `
+Open the **Encounters** category of the Library to see your encounters, and the examples that come with the app. The list shows each encounter's difficulty, EV, and the party it was built for.
+
+An encounter has four tabs:
+
+* **Overview** - its description, its **difficulty** for your party, and its objective.
+* **Groups** - the monsters and terrain, group by group.
+* **Stat Blocks** - full stat blocks for everything in it.
+* **Malice** - the malice features the monsters can use.
+
+The difficulty is shown on a scale from trivial to extreme, along with the number of monsters, their total strength, and the victories the encounter is worth. It's calculated for the party under **Encounter / Montage Difficulty** in [Settings](#/help/settings) - either your active heroes, or a number and level of heroes you choose.
+
+The **Minis** button lists the miniatures you'll need to run the encounter: how many of each monster, and their sizes.
+
+Switch to the second view in the header to see the encounter laid out for printing.
+
+When you're ready to play, click **Start** to add the encounter to the session. See [Running an encounter](#/help/run-encounter).
+
+To make your own, see [Building an encounter](#/help/encounter-builder) and [Random encounters](#/help/encounter-random).
+`
+};
+
+const encounterBuilder: HelpTopic = {
+	id: 'encounter-builder',
+	title: 'Building an encounter',
+	summary: 'Adding monsters and terrain, and checking the difficulty.',
+	image: encounterBuilderImage,
+	content: `
+The encounter builder has these tabs on the left:
+
+* **Encounter** - name and description.
+* **Monsters** - the monsters in the encounter, arranged in groups. Each group acts together, and shows its EV. Change how many of each monster there are with the **-** and **+** buttons; minions come in squads. **Adjust** lets you tweak a monster for this encounter.
+* **Terrain** - terrain objects, such as traps, hazards and fieldworks.
+* **Notes** - the encounter's **objective**, and anything else you need to remember while running it. Click **+** to add a note, or one of the predefined objectives; see [Encounter objectives](#/help/encounter-objectives).
+* **Malice** - the malice features available to the monsters in this encounter.
+
+At the top right, the difficulty bar shows the encounter's total EV against your party's budget, from trivial through easy, standard and hard to extreme. It tells you how much more EV would take the encounter up a level, and suggests how much EV to aim for in each group. Click **Change** to choose the party it's measured against.
+
+Below that, the **Monsters** and **Terrain** tabs list everything in the Library. Search them, sort by name, EV or level, and click **+** to add one to the encounter - or drag it onto the group you want. **Preview** shows the finished encounter.
+
+The undo and redo buttons above the tabs step back and forward through your changes.
+`
+};
+
+const encounterRandom: HelpTopic = {
+	id: 'encounter-random',
+	title: 'Random encounters',
+	summary: 'An encounter in a hurry.',
+	image: encounterRandomImage,
+	content: `
+If you need an encounter right now, the app can make one for you.
+
+In the **Encounters** category of the Library, click **Add** and expand **Generate a random encounter**. Choose **Easy**, **Standard** or **Hard** and, optionally, one or more monster keywords - "undead", "goblin", "beast" and so on - to say what sort of monsters it should use. Click **Generate**.
+
+The new encounter is built for your party, as set under **Encounter / Montage Difficulty** in [Settings](#/help/settings). You can then edit it like any other encounter.
+
+You can also start from one of the **premade examples** in the same menu.
+
+To fill an encounter you've already started with random monsters, use the **Generate** button on the Monsters tab of the [encounter builder](#/help/encounter-builder).
+`
+};
+
+const montages: HelpTopic = {
+	id: 'montages',
+	title: 'Montages',
+	summary: 'Designing montage tests.',
+	image: montagesImage,
+	content: `
+A montage test is a group challenge where each hero contributes, over several rounds, to an outcome - escaping a collapsing temple, say, or putting out a fire.
+
+Open the **Montages** category of the Library to see your montages and the examples. The montage builder has these tabs:
+
+* **Montage** - name and description.
+* **Scene** - how to set the scene for the players.
+* **Sections** - the challenges the heroes can attempt, grouped into sections. For each challenge, list the characteristics, skills and abilities that can be used, and how many times it can be attempted. A section can also have optional **twists**, which the director can bring in to make things harder.
+* **Outcomes** - what happens on a total success, a partial success, and a total failure.
+
+The preview shows the montage's difficulty, and how many successes and failures it allows, worked out from the size of your party.
+
+Switch to the second view to print it out, or click **Start** to run it. See [Running a montage](#/help/run-montage).
+`
+};
+
+const negotiations: HelpTopic = {
+	id: 'negotiations',
+	title: 'Negotiations',
+	summary: 'Designing negotiations with NPCs.',
+	image: negotiationsImage,
+	content: `
+In a negotiation, the heroes try to persuade an NPC to give them what they want. Open the **Negotiations** category of the Library to see your negotiations and the examples.
+
+The negotiation builder has these tabs:
+
+* **Negotiation** - the NPC's name and description.
+* **Details** - their starting **attitude**, which sets their **interest** and **patience**, their **impression** of the heroes, and the languages they speak.
+* **Motivations** - the arguments that will move them.
+* **Pitfalls** - the arguments that will turn them against the heroes.
+* **Outcomes** - what the NPC offers at each level of interest, from "No, and..." to "Yes, and...".
+
+Switch to the second view to print it out, or click **Start** to run it. See [Running a negotiation](#/help/run-negotiation).
+`
+};
+
+const maps: HelpTopic = {
+	id: 'maps',
+	title: 'Tactical maps',
+	summary: 'Drawing maps, using battlemaps, or generating them.',
+	image: mapsImage,
+	content: `
+Open the **Tactical Maps** category of the Library to see your maps. To make a new one, click **Add**. You can:
+
+* **Create** a blank map and draw it yourself.
+* **Use a battlemap** - upload an image, or an animated video, and set how many squares wide and high it is. A grid is laid over it.
+* **Generate a random map** - a dungeon (with a number of rooms) or a cavern (of a given size).
+
+Maps are drawn in an illustrated style, with textured floors, walls and lighting.
+
+In the map builder, the toolbar has a mode for each kind of thing you can add:
+
+* **Map** - the map as a whole: rotate it, or clear it.
+* **Tiles** - floors of different kinds: flagstones, grass, water, ice, and so on.
+* **Walls** - walls, doors, windows, bars and hedges. Walls can block movement, line of sight, or both, and doors can be concealed.
+* **Overlays** - zones such as difficult terrain, hazards and areas of effect.
+* **Lights** - light sources.
+
+The undo and redo buttons at the left of the toolbar step back and forward through your changes.
+
+Click **Start** to add the map to the session. There you get two more modes: **Minis**, to place tokens for the heroes, monsters and terrain from your encounters, and **Fog**, to hide parts of the map from your players and reveal it as they explore. See [The player view](#/help/player-view).
+
+How big the squares are drawn is set under **Tactical Maps** in [Settings](#/help/settings), separately for your view and the player view.
+`
+};
+
+const adventures: HelpTopic = {
+	id: 'adventures',
+	title: 'Adventures',
+	summary: 'Bundling everything together.',
+	image: adventuresImage,
+	content: `
+An adventure brings together everything you need for a scenario: an introduction and hooks for the heroes, a **plot** made of plot points, and the encounters, montages, negotiations and maps that go with each one.
+
+Open the **Adventures** category of the Library to see your adventures. In the editor, the **Plot Points** tab is where you lay out the shape of the adventure, and link each plot point to the elements that happen there. The **Party** tab sets which heroes it's designed for.
+
+When you're running the adventure, you can start any of its elements straight from the adventure.
+`
+};
+
+const encounterDifficulty: HelpTopic = {
+	id: 'encounter-difficulty',
+	title: 'Encounter difficulty and EV',
+	summary: 'How the app works out how hard a fight will be.',
+	image: encounterDifficultyImage,
+	content: `
+Every monster and terrain object has an **encounter value** (EV). Add up the EV of everything in an encounter and you get its **strength**. (Minions are counted in squads: a minion's EV is for a group of four.)
+
+The app compares the encounter's strength against a **budget** for your party. Each hero is worth **4 + 2 x their level** EV - so a 1st-level hero is worth 6, and a 5th-level hero is worth 14. Every two victories the party has earned counts as one extra hero. Then:
+
+* **Trivial** - less than the worth of all the heroes but one.
+* **Easy** - less than the worth of the whole party.
+* **Standard** - up to the party's worth plus one more hero.
+* **Hard** - up to the party's worth plus three more heroes.
+* **Extreme** - anything above that.
+
+For example, four 1st-level heroes are worth 24 EV, so an encounter of 24 to 30 EV is standard for them.
+
+The difficulty bar in the [encounter builder](#/help/encounter-builder) shows where your encounter falls, and how much EV would move it up or down a step. An encounter's **objective** can change its difficulty as well; see [Encounter objectives](#/help/encounter-objectives).
+
+**Which party?** Difficulty is worked out for the party under **Encounter / Montage Difficulty** in [Settings](#/help/settings). You can use the heroes in one of your folders, or just give a number of heroes, their level and their victories - useful when you're preparing for a group whose heroes aren't in the app. A hero with a retainer counts as an extra hero.
+
+When you start an encounter in the session and the party there doesn't match, the app tells you, and can **rescale** the encounter for you; see [Running an encounter](#/help/run-encounter).
+`
+};
+
+const encounterGroups: HelpTopic = {
+	id: 'encounter-groups',
+	title: 'Monster groups in an encounter',
+	summary: 'Groups, squads, allies and reinforcements.',
+	image: encounterGroupsImage,
+	content: `
+In an encounter, monsters are arranged into **groups**. A group takes its turn together - in **DRAW STEEL**, the director activates a group of monsters at a time - so it's worth putting monsters that will fight together in the same group.
+
+In the [encounter builder](#/help/encounter-builder), each group shows its total EV. Add a monster to a group by dragging it there, or by clicking **+**. While you're running the encounter you can also **duplicate** a group, or move monsters from one group to another.
+
+**Minions** come in **squads**. When you add a minion, you get a squad of them; use **-** and **+** to change its size. While you're running the encounter, a squad shares a single stamina pool, and can be given a **captain** - another monster, who gives the squad the benefit listed in the minions' **With Captain** entry.
+
+When you run the encounter, each group can also have:
+
+* A **name** and a **colour** - the colour is used to ring the group's tokens on a tactical map, so you can tell your goblins apart.
+* A **faction** - enemy, or **ally**. Allies fight on the heroes' side, and take their turns during the heroes' part of the round.
+* A round it **arrives in** - so it waits in **Reinforcements** until then. Click **Bring in now** to bring it in early.
+`
+};
+
+const encounterObjectives: HelpTopic = {
+	id: 'encounter-objectives',
+	title: 'Encounter objectives',
+	summary: 'What the heroes need to do to win.',
+	image: encounterObjectivesImage,
+	content: `
+Not every fight is "defeat all the enemies". An encounter's **objective** says what the heroes need to do to win, when the encounter ends, and how many victories it's worth.
+
+On the **Notes** tab of the [encounter builder](#/help/encounter-builder), click **+** and choose one of the objectives from the rulebook - or choose **Add a Note** to write your own:
+
+* **Diminish Numbers** - the default.
+* **Defeat a Specific Foe** - take down a leader or champion.
+* **Get the Thing!** and **Destroy the Thing!**
+* **Save Another** and **Escort**.
+* **Hold Them Off** and **Assault the Defenses**.
+* **Stop the Action** and **Complete the Action**.
+
+Each objective explains its **success** and **failure conditions**, how it **modifies the encounter's difficulty**, and the **victories** it's worth. The objective is shown when you open the encounter in the Library, and while you're running it, so you don't need to remember it all.
+`
+};
+
+export const prepSection: HelpSection = {
+	id: 'prep',
+	title: 'Directors: Prep Time',
+	topics: [
+		encounters,
+		encounterBuilder,
+		encounterDifficulty,
+		encounterGroups,
+		encounterObjectives,
+		encounterRandom,
+		montages,
+		negotiations,
+		maps,
+		adventures
+	]
+};

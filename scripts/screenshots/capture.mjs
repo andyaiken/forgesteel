@@ -1,13 +1,15 @@
 /**
- * Regenerates the tip screenshots in src/assets/screenshots.
+ * Regenerates the help screenshots in src/assets/help.
  *
- *   npm run screenshots                  regenerate everything in the manifest
+ *   npm run screenshots                  regenerate everything
  *   npm run screenshots -- --list        list the shots without capturing
  *   npm run screenshots -- --only foo    capture just the named shot(s)
  *   npm run screenshots -- --out tmp     write elsewhere instead of src/assets
  *   npm run screenshots -- --headed      watch it happen
+ *   npm run screenshots -- --chrome      use the installed Google Chrome, if Playwright's own
+ *                                        browser hasn't been downloaded (renders slightly differently)
  *
- * Shots are declared in manifest.mjs; the app state they run against is built in seed.mjs.
+ * The shots are declared in manifest.mjs; the app state they run against is built in seed.mjs.
  */
 
 import { buildSeedState, writeSeedState } from './seed.mjs';
@@ -20,16 +22,20 @@ import fs from 'node:fs/promises';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
+const output = {
+	folder: 'src/assets/help',
+	// The help page displays these at up to 900px
+	width: 900
+};
+
 const defaults = {
 	viewport: { width: 1200, height: 900 },
-	// Rendered at 2x then downsampled to this width, which is what the tip panel displays
-	outputWidth: 600,
-	// The red callout box drawn around whatever a tip is pointing at
+	// The red callout box drawn around whatever a shot is pointing at
 	highlight: { color: '#e8452c', width: 3, radius: 8, padding: 4 }
 };
 
 const parseArgs = argv => {
-	const options = { only: [], out: 'src/assets/screenshots', list: false, headed: false };
+	const options = { only: [], out: null, list: false, headed: false, chrome: false };
 
 	for (let i = 0; i < argv.length; i++) {
 		switch (argv[i]) {
@@ -44,6 +50,9 @@ const parseArgs = argv => {
 				break;
 			case '--headed':
 				options.headed = true;
+				break;
+			case '--chrome':
+				options.chrome = true;
 				break;
 			default:
 				throw new Error(`Unknown argument '${argv[i]}'`);
@@ -96,7 +105,7 @@ const settleStyles = `
 `;
 
 /**
- * Draws the red callout box the tips use to point at things.
+ * Draws the red callout box a shot uses to point at things.
  *
  * Boxes are resolved to rectangles here rather than in the page so that shots can use
  * Playwright's selector engine - `:has-text(...)` and friends - not just plain CSS.
@@ -276,16 +285,22 @@ const capture = async (page, baseUrl, state, shot, helper) => {
 	await page.setViewportSize(shot.viewport ?? defaults.viewport);
 
 	// Reset storage between shots so one shot's clicking around can't leak into the next
-	await page.evaluate(() => {
+	const seededStorage = typeof shot.localStorage === 'function' ? shot.localStorage(state) : (shot.localStorage ?? {});
+	await page.evaluate(entries => {
 		localStorage.clear();
 		sessionStorage.clear();
-	});
+		Object.entries(entries).forEach(([ key, value ]) => localStorage.setItem(key, typeof value === 'string' ? value : JSON.stringify(value)));
+	}, seededStorage);
 	await writeSeedState(page, state.storage);
 
 	// goto only changes the hash, which won't re-boot the app; the reload makes it read the seeded data
 	await page.goto(`${baseUrl}#${resolveRoute(shot.route, state)}`);
 	await page.reload({ waitUntil: 'networkidle' });
 
+	// Pages are lazy-loaded, and show a placeholder until their code arrives - which can be
+	// after the network has gone quiet, on the first visit to a page. Every page but Backup
+	// has the app header, so wait for that (or Backup's content) to know the page is in.
+	await page.locator('.app-header, .backup-page-content, .library-print-page').first().waitFor();
 	await page.evaluate(() => document.fonts.ready);
 	await settle(page);
 
@@ -312,33 +327,42 @@ const capture = async (page, baseUrl, state, shot, helper) => {
 	const clip = shot.clip ? await getClip(page, shot) : undefined;
 	const raw = await page.screenshot({ clip: clip, animations: 'disabled' });
 
-	return downscale(helper, raw, shot.outputWidth ?? defaults.outputWidth);
+	return downscale(helper, raw, shot.outputWidth);
 };
 
 const run = async () => {
 	const options = parseArgs(process.argv.slice(2));
-	const selected = options.only.length ? shots.filter(s => options.only.includes(s.name)) : shots;
+	const out = options.out ?? output.folder;
+	const all = shots.map(shot => ({ ...shot, outputWidth: shot.outputWidth ?? output.width }));
 
 	if (options.only.length) {
-		const missing = options.only.filter(name => !shots.some(s => s.name === name));
+		const missing = options.only.filter(name => !all.some(s => s.name === name));
 		if (missing.length) {
 			throw new Error(`No such shot(s): ${missing.join(', ')}`);
 		}
 	}
 
 	if (options.list) {
-		shots.forEach(shot => console.log(shot.name));
+		all.forEach(shot => console.log(shot.name));
 		return;
 	}
 
-	const outDir = path.resolve(root, options.out);
-	await fs.mkdir(outDir, { recursive: true });
+	const selected = options.only.length ? all.filter(s => options.only.includes(s.name)) : all;
+
+	await fs.mkdir(path.resolve(root, out), { recursive: true });
 
 	const server = await createServer({ root: root, server: { port: 0 } });
 	await server.listen();
 	const baseUrl = server.resolvedUrls.local[0];
 
-	const browser = await chromium.launch({ headless: !options.headed });
+	const browser = await chromium.launch({ headless: !options.headed, channel: options.chrome ? 'chrome' : undefined })
+		.catch(async error => {
+			await server.close();
+			if (!options.chrome && error.message.includes('Executable doesn\'t exist')) {
+				throw new Error('Playwright\'s browser isn\'t installed - run `npm run screenshots:setup` first (or pass --chrome to use Google Chrome)');
+			}
+			throw error;
+		});
 	const context = await browser.newContext({
 		viewport: defaults.viewport,
 		deviceScaleFactor: 2,
@@ -358,16 +382,17 @@ const run = async () => {
 		const state = await buildSeedState(page);
 
 		for (const shot of selected) {
+			const label = shot.name;
 			try {
 				const image = await capture(page, baseUrl, state, shot, helper);
-				await fs.writeFile(path.join(outDir, `${shot.name}.png`), image);
+				await fs.writeFile(path.resolve(root, out, `${shot.name}.png`), image);
 				// Printed whole rather than as a running prefix, since the dev server
 				// forwards the page's console into the middle of this
-				console.log(`${shot.name} ... ${Math.round(image.length / 1024)} KB`);
+				console.log(`${label} ... ${Math.round(image.length / 1024)} KB`);
 			} catch (error) {
-				console.log(`${shot.name} ... FAILED`);
+				console.log(`${label} ... FAILED`);
 				console.error(`  ${error.message}`);
-				failures.push(shot.name);
+				failures.push(label);
 			}
 		}
 	} finally {
@@ -375,8 +400,9 @@ const run = async () => {
 		await server.close();
 	}
 
-	console.log(`\n${selected.length - failures.length}/${selected.length} written to ${options.out}`);
+	console.log(`\n${selected.length - failures.length}/${selected.length} written`);
 	if (failures.length) {
+		console.log(`Failed: ${failures.join(', ')}`);
 		process.exitCode = 1;
 	}
 };

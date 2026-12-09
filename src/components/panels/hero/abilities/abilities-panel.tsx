@@ -34,7 +34,7 @@ export const AbilitiesPanel = (props: Props) => {
 				<div><b>{data.ability.name}</b></div>
 				<div>{data.ability.distance.map(d => AbilityLogic.getDistance(d, data.ability, props.hero)).join(' or ')}</div>
 				<div>{data.ability.target}</div>
-				{options.showSources ? <Tag variant='outlined'>{data.source}</Tag> : null}
+				<Tag variant='outlined'>{data.source}</Tag>
 				{
 					data.ability.cost === 'signature' ?
 						<Pill>Signature</Pill>
@@ -70,7 +70,7 @@ export const AbilitiesPanel = (props: Props) => {
 									ability={a.ability}
 									hero={props.hero}
 									mode={PanelMode.Full}
-									tags={options.showSources ? [ a.level ? `${a.source} (level ${a.level})` : a.source ] : undefined}
+									tags={[ a.level ? `${a.source} (level ${a.level})` : a.source ]}
 								/>
 							</SelectablePanel>
 					)
@@ -92,7 +92,7 @@ export const AbilitiesPanel = (props: Props) => {
 									ability={a.ability}
 									hero={props.hero}
 									mode={PanelMode.Full}
-									tags={options.showSources ? [ a.source ] : undefined}
+									tags={[ a.source ]}
 								/>
 							</SelectablePanel>
 					)

@@ -772,10 +772,6 @@ ${encounter.objective.victories}`
 			options.showDataSource = false;
 		}
 
-		if (options.showTips === undefined) {
-			options.showTips = true;
-		}
-
 		if (options.show3DDice === undefined) {
 			options.show3DDice = false;
 		}
@@ -786,10 +782,6 @@ ${encounter.objective.victories}`
 
 		if (options.singlePage === undefined) {
 			options.singlePage = false;
-		}
-
-		if (options.showSources === undefined) {
-			options.showSources = false;
 		}
 
 		if (options.compactView === undefined) {

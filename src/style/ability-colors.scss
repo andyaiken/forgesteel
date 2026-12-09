@@ -1,0 +1,16 @@
+@use 'sass:map';
+@use 'colors';
+
+/// The colour of each kind of action, keyed by AbilityLogic.getUsageMonogram().
+$usage-colors: (
+	'main': colors.$ability-main,
+	'maneuver': colors.$ability-maneuver,
+	'trigger': colors.$ability-trigger,
+	'move': colors.$ability-move,
+	'villain': colors.$ability-villain,
+	'champion': colors.$ability-champion,
+	'perform': colors.$ability-perform
+);
+
+/// The frame of a signature ability's card.
+$signature-gold: rgb(201, 162, 82);

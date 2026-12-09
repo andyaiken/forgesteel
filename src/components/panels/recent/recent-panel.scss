@@ -1,0 +1,16 @@
+.recent-panel {
+	.recent-label {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 8px;
+	}
+
+	.recent-element-icon {
+		flex: 0 0 20px;
+		height: 20px;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+	}
+}

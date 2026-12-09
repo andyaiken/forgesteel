@@ -26,7 +26,7 @@
 			font-size: 20px;
 			font-weight: 700;
 
-			&.empty { color: var(--fs-text-muted); font-weight: 400; font-size: 16px; }
+			&.empty { color: var(--fs-text-muted); font-weight: 400; font-size: 16px; height: unset; opacity: unset; }
 			&.trivial { color: var(--diff-trivial); }
 			&.easy { color: var(--diff-easy); }
 			&.standard { color: var(--diff-standard); }

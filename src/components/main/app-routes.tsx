@@ -45,7 +45,7 @@ export const AppRoutes = (props: Props) => {
 	const directorSourcebooks = useDirectorSourcebooks();
 	const homebrewSourcebooks = useHomebrewSourcebooks();
 
-	const { persistHero, persistHomebrewSourcebook, persistConnectionSettings } = props.persistence;
+	const { persistHero, persistHomebrewSourcebook, replaceHomebrewSourcebook, deleteHomebrewSourcebook, persistConnectionSettings } = props.persistence;
 	const {
 		createLibraryElement,
 		moveLibraryElement,
@@ -103,7 +103,6 @@ export const AppRoutes = (props: Props) => {
 		onShowHeroState,
 		onShowParty,
 		onShowReference,
-		showSourcebooks,
 		showEncounterTools,
 		showPlayerView
 	} = props.modals;
@@ -214,7 +213,9 @@ export const AppRoutes = (props: Props) => {
 								<LibraryListPage
 									sourcebooks={sourcebooks}
 									params={footerParams}
-									showSourcebooks={showSourcebooks}
+									persistHomebrewSourcebook={persistHomebrewSourcebook}
+									replaceHomebrewSourcebook={replaceHomebrewSourcebook}
+									deleteHomebrewSourcebook={deleteHomebrewSourcebook}
 									showMonster={monster => onSelectMonster(undefined, monster, undefined, undefined)}
 									showEncounterTools={showEncounterTools}
 									createElement={(kind, sourcebookID, element) => createLibraryElement(kind, sourcebookID, element)}

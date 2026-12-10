@@ -61,8 +61,6 @@ export const Main = (props: Props) => {
 		persistHero,
 		persistSession,
 		persistHomebrewSourcebook: persistence.persistHomebrewSourcebook,
-		replaceHomebrewSourcebook: persistence.replaceHomebrewSourcebook,
-		deleteHomebrewSourcebook: persistence.deleteHomebrewSourcebook,
 		persistConnectionSettings: persistence.persistConnectionSettings,
 		exportLibraryElementData,
 		copyLibraryElementCode

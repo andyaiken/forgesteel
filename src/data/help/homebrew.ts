@@ -29,7 +29,7 @@ You can create homebrew versions of anything in the Library. Pick a category and
 
 To start from something that already exists, open it and click **Homebrew**, then **Create Homebrew Version**. You get a copy that you can change as much as you like, while the original stays as it was.
 
-Homebrew always lives in one of your own sourcebooks. If you already have one, you'll be asked **Where do you want it to live?** - pick a sourcebook, or **In a new sourcebook**. If you don't have one yet, one is created for you.
+Homebrew always lives in one of your own sourcebooks. If you already have one, you'll be asked **Where do you want it to live?** - pick a sourcebook, or **In a new sourcebook**. Your last selected sourcebook is remembered on this device, and its name is bold in the homebrew sourcebook toolbar. If you don't have one yet, one is created for you.
 
 If all you want to do is add to an official class, ancestry, kit, domain or monster group, consider an [extension](#/help/extensions) instead of a copy.
 `

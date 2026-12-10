@@ -1,10 +1,11 @@
-import { Alert, Button, Divider, Flex, Segmented } from 'antd';
+import { Alert, Button, Divider, Drawer, Flex, Segmented, Upload, notification } from 'antd';
 import { AppFooter, FooterParams } from '@/components/panels/app-footer/app-footer';
-import { ArrowRightOutlined, CopyOutlined, DoubleLeftOutlined, DoubleRightOutlined, EditOutlined, FilterFilled, FilterOutlined, PlayCircleOutlined, PlusOutlined, UploadOutlined } from '@ant-design/icons';
+import { ArrowRightOutlined, CopyOutlined, DownloadOutlined, EditOutlined, EyeInvisibleOutlined, EyeOutlined, FilterFilled, FilterOutlined, PlayCircleOutlined, PlusOutlined, UploadOutlined } from '@ant-design/icons';
 import { ButtonConfig, ButtonGroup, DangerConfig, DropdownConfig } from '@/components/controls/button-group/button-group';
 import { ReactNode, useEffect, useState } from 'react';
 import { Sourcebook, SourcebookElementKind } from '@/models/sourcebook';
-import { useDirectorSourcebooks, useHiddenSourcebookIDs } from '@/contexts/data-context';
+import { getRememberedDestination, rememberDestination, resolveDestination } from '@/components/pages/library/library-list/controls/destination-sourcebook';
+import { useDataManager, useDirectorSourcebooks, useHiddenSourcebookIDs, useHomebrewSourcebooks } from '@/contexts/data-context';
 import { AddBtn } from '@/components/pages/library/library-list/controls/add-btn';
 import { Adventure } from '@/models/adventure';
 import { AdventurePanel } from '@/components/panels/elements/adventure-panel/adventure-panel';
@@ -45,6 +46,7 @@ import { Kit } from '@/models/kit';
 import { KitPanel } from '@/components/panels/elements/kit-panel/kit-panel';
 import { LibraryItemSheetPage } from '@/components/panels/classic-sheet/library-item-sheet/library-item-sheet-page';
 import { LibraryLogic } from '@/logic/library-logic';
+import { Modal } from '@/components/modals/modal/modal';
 import { Monster } from '@/models/monster';
 import { MonsterFilter } from '@/models/filter';
 import { MonsterFilterPanel } from '@/components/panels/monster-filter/monster-filter-panel';
@@ -68,6 +70,7 @@ import { SearchBox } from '@/components/controls/text-input/text-input';
 import { SelectorRow } from '@/components/panels/selector-row/selector-row';
 import { SharedElementKind } from '@/logic/sharing-logic';
 import { SourcebookLogic } from '@/logic/sourcebook-logic';
+import { SourcebookPanel } from '@/components/panels/elements/sourcebook-panel/sourcebook-panel';
 import { SourcebookType } from '@/enums/sourcebook-type';
 import { SubClass } from '@/models/subclass';
 import { SubclassPanel } from '@/components/panels/elements/subclass-panel/subclass-panel';
@@ -79,6 +82,8 @@ import { TerrainPanel } from '@/components/panels/elements/terrain-panel/terrain
 import { Title } from '@/models/title';
 import { TitlePanel } from '@/components/panels/elements/title-panel/title-panel';
 import { Toggle } from '@/components/controls/toggle/toggle';
+import { UpdateLogic } from '@/logic/update/update-logic';
+import { Utils } from '@/utils/utils';
 import { ViewSelector } from '@/components/panels/view-selector/view-selector';
 import { useIsSmall } from '@/hooks/use-is-small';
 import { useNavigation } from '@/hooks/use-navigation';
@@ -90,7 +95,9 @@ import './library-list-page.scss';
 interface Props {
 	sourcebooks: Sourcebook[];
 	params: FooterParams;
-	showSourcebooks: () => void;
+	persistHomebrewSourcebook: (sourcebook: Sourcebook) => Promise<void>;
+	replaceHomebrewSourcebook: (sourcebook: Sourcebook, all: Sourcebook[]) => Promise<void>;
+	deleteHomebrewSourcebook: (sourcebook: Sourcebook) => Promise<void>;
 	showMonster: (monster: Monster) => void;
 	showEncounterTools: (encounter: Encounter, tool: string) => void;
 	createElement: (kind: SourcebookElementKind, sourcebookID: string, element: Element | null) => void;
@@ -108,6 +115,7 @@ interface Props {
 }
 
 export const LibraryListPage = (props: Props) => {
+	const [ notify, notifyContext ] = notification.useNotification();
 	const isSmall = useIsSmall();
 	const navigation = useNavigation();
 	const { kind, elementID } = useParams<{ kind: SourcebookElementKind, elementID: string }>();
@@ -117,6 +125,12 @@ export const LibraryListPage = (props: Props) => {
 	const [ previousSelectedID, setPreviousSelectedID ] = useState<string | null | undefined>(elementID);
 	const [ searchTerm, setSearchTerm ] = useState<string>('');
 	const [ showSidebar, setShowSidebar ] = useState<boolean>(true);
+	const [ showSourcebookToolbars, setShowSourcebookToolbars ] = useState({
+		official: false,
+		thirdPartyAndCommunity: false,
+		homebrew: false
+	});
+	const [ selectedSourcebook, setSelectedSourcebook ] = useState<Sourcebook | null>(null);
 	const [ view, setView ] = useState<string>('modern');
 	const [ showMonsters, setShowMonsters ] = useState<boolean>(false);
 	const [ showCulturesFromAncestries, setShowCulturesFromAncestries ] = useState<boolean>(false);
@@ -125,8 +139,15 @@ export const LibraryListPage = (props: Props) => {
 	const [ showProjectsFromItems, setShowProjectsFromItems ] = useState<boolean>(false);
 	const [ showMonsterFilter, setShowMonsterFilter ] = useState<boolean>(false);
 	const [ monsterFilter, setMonsterFilter ] = useState<MonsterFilter>(FactoryLogic.createMonsterFilter());
-	const [ sourcebookID, setSourcebookID ] = useState<string>(props.sourcebooks.filter(sb => sb.type === SourcebookType.Homebrew).length > 0 ? Collections.sort(props.sourcebooks, sb => sb.name).filter(sb => sb.type === SourcebookType.Homebrew)[0].id : '');
+	const [ selectedDestinationID, setSelectedDestinationID ] = useState<string | null>(getRememberedDestination);
+	const sourcebookID = resolveDestination(props.sourcebooks, selectedDestinationID);
+	const setSourcebookID = (id: string) => {
+		setSelectedDestinationID(id);
+		rememberDestination(id);
+	};
 	const hiddenSourcebookIDs = useHiddenSourcebookIDs();
+	const homebrewSourcebooks = useHomebrewSourcebooks();
+	const dataManager = useDataManager();
 	// Encounters, maps and adventures are shown with their monster groups as the director's tools will see them;
 	// everything else (monster groups especially) is shown as published
 	const directorSourcebooks = useDirectorSourcebooks();
@@ -574,16 +595,12 @@ export const LibraryListPage = (props: Props) => {
 		];
 
 		let className = 'selection-sidebar';
-		if (!showSidebar) {
-			className += ' closed';
-		}
 		if (isSmall) {
 			className += ' full-width';
 		}
 
 		return (
 			<div className={className}>
-				<Button icon={showSidebar ? <DoubleLeftOutlined /> : <DoubleRightOutlined />} style={{ height: '100%' }} onClick={() => setShowSidebar(!showSidebar)} />
 				{
 					showSidebar ?
 						<div className='selection-content'>
@@ -1051,14 +1068,127 @@ export const LibraryListPage = (props: Props) => {
 	const selected = getList(category).find(item => item.id == selectedID);
 	const getPanel = getElementPanel();
 
-	// Remembered for the welcome page's recently viewed list. In monster view the selection is a
-	// single monster, which the Library can't reopen from a link, so its group is remembered instead.
+	// Remembered for the welcome page's recently viewed list. In monster view the selection is a single monster, which the Library can't reopen from a link, so its group is remembered instead.
 	const recentID = selected ? (((category === 'monster-group') && showMonsters) ? SourcebookLogic.getMonsterGroup(props.sourcebooks, selected.id)?.id : selected.id) : undefined;
 	useEffect(() => {
 		if (recentID) {
 			RecentLogic.add({ type: 'element', kind: category, id: recentID });
 		}
 	}, [ category, recentID ]);
+
+	const setSourcebookVisibility = (sourcebook: Sourcebook, visible: boolean) => {
+		const hiddenIDs = visible ?
+			hiddenSourcebookIDs.filter(id => id !== sourcebook.id)
+			:
+			[ ...hiddenSourcebookIDs, sourcebook.id ];
+
+		dataManager.saveHiddenSourcebookIDs(hiddenIDs).catch(err => {
+			console.error(err);
+			notify.error({
+				title: 'Error saving sourcebook visibility',
+				description: Utils.getErrorMessage(err),
+				placement: 'top'
+			});
+		});
+	};
+
+	const createSourcebook = () => {
+		const sourcebook = FactoryLogic.createSourcebook();
+		props.persistHomebrewSourcebook(sourcebook);
+		setSelectedSourcebook(sourcebook);
+	};
+
+	const importSourcebook = (file: File) => {
+		file.text()
+			.then(json => {
+				const sourcebook = JSON.parse(json.replace(/^\uFEFF/, '')) as Sourcebook;
+				sourcebook.id = Utils.guid();
+				UpdateLogic.updateSourcebook(sourcebook);
+				props.persistHomebrewSourcebook(sourcebook);
+			})
+			.catch(err => {
+				notify.error({
+					title: 'Unable to import sourcebook',
+					description: err instanceof Error ? err.message : String(err),
+					placement: 'top'
+				});
+			});
+	};
+
+	const getSourcebookToolbar = (title: string, sourcebooks: Sourcebook[], showActions: boolean) => {
+		return (
+			<div className='sourcebook-toolbar'>
+				<div className='sourcebook-toolbar-heading'>{title}</div>
+				<div className='sourcebook-toolbar-list'>
+					{
+						Collections.sort(sourcebooks, sb => `${sb.type}-${sb.name}`).map(sourcebook => {
+							const visible = !hiddenSourcebookIDs.includes(sourcebook.id);
+							const isDestination = sourcebook.type === SourcebookType.Homebrew && sourcebook.id === sourcebookID;
+							const name = sourcebook.name || 'Unnamed Sourcebook';
+
+							return (
+								<div key={sourcebook.id} className='sourcebook-toolbar-item' title={sourcebook.description}>
+									<Button
+										type='text'
+										className={visible ? 'sourcebook-toolbar-sourcebook' : 'sourcebook-toolbar-sourcebook is-hidden'}
+										title={isDestination ? 'Current homebrew destination' : undefined}
+										aria-label={isDestination ? `${name}, current homebrew destination` : undefined}
+										onClick={() => setSelectedSourcebook(sourcebook)}
+									>
+										<span style={{ fontWeight: isDestination ? 600 : undefined }}>{name}</span>
+										<span className='sourcebook-toolbar-type'>{sourcebook.type}</span>
+									</Button>
+									<Button
+										type='text'
+										title={`${visible ? 'Hide' : 'Show'} ${sourcebook.name || 'Unnamed Sourcebook'}`}
+										aria-label={`${visible ? 'Hide' : 'Show'} ${sourcebook.name || 'Unnamed Sourcebook'}`}
+										icon={visible ? <EyeOutlined /> : <EyeInvisibleOutlined />}
+										onClick={() => setSourcebookVisibility(sourcebook, !visible)}
+									/>
+								</div>
+							);
+						})
+					}
+					{
+						sourcebooks.length === 0 ?
+							<div className='ds-text dimmed-text'>No sourcebooks</div>
+							: null
+					}
+				</div>
+				{
+					showActions ?
+						<div className='sourcebook-toolbar-actions'>
+							<ButtonGroup
+								buttons={[
+									{
+										type: 'button',
+										label: 'Add',
+										icon: <PlusOutlined />,
+										onClick: createSourcebook
+									},
+									{
+										type: 'control',
+										control: (
+											<Upload
+												accept='.drawsteel-sourcebook,.ds-sourcebook'
+												showUploadList={false}
+												beforeUpload={file => {
+													importSourcebook(file);
+													return false;
+												}}
+											>
+												<Button type='text' title='Import a sourcebook' icon={<DownloadOutlined />}>Import</Button>
+											</Upload>
+										)
+									}
+								]}
+							/>
+						</div>
+						: null
+				}
+			</div>
+		);
+	};
 
 	return (
 		<ErrorBoundary>
@@ -1087,11 +1217,66 @@ export const LibraryListPage = (props: Props) => {
 							},
 							...getElementToolbarItems(),
 							{ type: 'control', control: getViewSelector() },
-							{ type: 'button', label: 'Sourcebooks', onClick: props.showSourcebooks }
+							{
+								type: 'dropdown',
+								label: 'View',
+								popover: (
+									<div className='sourcebook-toolbar-options'>
+										<Toggle
+											label='Sidebar'
+											value={showSidebar}
+											onChange={setShowSidebar}
+										/>
+										<div className='ds-text bold-text'>Sourcebooks</div>
+										<Toggle
+											label='Official'
+											value={showSourcebookToolbars.official}
+											onChange={value => setShowSourcebookToolbars(v => ({ ...v, official: value }))}
+										/>
+										<Toggle
+											label='Third Party and Community'
+											value={showSourcebookToolbars.thirdPartyAndCommunity}
+											onChange={value => setShowSourcebookToolbars(v => ({ ...v, thirdPartyAndCommunity: value }))}
+										/>
+										<Toggle
+											label='Homebrew'
+											value={showSourcebookToolbars.homebrew}
+											onChange={value => setShowSourcebookToolbars(v => ({ ...v, homebrew: value }))}
+										/>
+									</div>
+								)
+							}
 						]}
 					/>
 				</AppHeader>
 				<ErrorBoundary>
+					{
+						showSourcebookToolbars.official ?
+							getSourcebookToolbar(
+								'Official Sourcebooks',
+								props.sourcebooks.filter(sourcebook => sourcebook.type === SourcebookType.Official),
+								false
+							)
+							: null
+					}
+					{
+						showSourcebookToolbars.thirdPartyAndCommunity ?
+							getSourcebookToolbar(
+								'Third Party and Community',
+								props.sourcebooks.filter(sourcebook => [ SourcebookType.ThirdParty, SourcebookType.Community ].includes(sourcebook.type)),
+								false
+							)
+							: null
+					}
+					{
+						showSourcebookToolbars.homebrew ?
+							getSourcebookToolbar(
+								'Homebrew Sourcebooks',
+								props.sourcebooks.filter(sourcebook => sourcebook.type === SourcebookType.Homebrew),
+								true
+							)
+							: null
+					}
 					<div className='library-list-page-content'>
 						{getSidebar()}
 						{
@@ -1112,6 +1297,39 @@ export const LibraryListPage = (props: Props) => {
 						}
 					</div>
 				</ErrorBoundary>
+				<Drawer open={!!selectedSourcebook} onClose={() => setSelectedSourcebook(null)} closeIcon={null} size={500}>
+					{
+						selectedSourcebook ?
+							<Modal
+								content={
+									<div style={{ padding: '0 20px 20px 20px' }}>
+										<SourcebookPanel
+											sourcebook={selectedSourcebook}
+											sourcebooks={props.sourcebooks}
+											mode={PanelMode.Full}
+											showEditButtons={true}
+											onChange={props.persistHomebrewSourcebook}
+											onReplace={sourcebook => {
+												const allHomebrew = [
+													...homebrewSourcebooks.filter(item => item.id !== sourcebook.id),
+													sourcebook
+												];
+												setSelectedSourcebook(sourcebook);
+												props.replaceHomebrewSourcebook(sourcebook, allHomebrew);
+											}}
+											onDelete={sourcebook => {
+												setSelectedSourcebook(null);
+												props.deleteHomebrewSourcebook(sourcebook);
+											}}
+										/>
+									</div>
+								}
+								onClose={() => setSelectedSourcebook(null)}
+							/>
+							: null
+					}
+				</Drawer>
+				{notifyContext}
 				<AppFooter
 					page='library'
 					hero={null}

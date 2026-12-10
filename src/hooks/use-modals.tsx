@@ -1,6 +1,6 @@
 import { Feature, FeatureCompanion, FeatureRetainer, FeatureSummon, FeatureSummonChoice } from '@/models/feature';
 import { Sourcebook, SourcebookElementKind } from '@/models/sourcebook';
-import { useBuiltInSourcebooks, useDirectorSourcebooks, useHeroes, useHomebrewSourcebooks, useOptions, useSourcebooks } from '@/contexts/data-context';
+import { useDirectorSourcebooks, useHeroes, useOptions, useSourcebooks } from '@/contexts/data-context';
 import { Ability } from '@/models/ability';
 import { AbilityModal } from '@/components/modals/ability/ability-modal';
 import { AboutModal } from '@/components/modals/about/about-modal';
@@ -44,7 +44,6 @@ import { RulesPage } from '@/enums/rules-page';
 import { Session } from '@/models/session';
 import { SettingsModal } from '@/components/modals/settings/settings-modal';
 import { SharedElementKind } from '@/logic/sharing-logic';
-import { SourcebooksModal } from '@/components/modals/sourcebooks/sourcebooks-modal';
 import { SummonLogic } from '@/logic/summon-logic';
 import { SummoningInfo } from '@/models/summon';
 import { Terrain } from '@/models/terrain';
@@ -63,19 +62,15 @@ interface Props {
 	persistHero: (hero: Hero) => Promise<void>;
 	persistSession: (session: Session) => Promise<void>;
 	persistHomebrewSourcebook: (sourcebook: Sourcebook) => Promise<void>;
-	replaceHomebrewSourcebook: (sourcebook: Sourcebook, all: Sourcebook[]) => Promise<void>;
-	deleteHomebrewSourcebook: (sourcebook: Sourcebook) => Promise<void>;
 	persistConnectionSettings: (settings: ConnectionSettings) => Promise<void>;
 	exportLibraryElementData: (category: string, element: Element) => void;
 	copyLibraryElementCode: (kind: SharedElementKind, element: Element) => Promise<void>;
 }
 
 export const useModals = (props: Props) => {
-	const { notify, setDrawer, setErrors, setPlayerView, errors, connectionSettings, dataService, persistHero, persistSession, persistHomebrewSourcebook, replaceHomebrewSourcebook, deleteHomebrewSourcebook, persistConnectionSettings, exportLibraryElementData, copyLibraryElementCode } = props;
+	const { notify, setDrawer, setErrors, setPlayerView, errors, connectionSettings, dataService, persistHero, persistSession, persistHomebrewSourcebook, persistConnectionSettings, exportLibraryElementData, copyLibraryElementCode } = props;
 	const options = useOptions();
 	const heroes = useHeroes();
-	const homebrewSourcebooks = useHomebrewSourcebooks();
-	const builtInSourcebooks = useBuiltInSourcebooks();
 	const sourcebooks = useSourcebooks();
 	const directorSourcebooks = useDirectorSourcebooks();
 
@@ -396,20 +391,6 @@ export const useModals = (props: Props) => {
 		);
 	};
 
-	const showSourcebooks = () => {
-		setDrawer(
-			<SourcebooksModal
-				notify={notify}
-				officialSourcebooks={builtInSourcebooks}
-				homebrewSourcebooks={homebrewSourcebooks}
-				onClose={() => setDrawer(null)}
-				onHomebrewSourcebookChange={persistHomebrewSourcebook}
-				onHomebrewSourcebookReplace={replaceHomebrewSourcebook}
-				onHomebrewSourcebookDelete={deleteHomebrewSourcebook}
-			/>
-		);
-	};
-
 	const showEncounterTools = (encounter: Encounter, tool: string) => {
 		switch (tool) {
 			case 'minis':
@@ -449,7 +430,6 @@ export const useModals = (props: Props) => {
 		onShowHeroState,
 		onShowParty,
 		onShowReference,
-		showSourcebooks,
 		showEncounterTools,
 		showPlayerView
 	};

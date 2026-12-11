@@ -24,9 +24,15 @@ export const TextInput = (props: Props) => {
 	);
 
 	// Only report upwards when the debounced value settles - depending on the callback too would
-	// re-notify the parent every time it re-renders with a fresh inline handler
+	// re-notify the parent every time it re-renders with a fresh inline handler.
+	// Skip it when the value is what the parent already has (as it is on mount), or the parent
+	// would see an edit nobody made
 	useEffect(
-		() => props.onChange(debouncedValue),
+		() => {
+			if (debouncedValue !== props.value) {
+				props.onChange(debouncedValue);
+			}
+		},
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 		[ debouncedValue ]
 	);

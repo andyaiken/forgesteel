@@ -1,0 +1,99 @@
+.encounter-objective-bar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px 20px;
+	margin: 10px 0;
+	padding: 8px 12px;
+	border: 1px solid var(--fs-border-strong);
+	border-left-width: 4px;
+	// Square on the left, so the colour-coded edge runs straight down
+	border-radius: 0 8px 8px 0;
+	background-color: var(--fs-surface);
+	color: var(--fs-text);
+
+	&.success {
+		border-left-color: #3f9c5a;
+
+		.outcome { color: #3f9c5a; }
+	}
+
+	&.failure {
+		border-left-color: #d0453b;
+
+		.outcome { color: #d0453b; }
+	}
+
+	.objective-text {
+		flex: 1 1 300px;
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+
+		.objective-title {
+			font-weight: 700;
+			display: flex;
+			align-items: center;
+			gap: 6px;
+
+			.objective-info {
+				color: var(--fs-text-muted);
+				cursor: pointer;
+			}
+		}
+
+		.objective-goal {
+			font-size: 13px;
+			color: var(--fs-text-muted);
+		}
+
+		.objective-progress {
+			display: flex;
+			flex-wrap: wrap;
+			gap: 4px 14px;
+			font-size: 13px;
+
+			.objective-progress-item {
+				font-weight: 600;
+
+				&.outcome {
+					font-weight: 600;
+				}
+			}
+		}
+	}
+
+	.objective-reinforcements {
+		order: 3;
+		flex: 1 1 100%;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 6px 12px;
+		padding-top: 6px;
+		border-top: 1px solid var(--fs-border);
+		font-size: 13px;
+
+		.objective-reinforcements-label {
+			font-weight: 600;
+		}
+
+		.objective-reinforcements-detail {
+			color: var(--fs-text-muted);
+		}
+	}
+
+	.objective-controls {
+		flex: 0 0 auto;
+		display: flex;
+		align-items: center;
+		gap: 8px;
+
+		.number-spin {
+			min-width: 170px;
+		}
+	}
+}

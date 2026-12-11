@@ -8,8 +8,8 @@
 	justify-content: flex-start;
 	gap: 5px;
 	padding: 5px;
-	background: rgba(0, 0, 0, 0.03);
-	border: 1px solid rgba(255, 255, 255, 0.2);
+	background: color-mix(in srgb, var(--fs-surface) 85%, transparent);
+	border: 1px solid var(--fs-border-strong);
 	border-radius: 10px;
 	backdrop-filter: blur(5px);
 	overflow-x: auto;
@@ -29,6 +29,25 @@
 
 		&.colored {
 			box-shadow: 0 0 0 3px var(--group-color);
+		}
+	}
+}
+
+.tactical-map-layout {
+	display: contents;
+
+	// Fill the view, so the bottom toolbar sits at the bottom even when the map is short
+	&.director-edit {
+		display: flex;
+		flex-direction: column;
+		min-height: 100%;
+
+		.tactical-map-panel {
+			flex-shrink: 0;
+		}
+
+		.bottom-toolbar {
+			margin-top: auto;
 		}
 	}
 }

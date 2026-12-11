@@ -1,3 +1,4 @@
+import { Encounter, EncounterObjective } from '@/models/encounter';
 import { Feature, FeatureMaliceAbility, FeatureMaliceAbilityData } from '@/models/feature';
 import { Ability } from '@/models/ability';
 import { AbilityUsage } from '@/enums/ability-usage';
@@ -12,8 +13,8 @@ import { ConnectionSettings } from '@/models/connection-settings';
 import { Culture } from '@/models/culture';
 import { DamageType } from '@/enums/damage-type';
 import { Domain } from '@/models/domain';
-import { Encounter } from '@/models/encounter';
 import { EncounterDifficulty } from '@/enums/encounter-difficulty';
+import { EncounterObjectiveLogic } from '@/logic/encounter-objective-logic';
 import { Extension } from '@/models/extension';
 import { ExtensionChangeType } from '@/enums/extension-change-type';
 import { FactionType } from '@/enums/faction-type';
@@ -302,33 +303,32 @@ export class UpdateLogic {
 			encounter.notes = [];
 		}
 
-		/* eslint-disable @typescript-eslint/no-deprecated */
-		if (encounter.objective) {
+		// Older encounters held the whole objective; its text becomes a note
+		const legacyObjective = encounter.objective as unknown as EncounterObjective | null | undefined;
+		if (legacyObjective && ('successCondition' in legacyObjective)) {
 			encounter.notes.push({
 				id: Utils.guid(),
-				name: encounter.objective.name,
-				description: `
-${encounter.objective.description}
-
-### Difficulty Modifier
-
-${encounter.objective.difficultyModifier}
-
-### Success Condition
-
-${encounter.objective.successCondition}
-
-### Failure Condition
-
-${encounter.objective.failureCondition}
-
-### Victories
-
-${encounter.objective.victories}`
+				name: legacyObjective.name,
+				description: EncounterObjectiveLogic.getNoteText(legacyObjective)
 			});
 			encounter.objective = null;
 		}
-		/* eslint-enable @typescript-eslint/no-deprecated */
+
+		if (encounter.objective === undefined) {
+			encounter.objective = null;
+		}
+
+		if (encounter.objective) {
+			if (encounter.objective.targetSlotIDs === undefined) {
+				encounter.objective.targetSlotIDs = [];
+			}
+			if (encounter.objective.duration === undefined) {
+				encounter.objective.duration = 3;
+			}
+			if (encounter.objective.flags === undefined) {
+				encounter.objective.flags = [];
+			}
+		}
 
 		if (encounter.round === undefined) {
 			encounter.round = 1;
@@ -866,14 +866,6 @@ ${encounter.objective.victories}`
 
 		if (options.showDefeatedCombatants === undefined) {
 			options.showDefeatedCombatants = false;
-		}
-
-		if (options.gridSize === undefined) {
-			options.gridSize = 50;
-		}
-
-		if (options.playerGridSize === undefined) {
-			options.playerGridSize = 50;
 		}
 
 		if (options.shownStandardAbilities === undefined) {

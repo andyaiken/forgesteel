@@ -4,6 +4,7 @@ import { Counter } from '@/models/counter';
 import { EncounterDifficulty } from '@/enums/encounter-difficulty';
 import { EncounterDifficultyLogic } from '@/logic/encounter-difficulty-logic';
 import { EncounterLogic } from '@/logic/encounter-logic';
+import { EncounterObjectiveLogic } from '@/logic/encounter-objective-logic';
 import { FactionType } from '@/enums/faction-type';
 import { FactoryLogic } from '@/logic/factory-logic';
 import { Hero } from '@/models/hero';
@@ -25,6 +26,9 @@ export class SessionLogic {
 		const copy = Utils.copy(encounter);
 		copy.id = Utils.guid();
 		copy.round = 0;
+		if (copy.objective) {
+			copy.objective.progress = EncounterObjectiveLogic.createProgress();
+		}
 
 		const activeEncounterHeroes = options.party !== ''
 			? HeroLogic.getPartyHeroes(heroes, options.party)
@@ -187,10 +191,11 @@ export class SessionLogic {
 		// The heroes actually in the fight
 		const to = SessionLogic.getPlayingParty(encounter)!;
 
-		const fromStrength = EncounterDifficultyLogic.getStrength(encounter, sourcebooks, from.count);
-		const toStrength = EncounterDifficultyLogic.getStrength(encounter, sourcebooks, to.count);
-		const fromDifficulty = EncounterDifficultyLogic.getDifficultyForParty(fromStrength, from.count, from.level, from.victories);
-		const toDifficulty = EncounterDifficultyLogic.getDifficultyForParty(toStrength, to.count, to.level, to.victories);
+		// Compare difficulty after the objective's adjustment, as the builder shows it
+		const fromAssessment = EncounterDifficultyLogic.assess(encounter, sourcebooks, from);
+		const fromStrength = fromAssessment.strength;
+		const fromDifficulty = fromAssessment.difficulty;
+		const toDifficulty = EncounterDifficultyLogic.assess(encounter, sourcebooks, to).difficulty;
 
 		const rescalable = [ EncounterDifficulty.Trivial, EncounterDifficulty.Easy, EncounterDifficulty.Standard, EncounterDifficulty.Hard, EncounterDifficulty.Extreme ];
 		if ((fromStrength <= 0) || !rescalable.includes(fromDifficulty)) {

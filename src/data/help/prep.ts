@@ -49,7 +49,8 @@ The encounter builder has these tabs on the left:
 * **Encounter** - name and description.
 * **Monsters** - the monsters in the encounter, arranged in groups. Each group acts together, and shows its EV. Change how many of each monster there are with the **-** and **+** buttons; minions come in squads. **Adjust** lets you tweak a monster for this encounter.
 * **Terrain** - terrain objects, such as traps, hazards and fieldworks.
-* **Notes** - the encounter's **objective**, and anything else you need to remember while running it. Click **+** to add a note, or one of the predefined objectives; see [Encounter objectives](#/help/encounter-objectives).
+* **Objective** - what the heroes need to do to win; see [Encounter objectives](#/help/encounter-objectives).
+* **Notes** - anything you need to remember while running the encounter. Click **+** to add a note.
 * **Malice** - the malice features available to the monsters in this encounter.
 
 At the top right, the difficulty bar shows the encounter's total EV against your party's budget, from trivial through easy, standard and hard to extreme. It tells you how much more EV would take the encounter up a level, and suggests how much EV to aim for in each group. Click **Change** to choose the party it's measured against.
@@ -219,16 +220,22 @@ const encounterObjectives: HelpTopic = {
 	content: `
 Not every fight is "defeat all the enemies". An encounter's **objective** says what the heroes need to do to win, when the encounter ends, and how many victories it's worth.
 
-On the **Notes** tab of the [encounter builder](#/help/encounter-builder), click **+** and choose one of the objectives from the rulebook - or choose **Add a Note** to write your own:
+On the **Objective** tab of the [encounter builder](#/help/encounter-builder), choose one of the objectives from the rulebook:
 
-* **Diminish Numbers** - the default.
+* **Diminish Numbers** - the usual fight. Choose when it ends: when all the enemies are defeated, or sooner - at half strength, when only minions are left, or when the heroes outnumber their foes.
 * **Defeat a Specific Foe** - take down a leader or champion.
 * **Get the Thing!** and **Destroy the Thing!**
 * **Save Another** and **Escort**.
 * **Hold Them Off** and **Assault the Defenses**.
 * **Stop the Action** and **Complete the Action**.
 
-Each objective explains its **success** and **failure conditions**, how it **modifies the encounter's difficulty**, and the **victories** it's worth. The objective is shown when you open the encounter in the Library, and while you're running it, so you don't need to remember it all.
+The tab shows the objective's **success condition** and how it **modifies the encounter's difficulty**.
+
+Depending on the objective, you can say which creatures it's about (the designated foes, the thing's guard, the ward, the allies to save), how many rounds it lasts, and details such as whether the thing is hidden or held, or the ward is delicate. The difficulty bar applies the objective's change - for example **Standard → Easy** when the designated foes are a third or less of the EV; hover over it to see why. Rescaling the encounter for a different party keeps it at the adjusted difficulty.
+
+When you run the encounter, the objective decides when it's won or lost, and how many victories it's worth; see [Running an encounter](#/help/run-encounter).
+
+For an objective of your own, choose **Custom** and describe it in a note; it won't change the encounter's difficulty.
 `
 };
 

@@ -4,6 +4,7 @@ import { ClassicSheetBuilder } from '@/logic/classic-sheet/classic-sheet-builder
 import { CreatureLogic } from '@/logic/creature-logic';
 import { EncounterDifficultyLogic } from '@/logic/encounter-difficulty-logic';
 import { EncounterLogic } from '@/logic/encounter-logic';
+import { EncounterObjectiveLogic } from '@/logic/encounter-objective-logic';
 import { EncounterSlot } from '@/models/encounter';
 import { FactionType } from '@/enums/faction-type';
 import { FeatureType } from '@/enums/feature-type';
@@ -22,9 +23,10 @@ export class EncounterSheetBuilder {
 	static buildEncounterSheet = (encounter: Encounter, sourcebooks: Sourcebook[], heroes: Hero[], settings: Options): EncounterSheet => {
 		const options = OptionsLogic.forEncounter(settings, encounter);
 		const heroCount = OptionsLogic.getHeroCount(options, heroes);
-		const strength = EncounterDifficultyLogic.getStrength(encounter, sourcebooks, heroCount);
-		const difficulty = EncounterDifficultyLogic.getDifficulty(strength, options, heroes);
-		const victories = EncounterDifficultyLogic.getVictories(difficulty);
+		const assessment = EncounterDifficultyLogic.assessForOptions(encounter, sourcebooks, options, heroes);
+		const strength = assessment.strength;
+		const difficulty = assessment.difficulty;
+		const victories = assessment.victories;
 
 		const sheet: EncounterSheet = {
 			id: encounter.id,
@@ -43,11 +45,10 @@ export class EncounterSheetBuilder {
 			return `### ${note.name}\n${description}`;
 		}).join('\n\n');
 
-		/* eslint-disable @typescript-eslint/no-deprecated */
-		sheet.objective = encounter.objective?.name;
-		sheet.successCondition = encounter.objective?.successCondition;
-		sheet.failureCondition = encounter.objective?.failureCondition;
-		/* eslint-enable @typescript-eslint/no-deprecated */
+		const objective = encounter.objective ? EncounterObjectiveLogic.getObjective(encounter.objective.objectiveID) : null;
+		sheet.objective = EncounterObjectiveLogic.getSummary(encounter) || undefined;
+		sheet.successCondition = objective?.successCondition;
+		sheet.failureCondition = objective?.failureCondition;
 
 		sheet.groups = encounter.groups.map(g => this.buildEncounterGroupSheet(g, sourcebooks));
 

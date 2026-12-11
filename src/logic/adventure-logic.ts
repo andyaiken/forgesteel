@@ -27,9 +27,7 @@ export class AdventureLogic {
 					case 'encounter': {
 						const encounter = SourcebookLogic.getEncounters(sourcebooks).find(e => e.id === pc.contentID);
 						if (encounter) {
-							const strength = EncounterDifficultyLogic.getStrength(encounter, sourcebooks, heroCount);
-							const difficulty = EncounterDifficultyLogic.getDifficultyForParty(strength, heroCount, heroLevel, 0);
-							victories += EncounterDifficultyLogic.getVictories(difficulty);
+							victories += EncounterDifficultyLogic.assess(encounter, sourcebooks, { count: heroCount, level: heroLevel, victories: 0 }).victories;
 						}
 						break;
 					}

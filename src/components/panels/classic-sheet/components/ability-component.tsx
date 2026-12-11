@@ -1,9 +1,9 @@
 import { AbilitySheet, PowerRollSection } from '@/models/classic-sheets/ability-sheet';
+import { Fragment, useMemo } from 'react';
 import { Collections } from '@/utils/collections';
 import { DrawSteelSymbolText } from '@/components/panels/classic-sheet/components/ds-symbol-text-component';
 import { Markdown } from '@/components/controls/markdown/markdown';
 import { SheetFormatter } from '@/logic/classic-sheet/sheet-formatter';
-import { useMemo } from 'react';
 
 import './ability-component.scss';
 
@@ -35,13 +35,13 @@ export const AbilityComponent = (props: Props) => {
 
 	const getSections = () => {
 		let isFirstText = true;
-		return ability.sections.map(s => {
+		return ability.sections.map((s, n) => {
 			if (typeof s === 'string') {
 				const result = getEffectSection(s, isFirstText);
 				isFirstText = false;
-				return result;
+				return <Fragment key={n}>{result}</Fragment>;
 			} else {
-				return getPowerRollSection(s);
+				return <Fragment key={n}>{getPowerRollSection(s)}</Fragment>;
 			}
 		});
 	};

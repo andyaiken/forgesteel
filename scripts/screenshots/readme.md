@@ -100,8 +100,5 @@ several steps and need to wait for a menu or drawer to finish opening in between
 - The PNGs aren't run through an optimiser, so they're somewhat larger than the originals.
 - The party is seeded and the heroes' folder set to match it. Without that, `startEncounter`
   puts no heroes in the encounter and every session screen shows its empty state.
-- `options.gridSize` is seeded well below its default. It's the map zoom - the same value the
-  - and + buttons under Settings > Tactical Maps change - and there's no zoom-to-fit, so at the
-  default 50 even a small dungeon runs off the edge of a shot.
 - The hero is given a summon so the Retinue tab exists at all - it is hidden until a hero has
   companions, retainers, summons, followers or fixtures, and no pregen has any.

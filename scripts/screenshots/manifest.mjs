@@ -39,6 +39,18 @@ const heroPanelViewport = { width: 1200, height: 720 };
 // The session screen keeps everything that's been started in one segmented strip
 const selectSessionItem = name => async page => page.locator('.session-page-content-selector').getByText(name, { exact: true }).click();
 
+// Maps open zoomed to fit, which in a screenshot-sized window is too small for the floor
+// textures to be drawn (they need 16px squares), so zoom in with the + button in Map mode
+const zoomMapIn = steps => async (page, settle) => {
+	await page.locator('.top-toolbar .ant-segmented-item', { hasText: /^Map$/ }).first().click();
+	await settle();
+	const zoomIn = page.locator('.top-toolbar .number-spin .spin-buttons').last().locator('.spin-button');
+	for (let n = 0; n < steps; n++) {
+		await zoomIn.click();
+	}
+	await settle();
+};
+
 // Library element pages and the hero sheet share an icon-only view selector in the header,
 // where the second option is always the printable Classic view
 const viewSelector = '.app-header .ant-segmented';
@@ -522,13 +534,23 @@ export const shots = [
 		name: 'encounter-objectives',
 		route: state => `/library/edit/encounter/${state.homebrew.id}/${state.homebrew.encounter}`,
 		prepare: async (page, settle) => {
-			await editorTab('Notes')(page);
+			await editorTab('Objective')(page);
 			await settle();
-			// Objectives are added from the menu on the Notes heading
-			await page.locator('.header-text-panel', { hasText: /^Notes$/i }).locator('button').first().click();
+			// Make the goblin underboss the designated foe, which makes the encounter a step easier
+			const panel = page.locator('.encounter-objective-edit-panel');
+			await panel.locator('.ant-select').first().click();
+			await settle();
+			await page.locator('.ant-select-dropdown:visible .ant-select-item-option', { hasText: 'Defeat a Specific Foe' }).click();
+			await settle();
+			await panel.locator('.ant-select').nth(1).click();
+			await settle();
+			await page.locator('.ant-select-dropdown:visible .ant-select-item-option', { hasText: 'Goblin Underboss' }).click();
+			await settle();
+			await page.keyboard.press('Escape');
 			await settle();
 			await moveMouseAway(page);
-		}
+		},
+		highlight: '.encounter-objective-edit-panel'
 	},
 	{
 		name: 'encounter-random',
@@ -547,7 +569,11 @@ export const shots = [
 	},
 	{
 		name: 'maps',
-		route: state => `/library/edit/tactical-map/${state.homebrew.id}/${state.homebrew.map}`
+		route: state => `/library/edit/tactical-map/${state.homebrew.id}/${state.homebrew.map}`,
+		prepare: async (page, settle) => {
+			await zoomMapIn(2)(page, settle);
+			await moveMouseAway(page);
+		}
 	},
 	{
 		name: 'adventures',
@@ -672,6 +698,7 @@ export const shots = [
 		prepare: async (page, settle) => {
 			await selectSessionItem('The Sunken Vault')(page);
 			await settle();
+			await zoomMapIn(2)(page, settle);
 			await page.locator('.ant-segmented-item', { hasText: /^Minis$/ }).first().click();
 			await settle();
 			await page.locator('.ant-segmented-item', { hasText: /^Add$/ }).first().click();

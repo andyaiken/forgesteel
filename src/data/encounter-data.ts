@@ -172,8 +172,12 @@ export class EncounterData {
 			}
 		],
 		heroes: [],
-		// eslint-disable-next-line @typescript-eslint/no-deprecated -- Retained for legacy encounter migration.
-		objective: EncounterObjectiveData.diminishNumbers,
+		objective: {
+			objectiveID: EncounterObjectiveData.diminishNumbers.id,
+			targetSlotIDs: [],
+			duration: 3,
+			flags: []
+		},
 		notes: [],
 		initiative: undefined,
 		round: 1,
@@ -226,8 +230,12 @@ export class EncounterData {
 		],
 		terrain: [],
 		heroes: [],
-		// eslint-disable-next-line @typescript-eslint/no-deprecated -- Retained for legacy encounter migration.
-		objective: null,
+		objective: {
+			objectiveID: EncounterObjectiveData.diminishNumbers.id,
+			targetSlotIDs: [],
+			duration: 3,
+			flags: []
+		},
 		notes: [],
 		initiative: undefined,
 		round: 1,

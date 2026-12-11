@@ -51,7 +51,9 @@ The **Terrain** tab lists the encounter's terrain objects. **Minis** lists the m
 
 Everything you do can be undone and redone, with the buttons at the top right or with Ctrl+Z and Ctrl+Shift+Z.
 
-**Finishing**: when the fight is over, click **Finish**. The **Encounter Rewards** panel shows how many victories the encounter was worth, and lets you award victories, wealth, renown and hero tokens to the heroes before it closes.
+**Objective**: if the encounter has one of the built-in objectives, a bar under the round counter shows what the heroes have to do and how it's going - "Designated foes: 1 of 2 standing", "Round 2 of 3", "Foes left: 5 of 12". The encounter counts as won or lost by the objective's rules, so a Defeat a Specific Foe encounter is won when the designated foes are down, whoever else is still standing. For the parts the app can't see - getting the thing off the map, the ward reaching safety - click **Mark achieved**; **Mark failed** ends any objective in failure. Hover over the ⓘ next to the objective's name for its success and failure conditions. Hold Them Off and Complete the Action have a counter for the creatures that got through, or the heroes' failures. In a Hold Them Off encounter the bar also works out the reinforcements due at the end of each round - the EV of the enemies killed plus one hero's worth, with anything unspent carried over - and offers to add a group of them, made from the kinds of enemy already in the fight, to join next round.
+
+**Finishing**: when one side has won, the round counter is replaced by a message saying so, with a button to finish the encounter; you can also click **Finish** at the top at any time. The **Encounter Rewards** panel shows how many victories the encounter was worth by its objective and difficulty, with a tick box for any bonus condition that would make it worth 2 (such as the ward arriving in fewer than 3 rounds), and lets you award victories, wealth, renown and hero tokens to the heroes before it closes.
 
 You can choose whether defeated combatants are shown, and how encounters begin, under **Encounter Runner** in [Settings](#/help/settings).
 `

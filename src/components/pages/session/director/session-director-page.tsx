@@ -1,4 +1,4 @@
-import { Alert, Button, Drawer, Flex, Segmented, Space } from 'antd';
+import { Alert, Button, Checkbox, Drawer, Flex, Segmented, Space } from 'antd';
 import { AppFooter, FooterParams } from '@/components/panels/app-footer/app-footer';
 import { PlayCircleOutlined, ReadOutlined } from '@ant-design/icons';
 import { useHeroes, useOptions, useSession } from '@/contexts/data-context';
@@ -12,6 +12,7 @@ import { Encounter } from '@/models/encounter';
 import { EncounterData } from '@/data/encounter-data';
 import { EncounterDifficultyLogic } from '@/logic/encounter-difficulty-logic';
 import { EncounterLogic } from '@/logic/encounter-logic';
+import { EncounterObjectiveLogic } from '@/logic/encounter-objective-logic';
 import { EncounterRunPanel } from '@/components/panels/run/encounter-run/encounter-run-panel';
 import { ErrorBoundary } from '@/components/controls/error-boundary/error-boundary';
 import { Format } from '@/utils/format';
@@ -90,6 +91,8 @@ export const SessionDirectorPage = (props: Props) => {
 	const [ newCounterValue, setNewCounterValue ] = useState<number>(0);
 	const [ finishingEncounter, setFinishingEncounter ] = useState<Encounter | null>(null);
 	const [ encounterRewards, setEncounterRewards ] = useState<EncounterRewards>(Utils.copy(emptyRewards));
+	// The objective's bonus conditions the Director says were met, which can raise the victories awarded
+	const [ bonusIDs, setBonusIDs ] = useState<string[]>([]);
 	useTitle('Session');
 
 	const getSelector = () => {
@@ -386,27 +389,29 @@ export const SessionDirectorPage = (props: Props) => {
 		}
 	};
 
-	// The victories the encounter is worth by its difficulty for the heroes who fought it, or none if they lost
-	const getEncounterWorth = (encounter: Encounter) => {
-		const getDifficulty = () => {
+	// The victories the encounter is worth by its objective and its difficulty for the heroes who fought it, or none if they lost
+	const getEncounterWorth = (encounter: Encounter, bonuses: string[]) => {
+		const getParty = () => {
 			const party = SessionLogic.getPlayingParty(encounter);
 			if (party) {
-				const strength = EncounterDifficultyLogic.getStrength(encounter, props.sourcebooks, party.count);
-				return EncounterDifficultyLogic.getDifficultyForParty(strength, party.count, party.level, party.victories);
+				return party;
 			}
 
 			const encounterOptions = OptionsLogic.forEncounter(settings, encounter);
-			const heroCount = OptionsLogic.getHeroCount(encounterOptions, heroes);
-			const strength = EncounterDifficultyLogic.getStrength(encounter, props.sourcebooks, heroCount);
-			return EncounterDifficultyLogic.getDifficulty(strength, encounterOptions, heroes);
+			return {
+				count: OptionsLogic.getHeroCount(encounterOptions, heroes),
+				level: OptionsLogic.getHeroLevel(encounterOptions, heroes),
+				victories: OptionsLogic.getHeroVictories(encounterOptions, heroes)
+			};
 		};
 
-		const difficulty = getDifficulty();
+		const difficulty = EncounterDifficultyLogic.assess(encounter, props.sourcebooks, getParty()).difficulty;
 		const outcome = EncounterLogic.getEncounterVictory(encounter);
 		return {
 			difficulty: difficulty,
 			outcome: outcome,
-			victories: outcome === 'monsters' ? 0 : EncounterDifficultyLogic.getVictories(difficulty)
+			bonuses: outcome === 'monsters' ? [] : EncounterObjectiveLogic.getBonuses(encounter, difficulty),
+			victories: EncounterObjectiveLogic.getAwardedVictories(encounter, difficulty, outcome, bonuses)
 		};
 	};
 
@@ -414,13 +419,25 @@ export const SessionDirectorPage = (props: Props) => {
 		if (selectedElementID) {
 			const encounter = session.encounters.find(e => e.id === selectedElementID);
 			if (encounter && (encounter.heroes.length > 0)) {
+				const met = getEncounterWorth(encounter, []).bonuses.filter(b => b.met).map(b => b.id);
 				setFinishingEncounter(encounter);
-				setEncounterRewards({ ...Utils.copy(emptyRewards), victories: getEncounterWorth(encounter).victories });
+				setBonusIDs(met);
+				setEncounterRewards({ ...Utils.copy(emptyRewards), victories: getEncounterWorth(encounter, met).victories });
 				return;
 			}
 
 			finishSessionElement(selectedElementID);
 		}
+	};
+
+	const setBonus = (id: string, value: boolean) => {
+		if (!finishingEncounter) {
+			return;
+		}
+
+		const ids = value ? [ ...bonusIDs.filter(b => b !== id), id ] : bonusIDs.filter(b => b !== id);
+		setBonusIDs(ids);
+		setEncounterRewards({ ...encounterRewards, victories: getEncounterWorth(finishingEncounter, ids).victories });
 	};
 
 	const finishSessionElement = (id: string) => {
@@ -437,6 +454,7 @@ export const SessionDirectorPage = (props: Props) => {
 	const closeEncounterRewards = () => {
 		setFinishingEncounter(null);
 		setEncounterRewards(Utils.copy(emptyRewards));
+		setBonusIDs([]);
 	};
 
 	const finishEncounter = () => {
@@ -479,16 +497,45 @@ export const SessionDirectorPage = (props: Props) => {
 							</div>
 							{
 								(() => {
-									const worth = getEncounterWorth(finishingEncounter);
+									const worth = getEncounterWorth(finishingEncounter, bonusIDs);
+									const objective = finishingEncounter.objective ? EncounterObjectiveLogic.getObjective(finishingEncounter.objective.objectiveID) : null;
+									const reason = objective ? EncounterObjectiveLogic.getStatus(finishingEncounter).reason : null;
 									if (worth.outcome === 'monsters') {
-										return <Alert type='warning' showIcon={true} title='The heroes were defeated, so no victories are awarded by default.' />;
+										return (
+											<Alert
+												type='warning'
+												showIcon={true}
+												title={objective ? `The heroes failed the objective${reason ? ` (${reason.toLowerCase()})` : ''}, so no victories are awarded by default.` : 'The heroes were defeated, so no victories are awarded by default.'}
+											/>
+										);
 									}
 									return (
-										<Alert
-											type='info'
-											showIcon={true}
-											title={`This was ${/^[aeiou]/i.test(worth.difficulty) ? 'an' : 'a'} ${worth.difficulty.toLowerCase()} encounter, worth ${worth.victories} ${worth.victories === 1 ? 'victory' : 'victories'} for each hero.${worth.outcome === null ? ' The fight isn\'t over yet.' : ''}`}
-										/>
+										<>
+											<Alert
+												type='info'
+												showIcon={true}
+												title={`This was ${/^[aeiou]/i.test(worth.difficulty) ? 'an' : 'a'} ${worth.difficulty.toLowerCase()} encounter${objective ? ` (${objective.name})` : ''}, worth ${worth.victories} ${worth.victories === 1 ? 'victory' : 'victories'} for each hero.${worth.outcome === null ? (objective ? ' The objective hasn\'t been met yet.' : ' The fight isn\'t over yet.') : ''}`}
+											/>
+											{
+												worth.bonuses.length > 0 ?
+													<Space orientation='vertical' style={{ width: '100%' }}>
+														<HeaderText>Bonus Victories</HeaderText>
+														<div className='ds-text dimmed-text'>The heroes earn 2 victories if:</div>
+														{
+															worth.bonuses.map(b => (
+																<Checkbox
+																	key={b.id}
+																	checked={bonusIDs.includes(b.id)}
+																	onChange={e => setBonus(b.id, e.target.checked)}
+																>
+																	{b.label}
+																</Checkbox>
+															))
+														}
+													</Space>
+													: null
+											}
+										</>
 									);
 								})()
 							}

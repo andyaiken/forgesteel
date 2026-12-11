@@ -24,6 +24,7 @@ import { SkillList } from '@/enums/skill-list';
 import { Sourcebook } from '@/models/sourcebook';
 import { SourcebookLogic } from '@/logic/sourcebook-logic';
 import { Utils } from '@/utils/utils';
+import { useHiddenSourcebookIDs } from '@/contexts/data-context';
 import { useState } from 'react';
 
 import './reference-modal.scss';
@@ -40,7 +41,11 @@ export const ReferenceModal = (props: Props) => {
 	const [ searchTerm, setSearchTerm ] = useState<string>('');
 	const [ selectedRule, setSelectedRule ] = useState<string>('');
 
-	const sourcebooks = props.hero ? props.sourcebooks.filter(sb => props.hero!.sourcebookIDs.includes(sb.id)) : props.sourcebooks;
+	const hiddenSourcebookIDs = useHiddenSourcebookIDs();
+
+	const sourcebooks = props.hero
+		? props.sourcebooks.filter(sb => props.hero!.sourcebookIDs.includes(sb.id))
+		: props.sourcebooks.filter(sb => !hiddenSourcebookIDs.includes(sb.id));
 
 	const getRulesSection = () => {
 		const rules = [

@@ -1,6 +1,6 @@
-import { BarsOutlined, CloseOutlined, DownloadOutlined, DragOutlined, FileTextOutlined, InfoCircleOutlined, LinkOutlined, RotateRightOutlined } from '@ant-design/icons';
+import { BarsOutlined, CloseOutlined, DownloadOutlined, DragOutlined, ExpandOutlined, FileTextOutlined, InfoCircleOutlined, LinkOutlined, RotateRightOutlined } from '@ant-design/icons';
 import { Button, ColorPicker, Divider, Drawer, Popover, Segmented, Select, Slider, Space, Upload } from 'antd';
-import { CSSProperties, ReactNode, useState } from 'react';
+import { CSSProperties, ReactNode, useLayoutEffect, useRef, useState } from 'react';
 import { HeroToken, MonsterToken } from '@/components/panels/token/token';
 import { MapBoundaries, MapFurniture, MapFurnitureKind, MapItem, MapLight, MapMini, MapPosition, MapSticker, MapStickerKind, MapTexture, MapTile, MapWall, MapWallTexture, MapZone, TacticalMap } from '@/models/tactical-map';
 import { furnitureKinds, getFurnitureDefaultColor } from '@/components/panels/elements/tactical-map-panel/map-canvas/map-furniture-art';
@@ -48,7 +48,6 @@ import { UndoButtons } from '@/components/controls/undo-buttons/undo-buttons';
 import { Utils } from '@/utils/utils';
 import { getEncounterGroupColor } from '@/data/encounter-group-colors';
 import { mapLightPresets } from '@/data/map-light-presets';
-import { useOptions } from '@/contexts/data-context';
 import { useUndoHistory } from '@/hooks/use-undo-history';
 
 import './tactical-map-panel.scss';
@@ -61,6 +60,10 @@ export interface MapItemStyle {
 	borderRadius: string;
 	backgroundSize: string;
 }
+
+const defaultSquareSize = 50;
+const minSquareSize = 5;
+const maxSquareSize = 150;
 
 interface SelectedMonsterInfo {
 	monster: Monster;
@@ -81,7 +84,6 @@ interface Props {
 }
 
 export const TacticalMapPanel = (props: Props) => {
-	const options = useOptions();
 	const history = useUndoHistory<TacticalMap>(Utils.copy(props.map), value => props.updateMap?.(value), { keyboard: !!props.updateMap });
 	const map = history.value;
 	const updateMap = (value: TacticalMap) => {
@@ -115,8 +117,54 @@ export const TacticalMapPanel = (props: Props) => {
 	const [ selectedHero, setSelectedHero ] = useState<Hero | null>(null);
 	const [ selectedMonster, setSelectedMonster ] = useState<SelectedMonsterInfo | null>(null);
 
+	const panelRef = useRef<HTMLDivElement>(null);
+	const [ squareSize, setSquareSize ] = useState<number>(defaultSquareSize);
+
 	const zLevel = 0;
-	const size = props.display === 'thumbnail' ? 5 : options.gridSize;
+	const size = props.display === TacticalMapDisplayType.Thumbnail ? 5 : squareSize;
+
+	// Picks the largest square size at which the whole map fits in the space around the panel
+	const zoomToFit = () => {
+		// The panel and its toolbars sit in a wrapper, which sits in the scrolling container
+		const panel = panelRef.current;
+		const wrapper = panel?.parentElement;
+		const container = wrapper?.parentElement;
+		if (!panel || !wrapper || !container) {
+			return;
+		}
+
+		const bounds = TacticalMapLogic.getMapBoundaries(map) || { minX: 0, minY: 0, maxX: 15, maxY: 15 };
+		const widthInSquares = 1 + bounds.maxX - bounds.minX;
+		const heightInSquares = 1 + bounds.maxY - bounds.minY;
+
+		const containerStyle = getComputedStyle(container);
+		const panelStyle = getComputedStyle(panel);
+		let availableWidth = container.clientWidth - parseFloat(containerStyle.paddingLeft) - parseFloat(containerStyle.paddingRight);
+		let availableHeight = container.clientHeight - parseFloat(containerStyle.paddingTop) - parseFloat(containerStyle.paddingBottom);
+		availableHeight -= parseFloat(panelStyle.marginTop) + parseFloat(panelStyle.marginBottom);
+		// The toolbars sit alongside the panel, so they take space away from it
+		Array.from(wrapper.children)
+			.filter(child => child !== panel)
+			.forEach(child => {
+				const style = getComputedStyle(child);
+				availableHeight -= (child as HTMLElement).offsetHeight + parseFloat(style.marginTop) + parseFloat(style.marginBottom);
+			});
+		// Leave room for scrollbars
+		availableWidth -= 2;
+		availableHeight -= 2;
+
+		const fitWidth = availableWidth / widthInSquares;
+		const fitHeight = availableHeight / heightInSquares;
+		const fit = fitHeight > 0 ? Math.min(fitWidth, fitHeight) : fitWidth;
+		setSquareSize(Math.max(minSquareSize, Math.min(maxSquareSize, Math.floor(fit / 5) * 5)));
+	};
+
+	useLayoutEffect(() => {
+		if (props.display !== TacticalMapDisplayType.Thumbnail) {
+			zoomToFit();
+		}
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, []);
 
 	const updateMapItem = (item: MapItem) => {
 		const copy = Utils.copy(map);
@@ -662,6 +710,24 @@ export const TacticalMapPanel = (props: Props) => {
 				{
 					editMode === TacticalMapEditMode.Map ?
 						<Button disabled={map.items.length === 0} icon={<RotateRightOutlined />} onClick={rotateMap}>Rotate</Button>
+						: null
+				}
+				{
+					editMode === TacticalMapEditMode.Map ?
+						<NumberSpin
+							min={minSquareSize}
+							max={maxSquareSize}
+							steps={[ 5 ]}
+							value={squareSize}
+							onChange={setSquareSize}
+						>
+							<span>Zoom</span>
+						</NumberSpin>
+						: null
+				}
+				{
+					editMode === TacticalMapEditMode.Map ?
+						<Button icon={<ExpandOutlined />} onClick={zoomToFit}>Fit</Button>
 						: null
 				}
 				{
@@ -2103,27 +2169,30 @@ export const TacticalMapPanel = (props: Props) => {
 
 	return (
 		<ErrorBoundary>
-			{getTopToolbar()}
-			<div
-				id={SheetFormatter.getPageId('tactical-map', map.id)}
-				className={'tactical-map-panel ' + props.display}
-				style={{ width: widthInPixels + 'px', height: heightInPixels + 'px' }}
-			>
-				<div className='grid' onClick={() => setSelectedMapItemID(null)}>
-					<MapCanvas map={map} boundaries={boundaries} size={size} display={props.display} />
-					{getTiles(boundaries)}
-					{getWalls(boundaries)}
-					{getZones(boundaries)}
-					{getMinis(boundaries)}
-					{getLights(boundaries)}
-					{getFurniture(boundaries)}
-					{getStickers(boundaries)}
-					{getFog(boundaries)}
-					{getGrid(boundaries)}
-					{getWallVertices(boundaries)}
+			<div className={'tactical-map-layout ' + props.display}>
+				{getTopToolbar()}
+				<div
+					ref={panelRef}
+					id={SheetFormatter.getPageId('tactical-map', map.id)}
+					className={'tactical-map-panel ' + props.display}
+					style={{ width: widthInPixels + 'px', height: heightInPixels + 'px' }}
+				>
+					<div className='grid' onClick={() => setSelectedMapItemID(null)}>
+						<MapCanvas map={map} boundaries={boundaries} size={size} display={props.display} />
+						{getTiles(boundaries)}
+						{getWalls(boundaries)}
+						{getZones(boundaries)}
+						{getMinis(boundaries)}
+						{getLights(boundaries)}
+						{getFurniture(boundaries)}
+						{getStickers(boundaries)}
+						{getFog(boundaries)}
+						{getGrid(boundaries)}
+						{getWallVertices(boundaries)}
+					</div>
 				</div>
+				{getBottomToolbar()}
 			</div>
-			{getBottomToolbar()}
 			<Drawer open={!!selectedMonster} onClose={() => setSelectedMonster(null)} closeIcon={null} size={500}>
 				{
 					selectedMonster ?

@@ -13,6 +13,8 @@ import { ElementEditPanel } from '../../edit/element-edit/element-edit-panel';
 import { Empty } from '@/components/controls/empty/empty';
 import { EncounterDifficultyPanel } from '@/components/panels/encounter-difficulty/encounter-difficulty-panel';
 import { EncounterLogic } from '@/logic/encounter-logic';
+import { EncounterObjectiveBar } from '@/components/panels/run/encounter-objective-bar/encounter-objective-bar';
+import { EncounterObjectiveLogic } from '@/logic/encounter-objective-logic';
 import { EncounterSlot } from '@/models/encounter';
 import { EncounterTurnModal } from '@/components/modals/encounter-turn/encounter-turn-modal';
 import { FactionType } from '@/enums/faction-type';
@@ -212,6 +214,7 @@ export const EncounterRunPanel = (props: Props) => {
 		};
 
 		const victory = EncounterLogic.getEncounterVictory(encounter);
+		const objectiveReason = encounter.objective ? EncounterObjectiveLogic.getStatus(encounter).reason : null;
 
 		return (
 			<StatsRow>
@@ -225,11 +228,17 @@ export const EncounterRunPanel = (props: Props) => {
 							type='info'
 							showIcon={true}
 							title={(
-								<div>
-									The <b>{victory}</b> have won this encounter.
+								<div className='victory-content'>
+									<div>
+										The <b>{victory}</b> have won this encounter.{objectiveReason ? ` ${objectiveReason}.` : ''}
+									</div>
+									{
+										props.onFinish ?
+											<Button size='small' type='primary' onClick={props.onFinish}>{victory === 'heroes' ? 'Finish and award victories' : 'Finish'}</Button>
+											: null
+									}
 								</div>
 							)}
-							action={props.onFinish ? <Button type='primary' onClick={props.onFinish}>{victory === 'heroes' ? 'Finish and award victories' : 'Finish'}</Button> : undefined}
 						/>
 						:
 						<Button className='initiative-button' type='primary' disabled={encounter.heroes.length === 0} onClick={nextTurn}>
@@ -996,6 +1005,7 @@ export const EncounterRunPanel = (props: Props) => {
 						</HeaderText>
 						{getRescaleNotice()}
 						{getControlSection()}
+						<EncounterObjectiveBar encounter={encounter} sourcebooks={props.sourcebooks} onChange={updateEncounter} />
 						<Tabs
 							items={[
 								{

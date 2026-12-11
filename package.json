@@ -1,7 +1,7 @@
 {
 	"name": "forgesteel",
 	"private": true,
-	"version": "15.1.1",
+	"version": "15.2.0",
 	"type": "module",
 	"engines": {
 		"node": ">=24"
@@ -26,7 +26,7 @@
 	"dependencies": {
 		"@ant-design/icons": "^6.3.4",
 		"@dnd-kit/core": "^6.3.1",
-		"@mdxeditor/editor": "^4.5.0",
+		"@mdxeditor/editor": "^4.6.0",
 		"antd": "^6.7.2",
 		"axios": "^1.22.0",
 		"cannon-es": "^0.20.0",

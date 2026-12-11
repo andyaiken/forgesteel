@@ -682,7 +682,6 @@ export class FactoryLogic {
 			groups: [],
 			terrain: [],
 			heroes: [],
-			// eslint-disable-next-line @typescript-eslint/no-deprecated -- Retained for legacy encounter migration.
 			objective: null,
 			notes: [
 				FactoryLogic.createElement('Tactics'),
@@ -1179,9 +1178,6 @@ export class FactoryLogic {
 			heroCount: 4,
 			heroLevel: 1,
 			heroVictories: 0,
-			// Tactical Map
-			gridSize: 50,
-			playerGridSize: 50,
 			// Library
 			showLibrarySidebar: true,
 			showOfficialSourcebooksToolbar: false,

@@ -55,6 +55,36 @@ export interface EncounterObjective extends Element {
 	victories: string;
 };
 
+/**
+ * Which built-in objective an encounter uses, with the details its rules need.
+ * The rules text lives in a note; this is what lets the objective affect difficulty and victories.
+ */
+export interface EncounterObjectiveSetup {
+	/** The ID of one of the built-in objectives in EncounterObjectiveData */
+	objectiveID: string;
+	/** Encounter slots (or terrain slots) the objective points at: the designated foes, the guard, the ward, the allies to save */
+	targetSlotIDs: string[];
+	/** The encounter duration, in rounds, for objectives that have one */
+	duration: number;
+	/** Extra conditions the Director has chosen, such as 'hidden' or 'delicate' */
+	flags: string[];
+	/** How the objective is going, while the encounter is being run */
+	progress?: EncounterObjectiveProgress;
+}
+
+export interface EncounterObjectiveProgress {
+	/** The Director has said the heroes met the success condition (for objectives the app can't track) */
+	achieved: boolean;
+	/** The round in which it was achieved */
+	achievedInRound?: number;
+	/** The Director has said the heroes failed */
+	failed: boolean;
+	/** Creatures let through (Hold Them Off), or failures (Complete the Action) */
+	tally: number;
+	/** The EV of the reinforcements added so far (Hold Them Off) */
+	reinforcementEV?: number;
+}
+
 export interface EncounterParty {
 	/** When set, the party is the active heroes in this folder, and the numbers below are ignored */
 	heroFolder?: string;
@@ -69,8 +99,8 @@ export interface Encounter extends Element {
 	groups: EncounterGroup[];
 	terrain: TerrainSlot[];
 	heroes: Hero[];
-	/** @deprecated */
-	objective: EncounterObjective | null;
+	/** The built-in objective this encounter uses; null for a custom objective (which is just a note) */
+	objective?: EncounterObjectiveSetup | null;
 	notes: Element[];
 	initiative: 'heroes' | 'monsters' | undefined;
 	round: number;

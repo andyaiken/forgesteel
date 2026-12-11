@@ -1,8 +1,10 @@
 import { Alert, Slider } from 'antd';
 import { useHeroes, useOptions } from '@/contexts/data-context';
 import { Encounter } from '@/models/encounter';
+import { EncounterDifficulty } from '@/enums/encounter-difficulty';
 import { EncounterDifficultyLogic } from '@/logic/encounter-difficulty-logic';
 import { EncounterLogic } from '@/logic/encounter-logic';
+import { EncounterObjectiveLogic } from '@/logic/encounter-objective-logic';
 import { Field } from '@/components/controls/field/field';
 import { HeaderText } from '@/components/controls/header-text/header-text';
 import { Info } from '@/components/controls/info/info';
@@ -25,18 +27,19 @@ export const EncounterDifficultyPanel = (props: Props) => {
 	const heroes = useHeroes();
 
 	const monsterCount = EncounterLogic.getMonsterCount(props.encounter, props.sourcebooks);
-	const heroCount = OptionsLogic.getHeroCount(options, heroes);
-	const budgets = EncounterDifficultyLogic.getBudgets(options, heroes);
-	const strength = EncounterDifficultyLogic.getStrength(props.encounter, props.sourcebooks, heroCount);
-	const difficulty = EncounterDifficultyLogic.getDifficulty(strength, options, heroes);
-	const victories = EncounterDifficultyLogic.getVictories(difficulty);
+	const assessment = EncounterDifficultyLogic.assessForOptions(props.encounter, props.sourcebooks, options, heroes);
+	const budgets = assessment.budgets;
+	const strength = assessment.strength;
+	const difficulty = assessment.difficulty;
+	const victories = assessment.victories;
+	const label = (value: EncounterDifficulty) => EncounterObjectiveLogic.shiftDifficulty(value, assessment.steps);
 
 	const marks: Record<string | number, ReactNode> = {};
-	marks[0] = <div className='ds-text dimmed-text small-text'>Trivial</div>;
-	marks[budgets.maxTrivial + 1] = <div className='ds-text dimmed-text small-text'>Easy</div>;
-	marks[budgets.maxEasy + 1] = <div className='ds-text dimmed-text small-text'>Standard</div>;
-	marks[budgets.maxStandard + 1] = <div className='ds-text dimmed-text small-text'>Hard</div>;
-	marks[budgets.maxHard + 1] = <div className='ds-text dimmed-text small-text'>Extreme</div>;
+	marks[0] = <div className='ds-text dimmed-text small-text'>{label(EncounterDifficulty.Trivial)}</div>;
+	marks[budgets.maxTrivial + 1] = <div className='ds-text dimmed-text small-text'>{label(EncounterDifficulty.Easy)}</div>;
+	marks[budgets.maxEasy + 1] = <div className='ds-text dimmed-text small-text'>{label(EncounterDifficulty.Standard)}</div>;
+	marks[budgets.maxStandard + 1] = <div className='ds-text dimmed-text small-text'>{label(EncounterDifficulty.Hard)}</div>;
+	marks[budgets.maxHard + 1] = <div className='ds-text dimmed-text small-text'>{label(EncounterDifficulty.Extreme)}</div>;
 
 	const heroLevel = OptionsLogic.getHeroLevel(options, heroes);
 
@@ -91,6 +94,7 @@ export const EncounterDifficultyPanel = (props: Props) => {
 				<Field orientation='vertical' label='Monsters' value={monsterCount} />
 				<Field orientation='vertical' label='Strength' value={strength} />
 				<Field orientation='vertical' label='Difficulty' value={difficulty} />
+				{props.encounter.objective ? <Field orientation='vertical' label='Objective' value={EncounterObjectiveLogic.getSummary(props.encounter)} /> : null}
 				<Field orientation='vertical' label='Victories' value={victories} />
 			</StatsRow>
 			{warnings}

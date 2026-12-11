@@ -2,6 +2,7 @@ import { Encounter, EncounterGroup, EncounterSlot, EncounterSlotCustomization } 
 import { Collections } from '@/utils/collections';
 import { EncounterDifficulty } from '@/enums/encounter-difficulty';
 import { EncounterDifficultyLogic } from '@/logic/encounter-difficulty-logic';
+import { EncounterObjectiveLogic } from '@/logic/encounter-objective-logic';
 import { FactionType } from '@/enums/faction-type';
 import { FactoryLogic } from '@/logic/factory-logic';
 import { Feature } from '@/models/feature';
@@ -306,7 +307,7 @@ export class EncounterLogic {
 	};
 
 	/**
-	 * Adapts an encounter built for one party to another, keeping it at the given difficulty.
+	 * Adapts an encounter built for one party to another, keeping it at the given difficulty (after its objective's adjustment).
 	 * Enemy monsters move up or down by the difference in hero level, then the number of non-leader, non-solo monsters is adjusted
 	 * until the encounter's strength is as close as possible to where it sat in the old party's budget.
 	 */
@@ -315,9 +316,13 @@ export class EncounterLogic {
 			.filter(g => g.faction === FactionType.Enemy)
 			.flatMap(g => g.slots);
 
-		const oldStrength = EncounterDifficultyLogic.getStrength(encounter, sourcebooks, from.count);
-		const oldBudgets = EncounterDifficultyLogic.getBudgetsForParty(from.count, from.level, from.victories);
-		const newBudgets = EncounterDifficultyLogic.getBudgetsForParty(to.count, to.level, to.victories);
+		// The difficulty asked for is after the objective's adjustment; work back to what the monsters alone should be
+		const before = EncounterDifficultyLogic.assess(encounter, sourcebooks, from);
+		const oldStrength = before.strength;
+		const oldBudgets = before.budgets;
+		const toAdjustment = EncounterObjectiveLogic.getAdjustment(encounter, sourcebooks, to.count, to.level);
+		const newBudgets = EncounterDifficultyLogic.getBudgetsForParty(to.count + toAdjustment.extraHeroes, to.level, to.victories);
+		const baseDifficulty = EncounterObjectiveLogic.shiftDifficulty(difficulty, -EncounterObjectiveLogic.getTotalSteps(toAdjustment));
 
 		// Move monsters up or down with the heroes
 		const levelDelta = to.level - from.level;
@@ -332,12 +337,14 @@ export class EncounterLogic {
 		}
 
 		// Aim for the same place in the new budget as in the old one, but within the chosen difficulty
-		const range = EncounterDifficultyLogic.getStrengthRange(newBudgets, difficulty);
+		const range = EncounterDifficultyLogic.getStrengthRange(newBudgets, baseDifficulty);
 		const scaled = Math.round(oldStrength * (newBudgets.maxStandard / Math.max(oldBudgets.maxStandard, 1)));
 		const target = Math.min(range.max, Math.max(range.min, scaled));
 
-		// Only rank-and-file monsters change in number; leaders and solos stay as they are
+		// Only rank-and-file monsters change in number; leaders and solos stay as they are, as does anything the objective points at
+		const targetIDs = encounter.objective ? encounter.objective.targetSlotIDs : [];
 		const scalable = enemySlots
+			.filter(slot => !targetIDs.includes(slot.id))
 			.map(slot => ({ slot: slot, monster: EncounterLogic.getCustomizedMonster(slot.monsterID, slot.customization, sourcebooks) }))
 			.filter(x => !!x.monster && !x.slot.customization.convertToSolo)
 			.filter(x => (x.monster!.role.organization !== MonsterOrganizationType.Leader) && (x.monster!.role.organization !== MonsterOrganizationType.Solo))
@@ -425,6 +432,11 @@ export class EncounterLogic {
 	};
 
 	static getEncounterVictory = (encounter: Encounter) => {
+		// An objective decides for itself when the encounter is won or lost
+		if (encounter.objective && EncounterObjectiveLogic.getObjective(encounter.objective.objectiveID)) {
+			return EncounterObjectiveLogic.getStatus(encounter).outcome;
+		}
+
 		const enemyGroups = encounter.groups.filter(g => (g.faction === FactionType.Enemy) && (g.slots.length > 0));
 		const activeEnemyGroups = enemyGroups.filter(g => !EncounterLogic.isGroupDefeated(g));
 		const activeHeroes = encounter.heroes.filter(h => !h.state.defeated);

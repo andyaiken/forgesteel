@@ -44,8 +44,7 @@ export const EncounterPanel = (props: Props) => {
 	const heroes = useHeroes();
 
 	const heroCount = OptionsLogic.getHeroCount(options, heroes);
-	const strength = EncounterDifficultyLogic.getStrength(props.encounter, props.sourcebooks, heroCount);
-	const difficulty = EncounterDifficultyLogic.getDifficulty(strength, options, heroes);
+	const difficulty = EncounterDifficultyLogic.assessForOptions(props.encounter, props.sourcebooks, options, heroes).difficulty;
 
 	const tags: HeaderTag[] = [];
 	if (props.sourcebooks.length > 0) {

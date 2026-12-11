@@ -5,6 +5,7 @@ import { Collections } from '@/utils/collections';
 import { EncounterDifficulty } from '@/enums/encounter-difficulty';
 import { EncounterDifficultyLogic } from '@/logic/encounter-difficulty-logic';
 import { EncounterLogic } from '@/logic/encounter-logic';
+import { EncounterObjectiveLogic } from '@/logic/encounter-objective-logic';
 import { HeroLogic } from '@/logic/hero-logic';
 import { NumberSpin } from '@/components/controls/number-spin/number-spin';
 import { OptionsLogic } from '@/logic/options-logic';
@@ -53,27 +54,33 @@ export const EncounterDifficultyBar = (props: Props) => {
 	const heroCount = OptionsLogic.getHeroCount(options, heroes);
 	const heroLevel = OptionsLogic.getHeroLevel(options, heroes);
 	const heroVictories = OptionsLogic.getHeroVictories(options, heroes);
-	const budgets = EncounterDifficultyLogic.getBudgets(options, heroes);
-	const strength = EncounterDifficultyLogic.getStrength(props.encounter, props.sourcebooks, heroCount);
-	const difficulty = EncounterDifficultyLogic.getDifficulty(strength, options, heroes);
-	const victories = EncounterDifficultyLogic.getVictories(difficulty);
+	const assessment = EncounterDifficultyLogic.assess(props.encounter, props.sourcebooks, { count: heroCount, level: heroLevel, victories: heroVictories });
+	const budgets = assessment.budgets;
+	const strength = assessment.strength;
+	const difficulty = assessment.difficulty;
+	const victories = assessment.victories;
+	const objective = props.encounter.objective ? EncounterObjectiveLogic.getObjective(props.encounter.objective.objectiveID) : null;
+	// What a band is called once the objective's steps are applied
+	const adjusted = (value: EncounterDifficulty) => EncounterObjectiveLogic.shiftDifficulty(value, assessment.steps);
 	const monsterCount = EncounterLogic.getMonsterCount(props.encounter, props.sourcebooks);
 	const heroValue = EncounterDifficultyLogic.getHeroValue(heroLevel);
 
 	const bands = [
-		{ key: 'trivial', label: 'Trivial', from: 0, to: budgets.maxTrivial + 1 },
-		{ key: 'easy', label: 'Easy', from: budgets.maxTrivial + 1, to: budgets.maxEasy + 1 },
-		{ key: 'standard', label: 'Standard', from: budgets.maxEasy + 1, to: budgets.maxStandard + 1 },
-		{ key: 'hard', label: 'Hard', from: budgets.maxStandard + 1, to: budgets.maxHard + 1 },
-		{ key: 'extreme', label: 'Extreme', from: budgets.maxHard + 1, to: Math.max(Math.round((budgets.maxHard + 1) * 1.3), strength + 1) }
+		{ key: 'trivial', label: adjusted(EncounterDifficulty.Trivial), from: 0, to: budgets.maxTrivial + 1 },
+		{ key: 'easy', label: adjusted(EncounterDifficulty.Easy), from: budgets.maxTrivial + 1, to: budgets.maxEasy + 1 },
+		{ key: 'standard', label: adjusted(EncounterDifficulty.Standard), from: budgets.maxEasy + 1, to: budgets.maxStandard + 1 },
+		{ key: 'hard', label: adjusted(EncounterDifficulty.Hard), from: budgets.maxStandard + 1, to: budgets.maxHard + 1 },
+		{ key: 'extreme', label: adjusted(EncounterDifficulty.Extreme), from: budgets.maxHard + 1, to: Math.max(Math.round((budgets.maxHard + 1) * 1.3), strength + 1) }
 	];
 	const max = bands[bands.length - 1].to;
 	const pct = (value: number) => `${Math.min(100, (value / max) * 100)}%`;
 
 	const current = bands.find(b => (strength >= b.from) && (strength < b.to));
-	const next = current ? bands[bands.indexOf(current) + 1] : undefined;
+	// With an objective that shifts difficulty, several bands can share a name; point at the next one that's different
+	const next = current ? bands.slice(bands.indexOf(current) + 1).find(b => b.label !== current.label) : undefined;
+	const standard = bands.find(b => b.label === EncounterDifficulty.Standard);
 	const hint = strength === 0 ?
-		`Spend about ${budgets.maxEasy + 1}–${budgets.maxStandard} EV for a standard fight`
+		(standard ? `Spend about ${standard.from}–${standard.to - 1} EV for a standard fight` : 'Add some monsters')
 		: next ?
 			`${next.from - strength} EV more makes it ${next.label}`
 			: 'Beyond the Extreme budget';
@@ -114,7 +121,24 @@ export const EncounterDifficultyBar = (props: Props) => {
 	return (
 		<div className='encounter-difficulty-bar'>
 			<div className='difficulty-summary'>
-				<div className={`difficulty-name ${getDifficultyClass(difficulty)}`}>{difficulty === EncounterDifficulty.Empty ? 'No monsters yet' : difficulty}</div>
+				<div className={`difficulty-name ${getDifficultyClass(difficulty)}`}>
+					{
+						difficulty === EncounterDifficulty.Empty ?
+							'No monsters yet'
+							: difficulty !== assessment.baseDifficulty ?
+								<Tooltip
+									title={(
+										<>
+											<div>{assessment.baseDifficulty} for its EV; {objective ? objective.name : 'the objective'} makes it {difficulty}:</div>
+											{assessment.adjustment.steps.map((step, n) => <div key={n}>{step.steps < 0 ? '↓' : '↑'} {step.reason}</div>)}
+										</>
+									)}
+								>
+									<span className='difficulty-base'>{assessment.baseDifficulty} →</span> {difficulty}
+								</Tooltip>
+								: difficulty
+					}
+				</div>
 				<div className='difficulty-stats'>
 					<div className='stat'><span className='stat-value'>{strength}</span><span className='stat-label'>EV</span></div>
 					<div className='stat'><span className='stat-value'>{monsterCount}</span><span className='stat-label'>monsters</span></div>

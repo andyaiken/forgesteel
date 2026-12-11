@@ -2,6 +2,7 @@ import { Encounter, EncounterGroup, TerrainSlot } from '@/models/encounter';
 import { Collections } from '@/utils/collections';
 import { EncounterDifficulty } from '@/enums/encounter-difficulty';
 import { EncounterLogic } from '@/logic/encounter-logic';
+import { EncounterObjectiveLogic } from '@/logic/encounter-objective-logic';
 import { FactionType } from '@/enums/faction-type';
 import { Hero } from '@/models/hero';
 import { MonsterLogic } from './monster-logic';
@@ -16,10 +17,12 @@ export class EncounterDifficultyLogic {
 		const groups = encounter.groups.filter(g => {
 			const minHeroes = g.minHeroCount || heroCount;
 			return heroCount >= minHeroes;
-		});
+		}).filter(g => !EncounterObjectiveLogic.isGroupExcluded(encounter, g));
 
 		const monsters = Collections.sum(groups, g => {
-			const groupStrength = EncounterDifficultyLogic.getGroupStrength(g, sourcebooks);
+			// Wards and allies to be saved don't count toward the encounter's strength
+			const counted = { ...g, slots: g.slots.filter(s => !EncounterObjectiveLogic.isSlotExcluded(encounter, s.id)) };
+			const groupStrength = EncounterDifficultyLogic.getGroupStrength(counted, sourcebooks);
 			return g.faction === FactionType.Ally ? -groupStrength : groupStrength;
 		});
 		const terrain = Collections.sum(encounter.terrain, t => EncounterDifficultyLogic.getTerrainStrength(t, sourcebooks));
@@ -195,5 +198,38 @@ export class EncounterDifficultyLogic {
 		}
 
 		return 2;
+	};
+
+	/**
+	 * The encounter's difficulty for a party, taking its objective into account.
+	 * baseDifficulty is what the monsters alone make it; difficulty is after the objective's steps.
+	 */
+	static assess = (encounter: Encounter, sourcebooks: Sourcebook[], party: { count: number, level: number, victories: number }) => {
+		const strength = EncounterDifficultyLogic.getStrength(encounter, sourcebooks, party.count);
+		const adjustment = EncounterObjectiveLogic.getAdjustment(encounter, sourcebooks, party.count, party.level);
+		const effectiveCount = party.count + adjustment.extraHeroes;
+		const budgets = EncounterDifficultyLogic.getBudgetsForParty(effectiveCount, party.level, party.victories);
+		const baseDifficulty = EncounterDifficultyLogic.getDifficultyForParty(strength, effectiveCount, party.level, party.victories);
+		const steps = EncounterObjectiveLogic.getTotalSteps(adjustment);
+		const difficulty = EncounterObjectiveLogic.shiftDifficulty(baseDifficulty, steps);
+
+		return {
+			strength: strength,
+			budgets: budgets,
+			adjustment: adjustment,
+			steps: steps,
+			baseDifficulty: baseDifficulty,
+			difficulty: difficulty,
+			victories: EncounterObjectiveLogic.getVictories(encounter, difficulty)
+		};
+	};
+
+	/** As assess, for the party in these options (Settings, or the encounter's own party) */
+	static assessForOptions = (encounter: Encounter, sourcebooks: Sourcebook[], options: Options, heroes: Hero[]) => {
+		return EncounterDifficultyLogic.assess(encounter, sourcebooks, {
+			count: OptionsLogic.getHeroCount(options, heroes),
+			level: OptionsLogic.getHeroLevel(options, heroes),
+			victories: OptionsLogic.getHeroVictories(options, heroes)
+		});
 	};
 }

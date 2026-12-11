@@ -72,16 +72,16 @@
 	}
 }
 
-// The finish button sits under the result rather than squeezing it
-.victory-alert {
-	flex-wrap: wrap;
-	row-gap: 8px;
+// The result and the finish button sit together inside the alert, which grows to fit them
+.encounter-run-panel .initiative-button.victory-alert {
+	height: auto;
+	min-height: 60px;
+	align-items: flex-start;
 
-	.ant-alert-section {
-		flex: 1 1 160px;
-	}
-
-	.ant-alert-actions {
-		margin-inline-start: auto;
+	.victory-content {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 6px;
 	}
 }

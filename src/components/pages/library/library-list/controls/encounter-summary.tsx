@@ -21,7 +21,8 @@ export const EncounterSummary = (props: Props) => {
 
 	const heroCount = OptionsLogic.getHeroCount(options, heroes);
 	const heroLevel = OptionsLogic.getHeroLevel(options, heroes);
-	const strength = EncounterDifficultyLogic.getStrength(props.encounter, props.sourcebooks, heroCount);
+	const assessment = EncounterDifficultyLogic.assessForOptions(props.encounter, props.sourcebooks, options, heroes);
+	const strength = assessment.strength;
 
 	if (strength <= 0) {
 		return (
@@ -29,7 +30,7 @@ export const EncounterSummary = (props: Props) => {
 		);
 	}
 
-	const difficulty = EncounterDifficultyLogic.getDifficulty(strength, options, heroes);
+	const difficulty = assessment.difficulty;
 	const party = options.heroParty || `${heroCount} ${heroCount === 1 ? 'hero' : 'heroes'}, level ${heroLevel}`;
 
 	return (

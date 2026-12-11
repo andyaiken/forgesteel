@@ -1,7 +1,7 @@
-import { Alert, Button, Divider, Drawer, Flex, Popover, Segmented, Select, Space, Tabs, Tooltip } from 'antd';
+import { Alert, Button, Divider, Drawer, Flex, Segmented, Select, Space, Tabs, Tooltip } from 'antd';
 import { CaretDownOutlined, CaretUpOutlined, CheckCircleOutlined, CloseCircleOutlined, CopyOutlined, EditFilled, EditOutlined, EllipsisOutlined, FilterFilled, FilterOutlined, InfoCircleOutlined, PlusOutlined, ToolFilled, ToolOutlined } from '@ant-design/icons';
 import { DndContext, DragEndEvent, DragOverlay, DragStartEvent, useDraggable, useDroppable } from '@dnd-kit/core';
-import { Encounter, EncounterGroup, EncounterObjective, EncounterParty, EncounterSlot, EncounterSlotCustomization, TerrainSlot } from '@/models/encounter';
+import { Encounter, EncounterGroup, EncounterParty, EncounterSlot, EncounterSlotCustomization, TerrainSlot } from '@/models/encounter';
 import { Fragment, ReactNode, useState } from 'react';
 import { GroupColorDot, GroupColorPicker } from '@/components/controls/group-color/group-color';
 import { MonsterFilter, TerrainFilter } from '@/models/filter';
@@ -23,7 +23,7 @@ import { EncounterDifficultyBar } from '@/components/panels/encounter-difficulty
 import { EncounterDifficultyLogic } from '@/logic/encounter-difficulty-logic';
 import { EncounterGeneratePanel } from '@/components/panels/encounter-generate/encounter-generate-panel';
 import { EncounterLogic } from '@/logic/encounter-logic';
-import { EncounterObjectiveData } from '@/data/encounter-objective-data';
+import { EncounterObjectiveEditPanel } from '@/components/panels/edit/encounter-objective-edit/encounter-objective-edit-panel';
 import { EncounterPanel } from '@/components/panels/elements/encounter-panel/encounter-panel';
 import { Expander } from '@/components/controls/expander/expander';
 import { FactionType } from '@/enums/faction-type';
@@ -448,33 +448,6 @@ export const EncounterEditPanel = (props: Props) => {
 			updateEncounter(copy);
 		};
 
-		const addObjective = (value: EncounterObjective) => {
-			const copy = Utils.copy(encounter);
-			copy.notes.push({
-				id: Utils.guid(),
-				name: value.name,
-				description: `
-${value.description}
-
-### Difficulty Modifier
-
-${value.difficultyModifier}
-
-### Success Condition
-
-${value.successCondition}
-
-### Failure Condition
-
-${value.failureCondition}
-
-### Victories
-
-${value.victories}`
-			});
-			updateEncounter(copy);
-		};
-
 		const changeNote = (notes: Element) => {
 			const copy = Utils.copy(encounter);
 			const index = copy.notes.findIndex(i => i.id === notes.id);
@@ -500,35 +473,7 @@ ${value.victories}`
 		return (
 			<Space orientation='vertical' style={{ width: '100%' }}>
 				<HeaderText
-					extra={
-						<Popover
-							trigger='click'
-							content={(
-								<div style={{ width: '160px' }}>
-									<Button type='text' block={true} onClick={addNote}>Add a Note</Button>
-									<Divider size='small' />
-									{
-										[
-											EncounterObjectiveData.diminishNumbers,
-											EncounterObjectiveData.defeatFoe,
-											EncounterObjectiveData.getThing,
-											EncounterObjectiveData.destroyThing,
-											EncounterObjectiveData.saveAnother,
-											EncounterObjectiveData.escort,
-											EncounterObjectiveData.holdThemOff,
-											EncounterObjectiveData.assaultDefenses,
-											EncounterObjectiveData.stopAction,
-											EncounterObjectiveData.completeAction
-										].map(o => (
-											<Button key={o.id} type='text' block={true} onClick={() => addObjective(o)}>{o.name}</Button>
-										))
-									}
-								</div>
-							)}
-						>
-							<Button type='text' icon={<PlusOutlined />} />
-						</Popover>
-					}
+					extra={<Button type='text' title='Add a Note' icon={<PlusOutlined />} onClick={addNote} />}
 				>
 					Notes
 				</HeaderText>
@@ -855,6 +800,17 @@ ${value.victories}`
 								key: 'terrain',
 								label: 'Terrain',
 								children: getTerrainSection()
+							},
+							{
+								key: 'objective',
+								label: 'Objective',
+								children: (
+									<EncounterObjectiveEditPanel
+										encounter={encounter}
+										sourcebooks={props.sourcebooks}
+										onChange={updateEncounter}
+									/>
+								)
 							},
 							{
 								key: 'notes',

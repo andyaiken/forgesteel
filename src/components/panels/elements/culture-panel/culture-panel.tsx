@@ -1,7 +1,7 @@
+import { HeaderTag, HeaderText } from '@/components/controls/header-text/header-text';
 import { Culture } from '@/models/culture';
 import { ErrorBoundary } from '@/components/controls/error-boundary/error-boundary';
 import { FeaturePanel } from '@/components/panels/elements/feature-panel/feature-panel';
-import { HeaderText } from '@/components/controls/header-text/header-text';
 import { Hero } from '@/models/hero';
 import { Markdown } from '@/components/controls/markdown/markdown';
 import { PanelMode } from '@/enums/panel-mode';
@@ -20,11 +20,11 @@ interface Props {
 }
 
 export const CulturePanel = (props: Props) => {
-	const tags: string[] = [ props.culture.type ];
+	const tags: HeaderTag[] = [ props.culture.type ];
 	if (props.sourcebooks.length > 0) {
-		const sourcebookType = SourcebookLogic.getCultureSourcebook(props.sourcebooks, props.culture)?.type || SourcebookType.Official;
-		if (sourcebookType !== SourcebookType.Official) {
-			tags.push(sourcebookType);
+		const sourcebook = SourcebookLogic.getCultureSourcebook(props.sourcebooks, props.culture);
+		if (sourcebook && (sourcebook.type !== SourcebookType.Official)) {
+			tags.push({ label: sourcebook.type, title: sourcebook.name });
 		}
 	}
 

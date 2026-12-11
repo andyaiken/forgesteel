@@ -1,7 +1,8 @@
 import { Ability, AbilitySectionField, AbilitySectionPackage, AbilitySectionRoll, AbilitySectionText } from '@/models/ability';
 import { Alert, Flex, Space, Tag } from 'antd';
-import { CSSProperties, useState } from 'react';
+import { CSSProperties, Fragment, useState } from 'react';
 import { CopyOutlined, ThunderboltFilled, ThunderboltOutlined } from '@ant-design/icons';
+import { HeaderTag, HeaderText } from '@/components/controls/header-text/header-text';
 import { Pill, ResourcePill } from '@/components/controls/pill/pill';
 import { AbilityData } from '@/data/ability-data';
 import { AbilityInfoPanel } from '@/components/panels/ability-info/ability-info-panel';
@@ -14,7 +15,6 @@ import { ConditionType } from '@/enums/condition-type';
 import { ErrorBoundary } from '@/components/controls/error-boundary/error-boundary';
 import { FeatureType } from '@/enums/feature-type';
 import { Field } from '@/components/controls/field/field';
-import { HeaderText } from '@/components/controls/header-text/header-text';
 import { Hero } from '@/models/hero';
 import { HeroLogic } from '@/logic/hero-logic';
 import { Markdown } from '@/components/controls/markdown/markdown';
@@ -35,7 +35,7 @@ interface Props {
 	monster?: Monster;
 	cost?: number | 'signature';
 	repeatable?: boolean;
-	tags?: string[];
+	tags?: HeaderTag[];
 	highlightTier?: number;
 	odds?: number[];
 	mode?: PanelMode;
@@ -281,7 +281,7 @@ export const AbilityPanel = (props: Props) => {
 
 	// Where the ability is browsed rather than used, show that it can't be chosen at level 1;
 	// on a hero's sheet it has already been chosen
-	const tags = [ ...(props.tags || []) ];
+	const tags: HeaderTag[] = [ ...(props.tags || []) ];
 	if (!props.hero && (props.ability.minLevel > 1)) {
 		tags.push(`Level ${props.ability.minLevel}+`);
 	}
@@ -307,7 +307,20 @@ export const AbilityPanel = (props: Props) => {
 	const eyebrow = (ribbon || (tags.length > 0)) ?
 		<div className='ability-eyebrow'>
 			{ribbon}
-			{tags.length > 0 ? <div className='ability-source'>{tags.join(' · ')}</div> : null}
+			{
+				tags.length > 0 ?
+					<div className='ability-source'>
+						{
+							tags.map((t, n) => (
+								<Fragment key={n}>
+									{n > 0 ? ' · ' : null}
+									{typeof t === 'string' ? t : <span title={t.title}>{t.label}</span>}
+								</Fragment>
+							))
+						}
+					</div>
+					: null
+			}
 		</div>
 		: null;
 

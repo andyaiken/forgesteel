@@ -1,5 +1,6 @@
 import { CSSProperties, ReactNode, useState } from 'react';
 import { Divider, Flex, Tag } from 'antd';
+import { HeaderTag, HeaderText } from '@/components/controls/header-text/header-text';
 import { Terrain, TerrainSection } from '@/models/terrain';
 import { AbilityPanel } from '@/components/panels/elements/ability-panel/ability-panel';
 import { DamageModifierType } from '@/enums/damage-modifier-type';
@@ -7,7 +8,6 @@ import { ErrorBoundary } from '@/components/controls/error-boundary/error-bounda
 import { FeatureType } from '@/enums/feature-type';
 import { Field } from '@/components/controls/field/field';
 import { FormatLogic } from '@/logic/format-logic';
-import { HeaderText } from '@/components/controls/header-text/header-text';
 import { Markdown } from '@/components/controls/markdown/markdown';
 import { NumberSpin } from '@/components/controls/number-spin/number-spin';
 import { PanelMode } from '@/enums/panel-mode';
@@ -73,11 +73,11 @@ export const TerrainPanel = (props: Props) => {
 		);
 	};
 
-	const tags = [];
+	const tags: HeaderTag[] = [];
 	if (props.sourcebooks.length > 0) {
-		const sourcebookType = SourcebookLogic.getTerrainSourcebook(props.sourcebooks, terrain)?.type || SourcebookType.Official;
-		if (sourcebookType !== SourcebookType.Official) {
-			tags.push(sourcebookType);
+		const sourcebook = SourcebookLogic.getTerrainSourcebook(props.sourcebooks, terrain);
+		if (sourcebook && (sourcebook.type !== SourcebookType.Official)) {
+			tags.push({ label: sourcebook.type, title: sourcebook.name });
 		}
 	}
 

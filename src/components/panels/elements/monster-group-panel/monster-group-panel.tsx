@@ -1,8 +1,8 @@
+import { HeaderTag, HeaderText } from '@/components/controls/header-text/header-text';
 import { Empty } from '@/components/controls/empty/empty';
 import { ErrorBoundary } from '@/components/controls/error-boundary/error-boundary';
 import { FeaturePanel } from '@/components/panels/elements/feature-panel/feature-panel';
 import { FeatureType } from '@/enums/feature-type';
-import { HeaderText } from '@/components/controls/header-text/header-text';
 import { Markdown } from '@/components/controls/markdown/markdown';
 import { Monster } from '@/models/monster';
 import { MonsterGroup } from '@/models/monster-group';
@@ -163,11 +163,11 @@ export const MonsterGroupPanel = (props: Props) => {
 		);
 	};
 
-	const tags = [];
+	const tags: HeaderTag[] = [];
 	if (props.sourcebooks.length > 0) {
-		const sourcebookType = SourcebookLogic.getMonsterGroupSourcebook(props.sourcebooks, props.monsterGroup)?.type || SourcebookType.Official;
-		if (sourcebookType !== SourcebookType.Official) {
-			tags.push(sourcebookType);
+		const sourcebook = SourcebookLogic.getMonsterGroupSourcebook(props.sourcebooks, props.monsterGroup);
+		if (sourcebook && (sourcebook.type !== SourcebookType.Official)) {
+			tags.push({ label: sourcebook.type, title: sourcebook.name });
 		}
 	}
 

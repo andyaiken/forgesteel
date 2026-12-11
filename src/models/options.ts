@@ -41,6 +41,11 @@ export interface Options {
 	// Tactical Map
 	gridSize: number;
 	playerGridSize: number;
+	// Library
+	showLibrarySidebar: boolean;
+	showOfficialSourcebooksToolbar: boolean;
+	showThirdPartySourcebooksToolbar: boolean;
+	showHomebrewSourcebooksToolbar: boolean;
 	// Homebrewing
 	showClipboardOptions: boolean;
 }

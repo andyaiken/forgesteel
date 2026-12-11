@@ -1,10 +1,10 @@
+import { HeaderTag, HeaderText } from '@/components/controls/header-text/header-text';
 import { Sourcebook, SourcebookElementKind } from '@/models/sourcebook';
 import { Adventure } from '@/models/adventure';
 import { AdventureLogic } from '@/logic/adventure-logic';
 import { Divider } from 'antd';
 import { Element } from '@/models/element';
 import { ErrorBoundary } from '@/components/controls/error-boundary/error-boundary';
-import { HeaderText } from '@/components/controls/header-text/header-text';
 import { Markdown } from '@/components/controls/markdown/markdown';
 import { PanelMode } from '@/enums/panel-mode';
 import { Plot } from '@/models/plot';
@@ -80,11 +80,11 @@ export const AdventurePanel = (props: Props) => {
 		);
 	};
 
-	const tags = [];
+	const tags: HeaderTag[] = [];
 	if (props.sourcebooks.length > 0) {
-		const sourcebookType = SourcebookLogic.getAdventureSourcebook(props.sourcebooks, props.adventure)?.type || SourcebookType.Official;
-		if (sourcebookType !== SourcebookType.Official) {
-			tags.push(sourcebookType);
+		const sourcebook = SourcebookLogic.getAdventureSourcebook(props.sourcebooks, props.adventure);
+		if (sourcebook && (sourcebook.type !== SourcebookType.Official)) {
+			tags.push({ label: sourcebook.type, title: sourcebook.name });
 		}
 	}
 

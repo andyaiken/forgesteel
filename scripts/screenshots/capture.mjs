@@ -12,7 +12,7 @@
  * The shots are declared in manifest.mjs; the app state they run against is built in seed.mjs.
  */
 
-import { buildSeedState, writeSeedState } from './seed.mjs';
+import { StorageKeys, buildSeedState, writeSeedState } from './seed.mjs';
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
 import { fileURLToPath } from 'node:url';
@@ -291,7 +291,11 @@ const capture = async (page, baseUrl, state, shot, helper) => {
 		sessionStorage.clear();
 		Object.entries(entries).forEach(([ key, value ]) => localStorage.setItem(key, typeof value === 'string' ? value : JSON.stringify(value)));
 	}, seededStorage);
-	await writeSeedState(page, state.storage);
+	// Some screens are laid out by options (which toolbars show, and so on), so a shot can override them
+	const storage = shot.options ?
+		{ ...state.storage, [StorageKeys.Options]: { ...state.storage[StorageKeys.Options], ...shot.options } }
+		: state.storage;
+	await writeSeedState(page, storage);
 
 	// goto only changes the hash, which won't re-boot the app; the reload makes it read the seeded data
 	await page.goto(`${baseUrl}#${resolveRoute(shot.route, state)}`);

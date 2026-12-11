@@ -10,7 +10,7 @@ If something you expect to see isn't there, it's almost always down to which sou
 
 **In the hero builder**: each hero has its own list of sourcebooks. If a third-party class, or your director's homebrew ancestry, isn't offered, open the **Start** page of the builder (or **Hero Options** on the hero sheet) and switch its sourcebook on. See [Choosing sourcebooks](#/help/hero-sourcebooks).
 
-**In the Library**: click **Sourcebooks** and check that the sourcebook isn't hidden. See [Sourcebooks](#/help/sourcebooks).
+**In the Library**: turn on the sourcebook toolbars from the **View** menu, and check that the sourcebook isn't hidden. See [Sourcebooks](#/help/sourcebooks).
 
 **Someone else's homebrew**: if your director made it, you need their sourcebook file - ask them to export it, then import it. See [Your homebrew sourcebooks](#/help/homebrew-sourcebook).
 
@@ -72,7 +72,7 @@ Whenever the app loads, it refreshes each hero's elements from the sourcebooks y
 So, if you change a homebrew element:
 
 * Heroes **on your device** pick up the change the next time the app loads. Changes to extensions are applied straight away.
-* Heroes **on other devices** only pick it up once the player has updated their copy of the sourcebook: they click **Update** on it, in the **Sourcebooks** panel of the Library, and choose your new file. See [Your homebrew sourcebooks](#/help/homebrew-sourcebook).
+* Heroes **on other devices** only pick it up once the player has updated their copy of the sourcebook: they click the sourcebook on the **Homebrew** toolbar of the Library, click **Update**, and choose your new file. See [Your homebrew sourcebooks](#/help/homebrew-sourcebook).
 
 The choices a player made - which abilities they took, which skills they picked - are kept, as long as the updated element still offers them. If you remove an option that a hero had chosen, that hero needs to choose again; the hero builder shows the step as needing attention.
 `
@@ -95,7 +95,7 @@ Because your data is stored in your browser, a few things can make it disappear:
 **If your data has gone**:
 
 * Check you're using the same browser, on the same device, and not a private window.
-* If you have a backup, import the hero files on the Heroes screen, and the sourcebook files from the **Sourcebooks** panel in the Library.
+* If you have a backup, import the hero files on the Heroes screen, and the sourcebook files from the **Homebrew** toolbar in the Library.
 * If you used cloud storage, check that you're still connected under **Connections** in [Settings](#/help/settings).
 
 Unfortunately, if there's no backup and no cloud copy, there's no way to get the data back - nothing is stored anywhere else.

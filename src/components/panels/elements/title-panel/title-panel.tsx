@@ -1,5 +1,6 @@
 import { Button, Divider } from 'antd';
 import { CheckCircleOutlined, EditOutlined } from '@ant-design/icons';
+import { HeaderTag, HeaderText } from '@/components/controls/header-text/header-text';
 import { ErrorBoundary } from '@/components/controls/error-boundary/error-boundary';
 import { Expander } from '@/components/controls/expander/expander';
 import { FeatureConfigPanel } from '../../feature-config-panel/feature-config-panel';
@@ -8,7 +9,6 @@ import { FeatureLogic } from '@/logic/feature-logic';
 import { FeaturePanel } from '@/components/panels/elements/feature-panel/feature-panel';
 import { FeatureType } from '@/enums/feature-type';
 import { Field } from '@/components/controls/field/field';
-import { HeaderText } from '@/components/controls/header-text/header-text';
 import { Hero } from '@/models/hero';
 import { Markdown } from '@/components/controls/markdown/markdown';
 import { NameDescEditPanel } from '../../edit/name-desc-edit/name-desc-edit-panel';
@@ -66,11 +66,11 @@ export const TitlePanel = (props: Props) => {
 		}
 	};
 
-	const tags = [ `Echelon ${title.echelon}` ];
+	const tags: HeaderTag[] = [ `Echelon ${title.echelon}` ];
 	if (props.sourcebooks.length > 0) {
-		const sourcebookType = SourcebookLogic.getTitleSourcebook(props.sourcebooks, title)?.type || SourcebookType.Official;
-		if (sourcebookType !== SourcebookType.Official) {
-			tags.push(sourcebookType);
+		const sourcebook = SourcebookLogic.getTitleSourcebook(props.sourcebooks, title);
+		if (sourcebook && (sourcebook.type !== SourcebookType.Official)) {
+			tags.push({ label: sourcebook.type, title: sourcebook.name });
 		}
 	}
 

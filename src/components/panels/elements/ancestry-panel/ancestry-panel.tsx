@@ -1,3 +1,4 @@
+import { HeaderTag, HeaderText } from '@/components/controls/header-text/header-text';
 import { Segmented, Space } from 'antd';
 import { Ancestry } from '@/models/ancestry';
 import { AncestryLogic } from '@/logic/ancestry-logic';
@@ -7,7 +8,6 @@ import { Empty } from '@/components/controls/empty/empty';
 import { ErrorBoundary } from '@/components/controls/error-boundary/error-boundary';
 import { FeaturePanel } from '@/components/panels/elements/feature-panel/feature-panel';
 import { Field } from '@/components/controls/field/field';
-import { HeaderText } from '@/components/controls/header-text/header-text';
 import { Hero } from '@/models/hero';
 import { Markdown } from '@/components/controls/markdown/markdown';
 import { PanelMode } from '@/enums/panel-mode';
@@ -120,11 +120,11 @@ export const AncestryPanel = (props: Props) => {
 		);
 	};
 
-	const tags = [];
+	const tags: HeaderTag[] = [];
 	if (props.sourcebooks.length > 0) {
-		const sourcebookType = SourcebookLogic.getAncestrySourcebook(props.sourcebooks, props.ancestry)?.type || SourcebookType.Official;
-		if (sourcebookType !== SourcebookType.Official) {
-			tags.push(sourcebookType);
+		const sourcebook = SourcebookLogic.getAncestrySourcebook(props.sourcebooks, props.ancestry);
+		if (sourcebook && (sourcebook.type !== SourcebookType.Official)) {
+			tags.push({ label: sourcebook.type, title: sourcebook.name });
 		}
 	}
 

@@ -1,5 +1,6 @@
 import { Alert, Divider, Drawer, Flex } from 'antd';
 import { CSSProperties, ReactNode, useState } from 'react';
+import { HeaderTag, HeaderText } from '@/components/controls/header-text/header-text';
 import { Ability } from '@/models/ability';
 import { AbilityModal } from '@/components/modals/ability/ability-modal';
 import { AbilityPanel } from '@/components/panels/elements/ability-panel/ability-panel';
@@ -15,7 +16,6 @@ import { FeatureType } from '@/enums/feature-type';
 import { Field } from '@/components/controls/field/field';
 import { Format } from '@/utils/format';
 import { FormatLogic } from '@/logic/format-logic';
-import { HeaderText } from '@/components/controls/header-text/header-text';
 import { Markdown } from '@/components/controls/markdown/markdown';
 import { Monster } from '@/models/monster';
 import { MonsterGroup } from '@/models/monster-group';
@@ -67,14 +67,14 @@ export const MonsterPanel = (props: Props) => {
 	const features = allFeatures.filter(f => (f.type === FeatureType.Text) || (f.type === FeatureType.AddOn));
 	const abilities = allFeatures.filter(f => f.type === FeatureType.Ability).map(f => f.data.ability);
 
-	const tags = [];
+	const tags: HeaderTag[] = [];
 	if (props.summon && props.summon.isSignature) {
 		tags.push('Signature');
 	}
 	if (props.sourcebooks.length > 0) {
-		const sourcebookType = SourcebookLogic.getMonsterSourcebook(props.sourcebooks, props.monster)?.type || SourcebookType.Official;
-		if (sourcebookType !== SourcebookType.Official) {
-			tags.push(sourcebookType);
+		const sourcebook = SourcebookLogic.getMonsterSourcebook(props.sourcebooks, props.monster);
+		if (sourcebook && (sourcebook.type !== SourcebookType.Official)) {
+			tags.push({ label: sourcebook.type, title: sourcebook.name });
 		}
 	}
 

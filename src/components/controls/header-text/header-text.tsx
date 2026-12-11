@@ -3,12 +3,14 @@ import { Flex, Tag } from 'antd';
 
 import './header-text.scss';
 
+export type HeaderTag = string | { label: string, title?: string };
+
 interface Props {
 	children: ReactNode;
 	level?: number;
 	strikethrough?: boolean;
 	ribbon?: ReactNode;
-	tags?: string[];
+	tags?: HeaderTag[];
 	extra?: ReactNode;
 	className?: string;
 	style?: CSSProperties;
@@ -26,7 +28,15 @@ export const HeaderText = (props: Props) => {
 				<div className={props.strikethrough ? 'header-text strikethrough' : 'header-text'}>{props.children}</div>
 				{
 					props.tags ?
-						<Flex gap={3} wrap={true}>{props.tags.map((t, n) => <Tag key={n} variant='outlined'>{t}</Tag>)}</Flex>
+						<Flex gap={3} wrap={true}>
+							{
+								props.tags.map((t, n) => (
+									<Tag key={n} variant='outlined' title={(typeof t === 'string') ? undefined : t.title}>
+										{(typeof t === 'string') ? t : t.label}
+									</Tag>
+								))
+							}
+						</Flex>
 						: null
 				}
 			</div>

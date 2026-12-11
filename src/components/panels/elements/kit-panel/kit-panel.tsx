@@ -1,7 +1,7 @@
+import { HeaderTag, HeaderText } from '@/components/controls/header-text/header-text';
 import { ErrorBoundary } from '@/components/controls/error-boundary/error-boundary';
 import { FeaturePanel } from '@/components/panels/elements/feature-panel/feature-panel';
 import { Field } from '@/components/controls/field/field';
-import { HeaderText } from '@/components/controls/header-text/header-text';
 import { Hero } from '@/models/hero';
 import { Kit } from '@/models/kit';
 import { Markdown } from '@/components/controls/markdown/markdown';
@@ -101,14 +101,14 @@ export const KitPanel = (props: Props) => {
 		);
 	};
 
-	const tags = [];
+	const tags: HeaderTag[] = [];
 	if (props.kit.type) {
 		tags.push(props.kit.type);
 	}
 	if (props.sourcebooks.length > 0) {
-		const sourcebookType = SourcebookLogic.getKitSourcebook(props.sourcebooks, props.kit)?.type || SourcebookType.Official;
-		if (sourcebookType !== SourcebookType.Official) {
-			tags.push(sourcebookType);
+		const sourcebook = SourcebookLogic.getKitSourcebook(props.sourcebooks, props.kit);
+		if (sourcebook && (sourcebook.type !== SourcebookType.Official)) {
+			tags.push({ label: sourcebook.type, title: sourcebook.name });
 		}
 	}
 

@@ -1,6 +1,7 @@
 import { AbilityCustomization, Hero } from '@/models/hero';
 import { CSSProperties, useState } from 'react';
 import { CopyOutlined, ThunderboltFilled, ThunderboltOutlined } from '@ant-design/icons';
+import { HeaderTag, HeaderText } from '@/components/controls/header-text/header-text';
 import { Pill, ResourcePill } from '@/components/controls/pill/pill';
 import { AbilityLogic } from '@/logic/ability-logic';
 import { AbilityPanel } from '@/components/panels/elements/ability-panel/ability-panel';
@@ -10,7 +11,6 @@ import { Feature } from '@/models/feature';
 import { FeatureType } from '@/enums/feature-type';
 import { Field } from '@/components/controls/field/field';
 import { FollowerPanel } from '@/components/panels/elements/follower-panel/follower-panel';
-import { HeaderText } from '@/components/controls/header-text/header-text';
 import { InfoFeature } from '@/components/features/feature';
 import { Markdown } from '@/components/controls/markdown/markdown';
 import { PanelMode } from '@/enums/panel-mode';
@@ -41,14 +41,14 @@ export const FeaturePanel = (props: Props) => {
 	const clipboard = useClipboard();
 
 	const getTags = () => {
-		const tags = [];
+		const tags: HeaderTag[] = [];
 
 		const list = (props.feature as Perk).list;
 		if (list !== undefined) {
 			if (props.sourcebooks && (props.sourcebooks.length > 0)) {
-				const sourcebookType = SourcebookLogic.getPerkSourcebook(props.sourcebooks, props.feature as Perk)?.type || SourcebookType.Official;
-				if (sourcebookType !== SourcebookType.Official) {
-					tags.push(sourcebookType);
+				const sourcebook = SourcebookLogic.getPerkSourcebook(props.sourcebooks, props.feature as Perk);
+				if (sourcebook && (sourcebook.type !== SourcebookType.Official)) {
+					tags.push({ label: sourcebook.type, title: sourcebook.name });
 				}
 			}
 

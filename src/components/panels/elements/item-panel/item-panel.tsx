@@ -1,12 +1,12 @@
 import { Alert, Button, Divider, Drawer, Segmented, Space } from 'antd';
 import { CSSProperties, useState } from 'react';
+import { HeaderTag, HeaderText } from '@/components/controls/header-text/header-text';
 import { Empty } from '@/components/controls/empty/empty';
 import { ErrorBoundary } from '@/components/controls/error-boundary/error-boundary';
 import { Expander } from '@/components/controls/expander/expander';
 import { FeatureConfigPanel } from '@/components/panels/feature-config-panel/feature-config-panel';
 import { FeatureData } from '@/models/feature';
 import { FeaturePanel } from '@/components/panels/elements/feature-panel/feature-panel';
-import { HeaderText } from '@/components/controls/header-text/header-text';
 import { Hero } from '@/models/hero';
 import { HeroLogic } from '@/logic/hero-logic';
 import { Imbuement } from '@/models/imbuement';
@@ -301,11 +301,11 @@ export const ItemPanel = (props: Props) => {
 		);
 	};
 
-	const tags: string[] = [ item.type, ...item.keywords ];
+	const tags: HeaderTag[] = [ item.type, ...item.keywords ];
 	if (props.sourcebooks.length > 0) {
-		const sourcebookType = SourcebookLogic.getItemSourcebook(props.sourcebooks, item)?.type || SourcebookType.Official;
-		if (sourcebookType !== SourcebookType.Official) {
-			tags.push(sourcebookType);
+		const sourcebook = SourcebookLogic.getItemSourcebook(props.sourcebooks, item);
+		if (sourcebook && (sourcebook.type !== SourcebookType.Official)) {
+			tags.push({ label: sourcebook.type, title: sourcebook.name });
 		}
 	}
 

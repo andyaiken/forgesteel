@@ -9,7 +9,7 @@
  */
 
 // Matches DataStorageKeys in src/services/storage/local-service.ts
-const StorageKeys = {
+export const StorageKeys = {
 	Heroes: 'forgesteel-heroes',
 	Sourcebooks: 'forgesteel-homebrew-settings',
 	Session: 'forgesteel-session',

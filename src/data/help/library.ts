@@ -27,7 +27,7 @@ The **Library** holds all the content in the game. The list on the left is split
 
 Each category shows how many elements it holds. Pick one to see everything in it, then click an element to see its full details. Use the search box in the header to find something by name. The **«** button folds the category list away, to give the element more room.
 
-Everything in the Library comes from a **sourcebook** - the official rules, third-party publishers, the community, or your own homebrew. Click **Sourcebooks** to choose which ones are shown; see [Sourcebooks](#/help/sourcebooks).
+Everything in the Library comes from a **sourcebook** - the official rules, third-party publishers, the community, or your own homebrew. Use the **View** menu to show the sourcebook toolbars, where you choose which ones are shown; see [Sourcebooks](#/help/sourcebooks).
 
 The **Add** button creates something new in the current category; see [Creating homebrew](#/help/homebrew-create). The other buttons in the header depend on what you're looking at; see [Working with an element](#/help/library-element).
 `
@@ -76,16 +76,17 @@ const sourcebooks: HelpTopic = {
 	summary: 'Official, third-party, community and homebrew content.',
 	image: sourcebooksImage,
 	content: `
-Every element in the Library belongs to a sourcebook. Click **Sourcebooks** in the Library to see them all, in four tabs:
+Every element in the Library belongs to a sourcebook. To see them, open the **View** menu at the top of the Library and turn on the sourcebook toolbars you want. There are three, and the app remembers which ones you've turned on:
 
 * **Official** - content published by MCDM.
-* **Third Party** - content from other publishers, used with permission.
-* **Community** - content from the **DRAW STEEL** homebrew community.
+* **Third Party and Community** - content from other publishers (used with permission), and from the **DRAW STEEL** homebrew community.
 * **Homebrew** - your own sourcebooks.
 
-Use the eye icon to show or hide a sourcebook. Hidden sourcebooks don't appear in the Library, and their monsters aren't used when generating encounters. (Hiding a sourcebook here doesn't affect your heroes; each hero has its own list. See [Choosing sourcebooks](#/help/hero-sourcebooks).)
+Use the eye icon next to a sourcebook to show or hide it. Hidden sourcebooks don't appear in the Library, and their monsters aren't used when generating encounters. (Hiding a sourcebook here doesn't affect your heroes; each hero has its own list. See [Choosing sourcebooks](#/help/hero-sourcebooks).)
 
-On the **Homebrew** tab you can **create** a new sourcebook to keep your homebrew in, give it a name and description, **import** a sourcebook file someone has sent you, and **export** your own to share. This is the way to hand your homebrew to your players: they import the file on the Start page of the hero builder.
+Click a sourcebook's name to see everything in it.
+
+The **Homebrew** toolbar also has buttons to **add** a new sourcebook to keep your homebrew in, and to **import** a sourcebook file someone has sent you. Click one of your sourcebooks to give it a name and description, or to **export** it to share. This is the way to hand your homebrew to your players: they import the file on the Start page of the hero builder. See [Your homebrew sourcebooks](#/help/homebrew-sourcebook).
 `
 };
 

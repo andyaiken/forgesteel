@@ -1182,6 +1182,11 @@ export class FactoryLogic {
 			// Tactical Map
 			gridSize: 50,
 			playerGridSize: 50,
+			// Library
+			showLibrarySidebar: true,
+			showOfficialSourcebooksToolbar: false,
+			showThirdPartySourcebooksToolbar: false,
+			showHomebrewSourcebooksToolbar: false,
 			// Homebrewing
 			showClipboardOptions: false
 		};

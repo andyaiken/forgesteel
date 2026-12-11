@@ -11,6 +11,7 @@
  *   outputWidth   width of the saved image (default 900, the most the help page shows)
  *   localStorage  { key: value } to put in localStorage before the app boots, or a function of
  *                 the seeded state; values that aren't strings are JSON-encoded
+ *   options       { key: value } to override in the seeded Options, for screens laid out by them
  *   prepare       async (page, settle) => {} - clicks, hovers, whatever gets the UI into shape
  *   highlight     selector(s) to draw the red callout box around
  *   clip          selector to crop to (default: the whole viewport)
@@ -348,9 +349,13 @@ export const shots = [
 	},
 	{
 		name: 'sourcebooks',
-		...drawer,
 		route: '/library/ancestry',
-		prepare: clickHeader('Sourcebooks')
+		options: {
+			showOfficialSourcebooksToolbar: true,
+			showThirdPartySourcebooksToolbar: true,
+			showHomebrewSourcebooksToolbar: true
+		},
+		highlight: '.sourcebook-toolbar'
 	},
 	{
 		name: 'share-codes',
@@ -424,11 +429,10 @@ export const shots = [
 		name: 'homebrew-sourcebook',
 		...drawer,
 		route: '/library/ancestry',
-		prepare: async (page, settle) => {
-			await clickHeader('Sourcebooks')(page);
-			await settle();
-			await page.locator('.ant-drawer .ant-segmented-item', { hasText: 'Homebrew' }).click();
-		}
+		options: {
+			showHomebrewSourcebooksToolbar: true
+		},
+		prepare: async page => page.locator('.sourcebook-toolbar-sourcebook', { hasText: 'My Homebrew' }).click()
 	},
 	{
 		name: 'homebrew-feature',

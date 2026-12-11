@@ -1,3 +1,4 @@
+import { HeaderTag, HeaderText } from '@/components/controls/header-text/header-text';
 import { MonsterInfo, TerrainInfo } from '@/components/panels/token/token';
 import { Segmented, Space } from 'antd';
 import { useHeroes, useOptions } from '@/contexts/data-context';
@@ -14,7 +15,6 @@ import { FeaturePanel } from '@/components/panels/elements/feature-panel/feature
 import { FeatureType } from '@/enums/feature-type';
 import { Field } from '@/components/controls/field/field';
 import { GroupColorDot } from '@/components/controls/group-color/group-color';
-import { HeaderText } from '@/components/controls/header-text/header-text';
 import { Markdown } from '@/components/controls/markdown/markdown';
 import { MonsterLogic } from '@/logic/monster-logic';
 import { MonsterPanel } from '@/components/panels/elements/monster-panel/monster-panel';
@@ -47,11 +47,11 @@ export const EncounterPanel = (props: Props) => {
 	const strength = EncounterDifficultyLogic.getStrength(props.encounter, props.sourcebooks, heroCount);
 	const difficulty = EncounterDifficultyLogic.getDifficulty(strength, options, heroes);
 
-	const tags = [];
+	const tags: HeaderTag[] = [];
 	if (props.sourcebooks.length > 0) {
-		const sourcebookType = SourcebookLogic.getEncounterSourcebook(props.sourcebooks, props.encounter)?.type || SourcebookType.Official;
-		if (sourcebookType !== SourcebookType.Official) {
-			tags.push(sourcebookType);
+		const sourcebook = SourcebookLogic.getEncounterSourcebook(props.sourcebooks, props.encounter);
+		if (sourcebook && (sourcebook.type !== SourcebookType.Official)) {
+			tags.push({ label: sourcebook.type, title: sourcebook.name });
 		}
 	}
 	tags.push(difficulty);

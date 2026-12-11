@@ -121,17 +121,18 @@ const homebrewSourcebook: HelpTopic = {
 	content: `
 Everything you make lives in one of your homebrew sourcebooks. You can have as many as you like - one per campaign, one per idea, or one for everything.
 
-To manage them, click **Sourcebooks** in the Library and switch to the **Homebrew** tab. Each of your sourcebooks has buttons to:
+To manage them, open the **View** menu in the Library and turn on the **Homebrew** toolbar. It lists your sourcebooks, with buttons to **add** a new one and to **import** one from a file. The eye icon next to a sourcebook shows or hides it in the Library, like any sourcebook.
+
+Click one of your sourcebooks to open it. Along with everything in it, you'll see buttons to:
 
 * **Edit** - change its name and description. You can also add your own **languages** and **skills** here. Once you've added them, they can be chosen by heroes who use the sourcebook, just like the official ones. Give each language its related languages, and each skill its skill list.
 * **Export** - save the whole sourcebook as a file, to share or keep safe.
 * **Update** - replace the sourcebook's contents with a newer version of the same sourcebook, from a file. Heroes that use the sourcebook pick up the new content.
-* **Show / Hide** - like any sourcebook, hide it from the Library.
 * **Delete** - remove the sourcebook and everything in it. You can't undo this, so export it first if you might want it again.
 
 To move an element from one of your sourcebooks to another, open it in the Library and use **Move**.
 
-**Sharing with your players**: export the sourcebook and send them the file. They can import it from the **Sourcebooks** window in the Library, or from the **Start** page of the [hero builder](#/help/hero-sourcebooks). If you change your homebrew, send them the new file, and ask them to click **Update** on their copy of the sourcebook and choose the new file. (Importing it instead would add it as a second sourcebook, and their heroes would still be using the old one.)
+**Sharing with your players**: export the sourcebook and send them the file. They can import it from the **Homebrew** toolbar in the Library, or from the **Start** page of the [hero builder](#/help/hero-sourcebooks). If you change your homebrew, send them the new file, and ask them to click **Update** on their copy of the sourcebook and choose the new file. (Importing it instead would add it as a second sourcebook, and their heroes would still be using the old one.)
 `
 };
 

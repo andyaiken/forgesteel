@@ -1,11 +1,11 @@
 import { Button, Divider, Progress, Select, Space } from 'antd';
 import { CheckCircleOutlined, EditOutlined } from '@ant-design/icons';
+import { HeaderTag, HeaderText } from '@/components/controls/header-text/header-text';
 import { Characteristic } from '@/enums/characteristic';
 import { ErrorBoundary } from '@/components/controls/error-boundary/error-boundary';
 import { Expander } from '@/components/controls/expander/expander';
 import { Field } from '@/components/controls/field/field';
 import { Follower } from '@/models/follower';
-import { HeaderText } from '@/components/controls/header-text/header-text';
 import { Hero } from '@/models/hero';
 import { HeroLogic } from '@/logic/hero-logic';
 import { ImbuedItemData } from '@/data/items/imbued-item-data';
@@ -288,7 +288,7 @@ export const ProjectPanel = (props: Props) => {
 	const progress = getProgress();
 	const item = getItem();
 
-	const tags = [];
+	const tags: HeaderTag[] = [];
 	if (props.sourcebooks.length > 0) {
 		let sourcebook = SourcebookLogic.getProjectSourcebook(props.sourcebooks, project);
 		if (!sourcebook) {
@@ -301,7 +301,7 @@ export const ProjectPanel = (props: Props) => {
 		}
 		const sourcebookType = sourcebook ? sourcebook.type : SourcebookType.Homebrew;
 		if (sourcebookType !== SourcebookType.Official) {
-			tags.push(sourcebookType);
+			tags.push({ label: sourcebookType, title: sourcebook?.name });
 		}
 	}
 

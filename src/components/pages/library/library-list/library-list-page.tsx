@@ -5,7 +5,7 @@ import { ButtonConfig, ButtonGroup, DangerConfig, DropdownConfig } from '@/compo
 import { ReactNode, useEffect, useState } from 'react';
 import { Sourcebook, SourcebookElementKind } from '@/models/sourcebook';
 import { getRememberedDestination, rememberDestination, resolveDestination } from '@/components/pages/library/library-list/controls/destination-sourcebook';
-import { useDataManager, useDirectorSourcebooks, useHiddenSourcebookIDs, useHomebrewSourcebooks } from '@/contexts/data-context';
+import { useDataManager, useDirectorSourcebooks, useHiddenSourcebookIDs, useHomebrewSourcebooks, useOptions } from '@/contexts/data-context';
 import { AddBtn } from '@/components/pages/library/library-list/controls/add-btn';
 import { Adventure } from '@/models/adventure';
 import { AdventurePanel } from '@/components/panels/elements/adventure-panel/adventure-panel';
@@ -124,12 +124,6 @@ export const LibraryListPage = (props: Props) => {
 	const [ previousCategory, setPreviousCategory ] = useState<SourcebookElementKind | undefined>(kind);
 	const [ previousSelectedID, setPreviousSelectedID ] = useState<string | null | undefined>(elementID);
 	const [ searchTerm, setSearchTerm ] = useState<string>('');
-	const [ showSidebar, setShowSidebar ] = useState<boolean>(true);
-	const [ showSourcebookToolbars, setShowSourcebookToolbars ] = useState({
-		official: false,
-		thirdPartyAndCommunity: false,
-		homebrew: false
-	});
 	const [ selectedSourcebook, setSelectedSourcebook ] = useState<Sourcebook | null>(null);
 	const [ view, setView ] = useState<string>('modern');
 	const [ showMonsters, setShowMonsters ] = useState<boolean>(false);
@@ -148,6 +142,13 @@ export const LibraryListPage = (props: Props) => {
 	const hiddenSourcebookIDs = useHiddenSourcebookIDs();
 	const homebrewSourcebooks = useHomebrewSourcebooks();
 	const dataManager = useDataManager();
+	const options = useOptions();
+
+	const setOption = (key: 'showLibrarySidebar' | 'showOfficialSourcebooksToolbar' | 'showThirdPartySourcebooksToolbar' | 'showHomebrewSourcebooksToolbar', value: boolean) => {
+		const copy = Utils.copy(options);
+		copy[key] = value;
+		dataManager.saveOptions(copy);
+	};
 	// Encounters, maps and adventures are shown with their monster groups as the director's tools will see them;
 	// everything else (monster groups especially) is shown as published
 	const directorSourcebooks = useDirectorSourcebooks();
@@ -476,7 +477,7 @@ export const LibraryListPage = (props: Props) => {
 							info={LibraryLogic.getInfo(a, category, showMonsters)}
 							onSelect={() => {
 								if (isSmall) {
-									setShowSidebar(false);
+									setOption('showLibrarySidebar', false);
 								}
 								navigation.goToLibrary(category, a.id);
 							}}
@@ -602,7 +603,7 @@ export const LibraryListPage = (props: Props) => {
 		return (
 			<div className={className}>
 				{
-					showSidebar ?
+					options.showLibrarySidebar ?
 						<div className='selection-content'>
 							<div className='selection-list'>
 								<HeaderText level={3}>For Players</HeaderText>
@@ -1224,24 +1225,24 @@ export const LibraryListPage = (props: Props) => {
 									<div className='sourcebook-toolbar-options'>
 										<Toggle
 											label='Sidebar'
-											value={showSidebar}
-											onChange={setShowSidebar}
+											value={options.showLibrarySidebar}
+											onChange={value => setOption('showLibrarySidebar', value)}
 										/>
 										<div className='ds-text bold-text'>Sourcebooks</div>
 										<Toggle
 											label='Official'
-											value={showSourcebookToolbars.official}
-											onChange={value => setShowSourcebookToolbars(v => ({ ...v, official: value }))}
+											value={options.showOfficialSourcebooksToolbar}
+											onChange={value => setOption('showOfficialSourcebooksToolbar', value)}
 										/>
 										<Toggle
 											label='Third Party and Community'
-											value={showSourcebookToolbars.thirdPartyAndCommunity}
-											onChange={value => setShowSourcebookToolbars(v => ({ ...v, thirdPartyAndCommunity: value }))}
+											value={options.showThirdPartySourcebooksToolbar}
+											onChange={value => setOption('showThirdPartySourcebooksToolbar', value)}
 										/>
 										<Toggle
 											label='Homebrew'
-											value={showSourcebookToolbars.homebrew}
-											onChange={value => setShowSourcebookToolbars(v => ({ ...v, homebrew: value }))}
+											value={options.showHomebrewSourcebooksToolbar}
+											onChange={value => setOption('showHomebrewSourcebooksToolbar', value)}
 										/>
 									</div>
 								)
@@ -1251,7 +1252,7 @@ export const LibraryListPage = (props: Props) => {
 				</AppHeader>
 				<ErrorBoundary>
 					{
-						showSourcebookToolbars.official ?
+						options.showOfficialSourcebooksToolbar ?
 							getSourcebookToolbar(
 								'Official Sourcebooks',
 								props.sourcebooks.filter(sourcebook => sourcebook.type === SourcebookType.Official),
@@ -1260,7 +1261,7 @@ export const LibraryListPage = (props: Props) => {
 							: null
 					}
 					{
-						showSourcebookToolbars.thirdPartyAndCommunity ?
+						options.showThirdPartySourcebooksToolbar ?
 							getSourcebookToolbar(
 								'Third Party and Community',
 								props.sourcebooks.filter(sourcebook => [ SourcebookType.ThirdParty, SourcebookType.Community ].includes(sourcebook.type)),
@@ -1269,7 +1270,7 @@ export const LibraryListPage = (props: Props) => {
 							: null
 					}
 					{
-						showSourcebookToolbars.homebrew ?
+						options.showHomebrewSourcebooksToolbar ?
 							getSourcebookToolbar(
 								'Homebrew Sourcebooks',
 								props.sourcebooks.filter(sourcebook => sourcebook.type === SourcebookType.Homebrew),
@@ -1280,7 +1281,7 @@ export const LibraryListPage = (props: Props) => {
 					<div className='library-list-page-content'>
 						{getSidebar()}
 						{
-							isSmall && showSidebar ?
+							isSmall && options.showLibrarySidebar ?
 								null
 								:
 								<div className='element-selected'>

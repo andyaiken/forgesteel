@@ -1,8 +1,8 @@
+import { HeaderTag, HeaderText } from '@/components/controls/header-text/header-text';
 import { ErrorBoundary } from '@/components/controls/error-boundary/error-boundary';
 import { Expander } from '@/components/controls/expander/expander';
 import { FeaturePanel } from '@/components/panels/elements/feature-panel/feature-panel';
 import { Field } from '@/components/controls/field/field';
-import { HeaderText } from '@/components/controls/header-text/header-text';
 import { Hero } from '@/models/hero';
 import { Imbuement } from '@/models/imbuement';
 import { PanelMode } from '@/enums/panel-mode';
@@ -23,11 +23,11 @@ interface Props {
 }
 
 export const ImbuementPanel = (props: Props) => {
-	const tags = [ `Level ${props.imbuement.level}` ];
+	const tags: HeaderTag[] = [ `Level ${props.imbuement.level}` ];
 	if (props.sourcebooks.length > 0) {
-		const sourcebookType = SourcebookLogic.getImbuementSourcebook(props.sourcebooks, props.imbuement)?.type || SourcebookType.Official;
-		if (sourcebookType !== SourcebookType.Official) {
-			tags.push(sourcebookType);
+		const sourcebook = SourcebookLogic.getImbuementSourcebook(props.sourcebooks, props.imbuement);
+		if (sourcebook && (sourcebook.type !== SourcebookType.Official)) {
+			tags.push({ label: sourcebook.type, title: sourcebook.name });
 		}
 	}
 

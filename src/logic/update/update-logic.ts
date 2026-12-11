@@ -880,6 +880,22 @@ ${encounter.objective.victories}`
 			options.shownStandardAbilities = [];
 		}
 
+		if (options.showLibrarySidebar === undefined) {
+			options.showLibrarySidebar = true;
+		}
+
+		if (options.showOfficialSourcebooksToolbar === undefined) {
+			options.showOfficialSourcebooksToolbar = false;
+		}
+
+		if (options.showThirdPartySourcebooksToolbar === undefined) {
+			options.showThirdPartySourcebooksToolbar = false;
+		}
+
+		if (options.showHomebrewSourcebooksToolbar === undefined) {
+			options.showHomebrewSourcebooksToolbar = false;
+		}
+
 		if (options.showClipboardOptions === undefined) {
 			options.showClipboardOptions = false;
 		}

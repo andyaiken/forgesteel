@@ -1,9 +1,9 @@
 import { Button, Flex } from 'antd';
+import { HeaderTag, HeaderText } from '@/components/controls/header-text/header-text';
 import { LoginOutlined, LogoutOutlined, PartitionOutlined } from '@ant-design/icons';
 import { Adventure } from '@/models/adventure';
 import { AdventureLogic } from '@/logic/adventure-logic';
 import { Empty } from '@/components/controls/empty/empty';
-import { HeaderText } from '@/components/controls/header-text/header-text';
 import { Plot } from '@/models/plot';
 import { ReactNode } from 'react';
 
@@ -11,7 +11,7 @@ import './plot-graph-panel.scss';
 
 interface Props {
 	label: string;
-	tags: string[];
+	tags: HeaderTag[];
 	plot: Plot;
 	adventure: Adventure;
 	selectedPlot?: Plot;

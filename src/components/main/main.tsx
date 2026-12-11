@@ -8,8 +8,10 @@ import { RulesPage } from '@/enums/rules-page';
 import { useErrorListener } from '@/hooks/use-error-listener';
 import { useHeroActions } from '@/hooks/use-hero-actions';
 import { useLibraryActions } from '@/hooks/use-library-actions';
+import { useLocation } from 'react-router';
 import { useModals } from '@/hooks/use-modals';
 import { usePersistence } from '@/hooks/use-persistence';
+import { usePlayerLinkHost } from '@/hooks/use-player-link';
 import { useSessionActions } from '@/hooks/use-session-actions';
 
 import { AppRoutes } from '@/components/main/app-routes';
@@ -25,14 +27,13 @@ export const Main = (props: Props) => {
 
 	const [ errors, setErrors ] = useState<Event[]>([]);
 	const [ drawer, setDrawer ] = useState<ReactNode>(null);
-	const [ playerView, setPlayerView ] = useState<Window | null>(null);
 	const [ spinning, setSpinning ] = useState(false);
 
 	useErrorListener(event => setErrors([ ...errors, event ]));
+	usePlayerLinkHost(!useLocation().pathname.startsWith('/session/player'));
 
 	const persistence = usePersistence({
 		notify,
-		playerView,
 		connectionSettings: props.connectionSettings,
 		dataService: props.dataService
 	});
@@ -54,7 +55,6 @@ export const Main = (props: Props) => {
 		notify,
 		setDrawer,
 		setErrors,
-		setPlayerView,
 		errors,
 		connectionSettings,
 		dataService,

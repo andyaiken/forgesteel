@@ -10,6 +10,7 @@ import { PanelMode } from '@/enums/panel-mode';
 import { Sourcebook } from '@/models/sourcebook';
 import { TacticalMapDisplayType } from '@/enums/tactical-map-display-type';
 import { TacticalMapPanel } from '@/components/panels/elements/tactical-map-panel/tactical-map-panel';
+import { usePlayerLinkClient } from '@/hooks/use-player-link';
 import { useSession } from '@/contexts/data-context';
 
 import './session-player-page.scss';
@@ -20,7 +21,10 @@ interface Props {
 }
 
 export const SessionPlayerPage = (props: Props) => {
-	const session = useSession();
+	// Start from the saved session, then follow what the director's app sends
+	const savedSession = useSession();
+	const session = usePlayerLinkClient() ?? savedSession;
+
 	const getContent = () => {
 		const encounter = session.encounters.find(e => e.id === session.playerViewID);
 		if (encounter) {

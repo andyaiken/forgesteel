@@ -23,13 +23,12 @@ interface PendingHeroSave {
 
 interface Props {
 	notify: ReturnType<typeof notification.useNotification>[0];
-	playerView: Window | null;
 	connectionSettings: ConnectionSettings;
 	dataService: DataService;
 }
 
 export const usePersistence = (props: Props) => {
-	const { notify, playerView } = props;
+	const { notify } = props;
 	const heroes = useHeroes();
 	const builtInSourcebooks = useBuiltInSourcebooks();
 	const dataManager = useDataManager();
@@ -107,11 +106,6 @@ export const usePersistence = (props: Props) => {
 					description: Utils.getErrorMessage(err),
 					placement: 'top'
 				});
-			})
-			.then(() => {
-				if (playerView) {
-					playerView.location.reload();
-				}
 			});
 	};
 

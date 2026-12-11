@@ -28,11 +28,17 @@ export class FeatureFlags {
 		description: 'Access to the Age of Secrets sourcebook'
 	};
 
+	static connectedPlayers: FeatureFlag = {
+		code: Utils.hashCode('Only Connect'),
+		description: 'Connected players (in development)'
+	};
+
 	private static all = [
 		FeatureFlags.warehouse,
 		FeatureFlags.playtest,
 		FeatureFlags.communityPreRelease,
-		FeatureFlags.ageOfSecrets
+		FeatureFlags.ageOfSecrets,
+		FeatureFlags.connectedPlayers
 	];
 
 	// #endregion

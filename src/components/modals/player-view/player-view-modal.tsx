@@ -1,5 +1,6 @@
 import { Alert, Button, Space } from 'antd';
 import { Empty } from '@/components/controls/empty/empty';
+import { FeatureFlags } from '@/utils/feature-flags';
 import { HeaderText } from '@/components/controls/header-text/header-text';
 import { Modal } from '@/components/modals/modal/modal';
 import { Session } from '@/models/session';
@@ -12,7 +13,6 @@ import './player-view-modal.scss';
 
 interface Props {
 	updateSession: (session: Session) => void;
-	openPlayerView: (playerView: Window | null) => void;
 	onClose: () => void;
 }
 
@@ -27,8 +27,7 @@ export const PlayerViewModal = (props: Props) => {
 	};
 
 	const openPlayerView = () => {
-		const playerView = window.open(`${window.location.pathname}#/session/player`, '_blank');
-		props.openPlayerView(playerView);
+		window.open(`${window.location.pathname}#/session/player`, '_blank');
 	};
 
 	return (
@@ -39,6 +38,13 @@ export const PlayerViewModal = (props: Props) => {
 						<Button block={true} onClick={openPlayerView}>
 							Open Player View
 						</Button>
+						{
+							FeatureFlags.hasFlag(FeatureFlags.connectedPlayers.code) ?
+								<Button block={true} onClick={() => window.open(`${window.location.pathname}#/session/connection-test`, '_blank')}>
+									Open Connection Test (in development)
+								</Button>
+								: null
+						}
 						<Alert
 							type='info'
 							showIcon={true}

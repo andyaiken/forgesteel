@@ -5,14 +5,21 @@
 * **Connected players** (players join the director's session from their own devices, see what is shared, and act for their own hero)
   * The director's app is the authority: players never edit the session; they send requests ("move my mini to x,y", "use ability X on A and B", "end turn"), the director's app checks them, applies them with the existing logic, saves, and sends the result out
   * Keep the message format separate from the transport, so the transport can be swapped
-  * Phase 0 (local, no networking):
-    * Move the Player View onto a message channel (`BroadcastChannel`) instead of reloading the window after every session save
+  * Everything from phase 1 on is hidden behind the `connectedPlayers` feature flag
   * Phase 1 (remote, read-only):
     * Choose a transport: peer-to-peer WebRTC (PeerJS / Trystero) with the director's browser as host, or a small hosted relay (Cloudflare Durable Objects / PartyKit)
     * Director starts hosting and gets a join code; players open a join page and enter it
     * Late joiners and reconnects get a full snapshot, then just the changes
     * Director sees who is connected and can remove a player
     * Send map images (base64 in tiles) once and cache them by ID, rather than with every update
+    * Survive long sessions (an earlier hosted attempt stopped for all players after about 45 minutes, probably a token expiring):
+      * Renew any token / relay credential well before it expires; if renewal fails, reconnect rather than going quiet
+      * Director and players reconnect automatically (with back-off), and players get a full snapshot afterwards
+      * Keep nothing on the server that the director's app can't rebuild: on reconnect the director re-creates the room and re-sends the session
+      * Heartbeats both ways, so a dead connection is noticed within seconds; show connection status to the director and to players
+      * Tell the director when sends fail
+      * Avoid hosts that sleep idle servers or cap connection length
+      * Test with a session left running for 2-3 hours before relying on it
   * Phase 2 (players and tokens):
     * Director has campaign settings (which built-in / homebrew sourcebooks are allowed; hero level, pregen heroes)
     * A player claims a hero from the party, or submits their own, when joining

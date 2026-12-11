@@ -55,7 +55,6 @@ interface Props {
 	notify: ReturnType<typeof notification.useNotification>[0];
 	setDrawer: (drawer: ReactNode) => void;
 	setErrors: (errors: Event[]) => void;
-	setPlayerView: (playerView: Window | null) => void;
 	errors: Event[];
 	connectionSettings: ConnectionSettings;
 	dataService: DataService;
@@ -68,7 +67,7 @@ interface Props {
 }
 
 export const useModals = (props: Props) => {
-	const { notify, setDrawer, setErrors, setPlayerView, errors, connectionSettings, dataService, persistHero, persistSession, persistHomebrewSourcebook, persistConnectionSettings, exportLibraryElementData, copyLibraryElementCode } = props;
+	const { notify, setDrawer, setErrors, errors, connectionSettings, dataService, persistHero, persistSession, persistHomebrewSourcebook, persistConnectionSettings, exportLibraryElementData, copyLibraryElementCode } = props;
 	const options = useOptions();
 	const heroes = useHeroes();
 	const sourcebooks = useSourcebooks();
@@ -409,7 +408,6 @@ export const useModals = (props: Props) => {
 		setDrawer(
 			<PlayerViewModal
 				updateSession={persistSession}
-				openPlayerView={setPlayerView}
 				onClose={() => setDrawer(null)}
 			/>
 		);

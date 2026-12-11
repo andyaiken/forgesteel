@@ -1,0 +1,44 @@
+.connection-test-page {
+	height: 100%;
+	background-color: var(--fs-canvas);
+	display: flex;
+	flex-direction: column;
+
+	.connection-test-page-content {
+		flex: 1 1 0;
+		overflow-y: auto;
+		padding: 15px;
+
+		.connection-test-columns {
+			display: flex;
+			flex-wrap: wrap;
+			gap: 20px;
+
+			.connection-test-controls {
+				flex: 1 1 300px;
+				max-width: 500px;
+			}
+
+			.connection-test-log {
+				flex: 2 1 300px;
+			}
+		}
+
+		.connection-test-peer {
+			display: flex;
+			flex-wrap: wrap;
+			gap: 0 10px;
+		}
+
+		.connection-test-log-entry {
+			display: flex;
+			gap: 10px;
+			font-size: 12px;
+
+			.connection-test-log-time {
+				flex: 0 0 auto;
+				opacity: 0.6;
+			}
+		}
+	}
+}

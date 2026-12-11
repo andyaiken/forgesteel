@@ -1,0 +1,15 @@
+.choose-hero-modal {
+	padding: 0 20px 20px 20px;
+
+	.choose-hero-row {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 10px;
+		padding: 8px 0;
+
+		.choose-hero-details {
+			flex: 1 1 0;
+		}
+	}
+}

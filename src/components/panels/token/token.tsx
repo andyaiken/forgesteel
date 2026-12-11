@@ -81,7 +81,8 @@ export const HeroToken = (props: HeroTokenProps) => {
 };
 
 interface PregenTokenProps {
-	pregen: Pregen;
+	// Only its name is used, so anything with a name will do
+	pregen: Pick<Pregen, 'name'>;
 	size?: number;
 	onClick?: () => void;
 }
@@ -135,7 +136,8 @@ export const HeroInfo = (props: HeroInfoProps) => {
 };
 
 interface PregenInfoProps {
-	pregen: Pregen;
+	// Only its name and description are used, so anything with those will do (such as a hero a player can claim)
+	pregen: Pick<Pregen, 'name' | 'description'>;
 	style?: CSSProperties;
 }
 

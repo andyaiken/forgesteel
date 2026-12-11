@@ -921,6 +921,10 @@ export class UpdateLogic {
 		}
 
 		session.tacticalMaps.forEach(UpdateLogic.updateTacticalMap);
+
+		if (session.campaigns === undefined) {
+			session.campaigns = [];
+		}
 	};
 
 	// eslint-disable-next-line @typescript-eslint/no-unused-vars

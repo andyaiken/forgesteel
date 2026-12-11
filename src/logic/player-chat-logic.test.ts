@@ -65,3 +65,34 @@ describe('PlayerChatLogic', () => {
 		expect(PlayerChatLogic.getRecipients([ bob, ann, director ], 'bob').map(p => p.id)).toEqual([ DIRECTOR_CHAT_ID, 'ann' ]);
 	});
 });
+
+describe('PlayerChatLogic languages', () => {
+	const ann = { id: 'ann', name: 'Ann', heroName: 'Keth' };
+	const bob = { id: 'bob', name: 'Bob' };
+	const entry = PlayerChatLogic.createEntry(ann, null, 'Hello there, friend!', [ ann, bob ], 0, { hero: 'Keth', language: 'Zaliac' })!;
+
+	test('records the hero and language a message was said as', () => {
+		expect(entry).toMatchObject({ hero: 'Keth', language: 'Zaliac' });
+		expect(PlayerChatLogic.createEntry(ann, null, 'Hi', [ ann, bob ])).toMatchObject({ hero: null, language: null });
+	});
+
+	test('can be read by the sender, and by those who know the language', () => {
+		expect(PlayerChatLogic.canRead(entry, 'ann', () => false)).toBe(true);
+		expect(PlayerChatLogic.canRead(entry, 'bob', l => l === 'Zaliac')).toBe(true);
+		expect(PlayerChatLogic.canRead(entry, 'bob', () => false)).toBe(false);
+	});
+
+	test('is garbled for those who can\'t read it, keeping its shape', () => {
+		const garbled = PlayerChatLogic.forReader(entry, 'bob', () => false);
+		expect(garbled.garbled).toBe(true);
+		expect(garbled.text).not.toBe(entry.text);
+		expect(garbled.text.replace(/[a-z]/g, 'x').replace(/[A-Z]/g, 'X')).toBe('Xxxxx xxxxx, xxxxxx!');
+		expect(PlayerChatLogic.forReader(entry, 'bob', () => false).text).toBe(garbled.text);
+		expect(PlayerChatLogic.forReader(entry, 'bob', () => true)).toBe(entry);
+	});
+
+	test('a message in no particular language can be read by anyone', () => {
+		const plain = PlayerChatLogic.createEntry(ann, null, 'Hi', [ ann, bob ])!;
+		expect(PlayerChatLogic.canRead(plain, 'bob', () => false)).toBe(true);
+	});
+});

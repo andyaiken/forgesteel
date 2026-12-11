@@ -2,7 +2,7 @@ import { Alert, Button, Divider, Drawer, Flex, Space, Tabs } from 'antd';
 import { EditFilled, EditOutlined, InfoCircleOutlined, MenuFoldOutlined, MenuUnfoldOutlined, PlusOutlined, RedoOutlined, UndoOutlined, UsergroupAddOutlined } from '@ant-design/icons';
 import { Encounter, EncounterGroup } from '@/models/encounter';
 import { EncounterGroupHero, EncounterGroupMonster, EncounterGroupTerrain } from '@/components/panels/encounter-group/encounter-group-panel';
-import { ReactNode, useState } from 'react';
+import { ReactNode, useEffect, useRef, useState } from 'react';
 import { useHeroes, useOptions } from '@/contexts/data-context';
 import { AbilityPanel } from '@/components/panels/elements/ability-panel/ability-panel';
 import { AbilityUsage } from '@/enums/ability-usage';
@@ -77,6 +77,14 @@ export const EncounterRunPanel = (props: Props) => {
 		history.set(value);
 		props.onChange(value);
 	};
+	// The encounter can also change from outside this panel (a connected player changing their hero); take those changes in
+	const historyRef = useRef(history);
+	historyRef.current = history;
+	useEffect(() => {
+		if (JSON.stringify(props.encounter) !== JSON.stringify(historyRef.current.value)) {
+			historyRef.current.set(Utils.copy(props.encounter));
+		}
+	}, [ props.encounter ]);
 	const heroes = useHeroes();
 	const [ tab, setTab ] = useState<string>('combatants');
 	// The sidebar takes a fixed 400px, which squeezes the combatant list on a tablet, so it starts

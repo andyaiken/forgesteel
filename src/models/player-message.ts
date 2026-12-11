@@ -1,4 +1,8 @@
-import { ChatEntry, ChatParticipant } from '@/models/player-chat';
+import { ChatEntry, ChatParticipant, RollSpec } from '@/models/player-chat';
+import { CampaignRules } from '@/logic/hero-submit-logic';
+import { ClaimableHero } from '@/models/hero-claim';
+import { Hero } from '@/models/hero';
+import { RollState } from '@/enums/roll-state';
 import { Session } from '@/models/session';
 
 /**
@@ -18,9 +22,15 @@ export type PlayerMessage =
 	| RemovedMessage
 	| HostingStoppedMessage
 	| ChatSendMessage
+	| RollSendMessage
 	| ChatMessage
 	| ChatHistoryMessage
 	| ParticipantsMessage
+	| HeroesMessage
+	| ClaimHeroMessage
+	| SubmitHeroMessage
+	| SubmitHeroResultMessage
+	| YourHeroMessage
 	| SecondScreenOpenMessage
 	| SecondScreenClosedMessage;
 
@@ -149,6 +159,26 @@ export interface ChatSendMessage {
 	kind: 'chat-send';
 	to: string | null;
 	text: string;
+	/** Say it as the hero this player is playing (in character) */
+	asHero?: boolean;
+	/** When said as their hero: a language the hero knows, or null for one anyone can understand */
+	language?: string | null;
+}
+
+/**
+ * Sent by a player to the director: make a roll for them, and tell everyone how it came out.
+ * The director's app makes the roll (adding anything from the player's hero), and passes it on as a ChatMessage.
+ */
+export interface RollSendMessage {
+	kind: 'roll-send';
+	/** What to roll; ignored when answering a request, which says what to roll */
+	spec: RollSpec;
+	/** For a power roll: edges and banes */
+	rollState: RollState;
+	/** Anything else the player adds */
+	modifier: number;
+	/** The director's request this answers, if any */
+	requestID: string | null;
 }
 
 /**
@@ -173,4 +203,56 @@ export interface ChatHistoryMessage {
 export interface ParticipantsMessage {
 	kind: 'participants';
 	participants: ChatParticipant[];
+}
+
+/**
+ * Sent by the director to each player: the campaign's heroes they can choose from, and which (if any) is theirs.
+ * Sent when they join, and whenever a claim, the party or the campaign changes.
+ */
+export interface HeroesMessage {
+	kind: 'heroes';
+	heroes: ClaimableHero[];
+	/** What a hero needs to join the hosted campaign, so a player can pick one of their own; null when there's no campaign */
+	rules: CampaignRules | null;
+}
+
+/**
+ * Sent by a player to the director: claim one of the campaign's heroes, or (heroID = null) give theirs up.
+ * The director's app checks it, and answers everyone with a HeroesMessage.
+ */
+export interface ClaimHeroMessage {
+	kind: 'claim-hero';
+	heroID: string | null;
+}
+
+/**
+ * Sent by the director to a player who has claimed a hero: that hero as it stands now (the encounter's copy, if they're in one),
+ * or null if they have no hero. Sent when they join or claim, and whenever the hero changes; the player's device keeps its own copy in step with it.
+ * Between devices, large embedded files (such as portraits) are replaced by references, and sent as AssetMessages.
+ */
+export interface YourHeroMessage {
+	kind: 'your-hero';
+	hero: Hero | null;
+}
+
+/**
+ * Sent by a player to the director: put one of their own heroes into the hosted campaign, and play it.
+ * The director's app checks it (finished, at the campaign's level, using only allowed sourcebooks; not someone else's hero)
+ * and answers with a SubmitHeroResultMessage.
+ */
+export interface SubmitHeroMessage {
+	kind: 'submit-hero';
+	hero: Hero;
+	/** True when this is the player's own copy of the hero they're playing, sent because they changed it */
+	update: boolean;
+}
+
+/**
+ * Sent by the director to the player who submitted a hero: whether it was accepted (no problems), and if not, why.
+ */
+export interface SubmitHeroResultMessage {
+	kind: 'submit-hero-result';
+	heroName: string;
+	update: boolean;
+	problems: string[];
 }

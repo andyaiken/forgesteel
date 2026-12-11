@@ -106,7 +106,8 @@ export const AppRoutes = (props: Props) => {
 		onShowReference,
 		showEncounterTools,
 		showSharing,
-		showHosting
+		showHosting,
+		showCampaigns
 	} = props.modals;
 
 	return (
@@ -269,6 +270,7 @@ export const AppRoutes = (props: Props) => {
 									params={footerParams}
 									showSharing={showSharing}
 									showHosting={showHosting}
+									showCampaigns={showCampaigns}
 									startEncounter={startEncounter}
 									startMontage={startMontage}
 									startNegotiation={startNegotiation}

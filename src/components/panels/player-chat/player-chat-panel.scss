@@ -45,8 +45,38 @@
 			.player-chat-entry-text {
 				white-space: pre-wrap;
 				overflow-wrap: anywhere;
+
+				&.garbled {
+					font-style: italic;
+					color: var(--fs-text-muted);
+				}
+			}
+
+			.player-chat-roll {
+				.player-chat-roll-title {
+					font-weight: 600;
+				}
+
+				.player-chat-roll-result {
+					display: flex;
+					flex-wrap: wrap;
+					align-items: center;
+					gap: 6px;
+				}
 			}
 		}
+	}
+
+	// A request for a roll this user hasn't answered yet
+	.player-chat-request {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 10px;
+		padding: 8px 10px;
+		border-radius: 8px;
+		border: 1px solid var(--fs-accent);
+		background-color: var(--fs-accent-wash);
 	}
 
 	.player-chat-compose {

@@ -21,7 +21,7 @@ export class PlayerChatLogic {
 	 *
 	 * @param participants everyone connected, including the director
 	 */
-	static createEntry = (from: ChatParticipant, to: string | null, text: string, participants: ChatParticipant[], now = Date.now()): ChatEntry | null => {
+	static createEntry = (from: ChatParticipant, to: string | null, text: string, participants: ChatParticipant[], now = Date.now(), voice: { hero: string, language: string | null } | null = null): ChatEntry | null => {
 		const trimmed = text.trim().slice(0, PlayerChatLogic.MAX_LENGTH);
 		if (!trimmed) {
 			return null;
@@ -40,8 +40,61 @@ export class PlayerChatLogic {
 			sentAt: now,
 			from: { ...from },
 			to: recipient ? { ...recipient } : null,
-			text: trimmed
+			text: trimmed,
+			hero: voice ? voice.hero : null,
+			language: voice ? voice.language : null
 		};
+	};
+
+	/**
+	 * Whether someone can understand a message: it isn't in a particular language, they sent it, or they know the language.
+	 *
+	 * @param knows whether this reader knows a language (the director knows them all; a player knows what their hero knows)
+	 */
+	static canRead = (entry: ChatEntry, readerID: string, knows: (language: string) => boolean) => {
+		return !entry.language || (entry.from.id === readerID) || knows(entry.language);
+	};
+
+	/**
+	 * The message as this reader gets it: as it is if they can understand it, otherwise garbled.
+	 */
+	static forReader = (entry: ChatEntry, readerID: string, knows: (language: string) => boolean): ChatEntry => {
+		if (PlayerChatLogic.canRead(entry, readerID, knows)) {
+			return entry;
+		}
+		return { ...entry, text: PlayerChatLogic.garble(entry.text, entry.id), garbled: true };
+	};
+
+	/**
+	 * Replace the letters of a message with others, keeping its shape (word lengths, capitals, spaces, punctuation and digits).
+	 * The same text and seed always give the same result, so a message looks the same each time it's shown.
+	 */
+	static garble = (text: string, seed: string) => {
+		let state = 2166136261;
+		for (let i = 0; i < seed.length; i++) {
+			state = Math.imul(state ^ seed.charCodeAt(i), 16777619) >>> 0;
+		}
+		const next = () => {
+			state = Math.imul(state ^ (state >>> 15), 2246822507) >>> 0;
+			state = Math.imul(state ^ (state >>> 13), 3266489909) >>> 0;
+			state = (state ^ (state >>> 16)) >>> 0;
+			return state;
+		};
+
+		const vowels = 'aeiouy';
+		const consonants = 'bcdfghjklmnprstvwz';
+		return Array.from(text)
+			.map(ch => {
+				const lower = ch.toLowerCase();
+				if (lower === ch.toUpperCase()) {
+					// Not a letter
+					return ch;
+				}
+				const pool = vowels.includes(lower) ? vowels : consonants;
+				const replacement = pool[next() % pool.length];
+				return ch === lower ? replacement : replacement.toUpperCase();
+			})
+			.join('');
 	};
 
 	/**
@@ -77,7 +130,7 @@ export class PlayerChatLogic {
 				if (b.id === DIRECTOR_CHAT_ID) {
 					return 1;
 				}
-				return a.name.localeCompare(b.name);
+				return (a.heroName || a.name).localeCompare(b.heroName || b.name);
 			});
 	};
 }

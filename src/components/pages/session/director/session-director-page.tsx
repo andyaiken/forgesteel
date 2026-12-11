@@ -1,6 +1,7 @@
 import { Alert, Button, Checkbox, Drawer, Flex, Segmented, Space } from 'antd';
 import { AppFooter, FooterParams } from '@/components/panels/app-footer/app-footer';
 import { PlayCircleOutlined, ReadOutlined } from '@ant-design/icons';
+import { useEffect, useState } from 'react';
 import { useHeroes, useOptions, useSession } from '@/contexts/data-context';
 import { AdventureLogic } from '@/logic/adventure-logic';
 import { AppHeader } from '@/components/panels/app-header/app-header';
@@ -42,7 +43,6 @@ import { useIsSmall } from '@/hooks/use-is-small';
 import { useNavigation } from '@/hooks/use-navigation';
 import { usePlayerHostContext } from '@/hooks/use-player-host';
 import { useSecondScreenContext } from '@/hooks/use-second-screen';
-import { useState } from 'react';
 import { useTitle } from '@/hooks/use-title';
 
 import './session-director-page.scss';
@@ -52,6 +52,7 @@ interface Props {
 	params: FooterParams;
 	showSharing: () => void;
 	showHosting: () => void;
+	showCampaigns: () => void;
 	startEncounter: (encounter: Encounter) => Promise<string>;
 	startMontage: (montage: Montage) => Promise<string>;
 	startNegotiation: (negotiation: Negotiation) => Promise<string>;
@@ -94,6 +95,13 @@ export const SessionDirectorPage = (props: Props) => {
 		return options.length > 0 ? options[0].id : null;
 	});
 	const [ startElement, setStartElement ] = useState<string>('encounter');
+
+	// Players' heroes in the selected encounter are played from it
+	const setHostSelection = playerHost.setSelectedElementID;
+	useEffect(() => {
+		setHostSelection(selectedElementID);
+		return () => setHostSelection(null);
+	}, [ selectedElementID, setHostSelection ]);
 	const [ newCounterName, setNewCounterName ] = useState<string>('');
 	const [ newCounterValue, setNewCounterValue ] = useState<number>(0);
 	const [ finishingEncounter, setFinishingEncounter ] = useState<Encounter | null>(null);
@@ -624,6 +632,7 @@ export const SessionDirectorPage = (props: Props) => {
 							},
 							{ type: 'danger', label: isSmall ? undefined : 'Finish', disabled: !selectedElementID, onClick: finish },
 							{ type: 'button', label: isSmall ? undefined : 'Open Second Screen', tooltip: 'Open Second Screen', onClick: secondScreen.openSecondScreen },
+							playerHost.available ? { type: 'button', label: isSmall ? undefined : 'Campaigns', tooltip: 'Campaigns', onClick: props.showCampaigns } : null,
 							playerHost.available ? { type: 'button', label: isSmall ? undefined : hostingLabel, tooltip: hostingLabel, onClick: props.showHosting } : null,
 							(secondScreen.open || !!playerHost.code) ? { type: 'button', label: isSmall ? undefined : 'Sharing', tooltip: 'Sharing', onClick: props.showSharing } : null
 						]}
@@ -646,6 +655,8 @@ export const SessionDirectorPage = (props: Props) => {
 										selfID={DIRECTOR_CHAT_ID}
 										recipients={playerHost.chatRecipients}
 										onSend={playerHost.sendChat}
+										onRoll={(spec, rollState, modifier) => playerHost.sendRoll(spec, rollState, modifier)}
+										onRequestRoll={playerHost.requestRoll}
 									/>
 								</div>
 							</ErrorBoundary>

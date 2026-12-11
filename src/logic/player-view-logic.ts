@@ -26,7 +26,9 @@ export class PlayerViewLogic {
 			montages: session.montages.filter(m => m.id === id),
 			negotiations: session.negotiations.filter(n => n.id === id),
 			tacticalMaps: maps,
-			playerViewID: id
+			playerViewID: id,
+			// Campaigns are the director's own; players never get them
+			campaigns: []
 		};
 	};
 }

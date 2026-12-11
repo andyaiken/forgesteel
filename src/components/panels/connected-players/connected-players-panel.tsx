@@ -1,10 +1,11 @@
-import { Alert, Button, Space } from 'antd';
+import { Alert, Button, Select, Space } from 'antd';
 import { useEffect, useState } from 'react';
 import { CopyOutlined } from '@ant-design/icons';
 import { Empty } from '@/components/controls/empty/empty';
 import { ErrorBoundary } from '@/components/controls/error-boundary/error-boundary';
 import { HeaderText } from '@/components/controls/header-text/header-text';
 import { usePlayerHostContext } from '@/hooks/use-player-host';
+import { useSession } from '@/contexts/data-context';
 
 import './connected-players-panel.scss';
 
@@ -18,6 +19,10 @@ export const getJoinLink = (code: string) => `${window.location.origin}${window.
  */
 export const ConnectedPlayersPanel = () => {
 	const host = usePlayerHostContext();
+	const campaigns = useSession().campaigns;
+	// The campaign to host; by default the first one
+	const [ selectedCampaignID, setSelectedCampaignID ] = useState<string | null>(null);
+	const campaignID = (selectedCampaignID === null) ? (campaigns[0]?.id ?? '') : selectedCampaignID;
 	const [ now, setNow ] = useState(Date.now());
 	const [ copied, setCopied ] = useState(false);
 
@@ -38,7 +43,7 @@ export const ConnectedPlayersPanel = () => {
 	return (
 		<ErrorBoundary>
 			<div className='connected-players-panel'>
-				<HeaderText>Connected Players</HeaderText>
+				<HeaderText level={1}>Hosting</HeaderText>
 				{
 					host.code ?
 						<Space orientation='vertical' style={{ width: '100%' }}>
@@ -48,6 +53,19 @@ export const ConnectedPlayersPanel = () => {
 									{copied ? 'Link copied' : 'Copy join link'}
 								</Button>
 							</div>
+							<div className='ds-text'>Campaign: <b>{host.campaign ? (host.campaign.name || 'Unnamed Campaign') : 'None'}</b></div>
+							{
+								host.campaign ?
+									<div className='ds-text dimmed-text'>
+										{
+											host.campaignHeroes.length === 0 ?
+												'This campaign\'s party has no heroes yet.'
+												:
+												`Unclaimed: ${host.campaignHeroes.filter(h => !Object.values(host.claims).some(c => c.heroID === h.id)).map(h => h.name || 'Unnamed Hero').join(', ') || 'none'}`
+										}
+									</div>
+									: null
+							}
 							<div className='ds-text'>Players join by opening the join link, or by going to <b>#/session/join</b> and entering the code. They see whatever you've chosen to share under <b>Sharing</b>.</div>
 							{
 								host.error ?
@@ -60,9 +78,14 @@ export const ConnectedPlayersPanel = () => {
 									:
 									host.players.map(player => {
 										const silentFor = now - player.lastHeardAt;
+										const claim = host.claims[player.clientID];
+										const hero = claim ? host.campaignHeroes.find(h => h.id === claim.heroID) : undefined;
 										return (
 											<div key={player.peerID} className='connected-player'>
-												<div className='connected-player-name'>{player.name || 'Unnamed player'}</div>
+												<div className='connected-player-name'>
+													{player.name || 'Unnamed player'}
+													{host.campaign ? <div className='ds-text dimmed-text'>{hero ? `Playing ${hero.name || 'Unnamed Hero'}` : 'No hero yet'}</div> : null}
+												</div>
 												<div className={silentFor > NOT_RESPONDING_MS ? 'connected-player-status not-responding' : 'connected-player-status'}>
 													{silentFor > NOT_RESPONDING_MS ? `Not responding for ${Math.floor(silentFor / 1000)}s` : 'Connected'}
 												</div>
@@ -79,8 +102,24 @@ export const ConnectedPlayersPanel = () => {
 						</Space>
 						:
 						<Space orientation='vertical' style={{ width: '100%' }}>
-							<div className='ds-text'>Let players see what you're sharing on their own devices, wherever they are.</div>
-							<Button type='primary' block={true} onClick={host.startHosting}>
+							{
+								campaigns.length > 0 ?
+									<>
+										<div className='ds-text'>Campaign:</div>
+										<Select
+											style={{ width: '100%' }}
+											value={campaignID}
+											options={[
+												...campaigns.map(c => ({ value: c.id, label: c.name || 'Unnamed Campaign' })),
+												{ value: '', label: 'None' }
+											]}
+											optionRender={option => <div className='ds-text'>{option.data.label}</div>}
+											onChange={setSelectedCampaignID}
+										/>
+									</>
+									: null
+							}
+							<Button type='primary' block={true} onClick={() => host.startHosting(campaignID || null)}>
 								Start hosting
 							</Button>
 						</Space>

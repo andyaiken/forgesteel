@@ -2,33 +2,30 @@
 
 ### Plans
 
-* **Connected players** (players join the director's session from their own devices, see what is shared, and act for their own hero)
+* **Connected players**
   * The director's app is the authority: players never edit the session; they send requests ("move my mini to x,y", "use ability X on A and B", "end turn"), the director's app checks them, applies them with the existing logic, saves, and sends the result out
   * Keep the message format separate from the transport, so the transport can be swapped
   * Everything is hidden behind the `connectedPlayers` feature flag
   * Known limitation: there's no relay (TURN) server, so a player on mobile data, or on a network that blocks direct connections, can't connect (a phone on cellular failed; on wi-fi it worked); explained in the troubleshooting help; if this becomes a problem: a free-tier TURN provider with fixed credentials (no expiry), and / or let directors enter their own TURN server in Settings
   * Survive long sessions - test with a session left running for 2-3 hours
-  * Phase 2 (players and tokens):
-    * Director has a set of campaigns
-      * Model contains: which built-in / homebrew sourcebooks are allowed; hero level, list of heroes (all inactive until claimed)
-      * A campaign is selected when starting to host
-      * The list of campaigns must be editable
-    * When joining, a player can claim a hero from the party, or submit their own (submitting their own adds it to the director's campaign)
-    * If a player has a hero, they can send messages as that hero (in a specific known language) to the whole group / another hero / the director; only director / heroes who know that language can see the message un-garbled.
-    * Ability to send die rolls (director should be able to request a specific roll)
-      * Ideally this should show animated dice on the table
-    * Live hero state (stamina, resources, conditions) lives in the director's campaign, changed through requests and synced on change
-    * Player-mode map gets a list of minis this player may drag; dragging one sends a move request
-  * Phase 3 (abilities and turns):
+  * Phase 2 (players):
+    * A player should see the (modern / classic) sheet for their hero
+    * A player who claimed a party hero (rather than bringing their own) can get it onto their own device (a "save to my heroes" button); from then on it's kept in step like a brought hero
+    * When rolling:
+      * Show 3D animated dice on the table
+      * The director should be able to ask for a roll with multiple possible characteristics ('make a roll with either Reason or Intuition')
+      * The director should be able to specify that the roll has edges / banes
+  * Phase 3 (maps and tokens):
+    * Player-mode map gets a list of minis this player may move (for the hero and any companions); selecting and dragging one sends a move request
+    * Players can ping a square on the map
+  * Phase 4 (abilities and turns):
     * Player screen lists the claimed hero's abilities, with costs and current resources
     * Pick targets on the map or from a list
-    * Decide who rolls: the player rolls locally and sends the result, or the director's app rolls
     * Apply what can be resolved automatically (damage, conditions, resource spend); anything else goes to the director as an approve / reject prompt
-    * Players can only act on their hero's turn; they can end their turn
-  * Phase 4 (polish):
-    * Reconnecting after a dropped connection without losing state
-    * Players can ping a square on the map
-    * Sync a player's own copy of their hero back to their device after the session
+    * Players can end their turn
+  * Phase 5 (polish):
+    * A player's claimed hero, and anything they were in the middle of, survive a reconnect (snapshots, chat history and resuming hosting already do)
+    * A director should be able to share tactical maps / images / videos / markdown files
 
 ### Heroes
 
@@ -52,6 +49,7 @@
     * Show (blurred, translucent, no pointer events) levels below / above
   * Ability to destroy tile squares / wall sections
   * Random dungeons with varied rooms (flooded, wooden, overgrown) and matching walls
+  * New random map types: building floorplan / street
 * Regional Maps
 * Have ability to create handout sheets with items, followers, etc
 

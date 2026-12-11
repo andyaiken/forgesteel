@@ -4,6 +4,7 @@ import { useDirectorSourcebooks, useHeroes, useOptions, useSourcebooks } from '@
 import { Ability } from '@/models/ability';
 import { AbilityModal } from '@/components/modals/ability/ability-modal';
 import { AboutModal } from '@/components/modals/about/about-modal';
+import { CampaignsModal } from '@/components/modals/campaigns/campaigns-modal';
 import { Characteristic } from '@/enums/characteristic';
 import { ConnectionSettings } from '@/models/connection-settings';
 import { DataService } from '@/services/data-service';
@@ -414,6 +415,15 @@ export const useModals = (props: Props) => {
 		);
 	};
 
+	const showCampaigns = () => {
+		setDrawer(
+			<CampaignsModal
+				updateSession={persistSession}
+				onClose={() => setDrawer(null)}
+			/>
+		);
+	};
+
 	const showHosting = () => {
 		setDrawer(
 			<HostingModal
@@ -439,6 +449,7 @@ export const useModals = (props: Props) => {
 		onShowReference,
 		showEncounterTools,
 		showSharing,
-		showHosting
+		showHosting,
+		showCampaigns
 	};
 };

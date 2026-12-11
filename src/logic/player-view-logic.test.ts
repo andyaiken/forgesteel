@@ -23,6 +23,13 @@ const createSession = () => {
 };
 
 describe('PlayerViewLogic.getSharedSession', () => {
+	test('never shares campaigns', () => {
+		const { session, sharedEncounter } = createSession();
+		session.campaigns.push(FactoryLogic.createCampaign('Party', []));
+		session.playerViewID = sharedEncounter.id;
+		expect(PlayerViewLogic.getSharedSession(session).campaigns).toEqual([]);
+	});
+
 	test('shares nothing when nothing is shared', () => {
 		const { session } = createSession();
 		const shared = PlayerViewLogic.getSharedSession(session);

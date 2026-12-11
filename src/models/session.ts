@@ -1,3 +1,4 @@
+import { Campaign } from '@/models/campaign';
 import { Counter } from '@/models/counter';
 import { Encounter } from '@/models/encounter';
 import { Montage } from '@/models/montage';
@@ -11,4 +12,5 @@ export interface Session {
 	negotiations: Negotiation[];
 	tacticalMaps: TacticalMap[];
 	playerViewID: string | null;
+	campaigns: Campaign[];
 }

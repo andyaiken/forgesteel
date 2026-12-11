@@ -1,0 +1,19 @@
+.player-roll-modal {
+	padding: 0 20px 20px 20px;
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+
+	.player-roll-dice {
+		display: flex;
+		align-items: center;
+		justify-content: space-evenly;
+		gap: 10px;
+	}
+
+	.player-roll-players {
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+	}
+}

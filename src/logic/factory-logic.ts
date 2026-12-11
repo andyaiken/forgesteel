@@ -10,6 +10,7 @@ import { AbilityKeyword } from '@/enums/ability-keyword';
 import { Adventure } from '@/models/adventure';
 import { Ancestry } from '@/models/ancestry';
 import { AttitudeType } from '@/enums/attitude-type';
+import { Campaign } from '@/models/campaign';
 import { Career } from '@/models/career';
 import { Characteristic } from '@/enums/characteristic';
 import { Complication } from '@/models/complication';
@@ -192,7 +193,18 @@ export class FactoryLogic {
 			montages: [],
 			negotiations: [],
 			tacticalMaps: [],
-			playerViewID: null
+			playerViewID: null,
+			campaigns: []
+		};
+	};
+
+	static createCampaign = (party: string, sourcebookIDs: string[]): Campaign => {
+		return {
+			id: Utils.guid(),
+			name: '',
+			party: party,
+			sourcebookIDs: sourcebookIDs,
+			heroLevel: 1
 		};
 	};
 

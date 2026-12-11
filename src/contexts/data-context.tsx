@@ -75,6 +75,20 @@ export class DataManager {
 			});
 	}
 
+	/**
+	 * Read a hero from storage again (it may have been changed in another window); the hero list is updated if it differs.
+	 */
+	async refreshHero(current: Hero) {
+		const stored = await this.dataService.getHero(current.id);
+		if (stored && (JSON.stringify(stored) !== JSON.stringify(current))) {
+			this.heroDispatch({
+				type: ReducerActionKind.UPDATE,
+				payload: stored
+			});
+		}
+		return stored;
+	}
+
 	async deleteHero(hero: Hero) {
 		return this.dataService.deleteHero(hero.id)
 			.then(() => {

@@ -40,7 +40,7 @@ Click **Settings** at the bottom right of any screen. Settings are grouped into 
 * **Monster Builder** - what counts as a "similar" monster.
 * **Encounter Runner** - whether defeated combatants are shown, and how encounters start.
 * **Encounter / Montage Difficulty** - the party to calculate difficulty for: your active heroes, or a number, level and victory count of your choosing.
-* **Tactical Maps** - square size, for the director's view and the player view.
+* **Tactical Maps** - square size, for the director's view and the second screen.
 * **Homebrewing** - clipboard buttons for copying features and abilities.
 * **Connections** - Patreon and cloud storage. See [Cloud storage](#/help/cloud).
 

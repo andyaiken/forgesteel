@@ -146,9 +146,9 @@ In the map builder, the toolbar has a mode for each kind of thing you can add:
 
 Select an item, then drag it on the map to move it. You can also change its properties, add notes or delete it. The undo and redo buttons at the left of the toolbar step back and forward through your changes.
 
-Click **Start** to add the map to the session. There you get two more modes: **Minis**, to place tokens for the heroes, monsters and terrain from your encounters, and **Fog**, to hide parts of the map from your players and reveal it as they explore. See [The player view](#/help/player-view).
+Click **Start** to add the map to the session. There you get two more modes: **Minis**, to place tokens for the heroes, monsters and terrain from your encounters, and **Fog**, to hide parts of the map from your players and reveal it as they explore. See [The second screen](#/help/second-screen).
 
-How big the squares are drawn is set under **Tactical Maps** in [Settings](#/help/settings), separately for your view and the player view.
+How big the squares are drawn is set under **Tactical Maps** in [Settings](#/help/settings), separately for your view and the second screen.
 `
 };
 

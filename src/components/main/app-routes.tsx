@@ -14,7 +14,6 @@ import { useSessionActions } from '@/hooks/use-session-actions';
 const AuthPage = lazy(() => import('@/components/pages/auth/auth-page').then(m => ({ default: m.AuthPage })));
 const BackupPage = lazy(() => import('@/components/pages/backup/backup-page').then(m => ({ default: m.BackupPage })));
 const ClocktowerPage = lazy(() => import('@/components/pages/clocktower/clocktower-page').then(m => ({ default: m.ClocktowerPage })));
-const ConnectionTestPage = lazy(() => import('@/components/pages/session/connection-test/connection-test-page').then(m => ({ default: m.ConnectionTestPage })));
 const HelpPage = lazy(() => import('@/components/pages/help/help-page').then(m => ({ default: m.HelpPage })));
 const HeroEditPage = lazy(() => import('@/components/pages/heroes/hero-edit/hero-edit-page').then(m => ({ default: m.HeroEditPage })));
 const HeroListPage = lazy(() => import('@/components/pages/heroes/hero-list/hero-list-page').then(m => ({ default: m.HeroListPage })));
@@ -24,7 +23,8 @@ const LibraryEditPage = lazy(() => import('@/components/pages/library/library-ed
 const LibraryListPage = lazy(() => import('@/components/pages/library/library-list/library-list-page').then(m => ({ default: m.LibraryListPage })));
 const LibraryPrintPage = lazy(() => import('@/components/pages/library/library-print/library-print-page').then(m => ({ default: m.LibraryPrintPage })));
 const SessionDirectorPage = lazy(() => import('@/components/pages/session/director/session-director-page').then(m => ({ default: m.SessionDirectorPage })));
-const SessionPlayerPage = lazy(() => import('@/components/pages/session/player/session-player-page').then(m => ({ default: m.SessionPlayerPage })));
+const SessionJoinPage = lazy(() => import('@/components/pages/session/join/session-join-page').then(m => ({ default: m.SessionJoinPage })));
+const SessionSecondScreenPage = lazy(() => import('@/components/pages/session/second-screen/session-second-screen-page').then(m => ({ default: m.SessionSecondScreenPage })));
 const TransferPage = lazy(() => import('@/components/pages/transfer/transfer-page').then(m => ({ default: m.TransferPage })));
 const WelcomePage = lazy(() => import('@/components/pages/welcome/welcome-page').then(m => ({ default: m.WelcomePage })));
 
@@ -105,7 +105,8 @@ export const AppRoutes = (props: Props) => {
 		onShowParty,
 		onShowReference,
 		showEncounterTools,
-		showPlayerView
+		showSharing,
+		showHosting
 	} = props.modals;
 
 	return (
@@ -266,7 +267,8 @@ export const AppRoutes = (props: Props) => {
 								<SessionDirectorPage
 									sourcebooks={directorSourcebooks}
 									params={footerParams}
-									showPlayerView={showPlayerView}
+									showSharing={showSharing}
+									showHosting={showHosting}
 									startEncounter={startEncounter}
 									startMontage={startMontage}
 									startNegotiation={startNegotiation}
@@ -285,21 +287,27 @@ export const AppRoutes = (props: Props) => {
 						/>
 						<Route
 							path='player'
+							element={<Navigate to='/session/second-screen' replace={true} />}
+						/>
+						<Route
+							path='second-screen'
 							element={
-								<SessionPlayerPage
+								<SessionSecondScreenPage
 									sourcebooks={directorSourcebooks}
 									params={footerParams}
 								/>
 							}
 						/>
-						<Route
-							path='connection-test'
-							element={
-								<ConnectionTestPage
-									params={footerParams}
-								/>
-							}
-						/>
+						<Route path='join'>
+							<Route
+								index={true}
+								element={<SessionJoinPage sourcebooks={directorSourcebooks} params={footerParams} />}
+							/>
+							<Route
+								path=':code'
+								element={<SessionJoinPage sourcebooks={directorSourcebooks} params={footerParams} />}
+							/>
+						</Route>
 					</Route>
 					<Route
 						path='oauth-redirect'

@@ -1,4 +1,5 @@
-import { HelpSection } from '@/models/help';
+import { HelpSection, HelpTopic } from '@/models/help';
+import { FeatureFlags } from '@/utils/feature-flags';
 import { buildingSection } from '@/data/help/building';
 import { gameSection } from '@/data/help/game';
 import { gettingStartedSection } from '@/data/help/getting-started';
@@ -15,8 +16,15 @@ import { troubleshootingSection } from '@/data/help/troubleshooting';
 // scripts/screenshots/manifest.mjs
 
 export class HelpData {
-	static getSections = (): HelpSection[] => {
-		return [
+	private static isVisible = (topic: HelpTopic) => {
+		return (topic.featureFlag === undefined) || FeatureFlags.hasFlag(topic.featureFlag);
+	};
+
+	/**
+	 * @param includeHidden include topics for features the user doesn't have switched on
+	 */
+	static getSections = (includeHidden = false): HelpSection[] => {
+		const sections = [
 			gettingStartedSection,
 			buildingSection,
 			heroesSection,
@@ -27,10 +35,16 @@ export class HelpData {
 			toolsSection,
 			troubleshootingSection
 		];
+
+		if (includeHidden) {
+			return sections;
+		}
+
+		return sections.map(s => ({ ...s, topics: s.topics.filter(HelpData.isVisible) }));
 	};
 
-	static getTopics = () => {
-		return HelpData.getSections().flatMap(s => s.topics);
+	static getTopics = (includeHidden = false) => {
+		return HelpData.getSections(includeHidden).flatMap(s => s.topics);
 	};
 
 	static getTopic = (id: string | undefined) => {

@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { HelpData } from '@/data/help-data';
 import { HelpLogic } from '@/logic/help-logic';
 
-const topics = HelpData.getTopics();
+const topics = HelpData.getTopics(true);
 const topicIDs = topics.map(t => t.id);
 
 describe('HelpData', () => {
@@ -32,14 +32,15 @@ describe('HelpLogic.getTopicIDForPath', () => {
 		[ '/library/edit/monster-group/sb/abc/def', 'monster-builder' ],
 		[ '/library/edit/ancestry/sb/abc', 'homebrew-editor' ],
 		[ '/session/director', 'session' ],
-		[ '/session/player', 'player-view' ],
+		[ '/session/second-screen', 'second-screen' ],
+		[ '/session/join/ABC123', 'faq-connected-players' ],
 		[ '/clocktower', 'clocktower' ]
 	])('%s opens %s', (path, expected) => {
 		expect(HelpLogic.getTopicIDForPath(path)).toBe(expected);
 	});
 
 	test('every topic it opens exists', () => {
-		const paths = [ '/', '/hero', '/hero/view/a', '/hero/edit/a/start', '/hero/edit/a/details', '/hero/edit/a/class', '/library/adventure', '/library/encounter', '/library/extension', '/library/monster-group', '/library/montage', '/library/negotiation', '/library/tactical-map', '/library/item', '/library/edit/encounter/a/b', '/library/edit/monster-group/a/b', '/library/edit/kit/a/b', '/library/edit/extension/a/b', '/library/edit/item/a/b', '/session/director', '/session/player', '/clocktower' ];
+		const paths = [ '/', '/hero', '/hero/view/a', '/hero/edit/a/start', '/hero/edit/a/details', '/hero/edit/a/class', '/library/adventure', '/library/encounter', '/library/extension', '/library/monster-group', '/library/montage', '/library/negotiation', '/library/tactical-map', '/library/item', '/library/edit/encounter/a/b', '/library/edit/monster-group/a/b', '/library/edit/kit/a/b', '/library/edit/extension/a/b', '/library/edit/item/a/b', '/session/director', '/session/second-screen', '/clocktower' ];
 		expect(paths.map(HelpLogic.getTopicIDForPath).filter(id => !topicIDs.includes(id))).toEqual([]);
 	});
 });

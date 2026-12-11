@@ -1,7 +1,6 @@
 import { HelpSection, HelpTopic } from '@/models/help';
 
 import countersImage from '@/assets/help/counters.png';
-import playerViewImage from '@/assets/help/player-view.png';
 import runCombatantImage from '@/assets/help/run-combatant.png';
 import runEncounterImage from '@/assets/help/run-encounter.png';
 import runMaliceImage from '@/assets/help/run-malice.png';
@@ -13,6 +12,7 @@ import runNegotiationImage from '@/assets/help/run-negotiation.png';
 import runSidebarImage from '@/assets/help/run-sidebar.png';
 import runTerrainImage from '@/assets/help/run-terrain.png';
 import runTurnsImage from '@/assets/help/run-turns.png';
+import secondScreenImage from '@/assets/help/second-screen.png';
 import sessionImage from '@/assets/help/session.png';
 
 const session: HelpTopic = {
@@ -29,7 +29,7 @@ When you're done with something, select it and click **Finish**. Finishing an en
 
 The session is saved as you go, so you can close the app and pick up where you left off.
 
-To show your players what's going on, use the **Player View** button. See [The player view](#/help/player-view).
+To show your players what's going on, use the **Open Second Screen** button, then choose what they see with **Sharing**. See [The second screen](#/help/second-screen).
 `
 };
 
@@ -97,28 +97,28 @@ A **counter** is a simple number you can count up or down. Use one to track time
 
 To create a counter, click **Start** on the Session screen, choose **Counter**, set its starting value, and click **Create counter**. Then use the **-** and **+** buttons to change its value as the session goes on.
 
-Like everything else in the session, counters can be shared with your players through the [player view](#/help/player-view).
+Like everything else in the session, counters can be shared with your players through the [second screen](#/help/second-screen).
 `
 };
 
-const playerView: HelpTopic = {
-	id: 'player-view',
-	title: 'The player view',
+const secondScreen: HelpTopic = {
+	id: 'second-screen',
+	title: 'The second screen',
 	summary: 'Showing your players what\'s going on.',
-	image: playerViewImage,
+	image: secondScreenImage,
 	content: `
-The **player view** is a separate window that shows your players only what you want them to see. It's ideal for a second screen at the table, or for sharing over Discord or another video call.
+The **second screen** is a separate window that shows your players only what you want them to see. It's ideal for a monitor or TV at the table, or for sharing over Discord or another video call.
 
-On the Session screen, click **Player View** and choose what to share: an encounter, a montage, a negotiation, a map or a counter. Then open the player view; it opens in a new window.
+On the Session screen, click **Open Second Screen**; it opens in a new window. Then click **Sharing** and choose what to share: an encounter, a montage, a negotiation, a map or a counter. (The **Sharing** button appears once a second screen is open.)
 
-To share it with players who aren't in the room, don't send them the link - it only works on your device. Share the window itself, on a second screen or using screen sharing in Discord or your video call.
+To share it with players who aren't in the room, don't send them the link - it only works on your device. Share the window itself, on another monitor or using screen sharing in Discord or your video call.
 
 What your players see:
 
 * **Maps** - the map, with everything under the fog of war hidden. Clear the fog as the heroes explore.
 * **Encounters**, **montages**, **negotiations** and **counters** - a read-only view of their progress.
 
-The player view updates as you make changes, and you can switch what it's showing at any time.
+The second screen updates as you make changes, and you can switch what it's showing at any time.
 `
 };
 
@@ -258,7 +258,7 @@ When you **Start** a tactical map, it's added to the Session screen alongside yo
 
 The usual editing modes - **Map**, **Tiles**, **Walls**, **Overlays** and **Lights** - are still there, so you can change the map on the fly: knock down a wall, flood a room, or put out the lights. See [Tactical maps](#/help/maps).
 
-To show the map to your players, use the [player view](#/help/player-view). Each square's size on screen can be set separately for your view and theirs, under **Tactical Maps** in [Settings](#/help/settings).
+To show the map to your players, use the [second screen](#/help/second-screen). Each square's size on screen can be set separately for your view and theirs, under **Tactical Maps** in [Settings](#/help/settings).
 `
 };
 
@@ -279,6 +279,6 @@ export const gameSection: HelpSection = {
 		runNegotiation,
 		counters,
 		runMap,
-		playerView
+		secondScreen
 	]
 };

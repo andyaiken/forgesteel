@@ -53,7 +53,13 @@ export class HelpLogic {
 				}
 				return 'library';
 			case 'session':
-				return first === 'player' ? 'player-view' : 'session';
+				switch (first) {
+					case 'second-screen':
+						return 'second-screen';
+					case 'join':
+						return 'faq-connected-players';
+				}
+				return 'session';
 			case 'clocktower':
 				return 'clocktower';
 			case 'help':

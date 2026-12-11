@@ -707,13 +707,17 @@ export const shots = [
 		}
 	},
 	{
-		name: 'player-view',
+		name: 'second-screen',
 		...drawer,
 		route: '/session/director',
 		prepare: async (page, settle) => {
 			await selectSessionItem('Goblin Ambush')(page);
 			await settle();
-			await clickHeader('Player View')(page);
+			// The Sharing button only appears once a second screen is open, so open one alongside
+			const secondScreen = await page.context().newPage();
+			await secondScreen.goto(page.url().replace(/#.*$/, '#/session/second-screen'));
+			await page.locator('.app-header').getByRole('button', { name: 'Sharing' }).waitFor();
+			await clickHeader('Sharing')(page);
 		}
 	},
 

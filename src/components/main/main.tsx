@@ -1,4 +1,6 @@
+import { PlayerHostContext, usePlayerHost } from '@/hooks/use-player-host';
 import { ReactNode, useState } from 'react';
+import { SecondScreenContext, useSecondScreenHost } from '@/hooks/use-second-screen';
 import { Spin, notification } from 'antd';
 import { ConnectionSettings } from '@/models/connection-settings';
 import { DataService } from '@/services/data-service';
@@ -11,7 +13,6 @@ import { useLibraryActions } from '@/hooks/use-library-actions';
 import { useLocation } from 'react-router';
 import { useModals } from '@/hooks/use-modals';
 import { usePersistence } from '@/hooks/use-persistence';
-import { usePlayerLinkHost } from '@/hooks/use-player-link';
 import { useSessionActions } from '@/hooks/use-session-actions';
 
 import { AppRoutes } from '@/components/main/app-routes';
@@ -30,7 +31,13 @@ export const Main = (props: Props) => {
 	const [ spinning, setSpinning ] = useState(false);
 
 	useErrorListener(event => setErrors([ ...errors, event ]));
-	usePlayerLinkHost(!useLocation().pathname.startsWith('/session/player'));
+
+	// Windows that are themselves player views (a second screen, or a joined player) don't host
+	const pathname = useLocation().pathname;
+	// (/session/player is the second screen's old address, which redirects)
+	const isPlayerWindow = [ '/session/second-screen', '/session/player', '/session/join' ].some(path => pathname.startsWith(path));
+	const secondScreen = useSecondScreenHost(!isPlayerWindow);
+	const playerHost = usePlayerHost(!isPlayerWindow);
 
 	const persistence = usePersistence({
 		notify,
@@ -77,17 +84,21 @@ export const Main = (props: Props) => {
 
 	return (
 		<ErrorBoundary name='main'>
-			<AppRoutes
-				footerParams={footerParams}
-				connectionSettings={connectionSettings}
-				drawer={drawer}
-				setDrawer={setDrawer}
-				persistence={persistence}
-				libraryActions={libraryActions}
-				heroActions={heroActions}
-				sessionActions={sessionActions}
-				modals={modals}
-			/>
+			<PlayerHostContext value={playerHost}>
+				<SecondScreenContext value={secondScreen}>
+					<AppRoutes
+						footerParams={footerParams}
+						connectionSettings={connectionSettings}
+						drawer={drawer}
+						setDrawer={setDrawer}
+						persistence={persistence}
+						libraryActions={libraryActions}
+						heroActions={heroActions}
+						sessionActions={sessionActions}
+						modals={modals}
+					/>
+				</SecondScreenContext>
+			</PlayerHostContext>
 			{notifyContext}
 			<Spin spinning={spinning} size='large' fullscreen={true} />
 		</ErrorBoundary>

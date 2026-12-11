@@ -1,4 +1,5 @@
 import { HelpSection, HelpTopic } from '@/models/help';
+import { FeatureFlags } from '@/utils/feature-flags';
 
 const faqMissingContent: HelpTopic = {
 	id: 'faq-missing-content',
@@ -78,6 +79,32 @@ The choices a player made - which abilities they took, which skills they picked 
 `
 };
 
+const faqConnectedPlayers: HelpTopic = {
+	id: 'faq-connected-players',
+	title: 'A player can\'t connect',
+	summary: 'Why a player\'s device might not be able to join your session, and what to do.',
+	image: null,
+	featureFlag: FeatureFlags.connectedPlayers.code,
+	content: `
+*Connected players is still being developed.*
+
+When players join your session from their own devices, each device connects directly to yours, with no server in between. Most home and office wi-fi networks allow this, but some networks don't:
+
+* **Mobile data**: most mobile networks block direct connections between devices, so a phone or tablet using mobile data usually can't join.
+* **Some other networks**: networks at schools, workplaces, hotels and cafés, and a few home internet providers, can block them too.
+
+When this happens, the joining device shows an error saying it **could not connect** to the other device.
+
+**What to do**:
+
+* Connect the device to wi-fi instead of mobile data.
+* If it's already on wi-fi, try a different network - a phone's hotspot doesn't usually help, as it uses mobile data.
+* If nothing works, share the [second screen](#/help/second-screen) with that player over screen sharing instead.
+
+This is a known limitation, not a fault with your device or the app.
+`
+};
+
 const faqLostData: HelpTopic = {
 	id: 'faq-lost-data',
 	title: 'Keeping your data safe',
@@ -128,6 +155,7 @@ export const troubleshootingSection: HelpSection = {
 		faqPlayersHeroes,
 		faqEncounterHeroes,
 		faqHomebrewChanges,
+		faqConnectedPlayers,
 		faqLostData,
 		faqErrors
 	]

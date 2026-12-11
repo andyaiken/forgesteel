@@ -32,11 +32,11 @@ import { HeroRespiteModal } from '@/components/modals/hero-respite/hero-respite-
 import { HeroSettingsModal } from '@/components/modals/hero-settings/hero-settings-modal';
 import { HeroTitlesModal } from '@/components/modals/hero-titles/hero-titles-modal';
 import { HeroVitalsModal } from '@/components/modals/hero-vitals/hero-vitals-modal';
+import { HostingModal } from '@/components/modals/hosting/hosting-modal';
 import { Monster } from '@/models/monster';
 import { MonsterGroup } from '@/models/monster-group';
 import { MonsterModal } from '@/components/modals/monster/monster-modal';
 import { PartyModal } from '@/components/modals/party/party-modal';
-import { PlayerViewModal } from '@/components/modals/player-view/player-view-modal';
 import { ReactNode } from 'react';
 import { ReferenceModal } from '@/components/modals/reference/reference-modal';
 import { RollModal } from '@/components/modals/roll/roll-modal';
@@ -44,6 +44,7 @@ import { RulesPage } from '@/enums/rules-page';
 import { Session } from '@/models/session';
 import { SettingsModal } from '@/components/modals/settings/settings-modal';
 import { SharedElementKind } from '@/logic/sharing-logic';
+import { SharingModal } from '@/components/modals/sharing/sharing-modal';
 import { SummonLogic } from '@/logic/summon-logic';
 import { SummoningInfo } from '@/models/summon';
 import { Terrain } from '@/models/terrain';
@@ -404,10 +405,18 @@ export const useModals = (props: Props) => {
 		}
 	};
 
-	const showPlayerView = () => {
+	const showSharing = () => {
 		setDrawer(
-			<PlayerViewModal
+			<SharingModal
 				updateSession={persistSession}
+				onClose={() => setDrawer(null)}
+			/>
+		);
+	};
+
+	const showHosting = () => {
+		setDrawer(
+			<HostingModal
 				onClose={() => setDrawer(null)}
 			/>
 		);
@@ -429,6 +438,7 @@ export const useModals = (props: Props) => {
 		onShowParty,
 		onShowReference,
 		showEncounterTools,
-		showPlayerView
+		showSharing,
+		showHosting
 	};
 };

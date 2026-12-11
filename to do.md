@@ -5,27 +5,19 @@
 * **Connected players** (players join the director's session from their own devices, see what is shared, and act for their own hero)
   * The director's app is the authority: players never edit the session; they send requests ("move my mini to x,y", "use ability X on A and B", "end turn"), the director's app checks them, applies them with the existing logic, saves, and sends the result out
   * Keep the message format separate from the transport, so the transport can be swapped
-  * Everything from phase 1 on is hidden behind the `connectedPlayers` feature flag
-  * Phase 1 (remote, read-only):
-    * Choose a transport: peer-to-peer WebRTC (PeerJS / Trystero) with the director's browser as host, or a small hosted relay (Cloudflare Durable Objects / PartyKit)
-    * Director starts hosting and gets a join code; players open a join page and enter it
-    * Late joiners and reconnects get a full snapshot, then just the changes
-    * Director sees who is connected and can remove a player
-    * Send map images (base64 in tiles) once and cache them by ID, rather than with every update
-    * Survive long sessions (an earlier hosted attempt stopped for all players after about 45 minutes, probably a token expiring):
-      * Renew any token / relay credential well before it expires; if renewal fails, reconnect rather than going quiet
-      * Director and players reconnect automatically (with back-off), and players get a full snapshot afterwards
-      * Keep nothing on the server that the director's app can't rebuild: on reconnect the director re-creates the room and re-sends the session
-      * Heartbeats both ways, so a dead connection is noticed within seconds; show connection status to the director and to players
-      * Tell the director when sends fail
-      * Avoid hosts that sleep idle servers or cap connection length
-      * Test with a session left running for 2-3 hours before relying on it
+  * Everything is hidden behind the `connectedPlayers` feature flag
+  * Known limitation: there's no relay (TURN) server, so a player on mobile data, or on a network that blocks direct connections, can't connect (a phone on cellular failed; on wi-fi it worked); explained in the troubleshooting help; if this becomes a problem: a free-tier TURN provider with fixed credentials (no expiry), and / or let directors enter their own TURN server in Settings
+  * Survive long sessions - test with a session left running for 2-3 hours
   * Phase 2 (players and tokens):
-    * Director has campaign settings (which built-in / homebrew sourcebooks are allowed; hero level, pregen heroes)
-    * A player claims a hero from the party, or submits their own, when joining
-    * Decide where live hero state (stamina, resources, conditions) lives; simplest is the director's copy in the encounter, changed through requests
-    * Ability to send messages as player or as hero (in a specific language) to whole group or to another player / the director
-    * Ability to send die rolls (director should be able to request a roll)
+    * Director has a set of campaigns
+      * Model contains: which built-in / homebrew sourcebooks are allowed; hero level, list of heroes (all inactive until claimed)
+      * A campaign is selected when starting to host
+      * The list of campaigns must be editable
+    * When joining, a player can claim a hero from the party, or submit their own (submitting their own adds it to the director's campaign)
+    * If a player has a hero, they can send messages as that hero (in a specific known language) to the whole group / another hero / the director; only director / heroes who know that language can see the message un-garbled.
+    * Ability to send die rolls (director should be able to request a specific roll)
+      * Ideally this should show animated dice on the table
+    * Live hero state (stamina, resources, conditions) lives in the director's campaign, changed through requests and synced on change
     * Player-mode map gets a list of minis this player may drag; dragging one sends a move request
   * Phase 3 (abilities and turns):
     * Player screen lists the claimed hero's abilities, with costs and current resources

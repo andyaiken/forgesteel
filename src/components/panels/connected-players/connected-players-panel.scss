@@ -1,0 +1,33 @@
+.connected-players-panel {
+	.connected-players-code-row {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 10px;
+
+		.connected-players-code {
+			font-size: 32px;
+			font-weight: 600;
+			letter-spacing: 6px;
+		}
+	}
+
+	.connected-player {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+
+		.connected-player-name {
+			flex: 1 1 0;
+			font-weight: 600;
+		}
+
+		.connected-player-status {
+			font-size: 12px;
+
+			&.not-responding {
+				color: var(--ant-color-warning);
+			}
+		}
+	}
+}

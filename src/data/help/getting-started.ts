@@ -91,7 +91,7 @@ Most of the words in Forge Steel come from **DRAW STEEL** itself. A few are the 
 * **Folder** - a group of heroes, usually one per campaign. See [Your heroes](#/help/hero-list).
 * **Party** - a group of heroes playing together, usually the active heroes in one folder. See [Party overview](#/help/party).
 * **Session** - the encounters, montages, negotiations, maps and counters a director is currently running. See [The Session screen](#/help/session).
-* **Player view** - a second window showing players what the director chooses to share. See [The player view](#/help/player-view).
+* **Second screen** - a separate window showing players what the director chooses to share. See [The second screen](#/help/second-screen).
 * **Interactive view** and **Classic view** - the two ways of looking at a hero: on screen, or as a printable character sheet. See [The hero sheet](#/help/hero-sheet) and [Classic view and printing](#/help/hero-classic).
 * **EV** - encounter value: how much a monster or terrain object contributes to an encounter's difficulty. See [Encounter difficulty and EV](#/help/encounter-difficulty).
 * **Feature flag** - a code that switches on an experimental or supporter-only feature. See [Settings](#/help/settings).

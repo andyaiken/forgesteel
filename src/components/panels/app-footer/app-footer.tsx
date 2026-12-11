@@ -1,6 +1,7 @@
 import { BookOutlined, DatabaseFilled, InfoCircleOutlined, PlayCircleOutlined, QuestionCircleOutlined, ReadOutlined, SettingOutlined, TeamOutlined, WarningFilled } from '@ant-design/icons';
 import { Button, Divider, Drawer, Flex, Space, Tag } from 'antd';
 import { ButtonConfig, ButtonGroup } from '@/components/controls/button-group/button-group';
+import { ReactNode, useState } from 'react';
 import { useDataManager, useOptions } from '@/contexts/data-context';
 import { ConnectionSettings } from '@/models/connection-settings';
 import { HelpLogic } from '@/logic/help-logic';
@@ -11,7 +12,6 @@ import shield from '@/assets/shield.png';
 import { useIsSmall } from '@/hooks/use-is-small';
 import { useLocation } from 'react-router';
 import { useNavigation } from '@/hooks/use-navigation';
-import { useState } from 'react';
 
 import './app-footer.scss';
 
@@ -30,6 +30,8 @@ interface Props {
 	page: 'welcome' | 'heroes' | 'library' | 'session' | 'player-view' | 'clocktower' | 'help';
 	hero: Hero | null;
 	params: FooterParams;
+	/** On player pages, shown where the navigation would be */
+	status?: ReactNode;
 }
 
 export const AppFooter = (props: Props) => {
@@ -73,7 +75,7 @@ export const AppFooter = (props: Props) => {
 			<div className={isSmall ? 'app-footer compact' : 'app-footer'}>
 				{
 					(props.page === 'player-view') ?
-						<div />
+						<div className='app-footer-status'>{props.status}</div>
 						:
 						<Flex className='navigation-buttons-panel' align='center' gap={2}>
 							<Button type='text' className={props.page === 'welcome' ? 'selected' : ''} icon={<img className='logo-icon' src={shield} />} onClick={() => navigation.goToWelcome()} />

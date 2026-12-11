@@ -1,0 +1,62 @@
+.player-chat-panel {
+	height: 100%;
+	min-height: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+
+	.player-chat-entries {
+		flex: 1 1 0;
+		min-height: 150px;
+		overflow-y: auto;
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+
+		.player-chat-entry {
+			max-width: 85%;
+			align-self: flex-start;
+			padding: 6px 10px;
+			border-radius: 8px;
+			background-color: var(--fs-surface-sunken);
+
+			&.mine {
+				align-self: flex-end;
+				background-color: var(--fs-accent-wash);
+			}
+
+			&.private {
+				border: 1px dashed var(--fs-border-strong);
+			}
+
+			.player-chat-entry-header {
+				font-size: 12px;
+				color: var(--fs-text-muted);
+
+				.player-chat-entry-from {
+					font-weight: 600;
+				}
+
+				.player-chat-entry-time {
+					margin-left: 8px;
+				}
+			}
+
+			.player-chat-entry-text {
+				white-space: pre-wrap;
+				overflow-wrap: anywhere;
+			}
+		}
+	}
+
+	.player-chat-compose {
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+
+		.player-chat-send {
+			display: flex;
+			gap: 6px;
+		}
+	}
+}

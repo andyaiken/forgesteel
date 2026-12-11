@@ -7,6 +7,7 @@ import { AppHeader } from '@/components/panels/app-header/app-header';
 import { ButtonGroup } from '@/components/controls/button-group/button-group';
 import { Counter } from '@/models/counter';
 import { CounterRunPanel } from '@/components/panels/run/counter-run/counter-run-panel';
+import { DIRECTOR_CHAT_ID } from '@/models/player-chat';
 import { Empty } from '@/components/controls/empty/empty';
 import { Encounter } from '@/models/encounter';
 import { EncounterData } from '@/data/encounter-data';
@@ -28,6 +29,7 @@ import { NegotiationRunPanel } from '@/components/panels/run/negotiation-run/neg
 import { NumberSpin } from '@/components/controls/number-spin/number-spin';
 import { OptionsLogic } from '@/logic/options-logic';
 import { PanelMode } from '@/enums/panel-mode';
+import { PlayerChatPanel } from '@/components/panels/player-chat/player-chat-panel';
 import { SessionLogic } from '@/logic/session-logic';
 import { Sourcebook } from '@/models/sourcebook';
 import { SourcebookLogic } from '@/logic/sourcebook-logic';
@@ -38,6 +40,8 @@ import { TextInput } from '@/components/controls/text-input/text-input';
 import { Utils } from '@/utils/utils';
 import { useIsSmall } from '@/hooks/use-is-small';
 import { useNavigation } from '@/hooks/use-navigation';
+import { usePlayerHostContext } from '@/hooks/use-player-host';
+import { useSecondScreenContext } from '@/hooks/use-second-screen';
 import { useState } from 'react';
 import { useTitle } from '@/hooks/use-title';
 
@@ -46,7 +50,8 @@ import './session-director-page.scss';
 interface Props {
 	sourcebooks: Sourcebook[];
 	params: FooterParams;
-	showPlayerView: () => void;
+	showSharing: () => void;
+	showHosting: () => void;
 	startEncounter: (encounter: Encounter) => Promise<string>;
 	startMontage: (montage: Montage) => Promise<string>;
 	startNegotiation: (negotiation: Negotiation) => Promise<string>;
@@ -77,6 +82,8 @@ const emptyRewards: EncounterRewards = {
 };
 
 export const SessionDirectorPage = (props: Props) => {
+	const playerHost = usePlayerHostContext();
+	const secondScreen = useSecondScreenContext();
 	const isSmall = useIsSmall();
 	const settings = useOptions();
 	const heroes = useHeroes();
@@ -588,6 +595,9 @@ export const SessionDirectorPage = (props: Props) => {
 		);
 	};
 
+	// While hosting, show how many players are connected
+	const hostingLabel = playerHost.code ? `Hosting (${playerHost.players.length})` : 'Hosting';
+
 	return (
 		<ErrorBoundary>
 			<div className='session-director-page'>
@@ -613,16 +623,35 @@ export const SessionDirectorPage = (props: Props) => {
 								)
 							},
 							{ type: 'danger', label: isSmall ? undefined : 'Finish', disabled: !selectedElementID, onClick: finish },
-							{ type: 'button', label: isSmall ? undefined : 'Player View', icon: <PlayCircleOutlined />, onClick: props.showPlayerView }
+							{ type: 'button', label: isSmall ? undefined : 'Open Second Screen', tooltip: 'Open Second Screen', onClick: secondScreen.openSecondScreen },
+							playerHost.available ? { type: 'button', label: isSmall ? undefined : hostingLabel, tooltip: hostingLabel, onClick: props.showHosting } : null,
+							(secondScreen.open || !!playerHost.code) ? { type: 'button', label: isSmall ? undefined : 'Sharing', tooltip: 'Sharing', onClick: props.showSharing } : null
 						]}
 					/>
 				</AppHeader>
-				<ErrorBoundary>
-					<div className='session-director-page-content'>
-						{getSelector()}
-						{getSelectedContent()}
-					</div>
-				</ErrorBoundary>
+				<div className='session-director-page-body'>
+					<ErrorBoundary>
+						<div className='session-director-page-content'>
+							{getSelector()}
+							{getSelectedContent()}
+						</div>
+					</ErrorBoundary>
+					{
+						playerHost.code ?
+							<ErrorBoundary>
+								<div className='session-director-page-chat'>
+									<HeaderText>Chat</HeaderText>
+									<PlayerChatPanel
+										entries={playerHost.chat}
+										selfID={DIRECTOR_CHAT_ID}
+										recipients={playerHost.chatRecipients}
+										onSend={playerHost.sendChat}
+									/>
+								</div>
+							</ErrorBoundary>
+							: null
+					}
+				</div>
 				<AppFooter
 					page='session'
 					hero={null}

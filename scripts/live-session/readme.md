@@ -13,6 +13,7 @@ npm run live -- --only group-roll   # run one check (repeat --only for more)
 npm run live -- --headed            # watch it happen
 npm run live -- --open              # set up a director, Ann and Bob, and leave them open to try by hand
 npm run live -- --verbose           # show the pages' console errors
+npm run live -- --relay-only        # connect only through the relay (TURN) server set in .env.local, never directly
 npm run live -- --screenshots       # take the connected players help screenshots instead (see below)
 ```
 

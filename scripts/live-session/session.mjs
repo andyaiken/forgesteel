@@ -36,6 +36,9 @@ const enableFeatureFlag = async page => {
 const openDevice = async (browser, baseUrl, label, options) => {
 	// Screenshots are taken at twice the size, then shrunk, as the help's other screenshots are
 	const context = await browser.newContext({ viewport: { width: 1200, height: 900 }, colorScheme: 'light', deviceScaleFactor: options.screenshots ? 2 : 1 });
+	if (options.relayOnly) {
+		await context.addInitScript(() => localStorage.setItem('forgesteel-relay-only', 'true'));
+	}
 	const page = await context.newPage();
 	page.label = label;
 	if (options.verbose) {

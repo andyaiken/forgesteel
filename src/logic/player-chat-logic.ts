@@ -2,6 +2,31 @@ import { ChatEntry, ChatParticipant, DIRECTOR_CHAT_ID } from '@/models/player-ch
 import { Utils } from '@/utils/utils';
 
 export class PlayerChatLogic {
+	/**
+	 * When a message was sent, as the chat shows it.
+	 */
+	static formatTime = (time: number) => new Date(time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+	/**
+	 * Someone in the chat, as the user (by participant ID) sees them: "You", or their hero with them in brackets.
+	 */
+	static getName = (participant: ChatParticipant, selfID: string) => {
+		if (participant.id === selfID) {
+			return 'You';
+		}
+		return participant.heroName ? `${participant.heroName} (${participant.name})` : participant.name;
+	};
+
+	/**
+	 * Who said or did something, as the user (by participant ID) sees them: the hero, if it was said in character; otherwise just the player.
+	 */
+	static getSpeaker = (entry: ChatEntry, selfID: string) => {
+		if (entry.hero) {
+			return entry.from.id === selfID ? `${entry.hero} (you)` : `${entry.hero} (${entry.from.name})`;
+		}
+		return entry.from.id === selfID ? 'You' : entry.from.name;
+	};
+
 	/** The longest chat message accepted, in characters */
 	static readonly MAX_LENGTH = 1000;
 	/** How many finished chat messages are kept (anything still open, such as an unanswered request for a roll, is kept as well) */

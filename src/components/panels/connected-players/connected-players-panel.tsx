@@ -1,4 +1,4 @@
-import { Alert, Button, Select, Space } from 'antd';
+import { Alert, Button, Divider, Select, Space } from 'antd';
 import { useEffect, useState } from 'react';
 import { CopyOutlined } from '@ant-design/icons';
 import { Empty } from '@/components/controls/empty/empty';
@@ -116,6 +116,7 @@ export const ConnectedPlayersPanel = () => {
 											optionRender={option => <div className='ds-text'>{option.data.label}</div>}
 											onChange={setSelectedCampaignID}
 										/>
+										<Divider />
 									</>
 									: null
 							}

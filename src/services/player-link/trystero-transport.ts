@@ -1,15 +1,18 @@
 import { MessageAction, Room, joinRoom } from 'trystero';
 import { PlayerTransport, PlayerTransportEvents } from '@/services/player-link/player-transport';
+import { Config } from '@/utils/config';
 import { PlayerMessage } from '@/models/player-message';
 
 const APP_ID = 'forgesteel';
+// In development only: if this is 'true' in local storage, devices connect only through the relay server
+const RELAY_ONLY_KEY = 'forgesteel-relay-only';
 
 /**
  * A PlayerTransport between devices, using peer-to-peer WebRTC connections (Trystero).
  *
  * Devices find each other through public Nostr relays, using the room code;
- * after that, messages go directly between devices.
- * There's no relay (TURN) server, so devices on networks that block direct connections (such as most mobile data) can't connect.
+ * after that, messages go directly between devices. Where a network blocks direct connections (such as most mobile data),
+ * they go through the relay (TURN) server, if one is set up (see Config.getRelayServer); without one, those devices can't connect.
  */
 export class TrysteroTransport implements PlayerTransport {
 	private readonly room: Room;
@@ -18,7 +21,15 @@ export class TrysteroTransport implements PlayerTransport {
 
 	constructor(code: string) {
 		// The code doubles as the password, so the relays can't read the connection details that devices exchange
-		this.room = joinRoom({ appId: APP_ID, password: code }, code);
+		const relay = Config.getRelayServer();
+		// For testing the relay (see `npm run live -- --relay-only`): connect only through it, never directly
+		const relayOnly = import.meta.env.DEV && (localStorage.getItem(RELAY_ONLY_KEY) === 'true');
+		this.room = joinRoom({
+			appId: APP_ID,
+			password: code,
+			turnConfig: relay ? [ relay ] : undefined,
+			rtcConfig: relayOnly ? { iceTransportPolicy: 'relay' } : undefined
+		}, code);
 		this.action = this.room.makeAction<string>('message');
 		this.room.onError(error => this.reportError(error.code, error.message));
 	}

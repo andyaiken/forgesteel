@@ -4,6 +4,7 @@
  *   npm run live                     run every check
  *   npm run live -- --list           list the checks
  *   npm run live -- --only chat      run just the named check(s)
+ *   npm run live -- --relay-only     connect only through the relay (TURN) server set in .env.local, never directly
  *   npm run live -- --headed         watch it happen
  *   npm run live -- --open           set up a director and two players (Ann and Bob), and leave them open to try by hand
  *   npm run live -- --verbose        show the pages' console errors
@@ -29,9 +30,12 @@ import { shots } from './shots.mjs';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
 const parseArgs = argv => {
-	const options = { only: [], list: false, headed: false, open: false, verbose: false, chromium: false, screenshots: false };
+	const options = { only: [], list: false, headed: false, open: false, verbose: false, chromium: false, screenshots: false, relayOnly: false };
 	for (let i = 0; i < argv.length; i++) {
 		switch (argv[i]) {
+			case '--relay-only':
+				options.relayOnly = true;
+				break;
 			case '--only':
 				options.only.push(argv[++i]);
 				break;
@@ -117,6 +121,12 @@ const run = async () => {
 		throw new Error(`No such ${options.screenshots ? 'shot' : 'check'}(s): ${missing.join(', ')}`);
 	}
 	const selected = options.only.length ? all.filter(c => options.only.includes(c.name)) : all;
+	if (options.relayOnly) {
+		const env = await fs.readFile(path.join(root, '.env.local'), 'utf8').catch(() => '');
+		if (!/^VITE_TURN_URLS=\S/m.test(env)) {
+			throw new Error('--relay-only needs a relay server: set VITE_TURN_URLS, VITE_TURN_USERNAME and VITE_TURN_CREDENTIAL in .env.local');
+		}
+	}
 
 	const server = await createServer({ root: root, logLevel: 'error', server: { port: 0 } });
 	await server.listen();

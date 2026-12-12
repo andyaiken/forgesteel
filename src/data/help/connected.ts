@@ -131,10 +131,10 @@ const connectedChat: HelpTopic = {
 
 While you're [hosting](#/help/connected-hosting), the chat shows alongside the Session screen; players see it alongside the map.
 
-* **To everyone** or **To** someone in particular - a message to one person is only seen by them and by whoever sent it. The director doesn't see messages between players.
+* **To everyone** or **To** someone in particular - a message to one person is only seen by them and by whoever sent it, and has a padlock beside it. The director doesn't see messages between players.
 * **As yourself** or **As** your hero, in a language they know - for players who are playing a hero. A message in a language shows as gibberish to anyone whose hero doesn't know it. (The director understands every language.)
 
-Game items appear in the chat too: rolls and requests for rolls (see [Rolls](#/help/connected-rolls)), abilities that have been used (see [Using abilities](#/help/connected-abilities)), initiative (see [Rolling initiative](#/help/connected-initiative)), and things that happen, such as a hero ending their turn.
+Messages show as speech bubbles - yours on the right - with a run of messages from the same person grouped together. Game items appear in the chat too, as boxed cards: rolls and requests for rolls (see [Rolls](#/help/connected-rolls)), abilities that have been used (see [Using abilities](#/help/connected-abilities)), initiative (see [Rolling initiative](#/help/connected-initiative)), and things that happen, such as a hero ending their turn.
 
 The chat lasts as long as you're hosting. It's cleared when you stop, and it keeps the last 200 messages - though a roll someone hasn't answered yet, or initiative no one has rolled, is never dropped.
 `

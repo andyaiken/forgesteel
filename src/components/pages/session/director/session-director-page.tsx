@@ -650,7 +650,7 @@ export const SessionDirectorPage = (props: Props) => {
 								)
 							},
 							{ type: 'danger', label: isSmall ? undefined : 'Finish', disabled: !selectedElementID, onClick: finish },
-							{ type: 'button', label: isSmall ? undefined : 'Open Second Screen', tooltip: 'Open Second Screen', onClick: secondScreen.openSecondScreen },
+							{ type: 'button', label: isSmall ? undefined : 'Open Second Screen', tooltip: 'Open Second Screen', disabled: secondScreen.open, onClick: secondScreen.openSecondScreen },
 							playerHost.available ? { type: 'button', label: isSmall ? undefined : 'Campaigns', tooltip: 'Campaigns', onClick: props.showCampaigns } : null,
 							playerHost.available ? { type: 'button', label: isSmall ? undefined : hostingLabel, tooltip: hostingLabel, onClick: props.showHosting } : null,
 							(secondScreen.open || !!playerHost.code) ? { type: 'button', label: isSmall ? undefined : 'Sharing', tooltip: 'Sharing', onClick: props.showSharing } : null

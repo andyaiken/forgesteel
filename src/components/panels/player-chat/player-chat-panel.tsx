@@ -1,17 +1,18 @@
-import { Button, Drawer, Input, Select, Tag } from 'antd';
-import { ChatAbility, ChatEntry, ChatOutcome, ChatParticipant, ChatRoll, ChatRollRequest, ChatVoice, DIRECTOR_CHAT_ID, RollSpec } from '@/models/player-chat';
+import { Button, Drawer, Input, Select } from 'antd';
+import { ChatEntry, ChatParticipant, ChatRollRequest, ChatVoice, DIRECTOR_CHAT_ID, RollSpec } from '@/models/player-chat';
+import { LockOutlined, SendOutlined } from '@ant-design/icons';
 import { useEffect, useRef, useState } from 'react';
-import { AbilityModal } from '@/components/modals/ability/ability-modal';
-import { AbilityOutcomeLogic } from '@/logic/ability-outcome-logic';
+import { AbilityCard } from '@/components/panels/session-cards/ability-card/ability-card';
 import { Characteristic } from '@/enums/characteristic';
 import { Empty } from '@/components/controls/empty/empty';
 import { Hero } from '@/models/hero';
-import { Markdown } from '@/components/controls/markdown/markdown';
+import { InitiativeCard } from '@/components/panels/session-cards/initiative-card/initiative-card';
 import { PlayerChatLogic } from '@/logic/player-chat-logic';
 import { PlayerRollLogic } from '@/logic/player-roll-logic';
 import { PlayerRollModal } from '@/components/modals/player-roll/player-roll-modal';
+import { RollCard } from '@/components/panels/session-cards/roll-card/roll-card';
+import { RollRequestCard } from '@/components/panels/session-cards/roll-request-card/roll-request-card';
 import { RollState } from '@/enums/roll-state';
-import { SendOutlined } from '@ant-design/icons';
 
 import './player-chat-panel.scss';
 
@@ -40,13 +41,14 @@ interface Props {
 	onRollInitiative?: (entryID: string) => void;
 }
 
+// Messages from the same speaker this close together are shown as one run
+const RUN_GAP = 5 * 60 * 1000;
+
 const EVERYONE = '';
 // In the voice picker: speaking as yourself, rather than as your hero in one of its languages
 const SELF = '';
 // The language a hero speaks in, unless the player picks another: the common tongue, if they know it
 const COMMON_LANGUAGE = 'Caelian';
-
-const formatTime = (time: number) => new Date(time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
 /**
  * Chat between connected players and the director: the messages, and a box to send one to everyone or one person.
@@ -59,8 +61,6 @@ export const PlayerChatPanel = (props: Props) => {
 	const listRef = useRef<HTMLDivElement>(null);
 	// The roll dialog: open to roll (answering a request, if there is one), or closed
 	const [ rolling, setRolling ] = useState<{ request: ChatRollRequest | null } | null>(null);
-	// The used ability being looked at, if any
-	const [ shownAbility, setShownAbility ] = useState<ChatAbility | null>(null);
 
 	// If the person being talked to leaves, go back to everyone
 	const recipient = props.recipients.some(r => r.id === to) ? to : EVERYONE;
@@ -88,242 +88,91 @@ export const PlayerChatPanel = (props: Props) => {
 		setText('');
 	};
 
-	const getName = (participant: ChatParticipant) => {
-		if (participant.id === props.selfID) {
-			return 'You';
-		}
-		return participant.heroName ? `${participant.heroName} (${participant.name})` : participant.name;
-	};
-
-	// Who said a message: the hero, if it was said in character; otherwise just the player
-	const getSpeaker = (entry: ChatEntry) => {
-		if (entry.hero) {
-			return entry.from.id === props.selfID ? `${entry.hero} (you)` : `${entry.hero} (${entry.from.name})`;
-		}
-		return entry.from.id === props.selfID ? 'You' : entry.from.name;
-	};
+	const getName = (participant: ChatParticipant) => PlayerChatLogic.getName(participant, props.selfID);
+	const getSpeaker = (entry: ChatEntry) => PlayerChatLogic.getSpeaker(entry, props.selfID);
 
 	// Requests for a roll this user hasn't answered yet
 	const pending = props.onRoll ? PlayerRollLogic.getPending(props.entries, props.selfID) : [];
 
-	const getRollTags = (roll: ChatRoll) => {
-		const tags: { label: string, color?: string }[] = [];
-		if (roll.tier !== null) {
-			tags.push({ label: `Tier ${roll.tier}` });
-		}
-		if ((roll.rollState === RollState.DoubleEdge) || (roll.rollState === RollState.DoubleBane)) {
-			tags.push({ label: roll.rollState });
-		}
-		if (roll.critical) {
-			tags.push({ label: 'Critical', color: 'green' });
-		}
-		if (roll.success !== null) {
-			tags.push(roll.success ? { label: 'Success', color: 'green' } : { label: 'Failure', color: 'red' });
-		}
-		return tags;
-	};
-
-	// What was rolled, with the characteristic the roller chose (when there was a choice)
-	const getRollTitle = (roll: ChatRoll) => roll.characteristic ? `Power roll + ${roll.characteristic}` : PlayerRollLogic.describe(roll.spec);
-
-	const getRollResult = (roll: ChatRoll) => (
-		<div className='player-chat-roll-result'>
-			<span>{PlayerRollLogic.formatRoll(roll)}</span>
-			{getRollTags(roll).map(t => <Tag key={t.label} color={t.color}>{t.label}</Tag>)}
-		</div>
-	);
-
-	// Rolls and requests for them are game items, shown across the whole width rather than as speech
-	// What an ability did to each of its targets, part by part; the director deals with each part, or all of them at once
-	const getOutcomes = (entryID: string, outcomes: ChatOutcome[]) => {
-		const resolve = props.onResolveOutcome;
-		const waiting = outcomes.flatMap(o => o.parts).filter(p => p.status === 'pending');
-		return (
-			<div className='player-chat-outcomes'>
-				{
-					outcomes.map(outcome => (
-						<div key={outcome.miniID} className='player-chat-outcome'>
-							<div className='player-chat-outcome-name'>{outcome.name}</div>
-							{outcome.parts.length === 0 ? <div className='player-chat-outcome-part' data-status='none'><span className='player-chat-outcome-text'>No effect</span></div> : null}
-							{
-								outcome.parts.map((part, n) => (
-									<div key={n} className='player-chat-outcome-part' data-kind={part.kind} data-status={part.status}>
-										<span className='player-chat-outcome-text'>{part.text}</span>
-										{
-											(part.status === 'pending') && resolve ?
-												<span className='player-chat-outcome-buttons'>
-													<Button size='small' type='primary' onClick={() => resolve(entryID, outcome.miniID, n, true)}>{part.kind === 'auto' ? 'Apply' : 'Done'}</Button>
-													<Button size='small' onClick={() => resolve(entryID, outcome.miniID, n, false)}>Skip</Button>
-												</span>
-												:
-												<span className='player-chat-outcome-status'>
-													{
-														{
-															pending: 'Waiting for the director',
-															done: (part.kind === 'auto') ? 'Applied' : 'Done',
-															dismissed: 'Skipped',
-															none: ''
-														}[part.status]
-													}
-												</span>
-										}
-									</div>
-								))
-							}
-						</div>
-					))
-				}
-				{
-					resolve && (waiting.length > 1) ?
-						<div className='player-chat-outcome-all'>
-							{
-								(waiting.filter(p => p.kind === 'auto').length > 1) ?
-									<Button size='small' type='primary' onClick={() => resolve(entryID, null, null, true)}>Apply all</Button>
-									: null
-							}
-							<Button size='small' onClick={() => resolve(entryID, null, null, false)}>Skip all</Button>
-						</div>
-						: null
-				}
-			</div>
-		);
-	};
-
+	// Rolls, requests for them, abilities and initiative are game items: cards across the whole width rather than speech
 	const getCard = (entry: ChatEntry) => {
 		if (entry.initiative) {
-			// Anyone can roll it, once; the first roll sets which side acts first
-			const initiative = entry.initiative;
 			return (
-				<div className='player-chat-card player-chat-initiative' data-rolled={initiative.roll ? true : undefined}>
-					<div className='player-chat-card-header'>
-						<span><b>{getSpeaker(entry)}</b> asked for initiative</span>
-						<span className='player-chat-entry-time'>{formatTime(entry.sentAt)}</span>
-					</div>
-					<div className='player-chat-card-title'>Initiative: {initiative.encounterName}</div>
-					{
-						initiative.roll && initiative.roller ?
-							<>
-								<div>{getName(initiative.roller)} rolled <b>{initiative.roll.total}</b> on a d10</div>
-								<div className='player-chat-initiative-side'>
-									{initiative.side === 'heroes' ? 'The heroes act first' : 'The monsters act first'}
-								</div>
-							</>
-							:
-							<div className='player-chat-card-row'>
-								<span className='ds-text dimmed-text'>Roll a d10: on 6 or more, the heroes act first</span>
-								{props.onRollInitiative ? <Button size='small' type='primary' disabled={props.disabled} onClick={() => props.onRollInitiative!(entry.id)}>Roll</Button> : null}
-							</div>
-					}
-				</div>
+				<InitiativeCard
+					entry={entry}
+					initiative={entry.initiative}
+					selfID={props.selfID}
+					disabled={props.disabled}
+					onRoll={props.onRollInitiative ? () => props.onRollInitiative!(entry.id) : undefined}
+				/>
 			);
 		}
-
 		if (entry.ability) {
-			// A summary; clicking it shows the whole ability
-			const used = entry.ability;
-			// What's still for the director to deal with, if anything
-			const waiting = AbilityOutcomeLogic.getPendingCount(used.outcomes);
-			const finished = AbilityOutcomeLogic.isFinished(used.outcomes);
 			return (
-				<div className='player-chat-card player-chat-ability' data-entry-id={entry.id} data-waiting={waiting || undefined} data-finished={finished || undefined}>
-					<button type='button' className='player-chat-ability-summary' title='Show the ability' onClick={() => setShownAbility(used)}>
-						<div className='player-chat-card-header'>
-							<span><b>{getSpeaker(entry)}</b> used</span>
-							<span className='player-chat-card-header-tags'>
-								{finished ? <Tag color='green'>Done</Tag> : null}
-								{(waiting > 0) && props.onResolveOutcome ? <Tag color='gold'>{waiting} to do</Tag> : null}
-								<span className='player-chat-entry-time'>{formatTime(entry.sentAt)}</span>
-							</span>
-						</div>
-						<div className='player-chat-card-title'>{used.ability.name || 'Unnamed Ability'}</div>
-						{used.targets.length > 0 ? <div className='player-chat-ability-targets'>Targets: {used.targets.join(', ')}</div> : null}
-						{
-							used.cost ?
-								(
-									used.cost.paid ?
-										<div className='player-chat-ability-cost'>Spent {used.cost.amount} {used.cost.resource} ({used.cost.before} → {used.cost.before - used.cost.amount})</div>
-										: <div className='player-chat-ability-cost short'>Not enough {used.cost.resource}: it costs {used.cost.amount}, and they had {used.cost.before} (nothing was spent)</div>
-								)
-								: null
-						}
-						{used.roll ? getRollResult(used.roll) : null}
-						{/* (Worked out as the hero's sheet does it, with conditions in bold) */}
-						<Markdown className='player-chat-ability-effect' text={used.effect} />
-					</button>
-					{used.outcomes && (used.outcomes.length > 0) ? getOutcomes(entry.id, used.outcomes) : null}
-				</div>
+				<AbilityCard
+					entry={entry}
+					ability={entry.ability}
+					selfID={props.selfID}
+					heroes={props.heroes}
+					onResolveOutcome={props.onResolveOutcome ? (miniID, part, accept) => props.onResolveOutcome!(entry.id, miniID, part, accept) : undefined}
+				/>
 			);
 		}
-
 		if (entry.roll) {
-			return (
-				<div className='player-chat-card'>
-					<div className='player-chat-card-header'>
-						<span><b>{getSpeaker(entry)}</b> rolled</span>
-						<span className='player-chat-entry-time'>{formatTime(entry.sentAt)}</span>
-					</div>
-					<div className='player-chat-card-title'>{getRollTitle(entry.roll)}</div>
-					{getRollResult(entry.roll)}
-				</div>
-			);
+			return <RollCard entry={entry} roll={entry.roll} selfID={props.selfID} />;
 		}
-
 		if (entry.request) {
-			const request = entry.request;
-			const results = request.results ?? [];
-			const edges = (request.spec.kind === 'power') && (request.rollState !== RollState.Standard) ? ` (${request.rollState.toLowerCase()})` : '';
 			return (
-				<div className='player-chat-card'>
-					<div className='player-chat-card-header'>
-						<span><b>{getSpeaker(entry)}</b> asked for a roll</span>
-						<span className='player-chat-entry-time'>{formatTime(entry.sentAt)}</span>
-					</div>
-					<div className='player-chat-card-title'>{PlayerRollLogic.describe(request.spec)}{edges}</div>
-					{
-						request.players.map(player => {
-							const result = results.find(r => r.player.id === player.id);
-							const pendingForMe = !result && (player.id === props.selfID) && !!props.onRoll;
-							return (
-								<div key={player.id} className='player-chat-card-row'>
-									<div className='player-chat-card-roller'>
-										{player.id === props.selfID ? 'You' : (result && result.hero ? `${result.hero} (${result.player.name})` : getName(player))}
-									</div>
-									{
-										result ?
-											<div>
-												{
-													// Which characteristic they chose, when the sum doesn't already show it (it added nothing)
-													result.roll.characteristic && (request.spec.characteristics.length > 1) && !result.roll.bonuses.some(b => b.label === result.roll.characteristic) ?
-														<div className='ds-text dimmed-text'>+ {result.roll.characteristic}</div>
-														: null
-												}
-												{getRollResult(result.roll)}
-											</div>
-											:
-											(
-												pendingForMe ?
-													<Button size='small' type='primary' disabled={props.disabled} onClick={() => setRolling({ request: request })}>Roll</Button>
-													: <div className='ds-text dimmed-text'>Waiting...</div>
-											)
-									}
-								</div>
-							);
-						})
-					}
-				</div>
+				<RollRequestCard
+					entry={entry}
+					request={entry.request}
+					selfID={props.selfID}
+					disabled={props.disabled}
+					onRoll={props.onRoll ? request => setRolling({ request: request }) : undefined}
+				/>
 			);
 		}
-
 		return null;
 	};
 
-	const getEntryContent = (entry: ChatEntry) => {
+	// A message someone said (not a game item)
+	const isMessage = (entry: ChatEntry | undefined) => !!entry && !entry.notice && !entry.roll && !entry.request && !entry.ability && !entry.initiative;
+
+	// Whether two messages in a row are from the same speaker, to the same people, in the same language, within a few minutes:
+	// if so they're shown as one run of bubbles, with the speaker named once and the tail only on the last
+	const isSameRun = (a: ChatEntry | undefined, b: ChatEntry | undefined) => isMessage(a) && isMessage(b)
+		&& (a!.from.id === b!.from.id) && ((a!.hero ?? null) === (b!.hero ?? null)) && ((a!.to?.id ?? null) === (b!.to?.id ?? null))
+		&& ((a!.language ?? null) === (b!.language ?? null)) && (Math.abs(b!.sentAt - a!.sentAt) < RUN_GAP);
+
+	// Something someone said: a speech bubble, like a phone's messages (yours on the right)
+	const getMessage = (entry: ChatEntry, n: number) => {
+		const mine = entry.from.id === props.selfID;
+		const first = !isSameRun(props.entries[n - 1], entry);
+		const last = !isSameRun(entry, props.entries[n + 1]);
 		return (
 			<div
-				className={`player-chat-entry-text ${entry.garbled ? 'garbled' : ''}`}
-				title={entry.garbled ? `You don't know ${entry.language}` : undefined}
+				key={entry.id}
+				className={`player-chat-entry ${mine ? 'mine' : ''} ${entry.to ? 'private' : ''}`}
+				data-first={first || undefined}
+				data-last={last || undefined}
 			>
-				{entry.text}
+				{
+					first ?
+						<div className='player-chat-entry-header'>
+							{entry.to ? <LockOutlined className='player-chat-entry-private' title='Only the two of you can see this' /> : null}
+							{mine && !entry.hero ? null : <span className='player-chat-entry-from'>{getSpeaker(entry)}</span>}
+							{entry.to ? <span className='player-chat-entry-to'> to {getName(entry.to)}</span> : null}
+							{entry.language ? <span className='player-chat-entry-language'> in {entry.language}</span> : null}
+							<span className='player-chat-entry-time'>{PlayerChatLogic.formatTime(entry.sentAt)}</span>
+						</div>
+						: null
+				}
+				<div
+					className={`player-chat-entry-text ${entry.garbled ? 'garbled' : ''}`}
+					title={entry.garbled ? `You don't know ${entry.language}` : undefined}
+				>
+					{entry.text}
+				</div>
 			</div>
 		);
 	};
@@ -335,22 +184,12 @@ export const PlayerChatPanel = (props: Props) => {
 					props.entries.length === 0 ?
 						<Empty text='No messages yet' />
 						:
-						props.entries.map(entry => entry.notice
+						props.entries.map((entry, n) => entry.notice
 							// Something that happened in the game: a line across the chat, not a speech bubble
-							? <div key={entry.id} className='player-chat-notice'>{entry.notice} <span className='player-chat-entry-time'>{formatTime(entry.sentAt)}</span></div>
+							? <div key={entry.id} className='player-chat-notice'>{entry.notice} <span className='player-chat-entry-time'>{PlayerChatLogic.formatTime(entry.sentAt)}</span></div>
 							: (entry.roll || entry.request || entry.ability || entry.initiative)
 								? <div key={entry.id}>{getCard(entry)}</div>
-								: (
-									<div key={entry.id} className={`player-chat-entry ${entry.from.id === props.selfID ? 'mine' : ''} ${entry.to ? 'private' : ''}`}>
-										<div className='player-chat-entry-header'>
-											<span className='player-chat-entry-from'>{getSpeaker(entry)}</span>
-											{entry.to ? <span className='player-chat-entry-to'> to {getName(entry.to)}</span> : null}
-											{entry.language ? <span className='player-chat-entry-language'> in {entry.language}</span> : null}
-											<span className='player-chat-entry-time'>{formatTime(entry.sentAt)}</span>
-										</div>
-										{getEntryContent(entry)}
-									</div>
-								))
+								: getMessage(entry, n))
 				}
 			</div>
 			{
@@ -417,18 +256,6 @@ export const PlayerChatPanel = (props: Props) => {
 					</Drawer>
 					: null
 			}
-			<Drawer open={!!shownAbility} onClose={() => setShownAbility(null)} closeIcon={null} size={500} destroyOnHidden={true}>
-				{
-					shownAbility ?
-						<AbilityModal
-							ability={shownAbility.ability}
-							hero={props.heroes?.find(h => h.id === shownAbility.heroID)}
-							roll={shownAbility.roll}
-							onClose={() => setShownAbility(null)}
-						/>
-						: null
-				}
-			</Drawer>
 		</div>
 	);
 };

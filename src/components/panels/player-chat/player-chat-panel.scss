@@ -13,129 +13,93 @@
 		flex-direction: column;
 		gap: 8px;
 
+		// Something someone said: a speech bubble, like a phone's messages - theirs grey on the left, yours in the accent on the right.
+		// (Game items - rolls, abilities, initiative - are boxy cards instead; see panels/session-cards.)
 		.player-chat-entry {
-			max-width: 85%;
-			align-self: flex-start;
-			padding: 6px 10px;
-			border-radius: 8px;
-			background-color: var(--fs-surface-sunken);
+			--bubble: rgb(233, 233, 235);
+			--bubble-text: var(--fs-text);
 
-			&.mine {
-				align-self: flex-end;
-				background-color: var(--fs-accent-wash);
+			max-width: 80%;
+			// Room for the tail, which the list would otherwise clip
+			margin: 0 8px;
+			align-self: flex-start;
+			display: flex;
+			flex-direction: column;
+			align-items: flex-start;
+
+			// A run of messages from the same speaker sits close together
+			&:not([data-first]) {
+				margin-top: -6px;
 			}
 
-			&.private {
-				border: 1px dashed var(--fs-border-strong);
+			&.mine {
+				--bubble: var(--fs-accent);
+				--bubble-text: rgb(255, 255, 255);
+
+				align-self: flex-end;
+				align-items: flex-end;
 			}
 
 			.player-chat-entry-header {
-				font-size: 12px;
+				padding: 0 12px 2px;
+				font-size: 11px;
 				color: var(--fs-text-muted);
+
+				.player-chat-entry-private {
+					margin-right: 4px;
+				}
 
 				.player-chat-entry-from {
 					font-weight: 600;
 				}
 
 				.player-chat-entry-time {
-					margin-left: 8px;
+					margin-left: 6px;
 				}
 			}
 
 			.player-chat-entry-text {
+				position: relative;
+				padding: 7px 12px;
+				border-radius: 18px;
+				background-color: var(--bubble);
+				color: var(--bubble-text);
+				line-height: 1.35;
 				white-space: pre-wrap;
 				overflow-wrap: anywhere;
 
 				&.garbled {
 					font-style: italic;
-					color: var(--fs-text-muted);
+					opacity: 0.75;
 				}
 			}
-		}
 
-		// A used ability: a card that opens the ability
-		.player-chat-ability {
-			&:has(.player-chat-ability-summary:hover) {
-				border-color: var(--fs-border-strong);
-			}
+			// The last bubble in a run has a tail, curling out from its bottom corner
+			&[data-last] .player-chat-entry-text {
+				border-bottom-left-radius: 6px;
 
-			// The summary: clicking it shows the whole ability
-			.player-chat-ability-summary {
-				all: unset;
-				box-sizing: border-box;
-				width: 100%;
-				display: flex;
-				flex-direction: column;
-				gap: 4px;
-				text-align: left;
-				cursor: pointer;
-			}
-
-			// Once the director has dealt with everything it did
-			&[data-finished] {
-				opacity: 0.85;
-			}
-
-			// What it does to each target, part by part; the director deals with each part
-			.player-chat-outcomes {
-				display: flex;
-				flex-direction: column;
-				gap: 8px;
-				padding-top: 6px;
-				border-top: 1px solid var(--fs-border);
-
-				.player-chat-outcome {
-					display: flex;
-					flex-direction: column;
-					gap: 4px;
-					font-size: 13px;
-
-					.player-chat-outcome-name {
-						font-weight: 600;
-					}
-
-					.player-chat-outcome-part {
-						display: flex;
-						align-items: center;
-						justify-content: space-between;
-						flex-wrap: wrap;
-						gap: 6px;
-						padding-left: 8px;
-
-						&[data-status='dismissed'] .player-chat-outcome-text {
-							text-decoration: line-through;
-							color: var(--fs-text-muted);
-						}
-
-						&[data-kind='resisted'] .player-chat-outcome-text {
-							font-style: italic;
-							color: var(--fs-text-muted);
-						}
-
-						.player-chat-outcome-buttons {
-							display: flex;
-							gap: 4px;
-						}
-
-						.player-chat-outcome-status {
-							font-size: 12px;
-							color: var(--fs-text-muted);
-						}
-					}
-				}
-
-				// Deal with everything still waiting at once
-				.player-chat-outcome-all {
-					display: flex;
-					justify-content: flex-end;
-					gap: 4px;
+				&::before {
+					content: '';
+					position: absolute;
+					bottom: 0;
+					left: -7px;
+					width: 15px;
+					height: 16px;
+					background-color: var(--bubble);
+					mask-image: radial-gradient(circle 20px at -13px 0, transparent 19.5px, #000 20px);
 				}
 			}
-		}
 
-		// The director asking for initiative; once rolled, which side acts first
-		.player-chat-initiative .player-chat-initiative-side {
-			font-weight: 600;
+			&.mine[data-last] .player-chat-entry-text {
+				border-bottom-left-radius: 18px;
+				border-bottom-right-radius: 6px;
+
+				&::before {
+					left: auto;
+					right: -7px;
+					mask-image: radial-gradient(circle 20px at calc(100% + 13px) 0, transparent 19.5px, #000 20px);
+				}
+			}
 		}
 
 		// Something that happened in the game, such as a hero ending their turn
@@ -149,88 +113,6 @@
 				margin-left: 4px;
 				font-size: 11px;
 			}
-		}
-
-		// A roll, or a request for one: a game item across the whole width, not a speech bubble
-		.player-chat-card {
-			padding: 8px 10px;
-			border-radius: 8px;
-			border: 1px solid var(--fs-border);
-			background-color: var(--fs-surface-sunken);
-			display: flex;
-			flex-direction: column;
-			gap: 4px;
-
-			.player-chat-card-header {
-				display: flex;
-				justify-content: space-between;
-				gap: 8px;
-				font-size: 12px;
-				color: var(--fs-text-muted);
-
-				// Whether an ability's results are done, or how many are still to do; then the time
-				.player-chat-card-header-tags {
-					display: flex;
-					align-items: center;
-					gap: 6px;
-
-					.ant-tag {
-						margin: 0;
-					}
-				}
-			}
-
-			.player-chat-card-title {
-				font-weight: 600;
-			}
-
-			// What it cost; if the hero couldn't pay, that stands out
-			.player-chat-ability-cost {
-				font-size: 13px;
-
-				&.short {
-					color: rgb(217, 54, 62);
-				}
-			}
-
-			// What the ability did at the tier it reached
-			.player-chat-ability-effect {
-				font-size: 13px;
-				color: var(--fs-text-muted);
-
-				p {
-					margin: 0;
-					color: inherit;
-				}
-			}
-
-			.player-chat-card-row {
-				display: flex;
-				align-items: center;
-				justify-content: space-between;
-				gap: 10px;
-				padding-top: 4px;
-				border-top: 1px solid var(--fs-border);
-
-				.player-chat-card-roller {
-					flex: 0 0 auto;
-					font-weight: 600;
-					white-space: nowrap;
-				}
-
-				// Each player's result sits to the right of their name
-				.player-chat-roll-result {
-					justify-content: flex-end;
-					text-align: right;
-				}
-			}
-		}
-
-		.player-chat-roll-result {
-			display: flex;
-			flex-wrap: wrap;
-			align-items: center;
-			gap: 6px;
 		}
 	}
 
@@ -256,4 +138,8 @@
 			gap: 6px;
 		}
 	}
+}
+
+html[data-theme='dark'] .player-chat-panel .player-chat-entries .player-chat-entry:not(.mine) {
+	--bubble: rgb(44, 44, 48);
 }

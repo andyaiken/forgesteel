@@ -33,6 +33,10 @@ npm run screenshots -- --headed          # watch the browser do it
 npm run screenshots -- --chrome          # use installed Google Chrome, if Playwright's browser isn't downloaded
 ```
 
+The connected players topics' screenshots (`connected-*.png`) aren't taken here: they need
+players really connected, so they're taken by `npm run live -- --screenshots`. See
+`scripts/live-session/readme.md`.
+
 `--chrome` renders fonts slightly differently from Playwright's own Chromium, so a run with it
 will show every image as changed. Prefer `npm run screenshots:setup` for captures you're going
 to commit.

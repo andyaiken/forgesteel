@@ -1,0 +1,301 @@
+import { HostState, HostWorld, PlayerHostLogic } from '@/logic/player-host-logic';
+import { describe, expect, test } from 'vitest';
+import { FactoryLogic } from '@/logic/factory-logic';
+import { Hero } from '@/models/hero';
+import { HeroClaimLogic } from '@/logic/hero-claim-logic';
+import { MonsterData } from '@/data/monster-data';
+import { PlayerMessage } from '@/models/player-message';
+import { PlayerProtocolLogic } from '@/logic/player-protocol-logic';
+import { RollState } from '@/enums/roll-state';
+
+const createHero = (id: string, name: string) => {
+	const hero = FactoryLogic.createHero();
+	hero.id = id;
+	hero.name = name;
+	hero.folder = 'Party';
+	return hero;
+};
+
+const createWorld = (heroes: Hero[] = [ createHero('keth', 'Keth'), createHero('lliarion', 'Lliarion') ]): HostWorld => {
+	const campaign = { ...FactoryLogic.createCampaign('Party', []), id: 'campaign' };
+	return {
+		session: FactoryLogic.createSession(),
+		heroes: heroes,
+		sourcebooks: [],
+		campaign: campaign,
+		campaignHeroes: HeroClaimLogic.getCampaignHeroes(heroes, campaign),
+		selectedElementID: null,
+		now: 1000,
+		// Every die comes up 10
+		rng: () => 0.99
+	};
+};
+
+const createState = () => PlayerHostLogic.createState({ revision: 1, value: FactoryLogic.createSession(), assets: {} });
+
+const hello = (clientID: string, name: string): PlayerMessage => {
+	return { kind: 'hello', version: PlayerProtocolLogic.VERSION, clientID: clientID, name: name, assetIDs: [] };
+};
+
+// Ann (peer p-ann) and Bob (peer p-bob) have joined; Ann is playing Keth
+const createJoined = (world: HostWorld): HostState => {
+	let state = createState();
+	state = PlayerHostLogic.receive(state, world, hello('ann', 'Ann'), 'p-ann').state;
+	state = PlayerHostLogic.receive(state, world, hello('bob', 'Bob'), 'p-bob').state;
+	return PlayerHostLogic.receive(state, world, { kind: 'claim-hero', heroID: 'keth' }, 'p-ann').state;
+};
+
+const kinds = (outbox: { message: PlayerMessage }[]) => outbox.map(o => o.message.kind);
+
+describe('PlayerHostLogic', () => {
+	test('a player who says hello joins, and is sent the session, the chat, the heroes and their own hero', () => {
+		const result = PlayerHostLogic.receive(createState(), createWorld(), hello('ann', 'Ann'), 'p-ann');
+		expect(result.state.players['p-ann']).toEqual({ peerID: 'p-ann', clientID: 'ann', name: 'Ann', joinedAt: 1000, lastHeardAt: 1000 });
+		expect(kinds(result.outbox)).toEqual([ 'session-snapshot', 'chat-history', 'heroes', 'your-hero' ]);
+		expect(result.outbox.every(o => o.to === 'p-ann')).toBe(true);
+	});
+
+	test('a player who reconnects replaces their old connection, and keeps when they joined', () => {
+		const world = createWorld();
+		const first = PlayerHostLogic.receive(createState(), world, hello('ann', 'Ann'), 'p-old').state;
+		const result = PlayerHostLogic.receive(first, { ...world, now: 5000 }, hello('ann', 'Ann'), 'p-new');
+		expect(Object.keys(result.state.players)).toEqual([ 'p-new' ]);
+		expect(result.state.players['p-new'].joinedAt).toBe(1000);
+		expect(Object.keys(result.state.peerAssets)).toEqual([ 'p-new' ]);
+	});
+
+	test('an app on another version, or a removed player, is turned away', () => {
+		const world = createWorld();
+		const older = PlayerHostLogic.receive(createState(), world, { kind: 'hello', clientID: 'ann', name: 'Ann', assetIDs: [] }, 'p-ann');
+		expect(older.state.players).toEqual({});
+		expect(older.outbox).toEqual([ { message: { kind: 'version-mismatch', version: PlayerProtocolLogic.VERSION }, to: 'p-ann' } ]);
+
+		const removed = PlayerHostLogic.removePlayer(createJoined(world), 'p-ann').state;
+		const back = PlayerHostLogic.receive(removed, world, hello('ann', 'Ann'), 'p-ann2');
+		expect(back.state.players['p-ann2']).toBeUndefined();
+		expect(kinds(back.outbox)).toEqual([ 'removed' ]);
+	});
+
+	test('messages from a device that hasn\'t said hello are ignored', () => {
+		const state = createState();
+		const result = PlayerHostLogic.receive(state, createWorld(), { kind: 'ping', sentAt: 1 }, 'stranger');
+		expect(result.state).toBe(state);
+		expect(result.outbox).toEqual([]);
+	});
+
+	test('a ping is answered, and the player marked as heard from', () => {
+		const world = createWorld();
+		const result = PlayerHostLogic.receive(createJoined(world), { ...world, now: 9000 }, { kind: 'ping', sentAt: 42 }, 'p-bob');
+		expect(result.state.players['p-bob'].lastHeardAt).toBe(9000);
+		expect(result.outbox).toEqual([ { message: { kind: 'pong', sentAt: 42 }, to: 'p-bob' } ]);
+	});
+
+	test('a player can claim a free hero, but not one someone else has', () => {
+		const world = createWorld();
+		const state = createJoined(world);
+		expect(state.claims).toEqual({ ann: { heroID: 'keth', playerName: 'Ann' } });
+
+		const taken = PlayerHostLogic.receive(state, world, { kind: 'claim-hero', heroID: 'keth' }, 'p-bob');
+		expect(taken.state.claims).toBe(state.claims);
+		// Bob is put straight about who has what
+		expect(taken.outbox).toEqual([ expect.objectContaining({ message: expect.objectContaining({ kind: 'heroes' }), to: 'p-bob' }) ]);
+	});
+
+	test('a player can\'t speak as a hero they aren\'t playing, or in a language it doesn\'t know', () => {
+		const world = createWorld();
+		const state = createJoined(world);
+		const send = (from: string, asHero: boolean, language: string | null) => PlayerHostLogic.receive(state, world, { kind: 'chat-send', to: null, text: 'Hi', asHero: asHero, language: language }, from);
+
+		expect(send('p-bob', true, null).outbox).toEqual([]);
+		expect(send('p-ann', true, 'Draconic').outbox).toEqual([]);
+
+		const said = send('p-ann', true, null);
+		expect(said.state.chatLog).toHaveLength(1);
+		expect(said.state.chatLog[0].hero).toBe('Keth');
+		// Everyone connected is sent it
+		expect(said.outbox.map(o => o.to).sort()).toEqual([ 'p-ann', 'p-bob' ]);
+	});
+
+	test('a private message goes only to the player it\'s for', () => {
+		const world = createWorld();
+		const result = PlayerHostLogic.sendChat(createJoined(world), world, 'bob', 'Psst');
+		expect(result.outbox).toEqual([ expect.objectContaining({ message: expect.objectContaining({ kind: 'chat' }), to: 'p-bob' }) ]);
+	});
+
+	test('a request for a roll is answered once by each player asked, in place', () => {
+		const world = createWorld();
+		const spec = { kind: 'power' as const, characteristics: [], count: 2, sides: 10 };
+		const asked = PlayerHostLogic.requestRoll(createJoined(world), world, spec, RollState.Edge, [ 'ann', 'bob' ]);
+		const request = asked.state.chatLog[0];
+		expect(request.request?.players.map(p => p.id)).toEqual([ 'ann', 'bob' ]);
+
+		const answer: PlayerMessage = { kind: 'roll-send', spec: spec, characteristic: null, rollState: RollState.Edge, modifier: 0, requestID: request.request!.id };
+		const answered = PlayerHostLogic.receive(asked.state, world, answer, 'p-ann');
+		expect(answered.state.chatLog).toHaveLength(1);
+		expect(answered.state.chatLog[0].request?.results.map(r => [ r.player.id, r.hero, r.roll.total ])).toEqual([ [ 'ann', 'Keth', 22 ] ]);
+		expect(kinds(answered.outbox)).toEqual([ 'chat-update', 'chat-update' ]);
+
+		// A second answer from the same player is ignored
+		const again = PlayerHostLogic.receive(answered.state, world, answer, 'p-ann');
+		expect(again.outbox).toEqual([]);
+		expect(again.state.chatLog[0].request?.results).toHaveLength(1);
+	});
+
+	test('a roll nobody asked for is checked, then added to the chat', () => {
+		const world = createWorld();
+		const state = createJoined(world);
+		const rolled = PlayerHostLogic.receive(state, world, { kind: 'roll-send', spec: { kind: 'dice', characteristics: [], count: 3, sides: 6 }, characteristic: null, rollState: RollState.Standard, modifier: 0, requestID: null }, 'p-bob');
+		expect(rolled.state.chatLog[0].roll?.dice).toEqual([ 6, 6, 6 ]);
+
+		const cheat = PlayerHostLogic.receive(state, world, { kind: 'roll-send', spec: { kind: 'dice', characteristics: [], count: 99, sides: 6 }, characteristic: null, rollState: RollState.Standard, modifier: 0, requestID: null }, 'p-bob');
+		expect(cheat.outbox).toEqual([]);
+	});
+
+	test('a player can move the minis of monsters their hero controls in the encounter, but not other players\' ones', () => {
+		const world = createWorld();
+		// In this encounter Keth (played by Ann) controls a wolf
+		const encounter = FactoryLogic.createEncounter();
+		const keth = { ...FactoryLogic.createHero(), id: 'keth' };
+		keth.state.controlledSlots = [ { ...FactoryLogic.createEncounterSlot('w'), monsters: [ { ...MonsterData.angulotl.monsters[0], id: 'wolf' } ] } ];
+		encounter.heroes.push(keth);
+		world.session.encounters.push(encounter);
+		const map = FactoryLogic.createTacticalMap();
+		map.items.push({ ...FactoryLogic.createMapMini(), id: 'mini-wolf', content: { type: 'monster' as const, encounterID: encounter.id, id: 'wolf' } });
+		world.session.tacticalMaps.push(map);
+		world.session.playerViewID = map.id;
+		const state = createJoined(world);
+
+		const move = (from: string) => PlayerHostLogic.receive(state, world, { kind: 'mini-move', mapID: map.id, miniID: 'mini-wolf', x: 3, y: 4 }, from);
+		expect(move('p-ann').saves).toHaveLength(1);
+		expect(move('p-bob').saves).toEqual([]);
+	});
+
+	test('a player can move their own hero\'s mini on the shared map, and nothing else', () => {
+		const world = createWorld();
+		const map = FactoryLogic.createTacticalMap();
+		const keth = { ...FactoryLogic.createMapMini(), id: 'mini-keth', content: { type: 'hero' as const, encounterID: '', id: 'keth' } };
+		const goblin = { ...FactoryLogic.createMapMini(), id: 'mini-goblin', content: { type: 'monster' as const, encounterID: 'e', id: 'goblin' } };
+		map.items.push(keth, goblin);
+		world.session.tacticalMaps.push(map);
+		world.session.playerViewID = map.id;
+		const state = createJoined(world);
+
+		const move = (miniID: string, from: string, x: number) => PlayerHostLogic.receive(state, world, { kind: 'mini-move', mapID: map.id, miniID: miniID, x: x, y: 4 }, from);
+
+		const moved = move('mini-keth', 'p-ann', 3);
+		expect(moved.saves).toHaveLength(1);
+		const saved = moved.saves[0];
+		expect(saved.kind).toBe('session');
+		const position = saved.kind === 'session' ? saved.session.tacticalMaps[0].items.find(i => i.id === 'mini-keth') : null;
+		expect(position && (position.type === 'mini') ? position.position : null).toEqual({ x: 3, y: 4, z: keth.position.z });
+		// The director's session itself is left alone; the save carries the change
+		expect(keth.position.x).not.toBe(3);
+
+		// A monster, a player with no hero, half a square, or a map that isn't shared
+		expect(move('mini-goblin', 'p-ann', 3).saves).toEqual([]);
+		expect(move('mini-keth', 'p-bob', 3).saves).toEqual([]);
+		expect(move('mini-keth', 'p-ann', 2.5).saves).toEqual([]);
+		const notShared = { ...world, session: { ...world.session, playerViewID: null } };
+		expect(PlayerHostLogic.receive(state, notShared, { kind: 'mini-move', mapID: map.id, miniID: 'mini-keth', x: 3, y: 4 }, 'p-ann').saves).toEqual([]);
+	});
+
+	test('a ping on the shared map goes to everyone, labelled with the hero, at most once a second each', () => {
+		const world = createWorld();
+		const map = FactoryLogic.createTacticalMap();
+		world.session.tacticalMaps.push(map);
+		world.session.playerViewID = map.id;
+		const state = createJoined(world);
+		const ping = (from: string, now: number, mapID = map.id, x = 3) => PlayerHostLogic.receive(state, { ...world, now: now }, { kind: 'map-ping-send', mapID: mapID, x: x, y: 4 }, from);
+
+		const sent = ping('p-ann', 2000);
+		expect(sent.pings).toHaveLength(1);
+		expect(sent.pings[0]).toMatchObject({ mapID: map.id, x: 3, y: 4, label: 'Keth' });
+		expect(sent.outbox).toEqual([ { message: { kind: 'map-ping', ping: sent.pings[0] }, to: [ 'p-ann', 'p-bob' ] } ]);
+		// Bob isn't playing anyone, so his own name is shown; everyone keeps the same colour
+		expect(ping('p-bob', 2000).pings[0].label).toBe('Bob');
+		expect(ping('p-ann', 9000).pings[0].color).toBe(sent.pings[0].color);
+
+		// Too soon after the last one, half a square, or a map that isn't being shared
+		expect(PlayerHostLogic.receive(sent.state, { ...world, now: 2500 }, { kind: 'map-ping-send', mapID: map.id, x: 3, y: 4 }, 'p-ann').pings).toEqual([]);
+		expect(PlayerHostLogic.receive(sent.state, { ...world, now: 3001 }, { kind: 'map-ping-send', mapID: map.id, x: 3, y: 4 }, 'p-ann').pings).toHaveLength(1);
+		expect(ping('p-ann', 2000, map.id, 2.5).pings).toEqual([]);
+		expect(ping('p-ann', 2000, 'another-map').pings).toEqual([]);
+
+		// The director can ping too, even with nobody connected (for the second screen)
+		const alone = PlayerHostLogic.sendPing(createState(), world, map.id, 1, 1);
+		expect(alone.pings[0].label).toBe('Director');
+		expect(alone.outbox).toEqual([]);
+	});
+
+	test('a player playing a hero can send changes to it, which are saved', () => {
+		const world = createWorld();
+		const hero = { ...createHero('keth', 'Keth the Bold') };
+		const result = PlayerHostLogic.receive(createJoined(world), world, { kind: 'submit-hero', hero: hero, update: true }, 'p-ann');
+		expect(result.saves).toEqual([ { kind: 'hero', hero: expect.objectContaining({ id: 'keth', name: 'Keth the Bold' }) } ]);
+		expect(result.outbox).toEqual([ { message: { kind: 'submit-hero-result', heroName: 'Keth the Bold', update: true, problems: [] }, to: 'p-ann' } ]);
+	});
+
+	test('a hero is refused when no campaign is being hosted', () => {
+		const world = createWorld();
+		const result = PlayerHostLogic.receive(createJoined(world), { ...world, campaign: null }, { kind: 'submit-hero', hero: createHero('new', 'New'), update: false }, 'p-bob');
+		expect(result.saves).toEqual([]);
+		expect(result.outbox[0].message).toEqual(expect.objectContaining({ kind: 'submit-hero-result', problems: [ 'The director isn\'t running a campaign.' ] }));
+	});
+
+	test('removing a player tells them, frees their hero, and forgets them', () => {
+		const result = PlayerHostLogic.removePlayer(createJoined(createWorld()), 'p-ann');
+		expect(result.outbox).toEqual([ { message: { kind: 'removed' }, to: 'p-ann' } ]);
+		expect(result.state.claims).toEqual({});
+		expect(Object.keys(result.state.players)).toEqual([ 'p-bob' ]);
+		expect(result.state.blockedClientIDs).toEqual([ 'ann' ]);
+	});
+
+	test('a hero is sent to its player as active, so marking it active isn\'t a change for them', () => {
+		const world = createWorld([ { ...createHero('keth', 'Keth'), isActive: false }, createHero('lliarion', 'Lliarion') ]);
+		const state = createJoined(world);
+		const sent = PlayerHostLogic.sendHeroToAll(state, world);
+		const message = sent.outbox.find(o => o.message.kind === 'your-hero')!.message;
+		expect(message.kind === 'your-hero' && message.hero?.isActive).toBe(true);
+
+		const marked = { ...world, heroes: [ createHero('keth', 'Keth'), world.heroes[1] ] };
+		expect(PlayerHostLogic.sendHeroToAll(sent.state, marked).outbox).toEqual([]);
+	});
+
+	test('a hero is only sent again when it has changed', () => {
+		const world = createWorld();
+		const state = createJoined(world);
+		expect(PlayerHostLogic.sendHeroToAll(state, world).outbox.filter(o => o.message.kind === 'your-hero').map(o => o.to)).toEqual([ 'p-ann' ]);
+
+		const sent = PlayerHostLogic.sendHeroToAll(state, world).state;
+		expect(PlayerHostLogic.sendHeroToAll(sent, world).outbox).toEqual([]);
+
+		const renamed = { ...world, heroes: [ createHero('keth', 'Keth the Bold'), world.heroes[1] ] };
+		expect(kinds(PlayerHostLogic.sendHeroToAll(sent, renamed).outbox)).toEqual([ 'your-hero' ]);
+	});
+
+	test('a campaign hero is active exactly when it\'s claimed', () => {
+		const world = createWorld();
+		const state = createJoined(world);
+		// Both heroes start active; Ann has claimed Keth
+		expect(PlayerHostLogic.getActiveChanges(world.campaignHeroes, state.claims).map(h => [ h.id, h.isActive ])).toEqual([ [ 'lliarion', false ] ]);
+
+		const released = PlayerHostLogic.receive(state, world, { kind: 'claim-hero', heroID: null }, 'p-ann').state;
+		const inactive = world.campaignHeroes.map(h => ({ ...h, isActive: false }));
+		expect(PlayerHostLogic.getActiveChanges(inactive, released.claims)).toEqual([]);
+		expect(PlayerHostLogic.getActiveChanges(inactive, state.claims).map(h => [ h.id, h.isActive ])).toEqual([ [ 'keth', true ] ]);
+	});
+
+	test('a change to what\'s shared is sent to everyone, and counts as a new revision', () => {
+		const world = createWorld();
+		const state = createJoined(world);
+		const unchanged = PlayerHostLogic.updateShared(state, { value: state.sync.value, assets: {} });
+		expect(unchanged.state).toBe(state);
+		expect(unchanged.outbox).toEqual([]);
+
+		const changed = PlayerHostLogic.updateShared(state, { value: { ...state.sync.value, playerViewID: 'map' }, assets: {} });
+		expect(changed.state.sync.revision).toBe(2);
+		expect(changed.outbox).toHaveLength(1);
+		expect([ 'session-patch', 'session-snapshot' ]).toContain(changed.outbox[0].message.kind);
+		expect([ ...changed.outbox[0].to ].sort()).toEqual([ 'p-ann', 'p-bob' ]);
+	});
+});

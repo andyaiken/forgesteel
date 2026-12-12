@@ -51,19 +51,57 @@
 					color: var(--fs-text-muted);
 				}
 			}
+		}
 
-			.player-chat-roll {
-				.player-chat-roll-title {
+		// A roll, or a request for one: a game item across the whole width, not a speech bubble
+		.player-chat-card {
+			padding: 8px 10px;
+			border-radius: 8px;
+			border: 1px solid var(--fs-border);
+			background-color: var(--fs-surface-sunken);
+			display: flex;
+			flex-direction: column;
+			gap: 4px;
+
+			.player-chat-card-header {
+				display: flex;
+				justify-content: space-between;
+				gap: 8px;
+				font-size: 12px;
+				color: var(--fs-text-muted);
+			}
+
+			.player-chat-card-title {
+				font-weight: 600;
+			}
+
+			.player-chat-card-row {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				gap: 10px;
+				padding-top: 4px;
+				border-top: 1px solid var(--fs-border);
+
+				.player-chat-card-roller {
+					flex: 0 0 auto;
 					font-weight: 600;
+					white-space: nowrap;
 				}
 
+				// Each player's result sits to the right of their name
 				.player-chat-roll-result {
-					display: flex;
-					flex-wrap: wrap;
-					align-items: center;
-					gap: 6px;
+					justify-content: flex-end;
+					text-align: right;
 				}
 			}
+		}
+
+		.player-chat-roll-result {
+			display: flex;
+			flex-wrap: wrap;
+			align-items: center;
+			gap: 6px;
 		}
 	}
 

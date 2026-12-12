@@ -1,6 +1,7 @@
 import { Button, Drawer, Input, Select, Tag } from 'antd';
 import { ChatEntry, ChatParticipant, ChatRoll, ChatRollRequest, ChatVoice, DIRECTOR_CHAT_ID, RollSpec } from '@/models/player-chat';
 import { useEffect, useRef, useState } from 'react';
+import { Characteristic } from '@/enums/characteristic';
 import { Empty } from '@/components/controls/empty/empty';
 import { PlayerChatLogic } from '@/logic/player-chat-logic';
 import { PlayerRollLogic } from '@/logic/player-roll-logic';
@@ -17,13 +18,16 @@ interface Props {
 	/** Who they can send to (everyone else connected) */
 	recipients: ChatParticipant[];
 	disabled?: boolean;
-	/** If the user is playing a hero, they can say things as it: its name, and the languages it knows */
-	hero?: { name: string, languages: string[] } | null;
+	/**
+	 * If the user is playing a hero: its name and the languages it knows (to say things as it),
+	 * and its characteristics (to add to rolls)
+	 */
+	hero?: { name: string, languages: string[], characteristics: Partial<Record<Characteristic, number>> } | null;
 	onSend: (to: string | null, text: string, voice: ChatVoice | null) => void;
 	/** Make a roll (answering a request, or not); without this, the panel has no rolls */
-	onRoll?: (spec: RollSpec, rollState: RollState, modifier: number, requestID: string | null) => void;
-	/** Ask some players for a roll; only the director can */
-	onRequestRoll?: (spec: RollSpec, playerIDs: string[]) => void;
+	onRoll?: (spec: RollSpec, characteristic: Characteristic | null, rollState: RollState, modifier: number, requestID: string | null) => void;
+	/** Ask some players for a roll, with these edges or banes; only the director can */
+	onRequestRoll?: (spec: RollSpec, rollState: RollState, playerIDs: string[]) => void;
 }
 
 const EVERYONE = '';
@@ -79,9 +83,6 @@ export const PlayerChatPanel = (props: Props) => {
 		return participant.heroName ? `${participant.heroName} (${participant.name})` : participant.name;
 	};
 
-	// A participant's name in the middle of a sentence
-	const getNameInText = (participant: ChatParticipant) => participant.id === props.selfID ? 'you' : getName(participant);
-
 	// Who said a message: the hero, if it was said in character; otherwise just the player
 	const getSpeaker = (entry: ChatEntry) => {
 		if (entry.hero) {
@@ -125,30 +126,81 @@ export const PlayerChatPanel = (props: Props) => {
 		return tags;
 	};
 
-	const getEntryContent = (entry: ChatEntry) => {
+	// What was rolled, with the characteristic the roller chose (when there was a choice)
+	const getRollTitle = (roll: ChatRoll) => roll.characteristic ? `Power roll + ${roll.characteristic}` : PlayerRollLogic.describe(roll.spec);
+
+	const getRollResult = (roll: ChatRoll) => (
+		<div className='player-chat-roll-result'>
+			<span>{getRollText(roll)}</span>
+			{getRollTags(roll).map(t => <Tag key={t.label} color={t.color}>{t.label}</Tag>)}
+		</div>
+	);
+
+	// Rolls and requests for them are game items, shown across the whole width rather than as speech
+	const getCard = (entry: ChatEntry) => {
 		if (entry.roll) {
 			return (
-				<div className='player-chat-roll'>
-					<div className='player-chat-roll-title'>{PlayerRollLogic.describe(entry.roll.spec)}</div>
-					<div className='player-chat-roll-result'>
-						<span>{getRollText(entry.roll)}</span>
-						{getRollTags(entry.roll).map(t => <Tag key={t.label} color={t.color}>{t.label}</Tag>)}
+				<div className='player-chat-card'>
+					<div className='player-chat-card-header'>
+						<span><b>{getSpeaker(entry)}</b> rolled</span>
+						<span className='player-chat-entry-time'>{formatTime(entry.sentAt)}</span>
 					</div>
+					<div className='player-chat-card-title'>{getRollTitle(entry.roll)}</div>
+					{getRollResult(entry.roll)}
 				</div>
 			);
 		}
 
 		if (entry.request) {
 			const request = entry.request;
-			const waiting = request.players.filter(p => !PlayerRollLogic.hasAnswered(props.entries, request.id, p.id));
+			const results = request.results ?? [];
+			const edges = (request.spec.kind === 'power') && (request.rollState !== RollState.Standard) ? ` (${request.rollState.toLowerCase()})` : '';
 			return (
-				<div className='player-chat-roll'>
-					<div>Asks {request.players.map(getNameInText).join(', ')} for a <b>{PlayerRollLogic.describe(request.spec)}</b></div>
-					<div className='ds-text dimmed-text'>{waiting.length === 0 ? 'Everyone has rolled' : `Waiting for ${waiting.map(getNameInText).join(', ')}`}</div>
+				<div className='player-chat-card'>
+					<div className='player-chat-card-header'>
+						<span><b>{getSpeaker(entry)}</b> asked for a roll</span>
+						<span className='player-chat-entry-time'>{formatTime(entry.sentAt)}</span>
+					</div>
+					<div className='player-chat-card-title'>{PlayerRollLogic.describe(request.spec)}{edges}</div>
+					{
+						request.players.map(player => {
+							const result = results.find(r => r.player.id === player.id);
+							const pendingForMe = !result && (player.id === props.selfID) && !!props.onRoll;
+							return (
+								<div key={player.id} className='player-chat-card-row'>
+									<div className='player-chat-card-roller'>
+										{player.id === props.selfID ? 'You' : (result && result.hero ? `${result.hero} (${result.player.name})` : getName(player))}
+									</div>
+									{
+										result ?
+											<div>
+												{
+													// Which characteristic they chose, when the sum doesn't already show it (it added nothing)
+													result.roll.characteristic && (request.spec.characteristics.length > 1) && !result.roll.bonuses.some(b => b.label === result.roll.characteristic) ?
+														<div className='ds-text dimmed-text'>+ {result.roll.characteristic}</div>
+														: null
+												}
+												{getRollResult(result.roll)}
+											</div>
+											:
+											(
+												pendingForMe ?
+													<Button size='small' type='primary' disabled={props.disabled} onClick={() => setRolling({ request: request })}>Roll</Button>
+													: <div className='ds-text dimmed-text'>Waiting...</div>
+											)
+									}
+								</div>
+							);
+						})
+					}
 				</div>
 			);
 		}
 
+		return null;
+	};
+
+	const getEntryContent = (entry: ChatEntry) => {
 		return (
 			<div
 				className={`player-chat-entry-text ${entry.garbled ? 'garbled' : ''}`}
@@ -166,17 +218,19 @@ export const PlayerChatPanel = (props: Props) => {
 					props.entries.length === 0 ?
 						<Empty text='No messages yet' />
 						:
-						props.entries.map(entry => (
-							<div key={entry.id} className={`player-chat-entry ${entry.from.id === props.selfID ? 'mine' : ''} ${entry.to ? 'private' : ''}`}>
-								<div className='player-chat-entry-header'>
-									<span className='player-chat-entry-from'>{getSpeaker(entry)}</span>
-									{entry.to ? <span className='player-chat-entry-to'> to {getName(entry.to)}</span> : null}
-									{entry.language ? <span className='player-chat-entry-language'> in {entry.language}</span> : null}
-									<span className='player-chat-entry-time'>{formatTime(entry.sentAt)}</span>
+						props.entries.map(entry => (entry.roll || entry.request)
+							? <div key={entry.id}>{getCard(entry)}</div>
+							: (
+								<div key={entry.id} className={`player-chat-entry ${entry.from.id === props.selfID ? 'mine' : ''} ${entry.to ? 'private' : ''}`}>
+									<div className='player-chat-entry-header'>
+										<span className='player-chat-entry-from'>{getSpeaker(entry)}</span>
+										{entry.to ? <span className='player-chat-entry-to'> to {getName(entry.to)}</span> : null}
+										{entry.language ? <span className='player-chat-entry-language'> in {entry.language}</span> : null}
+										<span className='player-chat-entry-time'>{formatTime(entry.sentAt)}</span>
+									</div>
+									{getEntryContent(entry)}
 								</div>
-								{getEntryContent(entry)}
-							</div>
-						))
+							))
 				}
 			</div>
 			{
@@ -234,7 +288,7 @@ export const PlayerChatPanel = (props: Props) => {
 					<Drawer open={!!rolling} onClose={() => setRolling(null)} closeIcon={null} size={500} destroyOnHidden={true}>
 						<PlayerRollModal
 							request={rolling?.request ?? null}
-							hasHero={!!hero}
+							characteristics={hero ? hero.characteristics : null}
 							players={props.recipients.filter(r => r.id !== DIRECTOR_CHAT_ID)}
 							onRoll={props.onRoll}
 							onRequest={props.onRequestRoll}

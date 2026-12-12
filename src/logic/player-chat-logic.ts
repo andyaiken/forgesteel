@@ -4,7 +4,7 @@ import { Utils } from '@/utils/utils';
 export class PlayerChatLogic {
 	/** The longest chat message accepted, in characters */
 	static readonly MAX_LENGTH = 1000;
-	/** How many chat messages are kept */
+	/** How many finished chat messages are kept (anything still open, such as an unanswered request for a roll, is kept as well) */
 	static readonly MAX_ENTRIES = 200;
 
 	/**
@@ -98,14 +98,45 @@ export class PlayerChatLogic {
 	};
 
 	/**
-	 * Add an entry to the log, keeping only the most recent ones.
+	 * Whether an entry is still in play: a request for a roll that someone it asked hasn't answered.
+	 */
+	static isOpen = (entry: ChatEntry) => {
+		const request = entry.request;
+		return !!request && request.players.some(p => !(request.results ?? []).some(r => r.player.id === p.id));
+	};
+
+	/**
+	 * Keep the most recent finished entries, and everything still open however old, in the order they were.
+	 */
+	static trim = (entries: ChatEntry[]) => {
+		const finished = entries.filter(e => !PlayerChatLogic.isOpen(e));
+		if (finished.length <= PlayerChatLogic.MAX_ENTRIES) {
+			return entries;
+		}
+		const kept = new Set(finished.slice(-PlayerChatLogic.MAX_ENTRIES).map(e => e.id));
+		return entries.filter(e => kept.has(e.id) || PlayerChatLogic.isOpen(e));
+	};
+
+	/**
+	 * Add an entry to the log, keeping only the most recent ones (and anything still open).
 	 * An entry already in the log (by ID) isn't added again.
 	 */
 	static addEntry = (entries: ChatEntry[], entry: ChatEntry) => {
 		if (entries.some(e => e.id === entry.id)) {
 			return entries;
 		}
-		return [ ...entries, entry ].slice(-PlayerChatLogic.MAX_ENTRIES);
+		return PlayerChatLogic.trim([ ...entries, entry ]);
+	};
+
+	/**
+	 * Put a changed entry (such as a request for a roll with another result) in place of the one with its ID; add it if it isn't in the log.
+	 */
+	static replaceEntry = (entries: ChatEntry[], entry: ChatEntry) => {
+		if (!entries.some(e => e.id === entry.id)) {
+			return PlayerChatLogic.addEntry(entries, entry);
+		}
+		// Once a request is finished, it counts towards the limit like anything else
+		return PlayerChatLogic.trim(entries.map(e => e.id === entry.id ? entry : e));
 	};
 
 	/**
@@ -114,7 +145,7 @@ export class PlayerChatLogic {
 	static mergeEntries = (entries: ChatEntry[], incoming: ChatEntry[]) => {
 		const byID = new Map<string, ChatEntry>();
 		[ ...entries, ...incoming ].forEach(e => byID.set(e.id, e));
-		return [ ...byID.values() ].sort((a, b) => a.sentAt - b.sentAt).slice(-PlayerChatLogic.MAX_ENTRIES);
+		return PlayerChatLogic.trim([ ...byID.values() ].sort((a, b) => a.sentAt - b.sentAt));
 	};
 
 	/**

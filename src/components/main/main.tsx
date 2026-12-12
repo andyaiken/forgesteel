@@ -1,4 +1,5 @@
 import { PlayerHostContext, usePlayerHost } from '@/hooks/use-player-host';
+import { PlayerJoinContext, usePlayerConnection } from '@/hooks/use-player-join';
 import { ReactNode, useState } from 'react';
 import { SecondScreenContext, useSecondScreenHost } from '@/hooks/use-second-screen';
 import { Spin, notification } from 'antd';
@@ -32,12 +33,15 @@ export const Main = (props: Props) => {
 
 	useErrorListener(event => setErrors([ ...errors, event ]));
 
+	// A player's connection to a director's session; it lasts while they move between pages
+	const playerConnection = usePlayerConnection();
+
 	// Windows that are themselves player views (a second screen, or a joined player) don't host
 	const pathname = useLocation().pathname;
 	// (/session/player is the second screen's old address, which redirects)
-	const isPlayerWindow = [ '/session/second-screen', '/session/player', '/session/join' ].some(path => pathname.startsWith(path));
+	const isPlayerWindow = !!playerConnection.joined || [ '/session/second-screen', '/session/player', '/session/join' ].some(path => pathname.startsWith(path));
 	const secondScreen = useSecondScreenHost(!isPlayerWindow);
-	const playerHost = usePlayerHost(!isPlayerWindow);
+	const playerHost = usePlayerHost(!isPlayerWindow, secondScreen.sendPing);
 
 	const persistence = usePersistence({
 		notify,
@@ -85,19 +89,21 @@ export const Main = (props: Props) => {
 	return (
 		<ErrorBoundary name='main'>
 			<PlayerHostContext value={playerHost}>
-				<SecondScreenContext value={secondScreen}>
-					<AppRoutes
-						footerParams={footerParams}
-						connectionSettings={connectionSettings}
-						drawer={drawer}
-						setDrawer={setDrawer}
-						persistence={persistence}
-						libraryActions={libraryActions}
-						heroActions={heroActions}
-						sessionActions={sessionActions}
-						modals={modals}
-					/>
-				</SecondScreenContext>
+				<PlayerJoinContext value={playerConnection}>
+					<SecondScreenContext value={secondScreen}>
+						<AppRoutes
+							footerParams={footerParams}
+							connectionSettings={connectionSettings}
+							drawer={drawer}
+							setDrawer={setDrawer}
+							persistence={persistence}
+							libraryActions={libraryActions}
+							heroActions={heroActions}
+							sessionActions={sessionActions}
+							modals={modals}
+						/>
+					</SecondScreenContext>
+				</PlayerJoinContext>
 			</PlayerHostContext>
 			{notifyContext}
 			<Spin spinning={spinning} size='large' fullscreen={true} />

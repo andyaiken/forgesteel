@@ -1,0 +1,382 @@
+/**
+ * Sets up a live connected-players session to check by hand or by script: a director hosting a campaign,
+ * and players joined to it, each in their own browser context (so each has its own storage, as separate devices would).
+ *
+ * The director's storage is seeded with the screenshot data (three heroes in a party, a session) and a campaign
+ * for that party; players start with nothing. Everyone has the connected players feature flag.
+ */
+
+import { buildSeedState, writeSeedState } from '../screenshots/seed.mjs';
+
+// The campaign the director hosts: the seeded heroes' folder
+export const CAMPAIGN = {
+	id: 'live-campaign',
+	name: 'Live Campaign',
+	party: 'Adventuring Party',
+	sourcebookIDs: [ 'core', 'orden', 'beastheart', 'summoner' ],
+	heroLevel: 1
+};
+
+// The seeded heroes, by name
+export const HEROES = [ 'Keth', 'Lliarion', 'The Earth Cries The Skies Divide' ];
+
+// Connecting goes through public signalling servers, so give it a while
+const CONNECT_MS = 30000;
+
+const enableFeatureFlag = async page => {
+	await page.evaluate(async () => {
+		const { FeatureFlags } = await import('/src/utils/feature-flags.ts');
+		FeatureFlags.add(FeatureFlags.connectedPlayers.code);
+	});
+};
+
+/**
+ * Opens a page in a fresh browser context: a separate device, as far as the app is concerned.
+ */
+const openDevice = async (browser, baseUrl, label, options) => {
+	// Screenshots are taken at twice the size, then shrunk, as the help's other screenshots are
+	const context = await browser.newContext({ viewport: { width: 1200, height: 900 }, colorScheme: 'light', deviceScaleFactor: options.screenshots ? 2 : 1 });
+	const page = await context.newPage();
+	page.label = label;
+	if (options.verbose) {
+		page.on('console', message => {
+			// One of the public signalling servers being down is normal; the others carry on
+			if ((message.type() === 'error') && !message.text().startsWith('WebSocket connection')) {
+				console.log(`  [${label}] ${message.text()}`);
+			}
+		});
+	}
+	await page.goto(baseUrl, { waitUntil: 'networkidle' });
+	return page;
+};
+
+/**
+ * Closes the open dialog (a drawer); its Close button only shows on narrow screens, so this uses Escape.
+ */
+export const closeDialog = async page => {
+	await page.keyboard.press('Escape');
+	await page.locator('.ant-drawer-open').waitFor({ state: 'detached', timeout: 5000 }).catch(() => null);
+};
+
+/**
+ * Clicks a button by its text (a real click, which antd buttons need), within a part of the page.
+ */
+export const clickButton = async (scope, text) => {
+	// By its text rather than its accessible name, which includes any icon's name
+	await scope.locator('button', { hasText: new RegExp(`^\\s*${text}\\s*$`) }).first().click();
+};
+
+/**
+ * The director: seeded, hosting the campaign. Returns the director's page and the join code.
+ */
+export const startDirector = async (browser, baseUrl, options = {}) => {
+	const page = await openDevice(browser, baseUrl, 'director', options);
+	const state = await buildSeedState({ evaluate: (fn, arg) => page.evaluate(fn, arg) });
+	state.storage['forgesteel-session'].campaigns = [ CAMPAIGN ];
+	// Keth's mini on the session's map, on its first floor tile; linked to the encounter Keth is in, so it shows his token
+	const keth = state.storage['forgesteel-heroes'].find(h => h.name === 'Keth');
+	const encounter = state.storage['forgesteel-session'].encounters.find(e => e.heroes.some(h => h.id === keth.id));
+	const map = state.storage['forgesteel-session'].tacticalMaps[0];
+	const tile = map.items.find(i => i.type === 'tile');
+	map.items.push({
+		id: KETH_MINI,
+		type: 'mini',
+		notes: '',
+		position: { x: tile.position.x, y: tile.position.y, z: 0 },
+		dimensions: { width: 1, height: 1, depth: 1 },
+		content: { type: 'hero', encounterID: encounter ? encounter.id : '', id: keth.id }
+	});
+	// And a companion Keth controls in that encounter (a copy of one of its monsters), with its mini beside his
+	if (encounter) {
+		const monster = encounter.groups.flatMap(g => g.slots).flatMap(s => s.monsters)[0];
+		const companion = { ...JSON.parse(JSON.stringify(monster)), id: COMPANION, name: 'Wolf' };
+		encounter.heroes.find(h => h.id === keth.id).state.controlledSlots = [
+			{ ...JSON.parse(JSON.stringify(encounter.groups[0].slots[0])), id: 'live-companion-slot', monsters: [ companion ] }
+		];
+		map.items.push({
+			id: COMPANION_MINI,
+			type: 'mini',
+			notes: '',
+			position: { x: tile.position.x + 1, y: tile.position.y, z: 0 },
+			dimensions: { width: 1, height: 1, depth: 1 },
+			content: { type: 'monster', encounterID: encounter.id, id: COMPANION }
+		});
+	}
+	await writeSeedState(page, state.storage);
+	await enableFeatureFlag(page);
+
+	await page.goto(`${baseUrl}#/session/director`);
+	await page.reload({ waitUntil: 'networkidle' });
+	const code = await startHosting(page);
+	return { page, code };
+};
+
+/**
+ * Starts hosting from the director's page (the campaign is chosen by default); returns the join code.
+ */
+export const startHosting = async page => {
+	await page.locator('.app-header').getByRole('button', { name: 'Hosting' }).click();
+	await clickButton(page.locator('.hosting-modal'), 'Start hosting');
+	const code = (await page.locator('.connected-players-code').innerText()).trim();
+	await closeDialog(page);
+	return code;
+};
+
+/**
+ * Runs something in the director's hosting dialog, then closes it.
+ */
+export const inHostingDialog = async (page, action) => {
+	await page.locator('.app-header').getByRole('button', { name: /^Hosting/ }).click();
+	const modal = page.locator('.hosting-modal');
+	await modal.waitFor();
+	const result = await action(modal);
+	await closeDialog(page);
+	return result;
+};
+
+export const stopHosting = page => inHostingDialog(page, modal => clickButton(modal, 'Stop hosting'));
+
+// The map in the seeded session, and Keth's mini on it
+export const MAP = 'The Sunken Vault';
+export const KETH_MINI = 'live-mini-keth';
+// Keth's companion in the seeded encounter, and its mini
+export const COMPANION = 'live-companion';
+export const COMPANION_MINI = 'live-mini-companion';
+
+/**
+ * Where a mini is in the director's saved session.
+ */
+export const getSavedMiniPosition = (page, miniID) => page.evaluate(async miniID => {
+	const lf = (await import('/node_modules/.vite/deps/localforage.js')).default;
+	const session = await lf.getItem('forgesteel-session');
+	const mini = session.tacticalMaps.flatMap(tm => tm.items).find(i => i.id === miniID);
+	return mini ? { x: mini.position.x, y: mini.position.y } : null;
+}, miniID);
+
+/**
+ * Long-presses a map to ping it: in the middle, or (with near) a number of squares from a mini.
+ */
+export const longPressMap = async (page, near = null) => {
+	await page.locator('.ant-drawer-mask').waitFor({ state: 'detached' });
+	if (near) {
+		const box = await near.mini.boundingBox();
+		await page.mouse.move(box.x + ((near.dx + 0.5) * box.width), box.y + ((near.dy + 0.5) * box.height));
+	} else {
+		const box = await page.locator('.tactical-map-panel .grid').first().boundingBox();
+		await page.mouse.move(box.x + (box.width / 2), box.y + (box.height / 2));
+	}
+	await page.mouse.down();
+	await page.waitForTimeout(800);
+	await page.mouse.up();
+};
+
+/**
+ * Drags a mini on a player's map by a number of squares.
+ */
+export const dragMini = async (page, mini, dx, dy) => {
+	// Wait for any drawer to finish closing over the map, and for the map to finish fitting itself to the screen
+	await page.locator('.ant-drawer-mask').waitFor({ state: 'detached' });
+	let box = null;
+	await waitUntil(async () => {
+		const previous = box;
+		box = await mini.boundingBox();
+		return previous && box && (JSON.stringify(previous) === JSON.stringify(box));
+	}, 'the mini to stay still');
+	const x = box.x + (box.width / 2);
+	const y = box.y + (box.height / 2);
+	// A small creature's mini is drawn smaller than its square, so the square's size comes from its layout instead
+	const square = await mini.evaluate(e => parseFloat(e.style.width));
+	await page.mouse.move(x, y);
+	await page.mouse.down();
+	await page.mouse.move(x + (dx * square / 2), y + (dy * square / 2), { steps: 4 });
+	await page.mouse.move(x + (dx * square), y + (dy * square), { steps: 4 });
+	await page.mouse.up();
+};
+
+/**
+ * The director shares a tactical map (or, with null, stops sharing).
+ */
+export const shareMap = async (page, mapName) => {
+	await page.locator('.app-header').getByRole('button', { name: 'Sharing' }).click();
+	const modal = page.locator('.sharing-modal');
+	await modal.waitFor();
+	if (mapName) {
+		await modal.getByText(mapName, { exact: true }).locator('..').locator('.ant-switch').click();
+	} else {
+		for (const on of await modal.locator('.ant-switch-checked').all()) {
+			await on.click();
+		}
+	}
+	await closeDialog(page);
+};
+
+/**
+ * A player: a fresh device that joins with the code, under this name, and waits until it's connected.
+ * Options: beforeJoin(page), run just before joining; expect, the status to wait for instead of 'Connected'.
+ */
+export const joinPlayer = async (browser, baseUrl, code, name, options = {}) => {
+	const page = await openDevice(browser, baseUrl, name, options);
+	await enableFeatureFlag(page);
+	await page.evaluate(n => localStorage.setItem('forgesteel-player-name', n), name);
+	await page.goto(`${baseUrl}#/session/join/${code}`);
+	await page.reload({ waitUntil: 'networkidle' });
+	if (options.beforeJoin) {
+		await options.beforeJoin(page);
+	}
+	await clickButton(page.locator('.session-join-form'), 'Join');
+	await waitForStatus(page, options.expect ?? 'Connected');
+	return page;
+};
+
+/**
+ * The player's connection status, as the footer shows it.
+ */
+export const getStatus = page => page.locator('.player-connection-status').innerText();
+
+export const waitForStatus = async (page, text, timeout = CONNECT_MS) => {
+	await page.locator('.player-connection-status', { hasText: text }).waitFor({ timeout: timeout });
+};
+
+/**
+ * A player claims one of the campaign's heroes, and waits until they're playing it.
+ */
+export const claimHero = async (page, heroName) => {
+	// The header's hero button (labelled with the hero being played, or 'Choose a hero')
+	await page.locator('.app-header button:has(.anticon-user)').click();
+	// The chooser closes itself once the claim is made
+	await page.locator('.choose-hero-row', { hasText: heroName }).first().getByRole('button', { name: 'Play' }).click();
+	await page.locator('.app-footer').getByRole('button', { name: heroName }).waitFor({ timeout: CONNECT_MS });
+};
+
+/**
+ * The chat panel: the director's page or a player's.
+ */
+const chatPanel = page => page.locator('.player-chat-panel').first();
+
+/**
+ * Sends a chat message, to everyone or to one recipient (by the name shown in the "To" list).
+ */
+export const sendChat = async (page, text, to = null) => {
+	const panel = chatPanel(page);
+	if (to) {
+		await panel.locator('.player-chat-to').click();
+		await page.locator('.ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option', { hasText: `To ${to}` }).click();
+	}
+	await panel.getByPlaceholder('Message').fill(text);
+	await panel.getByPlaceholder('Message').press('Enter');
+};
+
+/**
+ * The chat as this page shows it: each message's text, and each roll or request card's text.
+ */
+export const getChat = async page => {
+	return chatPanel(page).locator('.player-chat-entry-text, .player-chat-card').evaluateAll(elements => elements.map(e => e.innerText.replace(/\s*\n\s*/g, ' | ')));
+};
+
+export const waitForChat = async (page, text, timeout = 10000) => {
+	await chatPanel(page).locator('.player-chat-entry-text, .player-chat-card', { hasText: text }).first().waitFor({ timeout: timeout });
+};
+
+/**
+ * Opens the roll dialog from the chat panel.
+ */
+const openRoll = async page => {
+	await chatPanel(page).getByRole('button', { name: 'Roll', exact: true }).last().click();
+	const modal = page.locator('.ant-drawer-open .player-roll-modal');
+	await modal.waitFor();
+	return modal;
+};
+
+/**
+ * The director asks players (by the names shown in the dialog) for a power roll, with these characteristics and edges or banes.
+ */
+export const askForRoll = async (page, { characteristics = [], rollState = 'Standard', players = null } = {}) => {
+	const modal = await openRoll(page);
+	await page.locator('.ant-drawer-open .modal-toolbar').getByText('Ask Players', { exact: true }).click();
+	for (const ch of characteristics) {
+		await modal.locator('.player-roll-characteristics').getByText(ch, { exact: true }).click();
+	}
+	await modal.locator('.ant-segmented-item', { hasText: new RegExp(`^${rollState}$`) }).click();
+	if (players) {
+		const labels = modal.locator('.player-roll-players label');
+		for (const label of await labels.all()) {
+			const checked = await label.locator('input').isChecked();
+			const text = await label.innerText();
+			const wanted = players.some(p => text.includes(p));
+			if (checked !== wanted) {
+				await label.click();
+			}
+		}
+	}
+	await modal.getByRole('button', { name: /^Ask for/ }).click();
+};
+
+/**
+ * A player answers the director's request for a roll, from its card in the chat;
+ * optionally choosing a characteristic (when there's a choice) and changing the edges or banes.
+ */
+export const answerRoll = async (page, { characteristic = null, rollState = null } = {}) => {
+	await chatPanel(page).locator('.player-chat-card').getByRole('button', { name: 'Roll' }).last().click();
+	const modal = page.locator('.ant-drawer-open .player-roll-modal');
+	await modal.waitFor();
+	if (characteristic) {
+		await modal.locator('.ant-segmented-item', { hasText: new RegExp(`^${characteristic}`) }).click();
+	}
+	if (rollState) {
+		await modal.locator('.ant-segmented-item', { hasText: new RegExp(`^${rollState}$`) }).click();
+	}
+	await modal.getByRole('button', { name: /^Roll/ }).click();
+};
+
+/**
+ * Makes a roll nobody asked for: plain dice.
+ */
+export const rollDice = async page => {
+	const modal = await openRoll(page);
+	await modal.locator('.ant-segmented-item', { hasText: /^Dice$/ }).click();
+	await modal.getByRole('button', { name: /^Roll/ }).click();
+};
+
+/**
+ * The heroes this device has saved (name, and whether each is active).
+ */
+export const getSavedHeroes = async page => {
+	return page.evaluate(async () => {
+		const lf = (await import('/node_modules/.vite/deps/localforage.js')).default;
+		const heroes = (await lf.getItem('forgesteel-heroes')) ?? [];
+		return heroes.map(h => ({ id: h.id, name: h.name, isActive: h.isActive, folder: h.folder }));
+	});
+};
+
+/**
+ * Changes a hero saved on this device, as if it had been edited in another tab, then lets the page notice.
+ */
+export const editSavedHero = async (page, heroName, change) => {
+	await page.evaluate(async ({ heroName, change }) => {
+		const lf = (await import('/node_modules/.vite/deps/localforage.js')).default;
+		const heroes = await lf.getItem('forgesteel-heroes');
+		Object.assign(heroes.find(h => h.name === heroName), change);
+		await lf.setItem('forgesteel-heroes', heroes);
+		window.dispatchEvent(new Event('focus'));
+	}, { heroName, change });
+};
+
+/**
+ * Waits until a condition holds, checking every half second.
+ */
+export const waitUntil = async (check, description, timeout = 15000) => {
+	const end = Date.now() + timeout;
+	let last = null;
+	while (Date.now() < end) {
+		try {
+			last = await check();
+			if (last) {
+				return last;
+			}
+		} catch (error) {
+			last = error.message;
+		}
+		await new Promise(resolve => setTimeout(resolve, 500));
+	}
+	throw new Error(`Timed out waiting for ${description}${last ? ` (last: ${JSON.stringify(last)})` : ''}`);
+};

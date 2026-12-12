@@ -1,7 +1,9 @@
 import { ChatEntry, ChatParticipant, RollSpec } from '@/models/player-chat';
 import { CampaignRules } from '@/logic/hero-submit-logic';
+import { Characteristic } from '@/enums/characteristic';
 import { ClaimableHero } from '@/models/hero-claim';
 import { Hero } from '@/models/hero';
+import { MapPing } from '@/models/map-ping';
 import { RollState } from '@/enums/roll-state';
 import { Session } from '@/models/session';
 
@@ -20,10 +22,15 @@ export type PlayerMessage =
 	| PingMessage
 	| PongMessage
 	| RemovedMessage
+	| VersionMismatchMessage
 	| HostingStoppedMessage
 	| ChatSendMessage
 	| RollSendMessage
+	| MiniMoveMessage
+	| MapPingSendMessage
+	| MapPingMessage
 	| ChatMessage
+	| ChatUpdateMessage
 	| ChatHistoryMessage
 	| ParticipantsMessage
 	| HeroesMessage
@@ -97,6 +104,8 @@ export interface AssetRequestMessage {
  */
 export interface HelloMessage {
 	kind: 'hello';
+	/** Which version of these messages the player's app speaks (see PlayerProtocolLogic); older apps don't send one */
+	version?: number;
 	clientID: string;
 	name: string;
 	/** The assets this player already has, so the director doesn't send them again */
@@ -125,6 +134,16 @@ export interface PongMessage {
  */
 export interface RemovedMessage {
 	kind: 'removed';
+}
+
+/**
+ * The director's answer to a hello from an app that speaks a different version of these messages:
+ * the player can't join, and is told whose app needs refreshing.
+ */
+export interface VersionMismatchMessage {
+	kind: 'version-mismatch';
+	/** The version the director's app speaks */
+	version: number;
 }
 
 /**
@@ -166,6 +185,36 @@ export interface ChatSendMessage {
 }
 
 /**
+ * Sent by a player to the director: move one of my minis (see TacticalMapLogic.getMovableMiniIDs) to this square on the shared map.
+ * The director's app checks the player may move it, moves it, and everyone sees the change in the next session update.
+ */
+export interface MiniMoveMessage {
+	kind: 'mini-move';
+	mapID: string;
+	miniID: string;
+	x: number;
+	y: number;
+}
+
+/**
+ * Sent by a player to the director: ping this square on the shared map.
+ */
+export interface MapPingSendMessage {
+	kind: 'map-ping-send';
+	mapID: string;
+	x: number;
+	y: number;
+}
+
+/**
+ * Sent by the director (to players, and to second screens): someone has pinged a square on the shared map.
+ */
+export interface MapPingMessage {
+	kind: 'map-ping';
+	ping: MapPing;
+}
+
+/**
  * Sent by a player to the director: make a roll for them, and tell everyone how it came out.
  * The director's app makes the roll (adding anything from the player's hero), and passes it on as a ChatMessage.
  */
@@ -173,12 +222,22 @@ export interface RollSendMessage {
 	kind: 'roll-send';
 	/** What to roll; ignored when answering a request, which says what to roll */
 	spec: RollSpec;
+	/** For a power roll: which of the roll's characteristics to add */
+	characteristic: Characteristic | null;
 	/** For a power roll: edges and banes */
 	rollState: RollState;
 	/** Anything else the player adds */
 	modifier: number;
 	/** The director's request this answers, if any */
 	requestID: string | null;
+}
+
+/**
+ * Sent by the director: a chat message this player already has has changed (such as a request for a roll that another player has answered).
+ */
+export interface ChatUpdateMessage {
+	kind: 'chat-update';
+	entry: ChatEntry;
 }
 
 /**

@@ -1,9 +1,35 @@
 import { MapBoundaries, MapItem, MapPosition, MapTile, MapWall, MapWallTexture, TacticalMap } from '@/models/tactical-map';
 import { Collections } from '@/utils/collections';
+import { Encounter } from '@/models/encounter';
+import { EncounterLogic } from '@/logic/encounter-logic';
 import { FactoryLogic } from '@/logic/factory-logic';
 import { Random } from '@/utils/random';
 
 export class TacticalMapLogic {
+	/**
+	 * The minis on a map that a connected player may move: those showing the hero they're playing,
+	 * and those showing a monster their hero controls in that mini's encounter (their companion, retainer or summon).
+	 */
+	static getMovableMiniIDs = (map: TacticalMap, heroID: string | null | undefined, encounters: Encounter[]): string[] => {
+		if (!heroID) {
+			return [];
+		}
+		return map.items
+			.filter(item => item.type === 'mini')
+			.filter(mini => {
+				const content = mini.content;
+				if (!content) {
+					return false;
+				}
+				if (content.type === 'hero') {
+					return content.id === heroID;
+				}
+				const encounter = encounters.find(e => e.id === content.encounterID);
+				return !!encounter && (EncounterLogic.getController(encounter, content.id)?.id === heroID);
+			})
+			.map(mini => mini.id);
+	};
+
 	static getMapSize = (map: TacticalMap) => {
 		const tiles = map.items.filter(item => item.type === 'tile');
 		return Collections.sum(tiles, tile => tile.dimensions.width * tile.dimensions.height);

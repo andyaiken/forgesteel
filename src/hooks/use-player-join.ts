@@ -1,17 +1,21 @@
-import { ChatEntry, ChatParticipant, ChatVoice, RollSpec } from '@/models/player-chat';
+import { ChatVoice, RollSpec } from '@/models/player-chat';
+import { JoinResult, JoinState, PlayerJoinLogic, PlayerJoinStatus } from '@/logic/player-join-logic';
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { useDataManager, useHeroes } from '@/contexts/data-context';
-import { useEffect, useRef, useState } from 'react';
-import { CampaignRules } from '@/logic/hero-submit-logic';
-import { ClaimableHero } from '@/models/hero-claim';
+import { Characteristic } from '@/enums/characteristic';
 import { Hero } from '@/models/hero';
 import { HeroSyncLogic } from '@/logic/hero-sync-logic';
-import { PlayerChatLogic } from '@/logic/player-chat-logic';
+import { PlayerMessage } from '@/models/player-message';
+import { PlayerProtocolLogic } from '@/logic/player-protocol-logic';
 import { PlayerSyncLogic } from '@/logic/player-sync-logic';
 import { ReconnectLogic } from '@/logic/reconnect-logic';
 import { RollState } from '@/enums/roll-state';
 import { Session } from '@/models/session';
 import { TrysteroTransport } from '@/services/player-link/trystero-transport';
 import { Utils } from '@/utils/utils';
+import { useMapPings } from '@/hooks/use-map-pings';
+
+export type { PlayerJoinStatus, SubmitHeroResult } from '@/logic/player-join-logic';
 
 const CLIENT_ID_KEY = 'forgesteel-player-client-id';
 
@@ -27,14 +31,6 @@ const RESTART_MS = 60000;
 const RESTART_MAX_MS = 5 * 60000;
 // Assets are sent before the snapshot that refers to them, but can arrive later; wait this long before asking again
 const ASSET_WAIT_MS = 5000;
-
-/** What the director said about a hero this player submitted: accepted if there are no problems */
-export interface SubmitHeroResult {
-	heroName: string;
-	/** True when this was a change to the hero being played, rather than bringing a hero */
-	update: boolean;
-	problems: string[];
-}
 
 // For each hero this device keeps in step with a director, the version (as a HeroSyncLogic key) both last had
 const HERO_SYNC_KEY = 'forgesteel-player-hero-sync';
@@ -57,8 +53,6 @@ const setSyncBase = (heroID: string, key: string) => {
 	}
 };
 
-export type PlayerJoinStatus = 'connecting' | 'connected' | 'reconnecting' | 'removed' | 'stopped';
-
 /**
  * Identifies this device to the director, so they recognise a player who reconnects.
  */
@@ -75,40 +69,49 @@ export const getClientID = () => {
  * Player side: join a director's session from another device, with the code they give you.
  *
  * Keeps the connection alive by pinging the director, reconnects by itself, and asks for a fresh copy when the page wakes up.
+ * What each message means is worked out by PlayerJoinLogic; this does the sending, the timers and the saving.
  *
  * @param code the director's code, or null to stay disconnected
  * @param name the name the director sees for this player
  */
 export const usePlayerJoin = (code: string | null, name: string) => {
+	const [ state, setState ] = useState<JoinState>(PlayerJoinLogic.createState);
+	const { pings, addPing } = useMapPings();
+	const addPingRef = useRef(addPing);
+	addPingRef.current = addPing;
+	const stateRef = useRef(state);
+	stateRef.current = state;
+	// What's shown: what the director sent, with whatever large files (such as map images) have arrived
 	const [ session, setSession ] = useState<Session | null>(null);
-	const [ status, setStatus ] = useState<PlayerJoinStatus>('connecting');
-	const [ error, setError ] = useState<string | null>(null);
-	// Changing this starts a fresh connection
-	const [ attempt, setAttempt ] = useState(0);
-	// How many fresh connections in a row haven't reached the director
-	const failedAttemptsRef = useRef(0);
-	const [ chat, setChat ] = useState<ChatEntry[]>([]);
-	const [ participants, setParticipants ] = useState<ChatParticipant[]>([]);
-	// The campaign's heroes this player can claim, and which is theirs
-	const [ heroes, setHeroes ] = useState<ClaimableHero[]>([]);
 	// This player's hero, as it stands now
 	const [ hero, setHero ] = useState<Hero | null>(null);
 	// Whether all of the hero's files (such as its portrait) have arrived, so it can be stored
 	const [ heroComplete, setHeroComplete ] = useState(false);
-	// Something to tell the player about keeping their hero in step
-	const [ syncNotice, setSyncNotice ] = useState<string | null>(null);
-	// What a hero needs to join the hosted campaign (null if there's no campaign)
-	const [ rules, setRules ] = useState<CampaignRules | null>(null);
-	// What the director said about the last hero this player submitted
-	const [ submitResult, setSubmitResult ] = useState<SubmitHeroResult | null>(null);
-	// Sends chat to the director, while connected
-	const sendChatRef = useRef<((to: string | null, text: string, voice: ChatVoice | null) => void) | null>(null);
-	const sendRollRef = useRef<((spec: RollSpec, rollState: RollState, modifier: number, requestID: string | null) => void) | null>(null);
-	// Claims a hero (or gives it up), while connected
-	const claimHeroRef = useRef<((heroID: string | null) => void) | null>(null);
-	const submitHeroRef = useRef<((hero: Hero, update: boolean) => void) | null>(null);
-	// Large files (such as map images) by ID; kept across reconnections, so the director doesn't send them again
+	const [ error, setError ] = useState<string | null>(null);
+	// Something to tell the player about their own copy of their hero
+	const [ syncNotice, setSyncNotice ] = useState<{ type: 'success' | 'warning', text: string } | null>(null);
+	// Changing this starts a fresh connection
+	const [ attempt, setAttempt ] = useState(0);
+	// How many fresh connections in a row haven't reached the director
+	const failedAttemptsRef = useRef(0);
+	// Sends a message to the director, while connected
+	const sendRef = useRef<((message: PlayerMessage) => void) | null>(null);
+	// Changes the state, through the connection (which keeps the latest copy) while there is one
+	const changeRef = useRef<((change: (state: JoinState) => JoinState) => void) | null>(null);
+	// Large files by ID; kept across reconnections, so the director doesn't send them again
 	const assetsRef = useRef(new Map<string, string>());
+
+	// Joining another session (or leaving) starts again from nothing
+	const [ stateCode, setStateCode ] = useState(code);
+	if (stateCode !== code) {
+		setStateCode(code);
+		setState(PlayerJoinLogic.createState());
+		setSession(null);
+		setHero(null);
+		setHeroComplete(false);
+		setError(null);
+		setSyncNotice(null);
+	}
 
 	useEffect(() => {
 		if (!code) {
@@ -116,167 +119,79 @@ export const usePlayerJoin = (code: string | null, name: string) => {
 		}
 
 		const transport = new TrysteroTransport(code);
-		let hostID: string | null = null;
+		// The state as of this connection; React's copy lags behind while messages arrive together
+		let current = PlayerJoinLogic.reconnect(stateRef.current);
 		let lastHeardAt = Date.now();
 		// Back off: the longer it's been since the director answered, the longer to wait between tries
 		const restartAfter = ReconnectLogic.getDelay(failedAttemptsRef.current, RESTART_MS, RESTART_MAX_MS);
 		let unansweredHellos = 0;
 		let nextHelloAt = 0;
-		let finished = false;
+		let closed = false;
 		let wakeLock: WakeLockSentinel | null = null;
-
-		// What the director last sent, with assets as references, and its revision
-		let synced: Session | null = null;
-		// This player's hero, as the director last sent it, with assets as references
-		let syncedHero: Hero | null = null;
-		let revision: number | null = null;
-		let awaitingSnapshot = false;
 		let assetTimer: ReturnType<typeof setTimeout> | null = null;
 
 		const assets = assetsRef.current;
 		const getAsset = (id: string) => assets.get(id);
+		const isFinished = () => closed || PlayerJoinLogic.isFinished(current.status);
 
-		const hello = (to?: string) => transport.send({ kind: 'hello', clientID: getClientID(), name: name, assetIDs: [ ...assets.keys() ] }, to);
-
-		const requestSnapshot = (to: string) => {
-			if (!awaitingSnapshot) {
-				awaitingSnapshot = true;
-				transport.send({ kind: 'snapshot-request' }, to);
+		const update = (next: JoinState) => {
+			if (next === current) {
+				return;
+			}
+			current = next;
+			setState(next);
+			if (PlayerJoinLogic.isFinished(next.status)) {
+				transport.close();
 			}
 		};
 
-		// The assets still missing from what the director has sent (the session and this player's hero)
-		const getMissing = () => [
-			...(synced ? PlayerSyncLogic.restoreAssets(synced, getAsset).missing : []),
-			...(syncedHero ? PlayerSyncLogic.restoreAssets(syncedHero, getAsset).missing : [])
-		];
+		const hello = (to?: string) => transport.send({ kind: 'hello', version: PlayerProtocolLogic.VERSION, clientID: getClientID(), name: name, assetIDs: [ ...assets.keys() ] }, to);
 
 		// Show what the director sent, with whatever assets have arrived; ask for any still missing after a while
-		const render = (parts: { session?: boolean, hero?: boolean } = { session: true, hero: true }) => {
-			if (parts.session && synced) {
-				setSession(PlayerSyncLogic.restoreAssets(synced, getAsset).value);
+		const render = (parts: { session: boolean, hero: boolean }) => {
+			if (parts.session && current.synced) {
+				setSession(PlayerSyncLogic.restoreAssets(current.synced, getAsset).value);
 			}
 			if (parts.hero) {
-				const restored = syncedHero ? PlayerSyncLogic.restoreAssets(syncedHero, getAsset) : null;
+				const restored = current.syncedHero ? PlayerSyncLogic.restoreAssets(current.syncedHero, getAsset) : null;
 				setHero(restored ? restored.value : null);
 				setHeroComplete(!!restored && (restored.missing.length === 0));
 			}
 
-			if ((getMissing().length > 0) && !assetTimer) {
+			if ((PlayerJoinLogic.getMissing(current, getAsset).length > 0) && !assetTimer) {
 				assetTimer = setTimeout(() => {
 					assetTimer = null;
-					if (finished || !hostID) {
-						return;
-					}
-					const missing = getMissing();
-					if (missing.length > 0) {
-						transport.send({ kind: 'asset-request', ids: missing }, hostID);
+					const missing = PlayerJoinLogic.getMissing(current, getAsset);
+					if (!isFinished() && current.hostID && (missing.length > 0)) {
+						transport.send({ kind: 'asset-request', ids: missing }, current.hostID);
 					}
 				}, ASSET_WAIT_MS);
 			}
 		};
 
-		const heardFromHost = (from: string) => {
-			hostID = from;
-			lastHeardAt = Date.now();
-			failedAttemptsRef.current = 0;
-			unansweredHellos = 0;
-			setStatus('connected');
-			setError(null);
-		};
-
-		const finish = (newStatus: PlayerJoinStatus) => {
-			finished = true;
-			setStatus(newStatus);
-			transport.close();
-		};
-
-		// Ask the browser to keep the screen on while connected, so phones don't sleep mid-session
-		const requestWakeLock = () => {
-			if (!finished && ('wakeLock' in navigator) && (document.visibilityState === 'visible')) {
-				navigator.wakeLock.request('screen')
-					.then(lock => wakeLock = lock)
-					.catch(() => null);
+		const apply = (result: JoinResult, from: string) => {
+			if (result.asset) {
+				assets.set(result.asset.id, result.asset.data);
+			}
+			if (result.ping) {
+				addPingRef.current(result.ping);
+			}
+			if (result.heardFromHost) {
+				lastHeardAt = Date.now();
+				failedAttemptsRef.current = 0;
+				unansweredHellos = 0;
+				setError(null);
+			}
+			update(result.state);
+			result.replies.forEach(reply => transport.send(reply, from));
+			if (result.changed.session || result.changed.hero) {
+				render(result.changed);
 			}
 		};
 
-		// Only the director sends these; players only send hello, ping, snapshot-request and asset-request, which other players ignore
 		const unsubscribe = transport.subscribe((message, from) => {
-			if (finished) {
-				return;
-			}
-
-			switch (message.kind) {
-				case 'session-snapshot':
-					heardFromHost(from);
-					synced = message.session;
-					revision = message.revision ?? null;
-					awaitingSnapshot = false;
-					render({ session: true });
-					break;
-				case 'session-patch':
-					heardFromHost(from);
-					if (!synced || (revision !== message.baseRevision)) {
-						// We've missed a change, so ask for everything
-						requestSnapshot(from);
-						break;
-					}
-					try {
-						synced = PlayerSyncLogic.applyPatch(synced, message.operations);
-						revision = message.revision;
-						render({ session: true });
-					} catch (err) {
-						console.error(err);
-						requestSnapshot(from);
-					}
-					break;
-				case 'asset':
-					assets.set(message.id, message.data);
-					render();
-					break;
-				case 'pong':
-					heardFromHost(from);
-					break;
-				case 'chat':
-					// Only the director's app passes on chat; ignore anything another player sends directly
-					if (from === hostID) {
-						setChat(current => PlayerChatLogic.addEntry(current, message.entry));
-					}
-					break;
-				case 'chat-history':
-					if (from === hostID) {
-						setChat(current => PlayerChatLogic.mergeEntries(current, message.entries));
-					}
-					break;
-				case 'participants':
-					if (from === hostID) {
-						setParticipants(message.participants);
-					}
-					break;
-				case 'heroes':
-					if (from === hostID) {
-						setHeroes(message.heroes);
-						setRules(message.rules ?? null);
-					}
-					break;
-				case 'submit-hero-result':
-					// An accepted change to the hero being played needs no comment
-					if ((from === hostID) && (!message.update || (message.problems.length > 0))) {
-						setSubmitResult({ heroName: message.heroName, update: !!message.update, problems: message.problems });
-					}
-					break;
-				case 'your-hero':
-					if (from === hostID) {
-						syncedHero = message.hero;
-						render({ hero: true });
-					}
-					break;
-				case 'removed':
-					finish('removed');
-					break;
-				case 'hosting-stopped':
-					finish('stopped');
-					break;
+			if (!closed) {
+				apply(PlayerJoinLogic.receive(current, message, from), from);
 			}
 		});
 
@@ -284,31 +199,37 @@ export const usePlayerJoin = (code: string | null, name: string) => {
 			// We can't tell which device is the director until it answers, so say hello to everyone who connects
 			onPeerJoin: peerID => hello(peerID),
 			onPeerLeave: peerID => {
-				if (!finished && (peerID === hostID)) {
-					hostID = null;
-					setStatus('reconnecting');
-				}
+				update(PlayerJoinLogic.peerLeft(current, peerID));
 			},
 			onError: code => setError(code)
 		});
 
+		// Ask the browser to keep the screen on while connected, so phones don't sleep mid-session
+		const requestWakeLock = () => {
+			if (!isFinished() && ('wakeLock' in navigator) && (document.visibilityState === 'visible')) {
+				navigator.wakeLock.request('screen')
+					.then(lock => wakeLock = lock)
+					.catch(() => null);
+			}
+		};
+
 		const timer = setInterval(() => {
-			if (finished) {
+			if (isFinished()) {
 				return;
 			}
 
-			if (hostID) {
-				transport.send({ kind: 'ping', sentAt: Date.now() }, hostID);
+			if (current.hostID) {
+				transport.send({ kind: 'ping', sentAt: Date.now() }, current.hostID);
 			}
 
 			const now = Date.now();
 			const quietFor = now - lastHeardAt;
 			if (quietFor > restartAfter) {
-				setStatus(current => (current === 'connecting') ? current : 'reconnecting');
+				update(PlayerJoinLogic.wentQuiet(current));
 				failedAttemptsRef.current += 1;
-				setAttempt(current => current + 1);
+				setAttempt(n => n + 1);
 			} else if (quietFor > QUIET_MS) {
-				setStatus(current => (current === 'connecting') ? current : 'reconnecting');
+				update(PlayerJoinLogic.wentQuiet(current));
 				if (now >= nextHelloAt) {
 					hello();
 					nextHelloAt = now + ReconnectLogic.getDelay(unansweredHellos, PING_MS, HELLO_MAX_MS);
@@ -319,12 +240,14 @@ export const usePlayerJoin = (code: string | null, name: string) => {
 
 		// Browsers slow down or freeze hidden pages, which can miss updates; catch up when the page wakes up
 		const onWake = () => {
-			if (document.visibilityState !== 'visible') {
+			if (isFinished() || (document.visibilityState !== 'visible')) {
 				return;
 			}
+			const hostID = current.hostID;
 			if (hostID) {
-				awaitingSnapshot = false;
-				requestSnapshot(hostID);
+				const requested = PlayerJoinLogic.requestSnapshot(current, true);
+				update(requested.state);
+				requested.replies.forEach(reply => transport.send(reply, hostID));
 			} else {
 				hello();
 			}
@@ -336,33 +259,17 @@ export const usePlayerJoin = (code: string | null, name: string) => {
 
 		requestWakeLock();
 
-		sendChatRef.current = (to, text, voice) => {
-			if (!finished && hostID) {
-				transport.send({ kind: 'chat-send', to: to, text: text, asHero: !!voice, language: voice ? voice.language : null }, hostID);
+		sendRef.current = message => {
+			if (!isFinished() && current.hostID) {
+				transport.send(message, current.hostID);
 			}
 		};
-		sendRollRef.current = (spec, rollState, modifier, requestID) => {
-			if (!finished && hostID) {
-				transport.send({ kind: 'roll-send', spec: spec, rollState: rollState, modifier: modifier, requestID: requestID }, hostID);
-			}
-		};
-		claimHeroRef.current = heroID => {
-			if (!finished && hostID) {
-				transport.send({ kind: 'claim-hero', heroID: heroID }, hostID);
-			}
-		};
-		submitHeroRef.current = (hero, update) => {
-			if (!finished && hostID) {
-				transport.send({ kind: 'submit-hero', hero: hero, update: update }, hostID);
-			}
-		};
+		changeRef.current = change => update(change(current));
 
 		return () => {
-			finished = true;
-			sendChatRef.current = null;
-			sendRollRef.current = null;
-			claimHeroRef.current = null;
-			submitHeroRef.current = null;
+			closed = true;
+			sendRef.current = null;
+			changeRef.current = null;
 			clearInterval(timer);
 			if (assetTimer) {
 				clearTimeout(assetTimer);
@@ -377,55 +284,66 @@ export const usePlayerJoin = (code: string | null, name: string) => {
 		};
 	}, [ code, name, attempt ]);
 
-	const sendChat = (to: string | null, text: string, voice: ChatVoice | null = null) => sendChatRef.current?.(to, text, voice);
-
-	// Ask the director's app to make a roll (answering one of its requests, or not)
-	const sendRoll = (spec: RollSpec, rollState: RollState, modifier: number, requestID: string | null) => sendRollRef.current?.(spec, rollState, modifier, requestID);
-
-	const claimHero = (heroID: string | null) => claimHeroRef.current?.(heroID);
-	const submitHero = (hero: Hero) => {
-		setSubmitResult(null);
-		// Once the director has it, this is the version both sides have
-		setSyncBase(hero.id, HeroSyncLogic.getKey(hero));
-		submitHeroRef.current?.(hero, false);
+	const sendChat = (to: string | null, text: string, voice: ChatVoice | null = null) => {
+		sendRef.current?.({ kind: 'chat-send', to: to, text: text, asHero: !!voice, language: voice ? voice.language : null });
 	};
 
-	// Keep this device's own copy of the hero being played in step with the director's:
-	// the director's changes are stored here, and this player's changes are sent to the director.
+	// Ask the director's app to make a roll (answering one of its requests, or not)
+	const sendRoll = (spec: RollSpec, characteristic: Characteristic | null, rollState: RollState, modifier: number, requestID: string | null) => {
+		sendRef.current?.({ kind: 'roll-send', spec: spec, characteristic: characteristic, rollState: rollState, modifier: modifier, requestID: requestID });
+	};
+
+	// Ask the director to move one of this player's minis on the shared map
+	const moveMini = (mapID: string, miniID: string, x: number, y: number) => sendRef.current?.({ kind: 'mini-move', mapID: mapID, miniID: miniID, x: x, y: y });
+
+	// Ping a square on the shared map
+	const sendPing = (mapID: string, x: number, y: number) => sendRef.current?.({ kind: 'map-ping-send', mapID: mapID, x: x, y: y });
+
+	// Claim a hero (or give it up)
+	const claimHero = (heroID: string | null) => sendRef.current?.({ kind: 'claim-hero', heroID: heroID });
+
+	const submitHero = (hero: Hero) => {
+		const clear = (current: JoinState) => ({ ...current, submitResult: null });
+		if (changeRef.current) {
+			changeRef.current(clear);
+		} else {
+			setState(clear);
+		}
+		// Once the director has it, this is the version both sides have
+		setSyncBase(hero.id, HeroSyncLogic.getKey(hero));
+		sendRef.current?.({ kind: 'submit-hero', hero: hero, update: false });
+	};
+
+	// Keep this device's own copy of the hero being played in step with the director's (see PlayerJoinLogic.getHeroSyncStep).
 	// The director's copy is wherever the hero is live: in an encounter if it's in one, otherwise in the director's hero list.
 	const ownHeroes = useHeroes();
 	const dataManager = useDataManager();
 	const ownHero = (hero && heroComplete) ? (ownHeroes.find(h => h.id === hero.id) ?? null) : null;
 	const lastSentRef = useRef<string | null>(null);
 	useEffect(() => {
-		if (!hero || !ownHero || !heroComplete || (status !== 'connected')) {
+		if (!hero || !heroComplete || (state.status !== 'connected')) {
 			return;
 		}
 
-		const base = getSyncBase(hero.id);
-		const action = HeroSyncLogic.getAction(ownHero, hero, base);
-		switch (action) {
-			case 'none':
-				setSyncBase(hero.id, HeroSyncLogic.getKey(hero));
-				break;
-			case 'take':
-			case 'conflict':
-				setSyncBase(hero.id, HeroSyncLogic.getKey(hero));
-				dataManager.saveHero(HeroSyncLogic.toOwnCopy(hero, ownHero)).catch(err => console.error(err));
-				if (action === 'conflict') {
-					setSyncNotice(`${hero.name || 'Your hero'} was changed on your director's device and on yours; their version has been kept.`);
-				}
-				break;
-			case 'send': {
-				const key = HeroSyncLogic.getKey(ownHero);
-				if (lastSentRef.current !== key) {
-					lastSentRef.current = key;
-					submitHeroRef.current?.(ownHero, true);
-				}
-				break;
+		const step = PlayerJoinLogic.getHeroSyncStep(ownHero, hero, getSyncBase(hero.id));
+		if (step.base) {
+			setSyncBase(hero.id, step.base);
+		}
+		if (step.save) {
+			dataManager.saveHero(step.save).catch(err => console.error(err));
+		}
+		if (step.notice) {
+			setSyncNotice(step.notice);
+		}
+		if (step.send) {
+			// Only once per version, while the director catches up
+			const key = HeroSyncLogic.getKey(step.send);
+			if (lastSentRef.current !== key) {
+				lastSentRef.current = key;
+				sendRef.current?.({ kind: 'submit-hero', hero: step.send, update: true });
 			}
 		}
-	}, [ hero, ownHero, heroComplete, status, dataManager ]);
+	}, [ hero, ownHero, heroComplete, state.status, dataManager ]);
 
 	// The hero may be edited in another window; look again when this one comes back into view
 	const ownHeroRef = useRef(ownHero);
@@ -444,5 +362,79 @@ export const usePlayerJoin = (code: string | null, name: string) => {
 		};
 	}, [ dataManager ]);
 
-	return { session, status, error, chat, participants, sendChat, sendRoll, heroes, claimHero, hero, rules, submitHero, submitResult, syncNotice, clearSyncNotice: () => setSyncNotice(null) };
+	return {
+		session: session,
+		status: state.status,
+		error: error,
+		chat: state.chat,
+		participants: state.participants,
+		sendChat: sendChat,
+		sendRoll: sendRoll,
+		moveMini: moveMini,
+		pings: pings,
+		sendPing: sendPing,
+		heroes: state.heroes,
+		claimHero: claimHero,
+		hero: hero,
+		rules: state.rules,
+		submitHero: submitHero,
+		submitResult: state.submitResult,
+		syncNotice: syncNotice,
+		clearSyncNotice: () => setSyncNotice(null)
+	};
 };
+
+/**
+ * What the player said when joining: the session's code, and their name.
+ */
+export interface JoinedSession {
+	code: string;
+	name: string;
+}
+
+/**
+ * Text describing a connection's status, for the player.
+ */
+export const getPlayerJoinStatusText = (status: PlayerJoinStatus) => {
+	switch (status) {
+		case 'connecting':
+			return 'Looking for your director...';
+		case 'connected':
+			return 'Connected';
+		case 'reconnecting':
+			return 'Lost touch with your director; reconnecting...';
+		case 'removed':
+			return 'Your director has removed you from the session.';
+		case 'stopped':
+			return 'Your director has stopped hosting.';
+		case 'outdated':
+			return 'Your app is older than your director\'s. Refresh this page to update it, then join again.';
+		case 'director-outdated':
+			return 'Your director\'s app is older than yours. Ask them to refresh their page, then join again.';
+	}
+};
+
+/**
+ * The player's connection to a director's session, kept for the whole app (not just the join page),
+ * so the player can go to their hero and back without losing it.
+ */
+export const usePlayerConnection = () => {
+	const [ joined, setJoined ] = useState<JoinedSession | null>(null);
+	const connection = usePlayerJoin(joined ? joined.code : null, joined ? joined.name : '');
+	return {
+		...connection,
+		/** The session this player has joined, or null if they haven't */
+		joined: joined,
+		joinSession: (code: string, name: string) => setJoined({ code: code, name: name }),
+		leaveSession: () => setJoined(null)
+	};
+};
+
+export type PlayerConnection = ReturnType<typeof usePlayerConnection>;
+
+export const PlayerJoinContext = createContext<PlayerConnection | null>(null);
+
+/**
+ * The player's connection to a director's session; null outside the app.
+ */
+export const usePlayerJoinContext = () => useContext(PlayerJoinContext);

@@ -33,7 +33,7 @@ describe('HelpLogic.getTopicIDForPath', () => {
 		[ '/library/edit/ancestry/sb/abc', 'homebrew-editor' ],
 		[ '/session/director', 'session' ],
 		[ '/session/second-screen', 'second-screen' ],
-		[ '/session/join/ABC123', 'faq-connected-players' ],
+		[ '/session/join/ABC123', 'connected-joining' ],
 		[ '/clocktower', 'clocktower' ]
 	])('%s opens %s', (path, expected) => {
 		expect(HelpLogic.getTopicIDForPath(path)).toBe(expected);

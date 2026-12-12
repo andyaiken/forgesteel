@@ -23,6 +23,15 @@
 		outline: 6px solid var(--fs-accent-light);
 	}
 
+	// A connected player's own mini, which they can drag
+	&.movable {
+		outline: 3px solid var(--fs-accent-light);
+
+		&:hover {
+			outline-width: 5px;
+		}
+	}
+
 	&.hidden {
 		opacity: 0.3;
 	}

@@ -48,8 +48,8 @@ export type RollKind = 'power' | 'save' | 'dice';
  */
 export interface RollSpec {
 	kind: RollKind;
-	/** For a power roll: the characteristic to add (from the roller's hero), or null for none */
-	characteristic: Characteristic | null;
+	/** For a power roll: the characteristics the roller may add one of (from their hero); empty for none */
+	characteristics: Characteristic[];
 	/** For plain dice: how many to roll */
 	count: number;
 	/** For plain dice: how many sides each has */
@@ -61,6 +61,8 @@ export interface RollSpec {
  */
 export interface ChatRoll {
 	spec: RollSpec;
+	/** For a power roll: the characteristic the roller chose to add, if any */
+	characteristic: Characteristic | null;
 	/** For a power roll: edges and banes */
 	rollState: RollState;
 	/** What the dice showed */
@@ -74,18 +76,31 @@ export interface ChatRoll {
 	critical: boolean;
 	/** For a saving throw: whether it succeeded */
 	success: boolean | null;
-	/** The director's request this answers, if any */
-	requestID: string | null;
 }
 
 /**
- * The director asking some players for a roll.
+ * One player's answer to a request for a roll.
+ */
+export interface ChatRollResult {
+	/** The player who rolled */
+	player: ChatParticipant;
+	/** The hero they rolled for, if they're playing one */
+	hero: string | null;
+	roll: ChatRoll;
+}
+
+/**
+ * The director asking some players for a roll; their results are added to it as they roll.
  */
 export interface ChatRollRequest {
 	id: string;
 	spec: RollSpec;
+	/** The edges or banes the director said the roll has (each player can change this) */
+	rollState: RollState;
 	/** The players asked */
 	players: ChatParticipant[];
+	/** The rolls made so far, in the order they were made */
+	results: ChatRollResult[];
 }
 
 /**

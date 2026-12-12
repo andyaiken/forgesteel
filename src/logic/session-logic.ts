@@ -6,7 +6,6 @@ import { EncounterDifficultyLogic } from '@/logic/encounter-difficulty-logic';
 import { EncounterLogic } from '@/logic/encounter-logic';
 import { EncounterObjectiveLogic } from '@/logic/encounter-objective-logic';
 import { FactionType } from '@/enums/faction-type';
-import { FactoryLogic } from '@/logic/factory-logic';
 import { Hero } from '@/models/hero';
 import { HeroLogic } from '@/logic/hero-logic';
 import { Monster } from '@/models/monster';
@@ -38,16 +37,7 @@ export class SessionLogic {
 		SessionLogic.populateMonsters(copy, sourcebooks, activeHeroCount);
 
 		if (options.party !== '') {
-			activeEncounterHeroes
-				.forEach(h => {
-					h.state.controlledSlots = [];
-					HeroLogic.getCompanions(h).forEach(monster => {
-						if (!h.state.controlledSlots.some(slot => slot.monsters.some(m => m.name === monster.name))) {
-							h.state.controlledSlots.push(FactoryLogic.createEncounterSlotFromMonster(monster));
-						}
-					});
-					copy.heroes.push(h);
-				});
+			activeEncounterHeroes.forEach(h => EncounterLogic.addHero(copy, h));
 		}
 
 		copy.terrain.forEach(slot => {

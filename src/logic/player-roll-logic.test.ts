@@ -1,6 +1,6 @@
+import { ChatParticipant, RollSpec } from '@/models/player-chat';
 import { describe, expect, test } from 'vitest';
 import { Characteristic } from '@/enums/characteristic';
-import { ChatParticipant } from '@/models/player-chat';
 import { FactoryLogic } from '@/logic/factory-logic';
 import { PlayerRollLogic } from '@/logic/player-roll-logic';
 import { RollState } from '@/enums/roll-state';
@@ -11,22 +11,26 @@ const fixed = (...values: number[]) => {
 	return () => (values[n++ % values.length] - 1) / 10;
 };
 
+const power = (...characteristics: Characteristic[]): RollSpec => ({ kind: 'power', characteristics: characteristics, count: 2, sides: 10 });
+const save: RollSpec = { kind: 'save', characteristics: [], count: 1, sides: 10 };
+
 const director: ChatParticipant = { id: 'director', name: 'Director' };
 const ann: ChatParticipant = { id: 'ann', name: 'Ann', heroName: 'Keth' };
 const bob: ChatParticipant = { id: 'bob', name: 'Bob' };
 
 describe('PlayerRollLogic', () => {
 	test('describe names the roll', () => {
-		expect(PlayerRollLogic.describe({ kind: 'power', characteristic: Characteristic.Might, count: 2, sides: 10 })).toBe('Power roll + Might');
-		expect(PlayerRollLogic.describe({ kind: 'power', characteristic: null, count: 2, sides: 10 })).toBe('Power roll');
-		expect(PlayerRollLogic.describe({ kind: 'save', characteristic: null, count: 1, sides: 10 })).toBe('Saving throw');
-		expect(PlayerRollLogic.describe({ kind: 'dice', characteristic: null, count: 2, sides: 6 })).toBe('2d6');
+		expect(PlayerRollLogic.describe(power(Characteristic.Might))).toBe('Power roll + Might');
+		expect(PlayerRollLogic.describe(power(Characteristic.Reason, Characteristic.Intuition))).toBe('Power roll + Reason or Intuition');
+		expect(PlayerRollLogic.describe(power())).toBe('Power roll');
+		expect(PlayerRollLogic.describe(save)).toBe('Saving throw');
+		expect(PlayerRollLogic.describe({ kind: 'dice', characteristics: [], count: 2, sides: 6 })).toBe('2d6');
 	});
 
 	test('sanitize accepts rolls that can be made, and tidies them', () => {
-		expect(PlayerRollLogic.sanitize({ kind: 'power', characteristic: 'Might', count: 9, sides: 4 })).toEqual({ kind: 'power', characteristic: Characteristic.Might, count: 2, sides: 10 });
-		expect(PlayerRollLogic.sanitize({ kind: 'power', characteristic: 'Luck' })?.characteristic).toBeNull();
-		expect(PlayerRollLogic.sanitize({ kind: 'dice', count: 3, sides: 6 })).toEqual({ kind: 'dice', characteristic: null, count: 3, sides: 6 });
+		expect(PlayerRollLogic.sanitize({ kind: 'power', characteristics: [ 'Intuition', 'Luck', 'Reason', 'Reason' ], count: 9, sides: 4 })).toEqual(power(Characteristic.Reason, Characteristic.Intuition));
+		expect(PlayerRollLogic.sanitize({ kind: 'power' })).toEqual(power());
+		expect(PlayerRollLogic.sanitize({ kind: 'dice', count: 3, sides: 6 })).toEqual({ kind: 'dice', characteristics: [], count: 3, sides: 6 });
 		expect(PlayerRollLogic.sanitize({ kind: 'dice', count: 0, sides: 6 })).toBeNull();
 		expect(PlayerRollLogic.sanitize({ kind: 'dice', count: 50, sides: 6 })).toBeNull();
 		expect(PlayerRollLogic.sanitize({ kind: 'dice', count: 1, sides: 7 })).toBeNull();
@@ -42,6 +46,22 @@ describe('PlayerRollLogic', () => {
 		expect(PlayerRollLogic.sanitizeRollState('Super Edge')).toBe(RollState.Standard);
 	});
 
+	test('chooseCharacteristic only allows what the roll allows', () => {
+		const spec = power(Characteristic.Reason, Characteristic.Intuition);
+		expect(PlayerRollLogic.chooseCharacteristic(spec, Characteristic.Intuition)).toBe(Characteristic.Intuition);
+		expect(PlayerRollLogic.chooseCharacteristic(spec, Characteristic.Might)).toBe(Characteristic.Reason);
+		expect(PlayerRollLogic.chooseCharacteristic(power(), Characteristic.Might)).toBeNull();
+		expect(PlayerRollLogic.chooseCharacteristic(save, Characteristic.Might)).toBeNull();
+	});
+
+	test('getBestCharacteristic picks what the hero is best at', () => {
+		const spec = power(Characteristic.Reason, Characteristic.Intuition);
+		expect(PlayerRollLogic.getBestCharacteristic(spec, { Reason: 1, Intuition: 2 })).toBe(Characteristic.Intuition);
+		expect(PlayerRollLogic.getBestCharacteristic(spec, { Reason: 2, Intuition: 2 })).toBe(Characteristic.Reason);
+		expect(PlayerRollLogic.getBestCharacteristic(spec, null)).toBe(Characteristic.Reason);
+		expect(PlayerRollLogic.getBestCharacteristic(power(), { Might: 2 })).toBeNull();
+	});
+
 	test('getTier goes by the total, moved by a double edge or bane', () => {
 		expect(PlayerRollLogic.getTier(11, RollState.Standard)).toBe(1);
 		expect(PlayerRollLogic.getTier(12, RollState.Standard)).toBe(2);
@@ -52,63 +72,73 @@ describe('PlayerRollLogic', () => {
 	});
 
 	test('a power roll adds edges and modifiers, and finds the tier', () => {
-		const roll = PlayerRollLogic.roll({ kind: 'power', characteristic: null, count: 2, sides: 10 }, RollState.Edge, 1, null, 'req', fixed(4, 5));
+		const roll = PlayerRollLogic.roll(power(), null, RollState.Edge, 1, null, fixed(4, 5));
 		expect(roll.dice).toEqual([ 4, 5 ]);
 		expect(roll.bonuses).toEqual([ { label: 'Edge', value: 2 }, { label: 'Modifier', value: 1 } ]);
 		expect(roll.total).toBe(12);
 		expect(roll.tier).toBe(2);
 		expect(roll.critical).toBe(false);
-		expect(roll.requestID).toBe('req');
 	});
 
 	test('a power roll of 19 or 20 on the dice is a critical', () => {
-		const roll = PlayerRollLogic.roll({ kind: 'power', characteristic: null, count: 2, sides: 10 }, RollState.Bane, 0, null, null, fixed(9, 10));
+		const roll = PlayerRollLogic.roll(power(), null, RollState.Bane, 0, null, fixed(9, 10));
 		expect(roll.critical).toBe(true);
 		expect(roll.tier).toBe(3);
 	});
 
-	test('a power roll with no hero adds no characteristic', () => {
-		const roll = PlayerRollLogic.roll({ kind: 'power', characteristic: Characteristic.Might, count: 2, sides: 10 }, RollState.Standard, 0, null, null, fixed(3, 3));
+	test('a power roll records the characteristic chosen, but with no hero adds nothing for it', () => {
+		const roll = PlayerRollLogic.roll(power(Characteristic.Reason, Characteristic.Intuition), Characteristic.Intuition, RollState.Standard, 0, null, fixed(3, 3));
+		expect(roll.characteristic).toBe(Characteristic.Intuition);
 		expect(roll.bonuses).toEqual([]);
 		expect(roll.total).toBe(6);
 	});
 
 	test('a saving throw succeeds on 6 or more, and ignores edges', () => {
-		const pass = PlayerRollLogic.roll({ kind: 'save', characteristic: null, count: 1, sides: 10 }, RollState.DoubleEdge, 0, null, null, fixed(6));
+		const pass = PlayerRollLogic.roll(save, null, RollState.DoubleEdge, 0, null, fixed(6));
 		expect(pass.success).toBe(true);
 		expect(pass.rollState).toBe(RollState.Standard);
 		expect(pass.tier).toBeNull();
-		const fail = PlayerRollLogic.roll({ kind: 'save', characteristic: null, count: 1, sides: 10 }, RollState.Standard, 0, FactoryLogic.createHero(), null, fixed(5));
+		const fail = PlayerRollLogic.roll(save, null, RollState.Standard, 0, FactoryLogic.createHero(), fixed(5));
 		expect(fail.success).toBe(false);
 	});
 
 	test('plain dice are added up', () => {
-		const roll = PlayerRollLogic.roll({ kind: 'dice', characteristic: null, count: 3, sides: 6 }, RollState.Edge, -1, null, null, () => 0.99);
+		const roll = PlayerRollLogic.roll({ kind: 'dice', characteristics: [], count: 3, sides: 6 }, null, RollState.Edge, -1, null, () => 0.99);
 		expect(roll.dice).toEqual([ 6, 6, 6 ]);
 		expect(roll.total).toBe(17);
 		expect(roll.tier).toBeNull();
 	});
 
 	test('a request only asks players who are connected, and not the asker', () => {
-		const spec = { kind: 'save' as const, characteristic: null, count: 1, sides: 10 };
-		const entry = PlayerRollLogic.createRequestEntry(director, spec, [ 'ann', 'carl', 'director' ], [ director, ann, bob ]);
+		const entry = PlayerRollLogic.createRequestEntry(director, power(), RollState.Edge, [ 'ann', 'carl', 'director' ], [ director, ann, bob ]);
 		expect(entry?.request?.players.map(p => p.id)).toEqual([ 'ann' ]);
+		expect(entry?.request?.rollState).toBe(RollState.Edge);
+		expect(entry?.request?.results).toEqual([]);
 		expect(entry?.to).toBeNull();
-		expect(PlayerRollLogic.createRequestEntry(director, spec, [ 'carl' ], [ director, ann, bob ])).toBeNull();
+		expect(PlayerRollLogic.createRequestEntry(director, power(), RollState.Standard, [ 'carl' ], [ director, ann, bob ])).toBeNull();
 	});
 
-	test('a request is pending for each player asked until they answer it', () => {
-		const spec = { kind: 'save' as const, characteristic: null, count: 1, sides: 10 };
-		const request = PlayerRollLogic.createRequestEntry(director, spec, [ 'ann', 'bob' ], [ director, ann, bob ])!;
-		const requestID = request.request!.id;
-		const answer = PlayerRollLogic.createRollEntry(ann, PlayerRollLogic.roll(spec, RollState.Standard, 0, null, requestID), 'Keth');
-		const entries = [ request, answer ];
+	test('a request for anything but a power roll has no edges or banes', () => {
+		const entry = PlayerRollLogic.createRequestEntry(director, save, RollState.Edge, [ 'ann' ], [ director, ann ]);
+		expect(entry?.request?.rollState).toBe(RollState.Standard);
+	});
 
+	test('results are added to the request, and it stays pending for each player until they answer it', () => {
+		const request = PlayerRollLogic.createRequestEntry(director, save, RollState.Standard, [ 'ann', 'bob' ], [ director, ann, bob ])!;
+		const requestID = request.request!.id;
+		expect(PlayerRollLogic.findPendingEntry([ request ], requestID, 'ann')).toBe(request);
+
+		const answered = PlayerRollLogic.addResult(request, ann, 'Keth', PlayerRollLogic.roll(save, null, RollState.Standard, 0, null));
+		expect(answered.id).toBe(request.id);
+		expect(answered.request!.results.map(r => [ r.player.id, r.hero ])).toEqual([ [ 'ann', 'Keth' ] ]);
+		expect(request.request!.results).toEqual([]);
+
+		const entries = [ answered ];
 		expect(PlayerRollLogic.getPending(entries, 'ann')).toEqual([]);
 		expect(PlayerRollLogic.getPending(entries, 'bob').map(r => r.id)).toEqual([ requestID ]);
 		expect(PlayerRollLogic.getPending(entries, 'carl')).toEqual([]);
-		expect(PlayerRollLogic.findPending(entries, requestID, 'bob')?.spec).toEqual(spec);
-		expect(PlayerRollLogic.findPending(entries, requestID, 'ann')).toBeNull();
-		expect(PlayerRollLogic.hasAnswered(entries, requestID, 'ann')).toBe(true);
+		expect(PlayerRollLogic.findPendingEntry(entries, requestID, 'ann')).toBeNull();
+		expect(PlayerRollLogic.findPendingEntry(entries, requestID, 'bob')).toBe(answered);
+		expect(PlayerRollLogic.hasAnswered(answered.request!, 'ann')).toBe(true);
 	});
 });

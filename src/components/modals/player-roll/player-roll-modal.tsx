@@ -1,4 +1,4 @@
-import { Button, Checkbox, Segmented } from 'antd';
+import { Button, Checkbox, Segmented, Select } from 'antd';
 import { ChatParticipant, ChatRollRequest, RollKind, RollSpec } from '@/models/player-chat';
 import { Characteristic } from '@/enums/characteristic';
 import { HeaderText } from '@/components/controls/header-text/header-text';
@@ -13,44 +13,76 @@ import './player-roll-modal.scss';
 interface Props {
 	/** The request being answered, if any: it says what to roll */
 	request?: ChatRollRequest | null;
-	/** Whether the roller is playing a hero, so a power roll can add one of its characteristics */
-	hasHero: boolean;
+	/** The roller's hero's characteristics, if they're playing one, so a power roll can add one */
+	characteristics?: Partial<Record<Characteristic, number>> | null;
 	/** The players who can be asked for a roll; only the director can ask */
 	players?: ChatParticipant[];
-	onRoll: (spec: RollSpec, rollState: RollState, modifier: number, requestID: string | null) => void;
-	onRequest?: (spec: RollSpec, playerIDs: string[]) => void;
+	onRoll: (spec: RollSpec, characteristic: Characteristic | null, rollState: RollState, modifier: number, requestID: string | null) => void;
+	onRequest?: (spec: RollSpec, rollState: RollState, playerIDs: string[]) => void;
 	onClose: () => void;
 }
+
+const NO_CHARACTERISTIC = '';
+
+const ROLL_STATES = [
+	{ value: RollState.DoubleBane, label: '2 Banes' },
+	{ value: RollState.Bane, label: 'Bane' },
+	{ value: RollState.Standard, label: 'Standard' },
+	{ value: RollState.Edge, label: 'Edge' },
+	{ value: RollState.DoubleEdge, label: '2 Edges' }
+];
 
 /**
  * Make a roll, which everyone sees in the chat; the director can instead ask players for one.
  */
 export const PlayerRollModal = (props: Props) => {
-	const canAsk = !!props.onRequest && !props.request;
+	const request = props.request ?? null;
+	const values = props.characteristics ?? null;
+	const canAsk = !!props.onRequest && !request;
 	const players = props.players ?? [];
 	const [ mode, setMode ] = useState<'roll' | 'ask'>('roll');
 	const [ kind, setKind ] = useState<RollKind>('power');
-	const [ characteristic, setCharacteristic ] = useState<Characteristic>(Characteristic.Might);
+	// Rolling for yourself: the characteristic to add (only with a hero)
+	const [ ownCharacteristic, setOwnCharacteristic ] = useState<string>(NO_CHARACTERISTIC);
+	// Asking for a roll: the characteristics the player may choose from
+	const [ askCharacteristics, setAskCharacteristics ] = useState<Characteristic[]>([]);
+	// Answering a request: which of its characteristics to add (the hero's best, to start with)
+	const [ answerCharacteristic, setAnswerCharacteristic ] = useState<Characteristic | null>(request ? PlayerRollLogic.getBestCharacteristic(request.spec, values) : null);
 	const [ count, setCount ] = useState(1);
 	const [ sides, setSides ] = useState(6);
-	const [ rollState, setRollState ] = useState<RollState>(RollState.Standard);
+	// Answering a request: the edges or banes the director gave, which the player can change
+	const [ rollState, setRollState ] = useState<RollState>(request ? request.rollState : RollState.Standard);
 	const [ modifier, setModifier ] = useState(0);
 	// Everyone, unless the director picks
 	const [ picked, setPicked ] = useState<string[] | null>(null);
 
 	const asking = canAsk && (mode === 'ask');
-	const spec: RollSpec = props.request
-		? props.request.spec
+	const getCharacteristics = (): Characteristic[] => {
+		if (kind !== 'power') {
+			return [];
+		}
+		if (asking) {
+			return askCharacteristics;
+		}
+		return values && ownCharacteristic ? [ ownCharacteristic as Characteristic ] : [];
+	};
+	const spec: RollSpec = request
+		? request.spec
 		: {
 			kind: kind,
-			characteristic: (kind === 'power') && (asking || props.hasHero) && characteristic ? characteristic as Characteristic : null,
+			characteristics: getCharacteristics(),
 			count: kind === 'dice' ? count : (kind === 'power' ? 2 : 1),
 			sides: kind === 'dice' ? sides : 10
 		};
+	const characteristic = request ? answerCharacteristic : (spec.characteristics[0] ?? null);
 	const description = PlayerRollLogic.describe(spec);
 	const playerIDs = (picked ?? players.map(p => p.id)).filter(id => players.some(p => p.id === id));
 
 	const getName = (p: ChatParticipant) => p.heroName ? `${p.heroName} (${p.name})` : p.name;
+	const getCharacteristicLabel = (ch: Characteristic) => {
+		const value = values ? values[ch] : undefined;
+		return value === undefined ? ch : `${ch} (${value >= 0 ? '+' : ''}${value})`;
+	};
 
 	return (
 		<Modal
@@ -67,11 +99,20 @@ export const PlayerRollModal = (props: Props) => {
 			}
 			content={
 				<div className='player-roll-modal'>
-					<HeaderText level={1}>{asking ? 'Ask for a Roll' : (props.request ? description : 'Roll')}</HeaderText>
-					{props.request ? <div className='ds-text'>The director has asked you for this roll.</div> : null}
+					<HeaderText level={1}>{asking ? 'Ask for a Roll' : (request ? description : 'Roll')}</HeaderText>
+					{request ? <div className='ds-text'>The director has asked you for this roll.</div> : null}
 					{
-						props.request ?
-							null
+						request ?
+							(
+								request.spec.characteristics.length > 1 ?
+									<Segmented
+										block={true}
+										options={request.spec.characteristics.map(ch => ({ value: ch, label: getCharacteristicLabel(ch) }))}
+										value={answerCharacteristic ?? request.spec.characteristics[0]}
+										onChange={setAnswerCharacteristic}
+									/>
+									: null
+							)
 							:
 							<>
 								<Segmented
@@ -81,14 +122,28 @@ export const PlayerRollModal = (props: Props) => {
 									onChange={setKind}
 								/>
 								{
-									(kind === 'power') && (asking || props.hasHero) ?
-										<Segmented
-											block={true}
-											value={characteristic}
+									(kind === 'power') && asking ?
+										<div>
+											<div className='ds-text dimmed-text'>Each player adds one of these (if any):</div>
+											<Checkbox.Group
+												className='player-roll-characteristics'
+												value={askCharacteristics}
+												options={Object.values(Characteristic).map(ch => ({ value: ch, label: ch }))}
+												onChange={values => setAskCharacteristics(values)}
+											/>
+										</div>
+										: null
+								}
+								{
+									(kind === 'power') && !asking && values ?
+										<Select
+											value={ownCharacteristic}
 											options={[
-												...Object.values(Characteristic).map(ch => ({ value: ch, label: `${ch}` }))
+												{ value: NO_CHARACTERISTIC, label: 'No characteristic' },
+												...Object.values(Characteristic).map(ch => ({ value: ch, label: `+ ${getCharacteristicLabel(ch)}` }))
 											]}
-											onChange={setCharacteristic}
+											optionRender={option => <div className='ds-text'>{option.data.label}</div>}
+											onChange={setOwnCharacteristic}
 										/>
 										: null
 								}
@@ -105,6 +160,16 @@ export const PlayerRollModal = (props: Props) => {
 										: null
 								}
 							</>
+					}
+					{
+						spec.kind === 'power' ?
+							<Segmented
+								block={true}
+								options={ROLL_STATES}
+								value={rollState}
+								onChange={setRollState}
+							/>
+							: null
 					}
 					{
 						asking ?
@@ -126,7 +191,7 @@ export const PlayerRollModal = (props: Props) => {
 									block={true}
 									disabled={playerIDs.length === 0}
 									onClick={() => {
-										props.onRequest!(spec, playerIDs);
+										props.onRequest!(spec, rollState, playerIDs);
 										props.onClose();
 									}}
 								>
@@ -135,33 +200,17 @@ export const PlayerRollModal = (props: Props) => {
 							</>
 							:
 							<>
-								{
-									spec.kind === 'power' ?
-										<Segmented
-											block={true}
-											options={[
-												{ value: RollState.DoubleBane, label: '2 Banes' },
-												{ value: RollState.Bane, label: 'Bane' },
-												{ value: RollState.Standard, label: 'Standard' },
-												{ value: RollState.Edge, label: 'Edge' },
-												{ value: RollState.DoubleEdge, label: '2 Edges' }
-											]}
-											value={rollState}
-											onChange={setRollState}
-										/>
-										: null
-								}
 								<NumberSpin label='Modifier' value={modifier} min={-PlayerRollLogic.MAX_MODIFIER} max={PlayerRollLogic.MAX_MODIFIER} onChange={setModifier} />
-								{props.hasHero && ((spec.kind === 'save') || spec.characteristic) ? <div className='ds-text dimmed-text'>Your hero's {spec.kind === 'save' ? 'save bonus' : spec.characteristic} is added for you.</div> : null}
+								{values && ((spec.kind === 'save') || characteristic) ? <div className='ds-text dimmed-text'>Your hero's {spec.kind === 'save' ? 'save bonus' : characteristic} is added for you.</div> : null}
 								<Button
 									type='primary'
 									block={true}
 									onClick={() => {
-										props.onRoll(spec, rollState, modifier, props.request ? props.request.id : null);
+										props.onRoll(spec, characteristic, rollState, modifier, request ? request.id : null);
 										props.onClose();
 									}}
 								>
-									Roll {description}
+									Roll {request && characteristic && (request.spec.characteristics.length > 1) ? `Power roll + ${characteristic}` : description}
 								</Button>
 							</>
 					}

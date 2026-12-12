@@ -44,6 +44,24 @@
 		white-space: nowrap;
 	}
 
+	// A joined player's connection, beside their navigation
+	.app-footer-joined {
+		min-width: 0;
+		display: flex;
+		align-items: center;
+		gap: 10px;
+	}
+
+	.player-connection-status {
+		font-size: 12px;
+
+		&.reconnecting,
+		&.removed,
+		&.stopped {
+			font-weight: 600;
+		}
+	}
+
 	.danger {
 		color: red !important;
 	}

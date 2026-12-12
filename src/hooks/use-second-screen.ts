@@ -1,8 +1,10 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { BroadcastChannelTransport } from '@/services/player-link/broadcast-channel-transport';
+import { MapPing } from '@/models/map-ping';
 import { PlayerTransport } from '@/services/player-link/player-transport';
 import { Session } from '@/models/session';
 import { Utils } from '@/utils/utils';
+import { useMapPings } from '@/hooks/use-map-pings';
 import { useSession } from '@/contexts/data-context';
 
 const createTransport = (): PlayerTransport => new BroadcastChannelTransport();
@@ -17,6 +19,8 @@ export interface SecondScreenHost {
 	// Whether any second screen window is open
 	open: boolean;
 	openSecondScreen: () => void;
+	/** Show a ping on the second screen */
+	sendPing: (ping: MapPing) => void;
 }
 
 /**
@@ -91,7 +95,8 @@ export const useSecondScreenHost = (enabled: boolean): SecondScreenHost => {
 
 	return {
 		open: open,
-		openSecondScreen: openSecondScreen
+		openSecondScreen: openSecondScreen,
+		sendPing: (ping: MapPing) => transportRef.current?.send({ kind: 'map-ping', ping: ping })
 	};
 };
 
@@ -106,11 +111,14 @@ export const useSecondScreenContext = () => {
 };
 
 /**
- * Player side: the session as the director's app last sent it,
- * or null until the first snapshot arrives.
+ * Player side: the session as the director's app last sent it (or null until the first snapshot arrives),
+ * and the pings showing on its map.
  */
 export const useSecondScreenClient = () => {
 	const [ session, setSession ] = useState<Session | null>(null);
+	const { pings, addPing } = useMapPings();
+	const addPingRef = useRef(addPing);
+	addPingRef.current = addPing;
 
 	useEffect(() => {
 		const transport = createTransport();
@@ -119,6 +127,9 @@ export const useSecondScreenClient = () => {
 		const unsubscribe = transport.subscribe(message => {
 			if (message.kind === 'session-snapshot') {
 				setSession(message.session);
+			}
+			if (message.kind === 'map-ping') {
+				addPingRef.current(message.ping);
 			}
 		});
 
@@ -164,5 +175,5 @@ export const useSecondScreenClient = () => {
 		};
 	}, []);
 
-	return session;
+	return { session, pings };
 };

@@ -20,12 +20,14 @@ export class PlayerRollLogic {
 	static readonly DEFAULT_SAVE = 6;
 
 	/**
-	 * A roll as it is described: "Power roll + Might", "Saving throw", "2d6".
+	 * A roll as it is described: "Power roll + Might", "Power roll + Reason or Intuition", "Saving throw", "2d6".
 	 */
 	static describe = (spec: RollSpec) => {
 		switch (spec.kind) {
-			case 'power':
-				return spec.characteristic ? `Power roll + ${spec.characteristic}` : 'Power roll';
+			case 'power': {
+				const characteristics = spec.characteristics ?? [];
+				return characteristics.length > 0 ? `Power roll + ${characteristics.join(' or ')}` : 'Power roll';
+			}
 			case 'save':
 				return 'Saving throw';
 			case 'dice':
@@ -43,18 +45,20 @@ export class PlayerRollLogic {
 		const s = spec as Partial<RollSpec>;
 		switch (s.kind) {
 			case 'power': {
-				const characteristic = Object.values(Characteristic).includes(s.characteristic as Characteristic) ? s.characteristic as Characteristic : null;
-				return { kind: 'power', characteristic: characteristic, count: 2, sides: 10 };
+				const given = Array.isArray(s.characteristics) ? s.characteristics : [];
+				// In the usual order, each once
+				const characteristics = Object.values(Characteristic).filter(ch => given.includes(ch));
+				return { kind: 'power', characteristics: characteristics, count: 2, sides: 10 };
 			}
 			case 'save':
-				return { kind: 'save', characteristic: null, count: 1, sides: 10 };
+				return { kind: 'save', characteristics: [], count: 1, sides: 10 };
 			case 'dice': {
 				const count = Number(s.count);
 				const sides = Number(s.sides);
 				if (!Number.isInteger(count) || (count < 1) || (count > PlayerRollLogic.MAX_COUNT) || !PlayerRollLogic.SIDES.includes(sides)) {
 					return null;
 				}
-				return { kind: 'dice', characteristic: null, count: count, sides: sides };
+				return { kind: 'dice', characteristics: [], count: count, sides: sides };
 			}
 		}
 		return null;
@@ -79,6 +83,28 @@ export class PlayerRollLogic {
 	};
 
 	/**
+	 * The characteristic a roller chose, if it's one the roll allows; otherwise the first one it allows (or none).
+	 */
+	static chooseCharacteristic = (spec: RollSpec, chosen: unknown): Characteristic | null => {
+		if (spec.kind !== 'power') {
+			return null;
+		}
+		const allowed = spec.characteristics ?? [];
+		return allowed.includes(chosen as Characteristic) ? chosen as Characteristic : (allowed[0] ?? null);
+	};
+
+	/**
+	 * Of the characteristics a roll allows, the one a hero is best at (the first, if there's no hero, or a tie).
+	 */
+	static getBestCharacteristic = (spec: RollSpec, values: Partial<Record<Characteristic, number>> | null) => {
+		const allowed = spec.characteristics ?? [];
+		if (allowed.length === 0) {
+			return null;
+		}
+		return allowed.reduce((best, ch) => ((values?.[ch] ?? 0) > (values?.[best] ?? 0)) ? ch : best, allowed[0]);
+	};
+
+	/**
 	 * The tier a power roll reaches: by its total, then moved up for a double edge or down for a double bane.
 	 */
 	static getTier = (total: number, rollState: RollState) => {
@@ -97,21 +123,23 @@ export class PlayerRollLogic {
 	/**
 	 * Make a roll.
 	 *
+	 * @param characteristic for a power roll, the characteristic the roller chose (it must be one the roll allows)
 	 * @param hero the roller's hero, if they're playing one; its characteristic or save bonus is added
 	 */
-	static roll = (spec: RollSpec, rollState: RollState, modifier: number, hero: Hero | null, requestID: string | null = null, rng: () => number = Math.random): ChatRoll => {
+	static roll = (spec: RollSpec, characteristic: Characteristic | null, rollState: RollState, modifier: number, hero: Hero | null, rng: () => number = Math.random): ChatRoll => {
 		const bonuses: { label: string, value: number }[] = [];
 		let dice: number[] = [];
 		let tier: number | null = null;
 		let critical = false;
 		let success: boolean | null = null;
 		const state = spec.kind === 'power' ? rollState : RollState.Standard;
+		const chosen = PlayerRollLogic.chooseCharacteristic(spec, characteristic);
 
 		switch (spec.kind) {
 			case 'power': {
 				dice = [ Random.die(10, rng), Random.die(10, rng) ];
-				if (spec.characteristic && hero) {
-					bonuses.push({ label: spec.characteristic, value: CreatureLogic.getCharacteristic(hero, spec.characteristic) });
+				if (chosen && hero) {
+					bonuses.push({ label: chosen, value: CreatureLogic.getCharacteristic(hero, chosen) });
 				}
 				const edge = RollLogic.getBonus(state);
 				if (edge !== 0) {
@@ -149,19 +177,19 @@ export class PlayerRollLogic {
 
 		return {
 			spec: spec,
+			characteristic: chosen,
 			rollState: state,
 			dice: dice,
 			bonuses: shown,
 			total: total,
 			tier: tier,
 			critical: critical,
-			success: success,
-			requestID: requestID
+			success: success
 		};
 	};
 
 	/**
-	 * A chat entry for a roll, said to everyone.
+	 * A chat entry for a roll nobody asked for, said to everyone.
 	 *
 	 * @param hero the name of the hero who rolled, if the roller is playing one
 	 */
@@ -183,12 +211,18 @@ export class PlayerRollLogic {
 	 *
 	 * @param participants everyone connected
 	 */
-	static createRequestEntry = (from: ChatParticipant, spec: RollSpec, playerIDs: string[], participants: ChatParticipant[], now = Date.now()): ChatEntry | null => {
+	static createRequestEntry = (from: ChatParticipant, spec: RollSpec, rollState: RollState, playerIDs: string[], participants: ChatParticipant[], now = Date.now()): ChatEntry | null => {
 		const players = participants.filter(p => playerIDs.includes(p.id) && (p.id !== from.id));
 		if (players.length === 0) {
 			return null;
 		}
-		const request: ChatRollRequest = { id: Utils.guid(), spec: spec, players: players.map(p => ({ ...p })) };
+		const request: ChatRollRequest = {
+			id: Utils.guid(),
+			spec: spec,
+			rollState: spec.kind === 'power' ? rollState : RollState.Standard,
+			players: players.map(p => ({ ...p })),
+			results: []
+		};
 		return {
 			id: Utils.guid(),
 			sentAt: now,
@@ -202,10 +236,10 @@ export class PlayerRollLogic {
 	};
 
 	/**
-	 * Whether someone has answered a request for a roll.
+	 * Whether a player has answered a request for a roll.
 	 */
-	static hasAnswered = (entries: ChatEntry[], requestID: string, participantID: string) => {
-		return entries.some(e => e.roll && (e.roll.requestID === requestID) && (e.from.id === participantID));
+	static hasAnswered = (request: ChatRollRequest, participantID: string) => {
+		return (request.results ?? []).some(r => r.player.id === participantID);
 	};
 
 	/**
@@ -214,14 +248,29 @@ export class PlayerRollLogic {
 	static getPending = (entries: ChatEntry[], participantID: string) => {
 		return entries
 			.map(e => e.request)
-			.filter((r): r is ChatRollRequest => !!r && r.players.some(p => p.id === participantID))
-			.filter(r => !PlayerRollLogic.hasAnswered(entries, r.id, participantID));
+			.filter((r): r is ChatRollRequest => !!r && r.players.some(p => p.id === participantID) && !PlayerRollLogic.hasAnswered(r, participantID));
 	};
 
 	/**
-	 * Find a request for a roll this participant has been asked and not yet answered; null if there isn't one.
+	 * The chat entry holding a request this participant has been asked and not yet answered; null if there isn't one.
 	 */
-	static findPending = (entries: ChatEntry[], requestID: string, participantID: string) => {
-		return PlayerRollLogic.getPending(entries, participantID).find(r => r.id === requestID) ?? null;
+	static findPendingEntry = (entries: ChatEntry[], requestID: string, participantID: string) => {
+		return entries.find(e => e.request && (e.request.id === requestID) && e.request.players.some(p => p.id === participantID) && !PlayerRollLogic.hasAnswered(e.request, participantID)) ?? null;
+	};
+
+	/**
+	 * The request's entry with a player's roll added to it.
+	 */
+	static addResult = (entry: ChatEntry, player: ChatParticipant, hero: string | null, roll: ChatRoll): ChatEntry => {
+		if (!entry.request) {
+			return entry;
+		}
+		return {
+			...entry,
+			request: {
+				...entry.request,
+				results: [ ...(entry.request.results ?? []), { player: { ...player }, hero: hero, roll: roll } ]
+			}
+		};
 	};
 }

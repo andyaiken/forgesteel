@@ -3,29 +3,27 @@
 ### Plans
 
 * **Connected players**
+  * Phase 4 (abilities and turns):
+    * Players pick abilities from their hero panel (the footer's hero button, next to Table), not a separate list: when connected, the ability modal gets a Use button that sends the ability to the director's app, which posts it in chat as an ability card; its power roll goes through the session roll, so everyone sees it
+    * Pick targets from the ability modal, on the map or from a list
+    * Apply what can be resolved automatically (damage, conditions, resource spend); anything else goes to the director as an approve / reject prompt
+    * When it's their turn, players can move, use abilities, end their turn
+    * When it's not their turn, players can use triggers (it may be simpler to just allow them to do anything)
+    * The director can post abilities in chat too
+  * Phase 5 (polish):
+    * A player's claimed hero, and anything they were in the middle of, survive a reconnect (snapshots, chat history and resuming hosting already do)
+    * A director should be able to share tactical maps / images / markdown files
+    * When rolling dice, show 3D animated dice on the table
+      * Ideally each player would see the SAME animation
+      * Players should be able to specify colours for their dice
+* Notes
   * The director's app is the authority: players never edit the session; they send requests ("move my mini to x,y", "use ability X on A and B", "end turn"), the director's app checks them, applies them with the existing logic, saves, and sends the result out
   * Keep the message format separate from the transport, so the transport can be swapped
   * Everything is hidden behind the `connectedPlayers` feature flag
   * Known limitation: there's no relay (TURN) server, so a player on mobile data, or on a network that blocks direct connections, can't connect (a phone on cellular failed; on wi-fi it worked); explained in the troubleshooting help; if this becomes a problem: a free-tier TURN provider with fixed credentials (no expiry), and / or let directors enter their own TURN server in Settings
-  * Survive long sessions - test with a session left running for 2-3 hours
-  * Phase 2 (players):
-    * A player should see the (modern / classic) sheet for their hero
-    * A player who claimed a party hero (rather than bringing their own) can get it onto their own device (a "save to my heroes" button); from then on it's kept in step like a brought hero
-    * When rolling:
-      * Show 3D animated dice on the table
-      * The director should be able to ask for a roll with multiple possible characteristics ('make a roll with either Reason or Intuition')
-      * The director should be able to specify that the roll has edges / banes
-  * Phase 3 (maps and tokens):
-    * Player-mode map gets a list of minis this player may move (for the hero and any companions); selecting and dragging one sends a move request
-    * Players can ping a square on the map
-  * Phase 4 (abilities and turns):
-    * Player screen lists the claimed hero's abilities, with costs and current resources
-    * Pick targets on the map or from a list
-    * Apply what can be resolved automatically (damage, conditions, resource spend); anything else goes to the director as an approve / reject prompt
-    * Players can end their turn
-  * Phase 5 (polish):
-    * A player's claimed hero, and anything they were in the middle of, survive a reconnect (snapshots, chat history and resuming hosting already do)
-    * A director should be able to share tactical maps / images / videos / markdown files
+  * Should survive long sessions - test with a session left running for 2-3 hours
+  * Chat and game items (rolls, roll requests, and later abilities) share one log, kept by the director's app for one hosting session (cleared when hosting starts or stops); it keeps the last 200 finished entries plus anything still open, such as an unanswered roll request
+  * `npm run live` checks connected players end to end (see scripts/live-session/readme.md)
 
 ### Heroes
 

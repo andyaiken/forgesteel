@@ -14,9 +14,10 @@ export class HeroSyncLogic {
 	/**
 	 * A short fingerprint of a hero, for telling whether two copies match.
 	 * The folder is left out, because the director keeps the hero in the campaign's party while the player keeps it wherever they like.
+	 * So is whether it's active, which only the director's hero list decides (while hosting, a campaign hero is active exactly when it's claimed).
 	 */
 	static getKey = (hero: Hero): string => {
-		const json = JSON.stringify({ ...hero, folder: '' });
+		const json = JSON.stringify({ ...hero, folder: '', isActive: false });
 		// djb2
 		let hash = 5381;
 		for (let i = 0; i < json.length; i++) {
@@ -27,11 +28,14 @@ export class HeroSyncLogic {
 
 	/**
 	 * Decide what to do, given the player's copy, the director's copy, and the key of the version both last had (null if unknown).
-	 * With no known shared version, the director's copy is taken.
+	 * With no known shared version, the director's copy is taken; so is it if the player has no copy yet (such as a party hero they've just claimed).
 	 */
 	static getAction = (own: Hero | null, director: Hero | null, base: string | null): HeroSyncAction => {
-		if (!own || !director) {
+		if (!director) {
 			return 'none';
+		}
+		if (!own) {
+			return 'take';
 		}
 
 		const ownKey = HeroSyncLogic.getKey(own);
@@ -68,9 +72,9 @@ export class HeroSyncLogic {
 	};
 
 	/**
-	 * The director's copy, as the player keeps it: in the player's own folder.
+	 * The director's copy, as the player keeps it: in the player's own folder, or in the director's folder if the player has no copy yet.
 	 */
-	static toOwnCopy = (director: Hero, own: Hero): Hero => {
-		return { ...director, folder: own.folder };
+	static toOwnCopy = (director: Hero, own: Hero | null): Hero => {
+		return own ? { ...director, folder: own.folder } : { ...director };
 	};
 }

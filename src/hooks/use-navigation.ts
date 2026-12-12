@@ -39,6 +39,9 @@ export const useNavigation = () => {
 		goToSession: () => {
 			return navigate('/session/director');
 		},
+		goToJoin: (code?: string) => {
+			return navigate(code ? `/session/join/${code}` : '/session/join');
+		},
 		goToSecondScreen: () => {
 			return navigate('/session/second-screen');
 		},

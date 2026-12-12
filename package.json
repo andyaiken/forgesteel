@@ -17,6 +17,7 @@
 		"check": "npm run lint && tsc -p tsconfig.json && vitest run && npm audit",
 		"screenshots": "node scripts/screenshots/capture.mjs",
 		"screenshots:setup": "playwright install chromium",
+		"live": "node scripts/live-session/run.mjs",
 		"build": "vite build"
 	},
 	"overrides": {

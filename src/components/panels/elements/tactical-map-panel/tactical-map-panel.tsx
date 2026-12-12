@@ -1,6 +1,6 @@
 import { BarsOutlined, CloseOutlined, DownloadOutlined, DragOutlined, ExpandOutlined, FileTextOutlined, InfoCircleOutlined, LinkOutlined, RotateRightOutlined } from '@ant-design/icons';
 import { Button, ColorPicker, Divider, Drawer, Popover, Segmented, Select, Slider, Space, Upload } from 'antd';
-import { CSSProperties, ReactNode, useLayoutEffect, useRef, useState } from 'react';
+import { CSSProperties, MouseEvent, PointerEvent, ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { HeroToken, MonsterToken } from '@/components/panels/token/token';
 import { MapBoundaries, MapFurniture, MapFurnitureKind, MapItem, MapLight, MapMini, MapPosition, MapSticker, MapStickerKind, MapTexture, MapTile, MapWall, MapWallTexture, MapZone, TacticalMap } from '@/models/tactical-map';
 import { furnitureKinds, getFurnitureDefaultColor } from '@/components/panels/elements/tactical-map-panel/map-canvas/map-furniture-art';
@@ -23,6 +23,7 @@ import { MapCanvas } from '@/components/panels/elements/tactical-map-panel/map-c
 import { MapFurniturePanel } from '@/components/panels/elements/tactical-map-panel/map-furniture/map-furniture';
 import { MapLightPanel } from '@/components/panels/elements/tactical-map-panel/map-light/map-light';
 import { MapMiniPanel } from '@/components/panels/elements/tactical-map-panel/map-mini/map-mini';
+import { MapPing } from '@/models/map-ping';
 import { MapStickerPanel } from '@/components/panels/elements/tactical-map-panel/map-sticker/map-sticker';
 import { MapTilePanel } from '@/components/panels/elements/tactical-map-panel/map-tile/map-tile';
 import { MapWallPanel } from '@/components/panels/elements/tactical-map-panel/map-wall/map-wall';
@@ -81,7 +82,20 @@ interface Props {
 	updateMap?: (map: TacticalMap) => void;
 	updateHero?: (hero: Hero) => void;
 	updateEncounter?: (encounter: Encounter) => void;
+	// For a connected player: the minis they may drag, and what to do when they drop one on a square
+	movableMiniIDs?: string[];
+	onMoveMini?: (miniID: string, x: number, y: number) => void;
+	// Pings showing on this map, and what to do when someone long-presses a square to ping it
+	pings?: MapPing[];
+	onPing?: (x: number, y: number) => void;
 }
+
+// How long a player's moved mini waits at its new square for the director's app to confirm the move, before going back
+const PENDING_MOVE_MS = 5000;
+
+// How long to hold a square to ping it, and how far the pointer can wander meanwhile
+const LONG_PRESS_MS = 500;
+const LONG_PRESS_SLOP = 8;
 
 export const TacticalMapPanel = (props: Props) => {
 	const history = useUndoHistory<TacticalMap>(Utils.copy(props.map), value => props.updateMap?.(value), { keyboard: !!props.updateMap });
@@ -92,6 +106,14 @@ export const TacticalMapPanel = (props: Props) => {
 			props.updateMap(value);
 		}
 	};
+	// The map can also change from outside this panel (a connected player moving their mini, or a new version reaching a player); take those changes in
+	const historyRef = useRef(history);
+	historyRef.current = history;
+	useEffect(() => {
+		if (JSON.stringify(props.map) !== JSON.stringify(historyRef.current.value)) {
+			historyRef.current.set(Utils.copy(props.map));
+		}
+	}, [ props.map ]);
 	const [ editMode, setEditMode ] = useState<TacticalMapEditMode>(TacticalMapEditMode.Map);
 	const [ lightPreset, setLightPreset ] = useState<string>('torch');
 	const [ furnitureKind, setFurnitureKind ] = useState<MapFurnitureKind>('table');
@@ -118,6 +140,37 @@ export const TacticalMapPanel = (props: Props) => {
 	const [ selectedMonster, setSelectedMonster ] = useState<SelectedMonsterInfo | null>(null);
 
 	const panelRef = useRef<HTMLDivElement>(null);
+	const longPressRef = useRef<{ timer: number, x: number, y: number } | null>(null);
+	// A player's moves that the director's app hasn't confirmed yet: each mini is shown at its new square meanwhile
+	const [ pendingMoves, setPendingMoves ] = useState<Record<string, { x: number, y: number }>>({});
+	const requestMove = (miniID: string, x: number, y: number) => {
+		setPendingMoves(moves => ({ ...moves, [miniID]: { x: x, y: y } }));
+		props.onMoveMini!(miniID, x, y);
+		// If it's refused (or lost), the mini goes back to where the director's map has it
+		window.setTimeout(() => setPendingMoves(moves => {
+			if ((moves[miniID]?.x !== x) || (moves[miniID]?.y !== y)) {
+				return moves;
+			}
+			const next = { ...moves };
+			delete next[miniID];
+			return next;
+		}), PENDING_MOVE_MS);
+	};
+	// Once the director's map has a mini where it was moved to, the move is done
+	useEffect(() => {
+		setPendingMoves(moves => {
+			const done = Object.keys(moves).filter(id => {
+				const item = props.map.items.find(i => i.id === id);
+				return !item || ((item.type === 'mini') && (item.position.x === moves[id].x) && (item.position.y === moves[id].y));
+			});
+			if (done.length === 0) {
+				return moves;
+			}
+			const next = { ...moves };
+			done.forEach(id => delete next[id]);
+			return next;
+		});
+	}, [ props.map ]);
 	const [ squareSize, setSquareSize ] = useState<number>(defaultSquareSize);
 
 	const zLevel = 0;
@@ -465,7 +518,10 @@ export const TacticalMapPanel = (props: Props) => {
 					if (hero) {
 						return hero;
 					}
-					const monster = enc.groups.flatMap(g => g.slots).flatMap(s => s.monsters).find(m => m.id === mini.content!.id);
+					// A monster in the encounter, or one a hero controls (their companion, retainer or summon)
+					const monster = [ ...enc.groups.flatMap(g => g.slots), ...enc.heroes.flatMap(h => h.state.controlledSlots) ]
+						.flatMap(s => s.monsters)
+						.find(m => m.id === mini.content!.id);
 					if (monster) {
 						return monster;
 					}
@@ -1680,11 +1736,15 @@ export const TacticalMapPanel = (props: Props) => {
 								if (!onMap.includes(h.id)) {
 									encounterHeroes.push({ hero: h, encounter: enc });
 								}
-								HeroLogic.getCompanions(h).forEach(m => {
-									if (!onMap.includes(m.id)) {
-										encounterMonsters.push({ monster: m, encounter: enc });
-									}
-								});
+							});
+						// The companions, retainers and summons the heroes control
+						enc.heroes
+							.flatMap(h => h.state.controlledSlots)
+							.flatMap(s => s.monsters)
+							.forEach(m => {
+								if (!onMap.includes(m.id)) {
+									encounterMonsters.push({ monster: m, encounter: enc });
+								}
 							});
 						enc.groups.forEach(g => {
 							g.slots.forEach(s => {
@@ -1905,6 +1965,7 @@ export const TacticalMapPanel = (props: Props) => {
 			.map(mini => {
 				const content = getMiniContent(mini);
 				const groupInfo = getMiniGroupInfo(mini);
+				const movable = (props.display === TacticalMapDisplayType.Player) && !!props.onMoveMini && !!props.movableMiniIDs?.includes(mini.id);
 				return (
 					<MapMiniPanel
 						key={content ? JSON.stringify(content) : JSON.stringify(mini)}
@@ -1913,12 +1974,20 @@ export const TacticalMapPanel = (props: Props) => {
 						groupColor={groupInfo?.color}
 						arrivesInRound={groupInfo?.pending ? groupInfo.arrivesInRound : undefined}
 						display={props.display}
-						selectable={(editMode === TacticalMapEditMode.Minis) && !editAdding}
+						selectable={(props.display === TacticalMapDisplayType.DirectorEdit) && (editMode === TacticalMapEditMode.Minis) && !editAdding}
 						selected={selectedMapItemID === mini.id}
-						style={getMapItemStyle(mini.position.x, mini.position.y, mini.dimensions.width, mini.dimensions.height, 'circle', boundaries)}
+						movable={movable}
+						style={getMapItemStyle(pendingMoves[mini.id]?.x ?? mini.position.x, pendingMoves[mini.id]?.y ?? mini.position.y, mini.dimensions.width, mini.dimensions.height, 'circle', boundaries)}
 						selectMini={mini => setSelectedMapItemID(mini.id)}
 						squareSize={size}
-						moveMini={(dx, dy) => moveMapItemBy(mini.id, dx, dy)}
+						moveMini={(dx, dy) => {
+							if (movable) {
+								const from = pendingMoves[mini.id] ?? mini.position;
+								requestMove(mini.id, from.x + dx, from.y + dy);
+							} else {
+								moveMapItemBy(mini.id, dx, dy);
+							}
+						}}
 						selectHero={setSelectedHero}
 						selectMonster={monster => {
 							let encounter: Encounter | undefined = undefined;
@@ -2162,6 +2231,64 @@ export const TacticalMapPanel = (props: Props) => {
 		boundaries.maxY += paddingSquares;
 	}
 
+	// Long-press a square to ping it (not while the director is drawing on the map)
+	const cancelLongPress = () => {
+		if (longPressRef.current) {
+			window.clearTimeout(longPressRef.current.timer);
+			longPressRef.current = null;
+		}
+	};
+	const canPing = !!props.onPing && !((props.display === TacticalMapDisplayType.DirectorEdit) && (editAdding || (editMode === TacticalMapEditMode.Fog)));
+	const pingHandlers = canPing ?
+		{
+			onPointerDown: (e: PointerEvent<HTMLDivElement>) => {
+				if (e.button !== 0) {
+					return;
+				}
+				cancelLongPress();
+				const grid = e.currentTarget;
+				const x = e.clientX;
+				const y = e.clientY;
+				longPressRef.current = {
+					x: x,
+					y: y,
+					timer: window.setTimeout(() => {
+						longPressRef.current = null;
+						const rect = grid.getBoundingClientRect();
+						props.onPing!(Math.floor(boundaries.minX + ((x - rect.left) / size)), Math.floor(boundaries.minY + ((y - rect.top) / size)));
+					}, LONG_PRESS_MS)
+				};
+			},
+			onPointerMove: (e: PointerEvent<HTMLDivElement>) => {
+				const start = longPressRef.current;
+				if (start && (Math.hypot(e.clientX - start.x, e.clientY - start.y) > LONG_PRESS_SLOP)) {
+					cancelLongPress();
+				}
+			},
+			onPointerUp: cancelLongPress,
+			onPointerCancel: cancelLongPress,
+			onPointerLeave: cancelLongPress,
+			// A long press would otherwise open the browser's menu on a phone
+			onContextMenu: (e: MouseEvent<HTMLDivElement>) => e.preventDefault()
+		}
+		: {};
+
+	const getPings = (boundaries: MapBoundaries) => {
+		return (props.pings || [])
+			.filter(ping => ping.mapID === map.id)
+			.map(ping => (
+				<div
+					key={ping.id}
+					className='map-ping'
+					style={{ ...getMapItemStyle(ping.x, ping.y, 1, 1, 'square', boundaries), '--ping-color': ping.color } as CSSProperties}
+				>
+					<div className='map-ping-ring' />
+					<div className='map-ping-ring later' />
+					<div className='map-ping-label'>{ping.label}</div>
+				</div>
+			));
+	};
+
 	const widthInSquares = 1 + boundaries.maxX - boundaries.minX;
 	const heightInSquares = 1 + boundaries.maxY - boundaries.minY;
 	const widthInPixels = (size * widthInSquares);
@@ -2177,7 +2304,7 @@ export const TacticalMapPanel = (props: Props) => {
 					className={'tactical-map-panel ' + props.display}
 					style={{ width: widthInPixels + 'px', height: heightInPixels + 'px' }}
 				>
-					<div className='grid' onClick={() => setSelectedMapItemID(null)}>
+					<div className={canPing ? 'grid pingable' : 'grid'} onClick={() => setSelectedMapItemID(null)} {...pingHandlers}>
 						<MapCanvas map={map} boundaries={boundaries} size={size} display={props.display} />
 						{getTiles(boundaries)}
 						{getWalls(boundaries)}
@@ -2187,6 +2314,7 @@ export const TacticalMapPanel = (props: Props) => {
 						{getFurniture(boundaries)}
 						{getStickers(boundaries)}
 						{getFog(boundaries)}
+						{getPings(boundaries)}
 						{getGrid(boundaries)}
 						{getWallVertices(boundaries)}
 					</div>
@@ -2209,13 +2337,12 @@ export const TacticalMapPanel = (props: Props) => {
 									const encounter = props.encounters ? props.encounters.find(e => e.id === mini.content!.encounterID) : undefined;
 									if (encounter) {
 										const copy = Utils.copy(encounter as Encounter);
-										copy.groups.forEach(g => {
-											g.slots.forEach(s => {
-												const index = s.monsters.findIndex(m => m.id === monster.id);
-												if (index !== -1) {
-													s.monsters[index] = monster;
-												}
-											});
+										// The monster is in one of the encounter's groups, or is one a hero controls
+										[ ...copy.groups.flatMap(g => g.slots), ...copy.heroes.flatMap(h => h.state.controlledSlots) ].forEach(s => {
+											const index = s.monsters.findIndex(m => m.id === monster.id);
+											if (index !== -1) {
+												s.monsters[index] = monster;
+											}
 										});
 
 										// Make sure no minion groups have a dead captain

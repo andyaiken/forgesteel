@@ -191,6 +191,8 @@ export const SessionDirectorPage = (props: Props) => {
 							updateMap={props.updateMap}
 							updateHero={props.updateHero}
 							updateEncounter={props.updateEncounter}
+							pings={playerHost.pings}
+							onPing={(session.playerViewID === map.id) && (!!playerHost.code || secondScreen.open) ? (x, y) => playerHost.sendPing(map.id, x, y) : undefined}
 						/>
 					</div>
 				);
@@ -655,7 +657,7 @@ export const SessionDirectorPage = (props: Props) => {
 										selfID={DIRECTOR_CHAT_ID}
 										recipients={playerHost.chatRecipients}
 										onSend={playerHost.sendChat}
-										onRoll={(spec, rollState, modifier) => playerHost.sendRoll(spec, rollState, modifier)}
+										onRoll={(spec, _characteristic, rollState, modifier) => playerHost.sendRoll(spec, rollState, modifier)}
 										onRequestRoll={playerHost.requestRoll}
 									/>
 								</div>

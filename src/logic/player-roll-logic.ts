@@ -1,12 +1,19 @@
-import { ChatEntry, ChatParticipant, ChatRoll, ChatRollRequest, RollSpec } from '@/models/player-chat';
+import { ChatAbilityCost, ChatEntry, ChatParticipant, ChatRoll, ChatRollRequest, RollSpec } from '@/models/player-chat';
+import { Ability } from '@/models/ability';
+import { AbilityData } from '@/data/ability-data';
+import { AbilityLogic } from '@/logic/ability-logic';
 import { Characteristic } from '@/enums/characteristic';
 import { Collections } from '@/utils/collections';
 import { CreatureLogic } from '@/logic/creature-logic';
 import { FeatureField } from '@/enums/feature-field';
+import { FeatureHeroicResource } from '@/models/feature';
+import { FeatureType } from '@/enums/feature-type';
 import { Hero } from '@/models/hero';
+import { HeroLogic } from '@/logic/hero-logic';
 import { Random } from '@/utils/random';
 import { RollLogic } from '@/logic/roll-logic';
 import { RollState } from '@/enums/roll-state';
+import { Sourcebook } from '@/models/sourcebook';
 import { Utils } from '@/utils/utils';
 
 export class PlayerRollLogic {
@@ -33,6 +40,22 @@ export class PlayerRollLogic {
 			case 'dice':
 				return `${spec.count}d${spec.sides}`;
 		}
+	};
+
+	/**
+	 * How a roll came out, as a sum: (3 + 1) + 2 Might = 6 - the dice in brackets, if there's more than one and anything is added to them.
+	 */
+	static formatRoll = (roll: ChatRoll) => {
+		const dice = roll.dice.join(' + ');
+		if ((roll.dice.length === 1) && (roll.bonuses.length === 0)) {
+			return dice;
+		}
+		const formatBonus = (value: number) => value >= 0 ? `+ ${value}` : `- ${-value}`;
+		const parts = [
+			(roll.dice.length > 1) && (roll.bonuses.length > 0) ? `(${dice})` : dice,
+			...roll.bonuses.map(b => `${formatBonus(b.value)} ${b.label}`)
+		];
+		return `${parts.join(' ')} = ${roll.total}`;
 	};
 
 	/**
@@ -204,6 +227,134 @@ export class PlayerRollLogic {
 			language: null,
 			roll: roll
 		};
+	};
+
+	/**
+	 * The abilities a hero can use at the table: their own, the standard ones (those given), and their free strikes.
+	 */
+	static getUsableAbilities = (hero: Hero, sourcebooks: Sourcebook[], standardAbilityIDs: string[]) => {
+		return [
+			...HeroLogic.getAbilities(hero, sourcebooks, standardAbilityIDs).map(a => ({ ability: a.ability, source: a.source })),
+			{ ability: AbilityData.freeStrikeMelee, source: 'Standard' },
+			{ ability: AbilityData.freeStrikeRanged, source: 'Standard' }
+		];
+	};
+
+	/**
+	 * What an ability costs a hero in heroic resource, as their sheet works it out: its cost, changed by the hero's own
+	 * customization of it and by any of their features that change the cost of abilities like it (though never below 1); 0 for none.
+	 */
+	static getAbilityCost = (ability: Ability, hero: Hero) => {
+		const customized = HeroLogic.applyAbilityCustomization(hero, ability);
+		if ((customized.cost === 'signature') || (customized.cost <= 0)) {
+			return 0;
+		}
+		const keywords = AbilityLogic.getKeywords(ability, hero);
+		const modifier = HeroLogic.getFeatures(hero)
+			.map(f => f.feature)
+			.filter(f => f.type === FeatureType.AbilityCost)
+			.filter(f => f.data.keywords.every(k => keywords.includes(k)))
+			.reduce((sum, f) => sum + f.data.modifier, 0);
+		return Math.max(customized.cost + modifier, 1);
+	};
+
+	/**
+	 * Pay for a hero's ability from their heroic resource: returns a copy of the hero with it spent, and what it cost;
+	 * or null if it costs nothing (or the hero has no heroic resource). A hero without enough isn't charged, unless their resource can go below zero.
+	 */
+	static payForAbility = (ability: Ability, hero: Hero): { hero: Hero, cost: ChatAbilityCost } | null => {
+		const amount = PlayerRollLogic.getAbilityCost(ability, hero);
+		const resource = HeroLogic.getHeroicResources(hero).find(r => r.type === 'heroic');
+		if ((amount <= 0) || !resource) {
+			return null;
+		}
+		const paid = resource.canBeNegative || (resource.value >= amount);
+		const copy = Utils.copy(hero);
+		if (paid) {
+			HeroLogic.getFeatures(copy, false)
+				.map(f => f.feature)
+				.filter(f => (f.type === FeatureType.HeroicResource) && (f.id === resource.id))
+				.forEach(f => (f as FeatureHeroicResource).data.value -= amount);
+		}
+		return { hero: copy, cost: { resource: resource.name, amount: amount, before: resource.value, paid: paid } };
+	};
+
+	/**
+	 * The power roll for a hero's ability, if it has one: with the characteristics it allows (the one the hero has chosen for it, if any).
+	 */
+	static getAbilitySpec = (ability: Ability, hero: Hero): RollSpec | null => {
+		if (!ability.sections.some(s => s.type === 'roll')) {
+			return null;
+		}
+		const chosen = hero.abilityCustomizations.find(ac => ac.abilityID === ability.id)?.characteristic;
+		return {
+			kind: 'power',
+			characteristics: chosen ? [ chosen ] : AbilityLogic.getPowerRollCharacteristics(ability, hero),
+			count: 2,
+			sides: 10
+		};
+	};
+
+	/**
+	 * Make the power roll for a hero's ability, adding the best characteristic it allows; null if it doesn't have one.
+	 */
+	static rollAbility = (ability: Ability, hero: Hero, rollState: RollState, rng: () => number = Math.random): ChatRoll | null => {
+		const spec = PlayerRollLogic.getAbilitySpec(ability, hero);
+		if (!spec) {
+			return null;
+		}
+		const values = Object.fromEntries(spec.characteristics.map(ch => [ ch, CreatureLogic.getCharacteristic(hero, ch) ]));
+		const characteristic = PlayerRollLogic.getBestCharacteristic(spec, values);
+		// A roll with no characteristic states its bonus instead
+		const bonus = spec.characteristics.length > 0 ? 0 : (ability.sections.find(s => s.type === 'roll')?.roll.bonus ?? 0);
+		return PlayerRollLogic.roll(spec, characteristic, rollState, bonus, hero, rng);
+	};
+
+	/**
+	 * A chat entry for a hero using an ability, said to everyone.
+	 */
+	static createAbilityEntry = (from: ChatParticipant, ability: Ability, hero: Hero, roll: ChatRoll | null, targets: string[], cost: ChatAbilityCost | null, now = Date.now()): ChatEntry => {
+		return {
+			id: Utils.guid(),
+			sentAt: now,
+			from: { ...from },
+			to: null,
+			text: '',
+			hero: hero.name || 'Unnamed Hero',
+			language: null,
+			ability: { ability: PlayerRollLogic.getCustomizedAbility(ability, hero), heroID: hero.id, roll: roll, effect: PlayerRollLogic.getTierEffect(ability, roll, hero), targets: targets, cost: cost }
+		};
+	};
+
+	/**
+	 * A copy of an ability with the name the hero has given it, if any.
+	 */
+	static getCustomizedAbility = (ability: Ability, hero: Hero) => {
+		const copy = Utils.copy(ability);
+		const name = hero.abilityCustomizations.find(ac => ac.abilityID === ability.id)?.name;
+		if (name) {
+			copy.name = name;
+		}
+		return copy;
+	};
+
+	/**
+	 * What an ability's power roll does at the tier it reached; empty if it has no power roll, or wasn't rolled.
+	 *
+	 * @param hero the hero who used it, to work out their numbers as their sheet does ("3 + M damage" becomes "5 damage");
+	 * an ability that can be used at more than one distance (such as melee or ranged) is taken at its first
+	 */
+	static getTierEffect = (ability: Ability, roll: ChatRoll | null, hero?: Hero) => {
+		const section = ability.sections.find(s => s.type === 'roll');
+		if (!section || !roll || (roll.tier === null)) {
+			return '';
+		}
+		const text = [ section.roll.tier1, section.roll.tier2, section.roll.tier3 ][roll.tier - 1] ?? '';
+		if (!hero) {
+			return text;
+		}
+		const distance = ability.distance.length > 1 ? ability.distance[0].type : undefined;
+		return AbilityLogic.getTierEffectCreature(text, roll.tier, ability, distance, hero);
 	};
 
 	/**

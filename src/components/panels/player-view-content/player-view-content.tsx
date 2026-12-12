@@ -16,6 +16,9 @@ interface Props {
 	// Pings showing on the map, and (for a connected player) how to send one
 	pings?: MapPing[];
 	onPing?: (mapID: string, x: number, y: number) => void;
+	// For a connected player choosing an ability's targets: the minis chosen, and what to do when they click one
+	targetIDs?: string[];
+	onToggleTarget?: (miniID: string) => void;
 }
 
 /**
@@ -39,6 +42,8 @@ export const PlayerViewContent = (props: Props) => {
 				onMoveMini={props.onMoveMini ? (miniID, x, y) => props.onMoveMini!(map.id, miniID, x, y) : undefined}
 				pings={props.pings}
 				onPing={props.onPing ? (x, y) => props.onPing!(map.id, x, y) : undefined}
+				targetIDs={props.targetIDs}
+				onToggleTarget={props.onToggleTarget}
 			/>
 		);
 	}

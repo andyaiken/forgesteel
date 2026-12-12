@@ -24,7 +24,8 @@ interface Props {
 
 const NO_CHARACTERISTIC = '';
 
-const ROLL_STATES = [
+// The edges and banes a power roll can have, as choices
+export const ROLL_STATES = [
 	{ value: RollState.DoubleBane, label: '2 Banes' },
 	{ value: RollState.Bane, label: 'Bane' },
 	{ value: RollState.Standard, label: 'Standard' },

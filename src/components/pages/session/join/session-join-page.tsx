@@ -1,9 +1,10 @@
-import { Alert, Button, Drawer, Input, Space } from 'antd';
+import { Alert, Button, Drawer, Input, Segmented, Space } from 'antd';
 import { AppFooter, FooterParams } from '@/components/panels/app-footer/app-footer';
-import { LogoutOutlined, UserOutlined } from '@ant-design/icons';
+import { LogoutOutlined, ThunderboltOutlined, UserOutlined } from '@ant-design/icons';
 import { PlayerConnection, getClientID, getPlayerJoinStatusText, usePlayerJoinContext } from '@/hooks/use-player-join';
-import { ReactNode, useMemo, useState } from 'react';
-import { useHeroes, useSourcebooks } from '@/contexts/data-context';
+import { ReactNode, useEffect, useMemo, useState } from 'react';
+import { useHeroes, useOptions, useSourcebooks } from '@/contexts/data-context';
+import { Ability } from '@/models/ability';
 import { AppHeader } from '@/components/panels/app-header/app-header';
 import { ButtonGroup } from '@/components/controls/button-group/button-group';
 import { Characteristic } from '@/enums/characteristic';
@@ -14,9 +15,13 @@ import { ErrorBoundary } from '@/components/controls/error-boundary/error-bounda
 import { FeatureFlags } from '@/utils/feature-flags';
 import { HeaderText } from '@/components/controls/header-text/header-text';
 import { HeroLogic } from '@/logic/hero-logic';
+import { PlayerAbilitiesModal } from '@/components/modals/player-abilities/player-abilities-modal';
 import { PlayerChatLogic } from '@/logic/player-chat-logic';
 import { PlayerChatPanel } from '@/components/panels/player-chat/player-chat-panel';
+import { PlayerRollLogic } from '@/logic/player-roll-logic';
 import { PlayerViewContent } from '@/components/panels/player-view-content/player-view-content';
+import { ROLL_STATES } from '@/components/modals/player-roll/player-roll-modal';
+import { RollState } from '@/enums/roll-state';
 import { Sourcebook } from '@/models/sourcebook';
 import { useIsSmall } from '@/hooks/use-is-small';
 import { useParams } from 'react-router';
@@ -82,6 +87,16 @@ const Joined = (props: JoinedProps) => {
 		[ hero, props.sourcebooks, ownSourcebooks ]
 	);
 	const [ choosingHero, setChoosingHero ] = useState(false);
+	const options = useOptions();
+	// The hero's abilities: the list open to pick one, and the one picked (with its edges or banes, and the minis chosen as its targets)
+	const [ choosingAbility, setChoosingAbility ] = useState(false);
+	// Waiting for the director to end the hero's turn, after the player said so
+	const [ endingTurn, setEndingTurn ] = useState(false);
+	const [ using, setUsing ] = useState<{ ability: Ability, rollState: RollState, targetIDs: string[] } | null>(null);
+	const abilities = useMemo(
+		() => hero ? PlayerRollLogic.getUsableAbilities(hero, [ ...props.sourcebooks, ...ownSourcebooks ], options.shownStandardAbilities) : [],
+		[ hero, props.sourcebooks, ownSourcebooks, options.shownStandardAbilities ]
+	);
 	const finished = [ 'removed', 'stopped', 'outdated', 'director-outdated' ].includes(status);
 	const clientID = getClientID();
 
@@ -92,9 +107,45 @@ const Joined = (props: JoinedProps) => {
 	const showHeroMenu = !!rules || (heroes.length > 0);
 
 	const leaveLabel = finished ? 'Back' : 'Leave';
+	const canUseAbilities = !!hero && (status === 'connected');
+	// Targets are minis on the shared map, so there are only targets to choose when a map is shared
+	const mapShared = !!session && session.tacticalMaps.some(m => m.id === session.playerViewID);
+	const usingNow = canUseAbilities ? using : null;
+	// It's the player's turn when the director has started their hero's turn in the encounter
+	const isTurn = !!hero && canUseAbilities && (hero.state.encounterState === 'current');
+	const endingTurnNow = isTurn && endingTurn;
+
+	// Once the turn has moved on, End turn is ready for the hero's next turn
+	useEffect(() => {
+		if (!isTurn) {
+			setEndingTurn(false);
+		}
+	}, [ isTurn ]);
+
+	const endTurn = () => {
+		setEndingTurn(true);
+		props.connection.sendEndTurn();
+	};
+
+	const pickAbility = (ability: Ability) => {
+		setUsing({ ability: ability, rollState: RollState.Standard, targetIDs: [] });
+		setChoosingAbility(false);
+	};
+
+	const toggleTarget = (miniID: string) => {
+		setUsing(u => u ? { ...u, targetIDs: u.targetIDs.includes(miniID) ? u.targetIDs.filter(id => id !== miniID) : [ ...u.targetIDs, miniID ] } : u);
+	};
+
+	const submitAbility = () => {
+		if (usingNow) {
+			props.connection.sendAbility(usingNow.ability.id, usingNow.rollState, mapShared ? usingNow.targetIDs : []);
+			setUsing(null);
+		}
+	};
 	const header = (
 		<ButtonGroup
 			buttons={[
+				canUseAbilities && !finished ? { type: 'button', label: isSmall ? undefined : 'Abilities', tooltip: 'Abilities', icon: <ThunderboltOutlined />, onClick: () => setChoosingAbility(true) } : null,
 				showHeroMenu && !finished ? { type: 'button', label: isSmall ? undefined : heroLabel, tooltip: heroLabel, icon: <UserOutlined />, primary: !yourHero, onClick: () => setChoosingHero(true) } : null,
 				{ type: 'button', label: isSmall ? undefined : leaveLabel, tooltip: leaveLabel, icon: <LogoutOutlined />, onClick: leaveSession }
 			]}
@@ -150,11 +201,61 @@ const Joined = (props: JoinedProps) => {
 						<div className='session-join-content'>
 							{
 								session ?
-									<PlayerViewContent session={session} sourcebooks={props.sourcebooks} heroID={yourHero?.id} onMoveMini={props.connection.moveMini} pings={props.connection.pings} onPing={props.connection.sendPing} />
+									<PlayerViewContent
+										session={session}
+										sourcebooks={props.sourcebooks}
+										heroID={yourHero?.id}
+										onMoveMini={props.connection.moveMini}
+										pings={props.connection.pings}
+										onPing={props.connection.sendPing}
+										targetIDs={usingNow ? usingNow.targetIDs : undefined}
+										onToggleTarget={usingNow ? toggleTarget : undefined}
+									/>
 									:
 									<Empty text={finished ? getPlayerJoinStatusText(status) : 'Waiting for your director...'} />
 							}
 						</div>
+						{
+							isTurn ?
+								<div className='session-join-turn-bar'>
+									<div className='session-join-turn-bar-text'>
+										<b>It's your turn</b>
+										<span className='ds-text dimmed-text'> · Move, use abilities, then end your turn</span>
+									</div>
+									<Button type='primary' loading={endingTurnNow} onClick={endTurn}>End turn</Button>
+								</div>
+								: null
+						}
+						{
+							usingNow ?
+								<div className='session-join-ability-bar'>
+									<div className='session-join-ability-bar-text'>
+										<div><b>{usingNow.ability.name || 'Unnamed Ability'}</b>{usingNow.ability.target ? <span className='ds-text dimmed-text'> · {usingNow.ability.target}</span> : null}</div>
+										<div className='ds-text dimmed-text'>
+											{
+												mapShared ?
+													(usingNow.targetIDs.length > 0 ? `${usingNow.targetIDs.length} target${usingNow.targetIDs.length === 1 ? '' : 's'} chosen; click a mini to add or remove one` : 'Click minis on the map to choose its targets')
+													: 'There\'s no map shared, so there are no targets to choose'
+											}
+										</div>
+									</div>
+									{
+										usingNow.ability.sections.some(s => s.type === 'roll') ?
+											<Segmented
+												size='small'
+												options={ROLL_STATES}
+												value={usingNow.rollState}
+												onChange={rollState => setUsing(u => u ? { ...u, rollState: rollState } : u)}
+											/>
+											: null
+									}
+									<div className='session-join-ability-bar-buttons'>
+										<Button onClick={() => setUsing(null)}>Cancel</Button>
+										<Button type='primary' onClick={submitAbility}>{usingNow.ability.sections.some(s => s.type === 'roll') ? 'Use and roll' : 'Use'}</Button>
+									</div>
+								</div>
+								: null
+						}
 					</div>
 					<div className='session-join-chat'>
 						<HeaderText>Chat</HeaderText>
@@ -166,10 +267,24 @@ const Joined = (props: JoinedProps) => {
 							hero={chatHero}
 							onSend={sendChat}
 							onRoll={sendRoll}
+							onRollInitiative={props.connection.sendInitiativeRoll}
+							heroes={hero ? [ hero ] : []}
 						/>
 					</div>
 				</div>
 			</div>
+			<Drawer open={choosingAbility && canUseAbilities && !finished} onClose={() => setChoosingAbility(false)} closeIcon={null} size={500} destroyOnHidden={true}>
+				{
+					hero ?
+						<PlayerAbilitiesModal
+							hero={hero}
+							abilities={abilities}
+							onPick={pickAbility}
+							onClose={() => setChoosingAbility(false)}
+						/>
+						: null
+				}
+			</Drawer>
 			<Drawer open={choosingHero && !finished} onClose={() => setChoosingHero(false)} closeIcon={null} size={500}>
 				<ChooseHeroModal
 					heroes={heroes}

@@ -1,13 +1,20 @@
 import { ChatEntry, ChatParticipant, DIRECTOR_CHAT_ID, RollSpec } from '@/models/player-chat';
 import { HeroClaimLogic, HeroClaims } from '@/logic/hero-claim-logic';
+import { AbilityData } from '@/data/ability-data';
+import { AbilityOutcomeLogic } from '@/logic/ability-outcome-logic';
 import { Campaign } from '@/models/campaign';
+import { Collections } from '@/utils/collections';
+import { CreatureLogic } from '@/logic/creature-logic';
 import { EncounterGroupColors } from '@/data/encounter-group-colors';
 import { Hero } from '@/models/hero';
 import { HeroLiveLogic } from '@/logic/hero-live-logic';
 import { HeroLogic } from '@/logic/hero-logic';
 import { HeroSubmitLogic } from '@/logic/hero-submit-logic';
 import { HeroSyncLogic } from '@/logic/hero-sync-logic';
+import { MapMini } from '@/models/tactical-map';
 import { MapPing } from '@/models/map-ping';
+import { Monster } from '@/models/monster';
+import { MonsterLogic } from '@/logic/monster-logic';
 import { PlayerChatLogic } from '@/logic/player-chat-logic';
 import { PlayerMessage } from '@/models/player-message';
 import { PlayerProtocolLogic } from '@/logic/player-protocol-logic';
@@ -17,6 +24,7 @@ import { RollState } from '@/enums/roll-state';
 import { Session } from '@/models/session';
 import { Sourcebook } from '@/models/sourcebook';
 import { TacticalMapLogic } from '@/logic/tactical-map-logic';
+import { Utils } from '@/utils/utils';
 
 export const DIRECTOR_PARTICIPANT: ChatParticipant = { id: DIRECTOR_CHAT_ID, name: 'Director' };
 
@@ -293,6 +301,18 @@ export class PlayerHostLogic {
 			case 'roll-send':
 				PlayerHostLogic.receiveRoll(result, world, player, message.spec, message.characteristic, message.rollState, message.modifier, message.requestID);
 				break;
+			case 'ability-use':
+				PlayerHostLogic.receiveAbilityUse(result, world, player, message.abilityID, message.rollState, message.targetIDs);
+				break;
+			case 'end-turn':
+				PlayerHostLogic.receiveEndTurn(result, world, player);
+				break;
+			case 'initiative-roll': {
+				const participants = PlayerHostLogic.getParticipants(result.state.players, result.state.claims, world.campaignHeroes);
+				const self = participants.find(p => p.id === player.clientID) ?? { id: player.clientID, name: player.name };
+				PlayerHostLogic.rollForInitiative(result, world, message.entryID, self);
+				break;
+			}
 			case 'mini-move':
 				PlayerHostLogic.receiveMiniMove(result, world, player, message.mapID, message.miniID, message.x, message.y);
 				break;
@@ -496,6 +516,92 @@ export class PlayerHostLogic {
 		}
 	};
 
+	/** The most targets a player can choose for an ability */
+	static readonly MAX_TARGETS = 20;
+
+	/**
+	 * The creatures a player chose as targets: minis on the shared map that players can see, each once; with their names.
+	 */
+	static getTargets = (world: HostWorld, targetIDs: unknown) => {
+		const map = world.session.tacticalMaps.find(m => m.id === world.session.playerViewID);
+		if (!map || !Array.isArray(targetIDs)) {
+			return [];
+		}
+		return Collections.distinct(targetIDs.filter(id => typeof id === 'string'), id => id)
+			.slice(0, PlayerHostLogic.MAX_TARGETS)
+			.map(id => map.items.find(i => (i.id === id) && (i.type === 'mini')) as MapMini | undefined)
+			.filter(mini => !!mini && TacticalMapLogic.isMiniVisibleToPlayers(mini, world.session.encounters, world.heroes))
+			.map(mini => ({ miniID: mini!.id, creature: TacticalMapLogic.getMiniCreature(mini!, world.session.encounters, world.heroes) }))
+			.filter(target => !!target.creature)
+			.map(target => {
+				const creature = target.creature!;
+				return { miniID: target.miniID, creature: creature, name: CreatureLogic.isHero(creature) ? (creature.name || 'Unnamed Hero') : MonsterLogic.getMonsterName(creature as Monster) };
+			});
+	};
+
+	/**
+	 * The names of the creatures a player chose as targets (see getTargets).
+	 */
+	static getTargetNames = (world: HostWorld, targetIDs: unknown) => PlayerHostLogic.getTargets(world, targetIDs).map(t => t.name);
+
+	private static receiveAbilityUse = (result: HostResult, world: HostWorld, player: ConnectedPlayer, abilityID: unknown, rollState: unknown, targetIDs: unknown) => {
+		const state = result.state;
+		const hero = PlayerHostLogic.getPlayerHero(state, world, player.clientID);
+		if (!hero) {
+			return;
+		}
+		// Only an ability the hero has (or any of the standard ones, whichever their player shows, or a free strike)
+		const ability = PlayerRollLogic.getUsableAbilities(hero, world.sourcebooks, AbilityData.standardAbilities.map(a => a.id))
+			.map(a => a.ability)
+			.find(a => a.id === abilityID);
+		if (!ability) {
+			return;
+		}
+		const participants = PlayerHostLogic.getParticipants(state.players, state.claims, world.campaignHeroes);
+		const self = participants.find(p => p.id === player.clientID) ?? { id: player.clientID, name: player.name };
+		const roll = PlayerRollLogic.rollAbility(ability, hero, PlayerRollLogic.sanitizeRollState(rollState), world.rng);
+		const targets = PlayerHostLogic.getTargets(world, targetIDs);
+
+		// It's paid for from the hero's heroic resource, wherever the hero is live (the encounter's copy if it's in one, otherwise the hero list)
+		const payment = PlayerRollLogic.payForAbility(ability, hero);
+		if (payment && payment.cost.paid) {
+			const session = HeroLiveLogic.setLiveEncounterHero(payment.hero, world.session, world.selectedElementID);
+			result.saves.push(session ? { kind: 'session', session: session } : { kind: 'hero', hero: payment.hero });
+		}
+
+		const entry = PlayerRollLogic.createAbilityEntry(self, ability, hero, roll, targets.map(t => t.name), payment ? payment.cost : null, world.now);
+		// What it does to each target, for the director to apply
+		if (entry.ability && entry.ability.effect) {
+			const effect = entry.ability.effect;
+			entry.ability.outcomes = targets.map(t => AbilityOutcomeLogic.getOutcome(effect, t.creature, t.miniID, t.name));
+		}
+		PlayerHostLogic.deliver(result, world, entry, false);
+	};
+
+	/**
+	 * A player says their hero's turn is over: only if it's that hero's turn in the encounter. Who goes next is still the director's choice.
+	 */
+	private static receiveEndTurn = (result: HostResult, world: HostWorld, player: ConnectedPlayer) => {
+		const claim = result.state.claims[player.clientID];
+		const encounter = claim ? HeroLiveLogic.getLiveEncounter(claim.heroID, world.session, world.selectedElementID) : null;
+		const hero = encounter ? encounter.heroes.find(h => h.id === claim!.heroID) : undefined;
+		if (!encounter || !hero || (hero.state.encounterState !== 'current')) {
+			return;
+		}
+
+		const session = Utils.copy(world.session);
+		session.encounters
+			.filter(e => e.id === encounter.id)
+			.flatMap(e => e.heroes)
+			.filter(h => h.id === hero.id)
+			.forEach(h => h.state.encounterState = 'finished');
+		result.saves.push({ kind: 'session', session: session });
+
+		const participants = PlayerHostLogic.getParticipants(result.state.players, result.state.claims, world.campaignHeroes);
+		const self = participants.find(p => p.id === player.clientID) ?? { id: player.clientID, name: player.name };
+		PlayerHostLogic.deliver(result, world, PlayerChatLogic.createNotice(self, `${hero.name || 'Unnamed Hero'} ended their turn`, world.now), false);
+	};
+
 	private static receiveRoll = (result: HostResult, world: HostWorld, player: ConnectedPlayer, spec: unknown, characteristic: unknown, rollState: unknown, modifier: unknown, requestID: string | null) => {
 		const state = result.state;
 		const hero = PlayerHostLogic.getPlayerHero(state, world, player.clientID);
@@ -609,6 +715,82 @@ export class PlayerHostLogic {
 			}
 		}
 		return result;
+	};
+
+	/**
+	 * The director deals with what an ability did to its targets: one part of one target's (with miniID and part), all of one
+	 * target's (with miniID), or all of them (see AbilityOutcomeLogic.resolve). Everyone sees the card change.
+	 */
+	static resolveOutcome = (state: HostState, world: HostWorld, entryID: string, miniID: string | null, part: number | null, accept: boolean): HostResult => {
+		const result = PlayerHostLogic.result(state);
+		const entry = state.chatLog.find(e => e.id === entryID);
+		if (!entry || !entry.ability || !entry.ability.outcomes) {
+			return result;
+		}
+		const resolved = AbilityOutcomeLogic.resolve(entry.ability.outcomes, miniID, part, accept, world.session, world.heroes);
+		if (!resolved) {
+			return result;
+		}
+		if (resolved.session) {
+			result.saves.push({ kind: 'session', session: resolved.session });
+		}
+		resolved.heroes.forEach(hero => result.saves.push({ kind: 'hero', hero: hero }));
+		PlayerHostLogic.deliver(result, world, { ...entry, ability: { ...entry.ability, outcomes: resolved.outcomes } }, true);
+		return result;
+	};
+
+	/** The die rolled for initiative */
+	static readonly INITIATIVE_ROLL: RollSpec = { kind: 'dice', characteristics: [], count: 1, sides: 10 };
+
+	/**
+	 * The director asks for initiative to be rolled for an encounter; anyone can roll it (the first roll counts).
+	 */
+	static requestInitiative = (state: HostState, world: HostWorld, encounterID: string): HostResult => {
+		const result = PlayerHostLogic.result(state);
+		const encounter = world.session.encounters.find(e => e.id === encounterID);
+		if (encounter) {
+			PlayerHostLogic.deliver(result, world, {
+				id: Utils.guid(),
+				sentAt: world.now,
+				from: { ...DIRECTOR_PARTICIPANT },
+				to: null,
+				text: '',
+				initiative: { encounterID: encounter.id, encounterName: encounter.name || 'Unnamed Encounter', roll: null, roller: null, side: null }
+			}, false);
+		}
+		return result;
+	};
+
+	/**
+	 * The director rolls the initiative they asked for themselves.
+	 */
+	static rollInitiative = (state: HostState, world: HostWorld, entryID: string): HostResult => {
+		const result = PlayerHostLogic.result(state);
+		PlayerHostLogic.rollForInitiative(result, world, entryID, DIRECTOR_PARTICIPANT);
+		return result;
+	};
+
+	// Roll a d10 for initiative, if no one has yet: on 6 or more the heroes act first, otherwise the monsters; the encounter is set to match
+	private static rollForInitiative = (result: HostResult, world: HostWorld, entryID: unknown, roller: ChatParticipant) => {
+		const entry = result.state.chatLog.find(e => e.id === entryID);
+		if (!entry || !entry.initiative || entry.initiative.roll) {
+			return;
+		}
+		const roll = PlayerRollLogic.roll(PlayerHostLogic.INITIATIVE_ROLL, null, RollState.Standard, 0, null, world.rng);
+		const side = roll.total >= 6 ? 'heroes' : 'monsters';
+
+		// As when the director chooses on the encounter's turn screen: everyone is ready for the first round
+		const session = Utils.copy(world.session);
+		const encounter = session.encounters.find(e => e.id === entry.initiative!.encounterID);
+		if (encounter) {
+			encounter.initiative = side;
+			encounter.groups.forEach(g => g.encounterState = 'ready');
+			encounter.heroes.forEach(h => h.state.encounterState = 'ready');
+			result.saves.push({ kind: 'session', session: session });
+		}
+
+		const initiative = { ...entry.initiative, roll: roll, roller: { ...roller }, side: side as 'heroes' | 'monsters' };
+		PlayerHostLogic.deliver(result, world, { ...entry, initiative: initiative }, true);
 	};
 
 	// #endregion

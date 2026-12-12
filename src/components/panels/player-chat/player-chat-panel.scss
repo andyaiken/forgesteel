@@ -53,6 +53,104 @@
 			}
 		}
 
+		// A used ability: a card that opens the ability
+		.player-chat-ability {
+			&:has(.player-chat-ability-summary:hover) {
+				border-color: var(--fs-border-strong);
+			}
+
+			// The summary: clicking it shows the whole ability
+			.player-chat-ability-summary {
+				all: unset;
+				box-sizing: border-box;
+				width: 100%;
+				display: flex;
+				flex-direction: column;
+				gap: 4px;
+				text-align: left;
+				cursor: pointer;
+			}
+
+			// Once the director has dealt with everything it did
+			&[data-finished] {
+				opacity: 0.85;
+			}
+
+			// What it does to each target, part by part; the director deals with each part
+			.player-chat-outcomes {
+				display: flex;
+				flex-direction: column;
+				gap: 8px;
+				padding-top: 6px;
+				border-top: 1px solid var(--fs-border);
+
+				.player-chat-outcome {
+					display: flex;
+					flex-direction: column;
+					gap: 4px;
+					font-size: 13px;
+
+					.player-chat-outcome-name {
+						font-weight: 600;
+					}
+
+					.player-chat-outcome-part {
+						display: flex;
+						align-items: center;
+						justify-content: space-between;
+						flex-wrap: wrap;
+						gap: 6px;
+						padding-left: 8px;
+
+						&[data-status='dismissed'] .player-chat-outcome-text {
+							text-decoration: line-through;
+							color: var(--fs-text-muted);
+						}
+
+						&[data-kind='resisted'] .player-chat-outcome-text {
+							font-style: italic;
+							color: var(--fs-text-muted);
+						}
+
+						.player-chat-outcome-buttons {
+							display: flex;
+							gap: 4px;
+						}
+
+						.player-chat-outcome-status {
+							font-size: 12px;
+							color: var(--fs-text-muted);
+						}
+					}
+				}
+
+				// Deal with everything still waiting at once
+				.player-chat-outcome-all {
+					display: flex;
+					justify-content: flex-end;
+					gap: 4px;
+				}
+			}
+		}
+
+		// The director asking for initiative; once rolled, which side acts first
+		.player-chat-initiative .player-chat-initiative-side {
+			font-weight: 600;
+		}
+
+		// Something that happened in the game, such as a hero ending their turn
+		.player-chat-notice {
+			align-self: center;
+			text-align: center;
+			font-size: 12px;
+			color: var(--fs-text-muted);
+
+			.player-chat-entry-time {
+				margin-left: 4px;
+				font-size: 11px;
+			}
+		}
+
 		// A roll, or a request for one: a game item across the whole width, not a speech bubble
 		.player-chat-card {
 			padding: 8px 10px;
@@ -69,10 +167,41 @@
 				gap: 8px;
 				font-size: 12px;
 				color: var(--fs-text-muted);
+
+				// Whether an ability's results are done, or how many are still to do; then the time
+				.player-chat-card-header-tags {
+					display: flex;
+					align-items: center;
+					gap: 6px;
+
+					.ant-tag {
+						margin: 0;
+					}
+				}
 			}
 
 			.player-chat-card-title {
 				font-weight: 600;
+			}
+
+			// What it cost; if the hero couldn't pay, that stands out
+			.player-chat-ability-cost {
+				font-size: 13px;
+
+				&.short {
+					color: rgb(217, 54, 62);
+				}
+			}
+
+			// What the ability did at the tier it reached
+			.player-chat-ability-effect {
+				font-size: 13px;
+				color: var(--fs-text-muted);
+
+				p {
+					margin: 0;
+					color: inherit;
+				}
 			}
 
 			.player-chat-card-row {

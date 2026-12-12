@@ -4,28 +4,36 @@
  */
 
 import {
+	COMPANION,
 	COMPANION_MINI,
 	KETH_MINI,
+	KETH_RESOURCE,
 	MAP,
 	answerRoll,
 	askForRoll,
 	claimHero,
 	clickButton,
+	closeDialog,
 	dragMini,
 	editSavedHero,
 	getChat,
 	getSavedHeroes,
+	getSavedInitiative,
 	getSavedMiniPosition,
+	getSavedTurnState,
 	getStatus,
 	inHostingDialog,
 	joinPlayer,
 	longPressMap,
+	openTurnScreen,
 	rollDice,
 	sendChat,
 	shareMap,
+	startHeroTurn,
 	stopHosting,
 	waitForChat,
 	waitForStatus,
+	useAbility,
 	waitUntil
 } from './session.mjs';
 import assert from 'node:assert/strict';
@@ -209,6 +217,173 @@ export const checks = [
 			assert.match(card, /Keth \(Ann\).*Intuition.*Edge/);
 			assert.match(card, /Bob.*\+ Reason/);
 			assert.equal((await getChat(Ann)).filter(c => c.includes('asked for a roll')).length, 1);
+		}
+	},
+	{
+		name: 'use-ability',
+		description: 'On the Table screen, a player picks an ability, clicks its targets on the shared map, and uses it: everyone sees it in chat, rolled, and can open it',
+		run: async ({ director, players: { Ann, Bob } }) => {
+			await shareMap(director, MAP);
+			await claimHero(Ann, 'Keth');
+			await closeDialog(Ann);
+			await Ann.locator(`.session-join-content [data-mini-id="${COMPANION_MINI}"]`).waitFor({ timeout: 15000 });
+			await useAbility(Ann, 'Brutal Slam', [ COMPANION_MINI ]);
+
+			for (const page of [ director, Ann, Bob ]) {
+				await waitForChat(page, 'used');
+			}
+			const card = (await getChat(Bob)).find(c => c.includes('used'));
+			assert.match(card, /Keth \(Ann\) used/);
+			assert.match(card, /Brutal Slam/);
+			assert.match(card, /Targets: Wolf/);
+			assert.match(card, /Tier [123]/);
+			// With Keth's numbers worked out
+			assert.match(card, /\d+ damage; push \d/);
+
+			// Bob opens it: the whole ability, with the roll as it was made (and no dice to roll again)
+			await Bob.locator('.player-chat-panel .player-chat-ability-summary').first().click();
+			const modal = Bob.locator('.ant-drawer-open .ability-modal');
+			await modal.waitFor();
+			await modal.locator('.ability-modal-roll').waitFor();
+			assert.equal(await modal.locator('.die-roll-panel').count(), 0, 'Bob can roll the ability again');
+		}
+	},
+	{
+		name: 'apply-outcome',
+		description: 'When an ability hits a target, the director applies its damage; the target is hurt, and everyone sees it was applied',
+		run: async ({ director, players: { Ann, Bob } }) => {
+			await shareMap(director, MAP);
+			await claimHero(Ann, 'Keth');
+			await closeDialog(Ann);
+			await Ann.locator(`.session-join-content [data-mini-id="${COMPANION_MINI}"]`).waitFor({ timeout: 15000 });
+			await useAbility(Ann, 'Brutal Slam', [ COMPANION_MINI ]);
+
+			// Everyone sees what it does to the Wolf, part by part; only the director can deal with it
+			for (const page of [ director, Ann, Bob ]) {
+				await page.locator('.player-chat-outcome', { hasText: 'Wolf' }).waitFor({ timeout: 10000 });
+			}
+			const outcome = director.locator('.player-chat-outcome', { hasText: 'Wolf' });
+			const damagePart = outcome.locator('.player-chat-outcome-part[data-kind="auto"]', { hasText: 'damage' });
+			const pushPart = outcome.locator('.player-chat-outcome-part[data-kind="manual"]', { hasText: 'push' });
+			const damage = Number((await damagePart.locator('.player-chat-outcome-text').textContent()).match(/(\d+) damage/)[1]);
+			assert.equal(await Bob.locator('.player-chat-outcome button').count(), 0, 'Bob can deal with it');
+			assert.match(await Bob.locator('.player-chat-outcome').textContent(), /Waiting for the director/);
+
+			// The director is told there's something to deal with
+			const waiting = director.locator('.session-director-page-waiting');
+			assert.match(await waiting.textContent(), /1 ability to resolve/);
+
+			// They apply the damage, then push the Wolf themselves and say so
+			await damagePart.getByRole('button', { name: 'Apply' }).click();
+			await damagePart.locator('.player-chat-outcome-status', { hasText: 'Applied' }).waitFor({ timeout: 10000 });
+			await pushPart.getByRole('button', { name: 'Done' }).click();
+			for (const page of [ director, Ann, Bob ]) {
+				await page.locator('.player-chat-ability[data-finished] .ant-tag', { hasText: 'Done' }).waitFor({ timeout: 10000 });
+			}
+			await waiting.waitFor({ state: 'detached' });
+
+			// The Wolf, in the director's saved session
+			const getWolf = () => director.evaluate(async id => {
+				const lf = (await import('/node_modules/.vite/deps/localforage.js')).default;
+				const session = await lf.getItem('forgesteel-session');
+				const wolf = session.encounters.flatMap(e => e.heroes).flatMap(h => h.state.controlledSlots).flatMap(s => s.monsters).find(m => m.id === id);
+				return wolf.state.staminaDamage;
+			}, COMPANION);
+			await waitUntil(async () => (await getWolf()) === damage, `the Wolf to take ${damage} damage`);
+		}
+	},
+	{
+		name: 'initiative',
+		description: 'The director asks for initiative from the turn screen; a player rolls it in chat, and it sets which side acts first',
+		run: async ({ director, players: { Ann, Bob } }) => {
+			await claimHero(Ann, 'Keth');
+			await closeDialog(Ann);
+			const turns = await openTurnScreen(director, 'Keth');
+			await turns.getByRole('button', { name: 'Ask the players to roll' }).click();
+
+			// Everyone sees it; Bob rolls it
+			for (const page of [ director, Ann, Bob ]) {
+				await page.locator('.player-chat-initiative').waitFor({ timeout: 10000 });
+			}
+			await Bob.locator('.player-chat-initiative').getByRole('button', { name: 'Roll' }).click();
+			for (const page of [ director, Ann, Bob ]) {
+				await page.locator('.player-chat-initiative[data-rolled]').waitFor({ timeout: 10000 });
+			}
+			const card = await Ann.locator('.player-chat-initiative').textContent();
+			assert.match(card, /Bob rolled/);
+			const side = /heroes act first/.test(card) ? 'heroes' : 'monsters';
+			assert.match(card, side === 'heroes' ? /The heroes act first/ : /The monsters act first/);
+
+			// The encounter is set; the director's turn screen, still open, shows it
+			await waitUntil(async () => (await getSavedInitiative(director, 'Keth')) === side, `the initiative to be ${side}`);
+			await turns.getByText(`${side === 'heroes' ? 'Heroes' : 'Monsters'} will act first each round.`).waitFor({ timeout: 10000 });
+		}
+	},
+	{
+		name: 'end-turn',
+		description: 'When the director starts a hero\'s turn, its player is told, and can end it; everyone sees the turn end',
+		run: async ({ director, players: { Ann, Bob } }) => {
+			await claimHero(Ann, 'Keth');
+			await closeDialog(Ann);
+			await startHeroTurn(director, 'Keth');
+
+			// Ann is told it's Keth's turn; Bob isn't
+			const bar = Ann.locator('.session-join-turn-bar');
+			await bar.waitFor({ timeout: 15000 });
+			assert.equal(await Bob.locator('.session-join-turn-bar').count(), 0, 'Bob is told it\'s his turn');
+
+			await bar.getByRole('button', { name: 'End turn' }).click();
+			await bar.waitFor({ state: 'detached', timeout: 10000 });
+			for (const page of [ director, Ann, Bob ]) {
+				await page.locator('.player-chat-notice', { hasText: 'Keth ended their turn' }).waitFor({ timeout: 10000 });
+			}
+			await waitUntil(async () => (await getSavedTurnState(director, 'Keth')) === 'finished', 'Keth\'s turn to be finished');
+		}
+	},
+	{
+		name: 'ability-cost',
+		description: 'Using an ability that costs heroic resource spends it: the card says so, and the hero has less',
+		run: async ({ director, players: { Ann } }) => {
+			await claimHero(Ann, 'Keth');
+			await closeDialog(Ann);
+
+			// The first of Keth's abilities that costs something, and his resource before using it
+			const getResource = async () => {
+				await Ann.locator('.app-header').getByRole('button', { name: 'Abilities' }).click();
+				const list = Ann.locator('.ant-drawer-open .player-abilities-modal');
+				await list.waitFor();
+				const value = Number(await list.locator('.player-abilities-resources b').first().textContent());
+				const row = list.locator('.player-ability-row[data-cost]').first();
+				const ability = { name: await row.locator('b').first().textContent(), cost: Number(await row.getAttribute('data-cost')) };
+				await closeDialog(Ann);
+				return { value, ability };
+			};
+			const before = await getResource();
+			assert.equal(before.value, KETH_RESOURCE);
+			await useAbility(Ann, before.ability.name);
+
+			for (const page of [ director, Ann ]) {
+				await waitForChat(page, 'Spent');
+			}
+			const card = (await getChat(Ann)).find(c => c.includes('Spent'));
+			assert.ok(card.toLowerCase().includes(before.ability.name.toLowerCase()), card);
+			assert.match(card, new RegExp(`Spent ${before.ability.cost} \\w+ \\(${KETH_RESOURCE} → ${KETH_RESOURCE - before.ability.cost}\\)`));
+
+			// Keth's sheet catches up
+			await waitUntil(async () => (await getResource()).value === KETH_RESOURCE - before.ability.cost, 'Keth\'s resource to go down');
+		}
+	},
+	{
+		name: 'use-ability-no-map',
+		description: 'With no map shared, a player can still use an ability, with no targets',
+		run: async ({ director, players: { Ann } }) => {
+			await claimHero(Ann, 'Keth');
+			await closeDialog(Ann);
+			await useAbility(Ann, 'Brutal Slam');
+			await waitForChat(director, 'used');
+			const card = (await getChat(director)).find(c => c.includes('used'));
+			assert.match(card, /Brutal Slam/);
+			assert.doesNotMatch(card, /Targets/);
 		}
 	},
 	{

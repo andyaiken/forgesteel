@@ -7,4 +7,20 @@
 		flex-direction: column;
 		gap: 10px;
 	}
+
+	.ability-modal-roll {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+	}
+
+	.ability-modal-roll {
+		padding: 10px;
+		border: 1px solid var(--fs-border);
+		border-radius: 8px;
+
+		.ability-modal-roll-title {
+			font-weight: 600;
+		}
+	}
 }

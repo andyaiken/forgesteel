@@ -85,6 +85,9 @@ interface Props {
 	// For a connected player: the minis they may drag, and what to do when they drop one on a square
 	movableMiniIDs?: string[];
 	onMoveMini?: (miniID: string, x: number, y: number) => void;
+	// For a connected player choosing an ability's targets: the minis chosen, and what to do when they click one (while this is set, no minis can be dragged)
+	targetIDs?: string[];
+	onToggleTarget?: (miniID: string) => void;
 	// Pings showing on this map, and what to do when someone long-presses a square to ping it
 	pings?: MapPing[];
 	onPing?: (x: number, y: number) => void;
@@ -1965,7 +1968,8 @@ export const TacticalMapPanel = (props: Props) => {
 			.map(mini => {
 				const content = getMiniContent(mini);
 				const groupInfo = getMiniGroupInfo(mini);
-				const movable = (props.display === TacticalMapDisplayType.Player) && !!props.onMoveMini && !!props.movableMiniIDs?.includes(mini.id);
+				const targeting = (props.display === TacticalMapDisplayType.Player) && !!props.onToggleTarget;
+				const movable = (props.display === TacticalMapDisplayType.Player) && !targeting && !!props.onMoveMini && !!props.movableMiniIDs?.includes(mini.id);
 				return (
 					<MapMiniPanel
 						key={content ? JSON.stringify(content) : JSON.stringify(mini)}
@@ -1977,6 +1981,8 @@ export const TacticalMapPanel = (props: Props) => {
 						selectable={(props.display === TacticalMapDisplayType.DirectorEdit) && (editMode === TacticalMapEditMode.Minis) && !editAdding}
 						selected={selectedMapItemID === mini.id}
 						movable={movable}
+						targeted={targeting && !!props.targetIDs?.includes(mini.id)}
+						onTarget={targeting ? m => props.onToggleTarget!(m.id) : undefined}
 						style={getMapItemStyle(pendingMoves[mini.id]?.x ?? mini.position.x, pendingMoves[mini.id]?.y ?? mini.position.y, mini.dimensions.width, mini.dimensions.height, 'circle', boundaries)}
 						selectMini={mini => setSelectedMapItemID(mini.id)}
 						squareSize={size}

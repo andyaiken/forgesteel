@@ -25,6 +25,9 @@ interface Props {
 	selected: boolean;
 	// A connected player's own mini: they can drag it without selecting it first
 	movable?: boolean;
+	// While a connected player chooses an ability's targets: clicking the mini marks or unmarks it as one
+	targeted?: boolean;
+	onTarget?: (mini: MapMini) => void;
 	style: MapItemStyle;
 	squareSize: number;
 	moveMini: (dx: number, dy: number) => void;
@@ -150,6 +153,12 @@ export const MapMiniPanel = (props: Props) => {
 	if (props.movable) {
 		className += ' movable';
 	}
+	if (props.onTarget) {
+		className += ' targetable';
+	}
+	if (props.targeted) {
+		className += ' targeted';
+	}
 	if (props.content && props.content.state.hidden) {
 		className += ' hidden';
 	}
@@ -169,6 +178,11 @@ export const MapMiniPanel = (props: Props) => {
 					style={props.groupColor ? { ...props.style, ...drag.style, '--group-color': props.groupColor } as CSSProperties : { ...props.style, ...drag.style }}
 					{...drag.handlers}
 					onClick={e => {
+						if (props.onTarget) {
+							e.stopPropagation();
+							props.onTarget(props.mini);
+							return;
+						}
 						if (props.selectable) {
 							e.stopPropagation();
 							props.selectMini(props.mini);

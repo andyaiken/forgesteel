@@ -1,12 +1,22 @@
 import { HostState, HostWorld, PlayerHostLogic } from '@/logic/player-host-logic';
 import { describe, expect, test } from 'vitest';
+import { AbilityData } from '@/data/ability-data';
+import { Characteristic } from '@/enums/characteristic';
+import { ConditionType } from '@/enums/condition-type';
 import { FactoryLogic } from '@/logic/factory-logic';
+import { FeatureHeroicResource } from '@/models/feature';
+import { FeatureType } from '@/enums/feature-type';
 import { Hero } from '@/models/hero';
 import { HeroClaimLogic } from '@/logic/hero-claim-logic';
+import { HeroLogic } from '@/logic/hero-logic';
 import { MonsterData } from '@/data/monster-data';
+import { MonsterOrganizationType } from '@/enums/monster-organization-type';
+import { PlayerChatLogic } from '@/logic/player-chat-logic';
 import { PlayerMessage } from '@/models/player-message';
 import { PlayerProtocolLogic } from '@/logic/player-protocol-logic';
+import { PlayerRollLogic } from '@/logic/player-roll-logic';
 import { RollState } from '@/enums/roll-state';
+import { Utils } from '@/utils/utils';
 
 const createHero = (id: string, name: string) => {
 	const hero = FactoryLogic.createHero();
@@ -149,6 +159,215 @@ describe('PlayerHostLogic', () => {
 
 		const cheat = PlayerHostLogic.receive(state, world, { kind: 'roll-send', spec: { kind: 'dice', characteristics: [], count: 99, sides: 6 }, characteristic: null, rollState: RollState.Standard, modifier: 0, requestID: null }, 'p-bob');
 		expect(cheat.outbox).toEqual([]);
+	});
+
+	test('a player\'s hero uses an ability: the director\'s app rolls it and tells everyone; only the hero\'s own abilities, and only with a hero', () => {
+		const world = createWorld();
+		const state = createJoined(world);
+
+		// Escape Grab rolls Might or Agility; every die comes up 10, with an edge
+		const escapeGrab = AbilityData.standardAbilities.find(a => a.id === 'escape-grab')!;
+		const used = PlayerHostLogic.receive(state, world, { kind: 'ability-use', abilityID: 'escape-grab', rollState: RollState.Edge, targetIDs: [] }, 'p-ann');
+		const entry = used.state.chatLog[0];
+		expect(entry.hero).toBe('Keth');
+		expect(entry.from.id).toBe('ann');
+		expect(entry.to).toBeNull();
+		expect(entry.ability?.ability.name).toBe('Escape Grab');
+		expect(entry.ability?.heroID).toBe('keth');
+		expect(entry.ability?.roll?.spec.characteristics).toEqual([ Characteristic.Might, Characteristic.Agility ]);
+		expect(entry.ability?.roll?.total).toBe(22);
+		expect(entry.ability?.roll?.tier).toBe(3);
+		// Worked out as Keth's sheet does it (which puts conditions in bold)
+		expect(entry.ability?.effect).toBe(PlayerRollLogic.getTierEffect(escapeGrab, entry.ability!.roll, world.heroes[0]));
+		expect(entry.ability?.effect).toContain('**grabbed**');
+		expect(kinds(used.outbox)).toEqual([ 'chat', 'chat' ]);
+
+		// One with no power roll is just said
+		const charged = PlayerHostLogic.receive(state, world, { kind: 'ability-use', abilityID: 'charge', rollState: RollState.Standard, targetIDs: [] }, 'p-ann');
+		expect(charged.state.chatLog[0].ability?.ability.name).toBe('Charge');
+		expect(charged.state.chatLog[0].ability?.roll).toBeNull();
+
+		// Not an ability Keth has; Bob, who has no hero
+		expect(PlayerHostLogic.receive(state, world, { kind: 'ability-use', abilityID: 'fireball', rollState: RollState.Standard, targetIDs: [] }, 'p-ann').outbox).toEqual([]);
+		expect(PlayerHostLogic.receive(state, world, { kind: 'ability-use', abilityID: 'charge', rollState: RollState.Standard, targetIDs: [] }, 'p-bob').outbox).toEqual([]);
+	});
+
+	test('using an ability that costs heroic resource spends it, and saves the hero; the card says what it cost', () => {
+		// Keth has 5 Ferocity, and an ability that costs 3
+		const keth = createHero('keth', 'Keth');
+		keth.class = FactoryLogic.createClass();
+		keth.class.featuresByLevel[0].features.push(FactoryLogic.feature.createAbility({ ability: { ...AbilityData.standardAbilities.find(a => a.id === 'grab')!, id: 'big-grab', name: 'Big Grab', cost: 3 } }));
+		keth.class.featuresByLevel
+			.flatMap(lvl => lvl.features)
+			.filter(f => f.type === FeatureType.HeroicResource)
+			.forEach(f => {
+				f.name = 'Ferocity';
+				(f as FeatureHeroicResource).data.value = 5;
+			});
+		const world = createWorld([ keth, createHero('lliarion', 'Lliarion') ]);
+		const state = createJoined(world);
+
+		const used = PlayerHostLogic.receive(state, world, { kind: 'ability-use', abilityID: 'big-grab', rollState: RollState.Standard, targetIDs: [] }, 'p-ann');
+		expect(used.state.chatLog[0].ability?.cost).toEqual({ resource: 'Ferocity', amount: 3, before: 5, paid: true });
+		expect(used.saves).toHaveLength(1);
+		const save = used.saves[0];
+		expect(save.kind).toBe('hero');
+		expect(save.kind === 'hero' ? HeroLogic.getHeroicResources(save.hero).find(r => r.name === 'Ferocity')?.value : null).toBe(2);
+
+		// An ability that costs nothing saves nothing
+		expect(PlayerHostLogic.receive(state, world, { kind: 'ability-use', abilityID: 'grab', rollState: RollState.Standard, targetIDs: [] }, 'p-ann').saves).toEqual([]);
+	});
+
+	test('an ability\'s targets are the minis the player chose on the shared map that players can see, by name, each once', () => {
+		const world = createWorld();
+		// Keth and two goblins are in an encounter on the shared map; one goblin is hidden
+		const encounter = FactoryLogic.createEncounter();
+		encounter.heroes.push(world.heroes[0]);
+		const goblin = { ...MonsterData.angulotl.monsters[0], id: 'goblin', name: 'Goblin Sniper' };
+		const hidden = { ...MonsterData.angulotl.monsters[0], id: 'hidden', name: 'Goblin Stinker', state: { ...MonsterData.angulotl.monsters[0].state, hidden: true } };
+		encounter.groups.push({ ...FactoryLogic.createEncounterGroup(), slots: [ { ...FactoryLogic.createEncounterSlot('g'), monsters: [ goblin, hidden ] } ] });
+		world.session.encounters.push(encounter);
+		const map = FactoryLogic.createTacticalMap();
+		const mini = (id: string, type: 'hero' | 'monster', contentID: string) => ({ ...FactoryLogic.createMapMini(), id: id, content: { type: type, encounterID: encounter.id, id: contentID } });
+		map.items.push(mini('m-keth', 'hero', 'keth'), mini('m-goblin', 'monster', 'goblin'), mini('m-hidden', 'monster', 'hidden'));
+		world.session.tacticalMaps.push(map);
+		world.session.playerViewID = map.id;
+		const state = createJoined(world);
+
+		const used = PlayerHostLogic.receive(state, world, { kind: 'ability-use', abilityID: 'grab', rollState: RollState.Standard, targetIDs: [ 'm-goblin', 'm-goblin', 'm-hidden', 'm-keth', 'nothing' ] }, 'p-ann');
+		expect(used.state.chatLog[0].ability?.targets).toEqual([ 'Goblin Sniper', 'Keth' ]);
+
+		// With no map shared, there are no targets
+		world.session.playerViewID = null;
+		const unshared = PlayerHostLogic.receive(state, world, { kind: 'ability-use', abilityID: 'grab', rollState: RollState.Standard, targetIDs: [ 'm-goblin' ] }, 'p-ann');
+		expect(unshared.state.chatLog[0].ability?.targets).toEqual([]);
+	});
+
+	test('the director applies (or skips) what an ability did to its targets; everyone sees which, and it can\'t be done twice', () => {
+		// Keth has an ability that does 5 damage and grabs (unless the target has Might 3 or more)
+		const keth = createHero('keth', 'Keth');
+		keth.class = FactoryLogic.createClass();
+		const grab = AbilityData.standardAbilities.find(a => a.id === 'grab')!;
+		const smash = { ...Utils.copy(grab), id: 'smash', name: 'Smash' };
+		smash.sections.filter(s => s.type === 'roll').forEach(s => {
+			s.roll.tier1 = s.roll.tier2 = s.roll.tier3 = '5 damage; M < 3, grabbed';
+		});
+		keth.class.featuresByLevel[0].features.push(FactoryLogic.feature.createAbility({ ability: smash }));
+		const world = createWorld([ keth, createHero('lliarion', 'Lliarion') ]);
+
+		// Two goblins, with Might 0 and Might 3, on the shared map
+		const encounter = FactoryLogic.createEncounter();
+		const goblin = (id: string, might: number) => {
+			const monster = Utils.copy(MonsterData.angulotl.monsters[0]);
+			monster.id = id;
+			monster.role.organization = MonsterOrganizationType.Platoon;
+			monster.characteristics = monster.characteristics.map(c => ({ ...c, value: c.characteristic === Characteristic.Might ? might : 0 }));
+			monster.state = { ...monster.state, staminaDamage: 0, staminaTemp: 0, conditions: [] };
+			return monster;
+		};
+		encounter.groups.push({ ...FactoryLogic.createEncounterGroup(), slots: [ { ...FactoryLogic.createEncounterSlot('g'), monsters: [ goblin('weak', 0), goblin('strong', 3) ] } ] });
+		world.session.encounters.push(encounter);
+		const map = FactoryLogic.createTacticalMap();
+		map.items.push(
+			{ ...FactoryLogic.createMapMini(), id: 'm-weak', content: { type: 'monster', encounterID: encounter.id, id: 'weak' } },
+			{ ...FactoryLogic.createMapMini(), id: 'm-strong', content: { type: 'monster', encounterID: encounter.id, id: 'strong' } }
+		);
+		world.session.tacticalMaps.push(map);
+		world.session.playerViewID = map.id;
+		const state = createJoined(world);
+
+		const used = PlayerHostLogic.receive(state, world, { kind: 'ability-use', abilityID: 'smash', rollState: RollState.Standard, targetIDs: [ 'm-weak', 'm-strong' ] }, 'p-ann');
+		const entry = used.state.chatLog[0];
+		const outcomes = entry.ability!.outcomes!;
+		expect(outcomes.map(o => [ o.miniID, o.parts.map(p => [ p.text, p.status ]) ])).toEqual([
+			[ 'm-weak', [ [ '5 damage', 'pending' ], [ 'grabbed', 'pending' ] ] ],
+			[ 'm-strong', [ [ '5 damage', 'pending' ], [ 'resisted grabbed', 'none' ] ] ]
+		]);
+
+		// The weak goblin's damage and grab, applied: the session is saved with it hurt and grabbed, and everyone is sent the card again
+		const applied = PlayerHostLogic.resolveOutcome(used.state, world, entry.id, 'm-weak', null, true);
+		const save = applied.saves[0];
+		expect(save.kind).toBe('session');
+		const weak = save.kind === 'session' ? save.session.encounters[0].groups[0].slots[0].monsters[0] : null;
+		expect(weak?.state.staminaDamage).toBe(5);
+		expect(weak?.state.conditions.map(c => c.type)).toEqual([ ConditionType.Grabbed ]);
+		expect(applied.state.chatLog[0].ability!.outcomes!.map(o => o.parts.map(p => p.status))).toEqual([ [ 'done', 'done' ], [ 'pending', 'none' ] ]);
+		expect(kinds(applied.outbox)).toEqual([ 'chat-update', 'chat-update' ]);
+
+		// Not twice
+		expect(PlayerHostLogic.resolveOutcome(applied.state, world, entry.id, 'm-weak', null, true).saves).toEqual([]);
+
+		// The strong goblin's damage, skipped: nothing changes, but everyone sees it was skipped
+		const dismissed = PlayerHostLogic.resolveOutcome(applied.state, world, entry.id, 'm-strong', 0, false);
+		expect(dismissed.saves).toEqual([]);
+		expect(dismissed.state.chatLog[0].ability!.outcomes!.map(o => o.parts.map(p => p.status))).toEqual([ [ 'done', 'done' ], [ 'dismissed', 'none' ] ]);
+	});
+
+	test('the director asks for initiative; the first player to roll it decides which side acts first, and the encounter is set', () => {
+		const world = createWorld();
+		const encounter = { ...FactoryLogic.createEncounter(), name: 'Goblin Ambush' };
+		encounter.heroes.push(Utils.copy(world.heroes[0]));
+		encounter.heroes[0].state.encounterState = 'finished';
+		world.session.encounters.push(encounter);
+		const state = createJoined(world);
+
+		const asked = PlayerHostLogic.requestInitiative(state, world, encounter.id);
+		const entry = asked.state.chatLog[0];
+		expect(entry.initiative).toEqual({ encounterID: encounter.id, encounterName: 'Goblin Ambush', roll: null, roller: null, side: null });
+		expect(kinds(asked.outbox)).toEqual([ 'chat', 'chat' ]);
+		expect(PlayerChatLogic.isOpen(entry)).toBe(true);
+		// Not for an encounter that isn't there
+		expect(PlayerHostLogic.requestInitiative(state, world, 'nothing').state.chatLog).toEqual([]);
+
+		// Ann rolls a 10: the heroes act first, and everyone is ready for the first round
+		const rolled = PlayerHostLogic.receive(asked.state, world, { kind: 'initiative-roll', entryID: entry.id }, 'p-ann');
+		const initiative = rolled.state.chatLog[0].initiative!;
+		expect(initiative.roll?.total).toBe(10);
+		expect(initiative.roller).toEqual({ id: 'ann', name: 'Ann', heroName: 'Keth' });
+		expect(initiative.side).toBe('heroes');
+		expect(PlayerChatLogic.isOpen(rolled.state.chatLog[0])).toBe(false);
+		const save = rolled.saves[0];
+		expect(save.kind === 'session' ? [ save.session.encounters[0].initiative, save.session.encounters[0].heroes[0].state.encounterState ] : null).toEqual([ 'heroes', 'ready' ]);
+		expect(kinds(rolled.outbox)).toEqual([ 'chat-update', 'chat-update' ]);
+
+		// Only the first roll counts
+		expect(PlayerHostLogic.receive(rolled.state, world, { kind: 'initiative-roll', entryID: entry.id }, 'p-bob').saves).toEqual([]);
+
+		// The director can roll it too; a 1 means the monsters act first
+		const low = { ...world, rng: () => 0 };
+		const director = PlayerHostLogic.rollInitiative(asked.state, low, entry.id);
+		expect(director.state.chatLog[0].initiative!.side).toBe('monsters');
+		expect(director.state.chatLog[0].initiative!.roller!.name).toBe('Director');
+	});
+
+	test('a player can end their hero\'s turn, only while it\'s their turn; everyone is told', () => {
+		const world = createWorld();
+		// Keth (Ann's hero) and Lliarion are in an encounter
+		const encounter = FactoryLogic.createEncounter();
+		encounter.heroes.push(Utils.copy(world.heroes[0]), Utils.copy(world.heroes[1]));
+		world.session.encounters.push(encounter);
+		const state = createJoined(world);
+		const endTurn = () => PlayerHostLogic.receive(state, world, { kind: 'end-turn' }, 'p-ann');
+
+		// Not Keth's turn: nothing happens
+		expect(endTurn().saves).toEqual([]);
+		encounter.heroes[1].state.encounterState = 'current';
+		expect(endTurn().saves).toEqual([]);
+
+		// Keth's turn: it's finished, and the chat says so
+		encounter.heroes[1].state.encounterState = 'ready';
+		encounter.heroes[0].state.encounterState = 'current';
+		const ended = endTurn();
+		const save = ended.saves[0];
+		expect(save.kind).toBe('session');
+		expect(save.kind === 'session' ? save.session.encounters[0].heroes.map(h => h.state.encounterState) : null).toEqual([ 'finished', 'ready' ]);
+		expect(ended.state.chatLog[0].notice).toBe('Keth ended their turn');
+		expect(kinds(ended.outbox)).toEqual([ 'chat', 'chat' ]);
+		// The director's own session is left as it was
+		expect(encounter.heroes[0].state.encounterState).toBe('current');
+
+		// Bob isn't playing anyone
+		expect(PlayerHostLogic.receive(state, world, { kind: 'end-turn' }, 'p-bob').saves).toEqual([]);
 	});
 
 	test('a player can move the minis of monsters their hero controls in the encounter, but not other players\' ones', () => {

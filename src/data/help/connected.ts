@@ -1,13 +1,17 @@
 import { HelpSection, HelpTopic } from '@/models/help';
 import { FeatureFlags } from '@/utils/feature-flags';
 
+import connectedAbilitiesImage from '@/assets/help/connected-abilities.png';
 import connectedCampaignsImage from '@/assets/help/connected-campaigns.png';
 import connectedChatImage from '@/assets/help/connected-chat.png';
 import connectedHostingImage from '@/assets/help/connected-hosting.png';
+import connectedInitiativeImage from '@/assets/help/connected-initiative.png';
 import connectedJoiningImage from '@/assets/help/connected-joining.png';
 import connectedMapImage from '@/assets/help/connected-map.png';
+import connectedOutcomesImage from '@/assets/help/connected-outcomes.png';
 import connectedPlayersImage from '@/assets/help/connected-players.png';
 import connectedRollsImage from '@/assets/help/connected-rolls.png';
+import connectedTurnsImage from '@/assets/help/connected-turns.png';
 
 // Connected players is still being developed, so every topic here is only shown to users with its feature flag.
 // Their screenshots need players really connected, so they're taken by `npm run live -- --screenshots` (see scripts/live-session/shots.mjs)
@@ -27,8 +31,10 @@ With **connected players**, each player joins your session from their own phone,
 * Chat with you and with each other, in or out of character; see [Chat](#/help/connected-chat).
 * Make rolls, and answer the rolls you ask for; see [Rolls](#/help/connected-rolls).
 * See the map you're sharing, move their own hero's mini, and ping squares; see [The shared map](#/help/connected-map).
+* Use their hero's abilities, choosing targets on the map; see [Using abilities](#/help/connected-abilities). You apply the results; see [Applying ability results](#/help/connected-outcomes).
+* Roll initiative, and end their hero's turn; see [Rolling initiative](#/help/connected-initiative) and [Taking turns](#/help/connected-turns).
 
-Your app is in charge throughout. Players' devices send requests ("move my mini here", "roll this for me"); your app checks each one, makes every roll, saves the result, and tells everyone what happened.
+Your app is in charge throughout. Players' devices send requests ("move my mini here", "roll this for me", "use this ability on these targets", "end my turn"); your app checks each one, makes every roll, saves the result, and tells everyone what happened.
 
 **Getting started**:
 
@@ -99,7 +105,9 @@ const connectedJoining: HelpTopic = {
 
 To join your director's session, open the join link they sent you. (Or go to the join page, and enter the code they give you.) Enter your name, and click **Join**.
 
-You see the map your director is sharing, if any, and the chat. To leave, click **Leave**.
+You see the map your director is sharing, if any, and the chat: this is the **Table** screen. Once you've joined, the bar at the bottom of the app has **Table**, to come back here, and (once you're playing one) your hero, to see their sheet. To leave, click **Leave**.
+
+At the table you can use your hero's abilities, with **Abilities** at the top (see [Using abilities](#/help/connected-abilities)), and when it's your hero's turn you're told, and can end it (see [Taking turns](#/help/connected-turns)).
 
 **Choosing a hero**: click **Choose a hero** at the top of the page (once you're playing one, this button shows its name).
 
@@ -126,9 +134,9 @@ While you're [hosting](#/help/connected-hosting), the chat shows alongside the S
 * **To everyone** or **To** someone in particular - a message to one person is only seen by them and by whoever sent it. The director doesn't see messages between players.
 * **As yourself** or **As** your hero, in a language they know - for players who are playing a hero. A message in a language shows as gibberish to anyone whose hero doesn't know it. (The director understands every language.)
 
-Rolls appear in the chat too; see [Rolls](#/help/connected-rolls).
+Game items appear in the chat too: rolls and requests for rolls (see [Rolls](#/help/connected-rolls)), abilities that have been used (see [Using abilities](#/help/connected-abilities)), initiative (see [Rolling initiative](#/help/connected-initiative)), and things that happen, such as a hero ending their turn.
 
-The chat lasts as long as you're hosting. It's cleared when you stop, and it keeps the last 200 messages - though a roll someone hasn't answered yet is never dropped.
+The chat lasts as long as you're hosting. It's cleared when you stop, and it keeps the last 200 messages - though a roll someone hasn't answered yet, or initiative no one has rolled, is never dropped.
 `
 };
 
@@ -146,6 +154,90 @@ Click **Roll** beside the chat to make a roll everyone can see: a **Power Roll**
 **Asking for a roll** (directors): click **Roll**, then **Ask Players**. Choose the roll, the characteristics players can add (each player picks one, if you allow more than one), any edges or banes, and which players to ask.
 
 The request appears in the chat as a single card, with a line for each player you asked. Each player clicks **Roll** on their line; the edges or banes you set are chosen for them, but they can change them, and their best characteristic of the ones you allowed is picked for them. As each player rolls, their result fills in on everyone's card.
+`
+};
+
+const connectedAbilities: HelpTopic = {
+	id: 'connected-abilities',
+	title: 'Using abilities',
+	summary: 'Players use their hero\'s abilities, and everyone sees the result.',
+	image: connectedAbilitiesImage,
+	featureFlag: FeatureFlags.connectedPlayers.code,
+	content: `
+*Connected players is still being developed.*
+
+A player uses their hero's abilities from the **Table** screen. Click **Abilities** at the top to see the hero's abilities, grouped as on their sheet, with their heroic resource and surges. Click one to use it.
+
+A bar appears under the map, showing the ability and who it can target. If you're sharing a map, the player clicks minis on it to choose the ability's targets - each one gets a red ring; click it again to take it off. (While they're choosing, they can't drag their own minis, so a click can't move one by mistake.) They choose any edges or banes, then click **Use and roll** - or **Cancel**. With no map shared, there are no targets to choose, but they can still use the ability.
+
+The director's app makes the power roll, adding the hero's best characteristic of those the ability allows (or the one they've chosen for it under **Customize** on their sheet), so nobody can fiddle the dice.
+
+Everyone sees it in the chat: who used which ability, its targets, how it rolled, and what it does at the tier it reached, with the hero's numbers worked out as on their sheet. Click it to see the whole ability, with that tier picked out. (In the whole ability, players see their own hero's numbers; for other heroes, it shows the ability as written.)
+
+If the ability costs heroic resource, the director's app takes it from the hero (with any changes from the hero's features or their customization of it, as their sheet shows), and the chat says what was spent. If the hero doesn't have enough, nothing is spent, and the chat says that instead (the ability is still used, so the director can decide what happens).
+
+If the ability had targets, the director decides what happens to them; see [Applying ability results](#/help/connected-outcomes).
+`
+};
+
+const connectedTurns: HelpTopic = {
+	id: 'connected-turns',
+	title: 'Taking turns',
+	summary: 'Players see when it\'s their hero\'s turn, and end it themselves.',
+	image: connectedTurnsImage,
+	featureFlag: FeatureFlags.connectedPlayers.code,
+	content: `
+*Connected players is still being developed.*
+
+When the director starts a hero's turn in an encounter (from the encounter's turn order, as usual), the player playing that hero sees **It's your turn** on the **Table** screen.
+
+Players can move their minis and use abilities at any time - not just on their turn - so they can use triggered actions, and the director can let them act when it suits. When they've finished, they click **End turn**: the director's app ends the hero's turn, and everyone sees *Keth ended their turn* in the chat.
+
+Who goes next is still up to the director: in the encounter, click the turn button and choose, as usual. To have the players roll to see which side acts first, see [Rolling initiative](#/help/connected-initiative).
+`
+};
+
+const connectedInitiative: HelpTopic = {
+	id: 'connected-initiative',
+	title: 'Rolling initiative',
+	summary: 'The director asks for initiative, and any player can roll it.',
+	image: connectedInitiativeImage,
+	featureFlag: FeatureFlags.connectedPlayers.code,
+	content: `
+*Connected players is still being developed.*
+
+At the start of an encounter, open its turn screen (the turn button in the encounter). While players are connected, under the choice of **Monsters** or **Heroes** there's **Ask the players to roll**.
+
+That puts an initiative card in everyone's chat. Anyone - any player, or the director - can click **Roll**: the director's app rolls a d10, and the first roll counts. On 6 or more the heroes act first; otherwise the monsters do. The card shows who rolled and what, and the encounter is set to match (the turn screen updates if it's open), ready for the director to choose who starts the first round.
+`
+};
+
+const connectedOutcomes: HelpTopic = {
+	id: 'connected-outcomes',
+	title: 'Applying ability results',
+	summary: 'The director applies an ability\'s damage and conditions to its targets.',
+	image: connectedOutcomesImage,
+	featureFlag: FeatureFlags.connectedPlayers.code,
+	content: `
+*Connected players is still being developed.*
+
+When a player uses an ability on targets they chose on the map, the director's app works out what it does to each one, and shows it on the ability in the chat, a line for each part of the ability's effect:
+
+* **Damage**, after the target's damage immunity and weakness. (If the hero chooses the damage type, only immunity and weakness to all damage count.)
+* **Conditions**, such as grabbed or slowed (save ends). A potency is checked against the target's characteristic: if it's high enough, the target resists, and the line says so. A target that's immune to the condition doesn't get it.
+* Anything else the ability says, such as **push 2**, which the director does themselves.
+
+Nothing happens until the director says so. On each line, the director clicks:
+
+* **Apply**, for damage and conditions: the app applies them to the target, in the encounter it's in. Damage comes off temporary stamina first; minions share their squad's stamina and conditions.
+* **Done**, for anything else, once they've done it (moved the mini, say).
+* **Skip**, to leave that part out.
+
+With more than one line waiting, **Apply all** applies all the damage and conditions at once (the lines the director does themselves still wait for **Done**), and **Skip all** skips everything that's left.
+
+Until it's all dealt with, the ability shows how many lines are still to do, and the director sees how many abilities are waiting beside **Chat**: click it to go to the oldest. Once everything's applied, done or skipped, the ability is marked **Done**. Players see each line as it's dealt with.
+
+Only plain damage and conditions are worked out. Dice in damage, conditions with conditions of their own (such as *if the target is already slowed*), and anything else are left as lines for the director.
 `
 };
 
@@ -180,6 +272,10 @@ export const connectedSection: HelpSection = {
 		connectedJoining,
 		connectedChat,
 		connectedRolls,
+		connectedAbilities,
+		connectedOutcomes,
+		connectedInitiative,
+		connectedTurns,
 		connectedMap
 	]
 };

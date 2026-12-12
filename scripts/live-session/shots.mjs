@@ -9,6 +9,7 @@
 
 import {
 	CAMPAIGN,
+	COMPANION_MINI,
 	KETH_MINI,
 	MAP,
 	answerRoll,
@@ -16,13 +17,18 @@ import {
 	claimHero,
 	closeDialog,
 	longPressMap,
+	openTurnScreen,
 	sendChat,
 	shareMap,
+	startHeroTurn,
+	useAbility,
 	waitForChat
 } from './session.mjs';
 
 // The chat column, on a shorter screen so it isn't mostly empty
 const chat = { clip: '.session-join-chat', outputWidth: 500, viewport: { width: 1200, height: 640 } };
+// The director's chat, beside the session
+const directorChat = { clip: '.session-director-page-chat', outputWidth: 500, viewport: { width: 1400, height: 640 } };
 
 // Closes any notices at the top of a player's page (such as "Keth has been saved to your heroes")
 const closeNotices = async page => {
@@ -129,6 +135,59 @@ export const shots = [
 			await answerRoll(Ann);
 			await Bob.locator('.player-chat-card .player-chat-roll-result').first().waitFor({ timeout: 15000 });
 			await shoot(Bob, 'connected-rolls', chat);
+		}
+	},
+	{
+		name: 'connected-abilities',
+		run: async ({ director, players: { Ann, Bob } }, shoot) => {
+			await shareMap(director, MAP);
+			await claimHero(Ann, 'Keth');
+			await claimHero(Bob, 'Lliarion');
+			await closeDialog(Ann);
+			await Ann.locator(`.session-join-content [data-mini-id="${COMPANION_MINI}"]`).waitFor({ timeout: 15000 });
+			await useAbility(Ann, 'Brutal Slam', [ COMPANION_MINI ]);
+			await Bob.locator('.player-chat-panel .player-chat-ability').first().waitFor({ timeout: 15000 });
+			await closeNotices(Bob);
+			await shoot(Bob, 'connected-abilities', chat);
+		}
+	},
+	{
+		name: 'connected-initiative',
+		run: async ({ director, players: { Ann, Bob } }, shoot) => {
+			await claimHero(Ann, 'Keth');
+			await claimHero(Bob, 'Lliarion');
+			await closeDialog(Ann);
+			const turns = await openTurnScreen(director, 'Keth');
+			await turns.getByRole('button', { name: 'Ask the players to roll' }).click();
+			await Ann.locator('.player-chat-initiative').getByRole('button', { name: 'Roll' }).click();
+			await Bob.locator('.player-chat-initiative[data-rolled]').waitFor({ timeout: 15000 });
+			await closeNotices(Bob);
+			await shoot(Bob, 'connected-initiative', chat);
+		}
+	},
+	{
+		name: 'connected-turns',
+		run: async ({ director, players: { Ann } }, shoot) => {
+			await shareMap(director, MAP);
+			await claimHero(Ann, 'Keth');
+			await closeDialog(Ann);
+			await startHeroTurn(director, 'Keth');
+			await Ann.locator('.session-join-turn-bar').waitFor({ timeout: 15000 });
+			await Ann.locator('.session-join-content .map-mini-panel').first().waitFor({ timeout: 15000 });
+			await closeNotices(Ann);
+			await shoot(Ann, 'connected-turns', { clip: '.session-join-main', outputWidth: 700, viewport: { width: 1200, height: 640 } });
+		}
+	},
+	{
+		name: 'connected-outcomes',
+		run: async ({ director, players: { Ann } }, shoot) => {
+			await shareMap(director, MAP);
+			await claimHero(Ann, 'Keth');
+			await closeDialog(Ann);
+			await Ann.locator(`.session-join-content [data-mini-id="${COMPANION_MINI}"]`).waitFor({ timeout: 15000 });
+			await useAbility(Ann, 'Brutal Slam', [ COMPANION_MINI ]);
+			await director.locator('.player-chat-outcome button').first().waitFor({ timeout: 15000 });
+			await shoot(director, 'connected-outcomes', directorChat);
 		}
 	},
 	{

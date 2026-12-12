@@ -1,0 +1,50 @@
+.player-abilities-modal {
+	padding: 0 20px 20px 20px;
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+
+	.player-abilities-resources {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 4px 16px;
+	}
+
+	.player-abilities-group {
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+	}
+
+	// Each ability is a button: picking it closes the list, ready to choose targets
+	.player-ability-row {
+		width: 100%;
+		padding: 8px 10px;
+		border-radius: 8px;
+		border: 1px solid var(--fs-border);
+		background-color: var(--fs-surface-sunken);
+		text-align: left;
+		font: inherit;
+		color: inherit;
+		cursor: pointer;
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+
+		&:hover {
+			border-color: var(--fs-border-strong);
+		}
+
+		.player-ability-row-header {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 8px;
+		}
+
+		.player-ability-row-details {
+			font-size: 13px;
+			color: var(--fs-text-muted);
+		}
+	}
+}

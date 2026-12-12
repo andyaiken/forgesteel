@@ -88,6 +88,16 @@ export const startDirector = async (browser, baseUrl, options = {}) => {
 	});
 	// And a companion Keth controls in that encounter (a copy of one of its monsters), with its mini beside his
 	if (encounter) {
+		// Keth starts with some of his heroic resource, to pay for abilities
+		const setResource = o => {
+			if (o && (typeof o === 'object')) {
+				if ((o.type === 'Heroic Resource') && o.data && (o.data.type === 'heroic')) {
+					o.data.value = KETH_RESOURCE;
+				}
+				Object.values(o).forEach(setResource);
+			}
+		};
+		setResource(encounter.heroes.find(h => h.id === keth.id));
 		const monster = encounter.groups.flatMap(g => g.slots).flatMap(s => s.monsters)[0];
 		const companion = { ...JSON.parse(JSON.stringify(monster)), id: COMPANION, name: 'Wolf' };
 		encounter.heroes.find(h => h.id === keth.id).state.controlledSlots = [
@@ -139,6 +149,8 @@ export const stopHosting = page => inHostingDialog(page, modal => clickButton(mo
 // The map in the seeded session, and Keth's mini on it
 export const MAP = 'The Sunken Vault';
 export const KETH_MINI = 'live-mini-keth';
+// How much heroic resource Keth has in the seeded encounter
+export const KETH_RESOURCE = 9;
 // Keth's companion in the seeded encounter, and its mini
 export const COMPANION = 'live-companion';
 export const COMPANION_MINI = 'live-mini-companion';
@@ -340,6 +352,27 @@ export const rollDice = async page => {
 /**
  * The heroes this device has saved (name, and whether each is active).
  */
+/**
+ * On the Table screen, a player picks one of their hero's abilities (by name), clicks these minis (by ID) as its targets, and uses it.
+ */
+export const useAbility = async (page, abilityName, targetMiniIDs = []) => {
+	await page.locator('.app-header').getByRole('button', { name: 'Abilities' }).click();
+	const list = page.locator('.ant-drawer-open .player-abilities-modal');
+	await list.waitFor();
+	await list.locator('.player-ability-row', { hasText: abilityName }).first().click();
+	const bar = page.locator('.session-join-ability-bar');
+	await bar.waitFor();
+	// Wait for the list to close, so it doesn't catch the clicks meant for the map
+	await page.locator('.ant-drawer-mask').waitFor({ state: 'detached' }).catch(() => {});
+	for (const id of targetMiniIDs) {
+		const mini = page.locator(`.session-join-content [data-mini-id="${id}"]`);
+		await mini.click();
+		await page.locator(`.session-join-content [data-mini-id="${id}"].targeted`).waitFor();
+	}
+	await bar.getByRole('button', { name: /^Use/ }).click();
+	await bar.waitFor({ state: 'detached' });
+};
+
 export const getSavedHeroes = async page => {
 	return page.evaluate(async () => {
 		const lf = (await import('/node_modules/.vite/deps/localforage.js')).default;
@@ -380,3 +413,50 @@ export const waitUntil = async (check, description, timeout = 15000) => {
 	}
 	throw new Error(`Timed out waiting for ${description}${last ? ` (last: ${JSON.stringify(last)})` : ''}`);
 };
+
+/**
+ * The director opens the turn screen of the encounter a hero is in; returns it.
+ */
+export const openTurnScreen = async (director, heroName) => {
+	const encounterName = await director.evaluate(async name => {
+		const lf = (await import('/node_modules/.vite/deps/localforage.js')).default;
+		const session = await lf.getItem('forgesteel-session');
+		return session.encounters.find(e => e.heroes.some(h => h.name === name)).name;
+	}, heroName);
+	await director.locator('.session-page-content-selector').getByText(encounterName, { exact: true }).click();
+	await director.locator('.initiative-button').click();
+	const turns = director.locator('.ant-drawer-open');
+	await turns.waitFor();
+	return turns;
+};
+
+/**
+ * The initiative set for the encounter a hero is in, in the director's saved session.
+ */
+export const getSavedInitiative = (director, heroName) => director.evaluate(async name => {
+	const lf = (await import('/node_modules/.vite/deps/localforage.js')).default;
+	const session = await lf.getItem('forgesteel-session');
+	return session.encounters.find(e => e.heroes.some(h => h.name === name)).initiative ?? null;
+}, heroName);
+
+/**
+ * The director starts a hero's turn in the encounter they're in, from the encounter's turn screen (heroes going first, if no one's chosen yet).
+ */
+export const startHeroTurn = async (director, heroName) => {
+	const turns = await openTurnScreen(director, heroName);
+	const heroesFirst = turns.getByRole('button', { name: 'Heroes', exact: true });
+	if (await heroesFirst.isVisible()) {
+		await heroesFirst.click();
+	}
+	await turns.locator('.selectable-panel', { hasText: heroName }).first().click();
+	await turns.waitFor({ state: 'detached' }).catch(() => {});
+};
+
+/**
+ * How a hero stands in the encounter they're in, in the director's saved session: 'ready', 'current' or 'finished'.
+ */
+export const getSavedTurnState = (director, heroName) => director.evaluate(async name => {
+	const lf = (await import('/node_modules/.vite/deps/localforage.js')).default;
+	const session = await lf.getItem('forgesteel-session');
+	return session.encounters.flatMap(e => e.heroes).find(h => h.name === name).state.encounterState;
+}, heroName);

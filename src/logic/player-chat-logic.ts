@@ -16,6 +16,13 @@ export class PlayerChatLogic {
 	};
 
 	/**
+	 * A chat entry saying something happened in the game (such as a hero ending their turn), for everyone.
+	 */
+	static createNotice = (from: ChatParticipant, notice: string, now = Date.now()): ChatEntry => {
+		return { id: Utils.guid(), sentAt: now, from: { ...from }, to: null, text: '', notice: notice };
+	};
+
+	/**
 	 * Check a chat message and make an entry of it, or return null if it should be dropped:
 	 * it's empty, or it's for someone who isn't (or is no longer) connected, or for the sender themselves.
 	 *
@@ -101,6 +108,9 @@ export class PlayerChatLogic {
 	 * Whether an entry is still in play: a request for a roll that someone it asked hasn't answered.
 	 */
 	static isOpen = (entry: ChatEntry) => {
+		if (entry.initiative) {
+			return !entry.initiative.roll;
+		}
 		const request = entry.request;
 		return !!request && request.players.some(p => !(request.results ?? []).some(r => r.player.id === p.id));
 	};

@@ -5,7 +5,7 @@
  */
 export class PlayerProtocolLogic {
 	/** Increase this whenever a message changes in a way the other app's build couldn't follow */
-	static readonly VERSION = 3;
+	static readonly VERSION = 5;
 
 	/**
 	 * How another app's version compares to this one.

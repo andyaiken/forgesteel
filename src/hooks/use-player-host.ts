@@ -80,6 +80,12 @@ export interface PlayerHost {
 	sendRoll: (spec: RollSpec, rollState: RollState, modifier: number) => void;
 	/** Ask some players (by client ID) for a roll, which has these edges or banes */
 	requestRoll: (spec: RollSpec, rollState: RollState, playerIDs: string[]) => void;
+	/** Deal with what an ability did: one part of one target's (by its mini), all of one target's, or all of them; accepting, or skipping */
+	resolveOutcome: (entryID: string, miniID: string | null, part: number | null, accept: boolean) => void;
+	/** Ask for initiative to be rolled for an encounter (by ID): anyone can roll it */
+	requestInitiative: (encounterID: string) => void;
+	/** Roll the initiative asked for (by its chat entry) yourself */
+	rollInitiative: (entryID: string) => void;
 	/** Tell the host which session element the director has selected; a claimed hero in that encounter is played from it */
 	setSelectedElementID: (id: string | null) => void;
 	/** Pings showing on the shared map right now */
@@ -404,6 +410,25 @@ export const usePlayerHost = (active: boolean, onPing?: (ping: MapPing) => void)
 		}
 	};
 
+	// The director applies (or dismisses) what an ability did to one of its targets
+	const resolveOutcome = (entryID: string, miniID: string | null, part: number | null, accept: boolean) => {
+		if (transportRef.current) {
+			apply(PlayerHostLogic.resolveOutcome(getState(), getWorld(), entryID, miniID, part, accept));
+		}
+	};
+
+	const requestInitiative = (encounterID: string) => {
+		if (transportRef.current) {
+			apply(PlayerHostLogic.requestInitiative(getState(), getWorld(), encounterID));
+		}
+	};
+
+	const rollInitiative = (entryID: string) => {
+		if (transportRef.current) {
+			apply(PlayerHostLogic.rollInitiative(getState(), getWorld(), entryID));
+		}
+	};
+
 	return {
 		available: available,
 		code: active ? code : null,
@@ -421,6 +446,9 @@ export const usePlayerHost = (active: boolean, onPing?: (ping: MapPing) => void)
 		sendChat: sendChat,
 		sendRoll: sendRoll,
 		requestRoll: requestRoll,
+		resolveOutcome: resolveOutcome,
+		requestInitiative: requestInitiative,
+		rollInitiative: rollInitiative,
 		setSelectedElementID: setSelectedElementID,
 		pings: pings,
 		sendPing: sendPing

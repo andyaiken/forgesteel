@@ -3,6 +3,7 @@ import { AppFooter, FooterParams } from '@/components/panels/app-footer/app-foot
 import { PlayCircleOutlined, ReadOutlined } from '@ant-design/icons';
 import { useEffect, useState } from 'react';
 import { useHeroes, useOptions, useSession } from '@/contexts/data-context';
+import { AbilityOutcomeLogic } from '@/logic/ability-outcome-logic';
 import { AdventureLogic } from '@/logic/adventure-logic';
 import { AppHeader } from '@/components/panels/app-header/app-header';
 import { ButtonGroup } from '@/components/controls/button-group/button-group';
@@ -608,6 +609,22 @@ export const SessionDirectorPage = (props: Props) => {
 	// While hosting, show how many players are connected
 	const hostingLabel = playerHost.code ? `Hosting (${playerHost.players.length})` : 'Hosting';
 
+	// Abilities players have used whose results the director hasn't dealt with yet; clicking goes to the oldest
+	const getWaitingButton = () => {
+		const waiting = playerHost.chat.filter(e => AbilityOutcomeLogic.getPendingCount(e.ability?.outcomes) > 0);
+		if (waiting.length === 0) {
+			return null;
+		}
+		const show = () => document
+			.querySelector(`.session-director-page-chat [data-entry-id="${waiting[0].id}"]`)
+			?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+		return (
+			<Button className='session-director-page-waiting' size='small' onClick={show}>
+				{waiting.length === 1 ? '1 ability to resolve' : `${waiting.length} abilities to resolve`}
+			</Button>
+		);
+	};
+
 	return (
 		<ErrorBoundary>
 			<div className='session-director-page'>
@@ -651,7 +668,7 @@ export const SessionDirectorPage = (props: Props) => {
 						playerHost.code ?
 							<ErrorBoundary>
 								<div className='session-director-page-chat'>
-									<HeaderText>Chat</HeaderText>
+									<HeaderText extra={getWaitingButton()}>Chat</HeaderText>
 									<PlayerChatPanel
 										entries={playerHost.chat}
 										selfID={DIRECTOR_CHAT_ID}
@@ -659,6 +676,9 @@ export const SessionDirectorPage = (props: Props) => {
 										onSend={playerHost.sendChat}
 										onRoll={(spec, _characteristic, rollState, modifier) => playerHost.sendRoll(spec, rollState, modifier)}
 										onRequestRoll={playerHost.requestRoll}
+										onResolveOutcome={playerHost.resolveOutcome}
+										onRollInitiative={playerHost.rollInitiative}
+										heroes={[ ...(session.encounters.flatMap(e => e.heroes)), ...heroes ]}
 									/>
 								</div>
 							</ErrorBoundary>

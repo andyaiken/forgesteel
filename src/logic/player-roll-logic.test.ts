@@ -1,7 +1,12 @@
 import { ChatParticipant, RollSpec } from '@/models/player-chat';
 import { describe, expect, test } from 'vitest';
+import { AbilityData } from '@/data/ability-data';
 import { Characteristic } from '@/enums/characteristic';
 import { FactoryLogic } from '@/logic/factory-logic';
+import { FeatureHeroicResource } from '@/models/feature';
+import { FeatureType } from '@/enums/feature-type';
+import { Hero } from '@/models/hero';
+import { HeroLogic } from '@/logic/hero-logic';
 import { PlayerRollLogic } from '@/logic/player-roll-logic';
 import { RollState } from '@/enums/roll-state';
 
@@ -140,5 +145,85 @@ describe('PlayerRollLogic', () => {
 		expect(PlayerRollLogic.findPendingEntry(entries, requestID, 'ann')).toBeNull();
 		expect(PlayerRollLogic.findPendingEntry(entries, requestID, 'bob')).toBe(answered);
 		expect(PlayerRollLogic.hasAnswered(answered.request!, 'ann')).toBe(true);
+	});
+});
+
+describe('PlayerRollLogic abilities', () => {
+	const grab = AbilityData.standardAbilities.find(a => a.id === 'grab')!;
+	const charge = AbilityData.standardAbilities.find(a => a.id === 'charge')!;
+
+	test('an ability\'s power roll adds the characteristic it allows, or the one the hero chose for it', () => {
+		const hero = FactoryLogic.createHero();
+		expect(PlayerRollLogic.getAbilitySpec(grab, hero)?.characteristics).toEqual([ Characteristic.Might ]);
+		expect(PlayerRollLogic.getAbilitySpec(charge, hero)).toBeNull();
+		expect(PlayerRollLogic.rollAbility(charge, hero, RollState.Standard)).toBeNull();
+
+		hero.abilityCustomizations.push({ abilityID: 'grab', name: 'Bear Hug', description: '', notes: '', costModifier: 0, distanceBonus: 0, damageBonus: 0, characteristic: Characteristic.Agility });
+		expect(PlayerRollLogic.getAbilitySpec(grab, hero)?.characteristics).toEqual([ Characteristic.Agility ]);
+		const roll = PlayerRollLogic.rollAbility(grab, hero, RollState.Standard, () => 0)!;
+		expect(roll.dice).toEqual([ 1, 1 ]);
+		expect(roll.characteristic).toBe(Characteristic.Agility);
+		expect(roll.tier).toBe(1);
+
+		// In chat it has the name the hero gave it, and says what it did at that tier
+		const entry = PlayerRollLogic.createAbilityEntry({ id: 'ann', name: 'Ann' }, grab, hero, roll, [], null, 5);
+		expect(entry.ability?.ability.name).toBe('Bear Hug');
+		expect(grab.name).toBe('Grab');
+		const section = grab.sections.find(s => s.type === 'roll')!;
+		expect(PlayerRollLogic.getTierEffect(grab, roll)).toBe(section.roll.tier1);
+		expect(entry.ability?.effect).toBe(PlayerRollLogic.getTierEffect(grab, roll, hero));
+		expect(PlayerRollLogic.getTierEffect(charge, null)).toBe('');
+	});
+});
+
+describe('PlayerRollLogic paying for abilities', () => {
+	// A hero whose class gives them a heroic resource, holding this much of it
+	const createHero = (value: number, canBeNegative = false) => {
+		const hero = FactoryLogic.createHero();
+		hero.class = FactoryLogic.createClass();
+		hero.class.featuresByLevel
+			.flatMap(lvl => lvl.features)
+			.filter(f => f.type === FeatureType.HeroicResource)
+			.forEach(f => {
+				f.name = 'Ferocity';
+				(f as FeatureHeroicResource).data.value = value;
+				(f as FeatureHeroicResource).data.canBeNegative = canBeNegative;
+			});
+		return hero;
+	};
+	const grab = AbilityData.standardAbilities.find(a => a.id === 'grab')!;
+	const costly = { ...grab, cost: 3 };
+	const ferocity = (hero: Hero) => HeroLogic.getHeroicResources(hero).find(r => r.name === 'Ferocity')!.value;
+
+	test('an ability\'s cost comes from the hero\'s heroic resource; one that costs nothing isn\'t paid for', () => {
+		const hero = createHero(5);
+		const payment = PlayerRollLogic.payForAbility(costly, hero)!;
+		expect(payment.cost).toEqual({ resource: 'Ferocity', amount: 3, before: 5, paid: true });
+		expect(ferocity(payment.hero)).toBe(2);
+		// The hero it was given is left as it was
+		expect(ferocity(hero)).toBe(5);
+
+		expect(PlayerRollLogic.payForAbility(grab, hero)).toBeNull();
+		// A hero with no heroic resource pays nothing
+		expect(PlayerRollLogic.payForAbility(costly, FactoryLogic.createHero())).toBeNull();
+	});
+
+	test('a hero without enough isn\'t charged, unless their resource can go below zero', () => {
+		const short = PlayerRollLogic.payForAbility(costly, createHero(1))!;
+		expect(short.cost).toEqual({ resource: 'Ferocity', amount: 3, before: 1, paid: false });
+		expect(ferocity(short.hero)).toBe(1);
+
+		const negative = PlayerRollLogic.payForAbility(costly, createHero(1, true))!;
+		expect(negative.cost.paid).toBe(true);
+		expect(ferocity(negative.hero)).toBe(-2);
+	});
+
+	test('the cost is changed by the hero\'s customization, and by their features that change costs, but never below 1', () => {
+		const hero = createHero(5);
+		hero.abilityCustomizations.push({ abilityID: 'grab', name: '', description: '', notes: '', costModifier: 1, distanceBonus: 0, damageBonus: 0, characteristic: null });
+		expect(PlayerRollLogic.getAbilityCost(costly, hero)).toBe(4);
+
+		hero.class!.featuresByLevel[0].features.push(FactoryLogic.feature.createAbilityCost({ id: 'cheaper', keywords: [], modifier: -10 }));
+		expect(PlayerRollLogic.getAbilityCost(costly, hero)).toBe(1);
 	});
 });

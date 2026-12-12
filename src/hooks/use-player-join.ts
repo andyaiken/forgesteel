@@ -53,6 +53,21 @@ const setSyncBase = (heroID: string, key: string) => {
 	}
 };
 
+// A page that has already been connected to a director's session often can't connect again (Trystero keeps something from the
+// first connection that stops the second working; reloading clears it). So joining a second time reloads the page first,
+// with the session to join kept here for the reloaded page.
+const PENDING_JOIN_KEY = 'forgesteel-pending-join';
+let pageHasConnected = false;
+
+const getPendingJoin = (): JoinedSession | null => {
+	try {
+		const pending = JSON.parse(sessionStorage.getItem(PENDING_JOIN_KEY) ?? 'null') as JoinedSession | null;
+		return pending && (typeof pending.code === 'string') && (typeof pending.name === 'string') ? pending : null;
+	} catch {
+		return null;
+	}
+};
+
 /**
  * Identifies this device to the director, so they recognise a player who reconnects.
  */
@@ -118,6 +133,7 @@ export const usePlayerJoin = (code: string | null, name: string) => {
 			return;
 		}
 
+		pageHasConnected = true;
 		const transport = new TrysteroTransport(code);
 		// The state as of this connection; React's copy lags behind while messages arrive together
 		let current = PlayerJoinLogic.reconnect(stateRef.current);
@@ -293,6 +309,15 @@ export const usePlayerJoin = (code: string | null, name: string) => {
 		sendRef.current?.({ kind: 'roll-send', spec: spec, characteristic: characteristic, rollState: rollState, modifier: modifier, requestID: requestID });
 	};
 
+	// Use one of their hero's abilities, on these targets (minis on the shared map); the director's app makes its power roll and tells everyone
+	const sendAbility = (abilityID: string, rollState: RollState, targetIDs: string[]) => sendRef.current?.({ kind: 'ability-use', abilityID: abilityID, rollState: rollState, targetIDs: targetIDs });
+
+	// Roll the initiative the director asked for (by its chat entry)
+	const sendInitiativeRoll = (entryID: string) => sendRef.current?.({ kind: 'initiative-roll', entryID: entryID });
+
+	// Tell the director this player's hero has finished their turn
+	const sendEndTurn = () => sendRef.current?.({ kind: 'end-turn' });
+
 	// Ask the director to move one of this player's minis on the shared map
 	const moveMini = (mapID: string, miniID: string, x: number, y: number) => sendRef.current?.({ kind: 'mini-move', mapID: mapID, miniID: miniID, x: x, y: y });
 
@@ -370,6 +395,9 @@ export const usePlayerJoin = (code: string | null, name: string) => {
 		participants: state.participants,
 		sendChat: sendChat,
 		sendRoll: sendRoll,
+		sendAbility: sendAbility,
+		sendEndTurn: sendEndTurn,
+		sendInitiativeRoll: sendInitiativeRoll,
 		moveMini: moveMini,
 		pings: pings,
 		sendPing: sendPing,
@@ -419,13 +447,23 @@ export const getPlayerJoinStatusText = (status: PlayerJoinStatus) => {
  * so the player can go to their hero and back without losing it.
  */
 export const usePlayerConnection = () => {
-	const [ joined, setJoined ] = useState<JoinedSession | null>(null);
+	// After a reload to join again (see joinSession), join straight away
+	const [ joined, setJoined ] = useState<JoinedSession | null>(getPendingJoin);
+	useEffect(() => sessionStorage.removeItem(PENDING_JOIN_KEY), []);
 	const connection = usePlayerJoin(joined ? joined.code : null, joined ? joined.name : '');
 	return {
 		...connection,
 		/** The session this player has joined, or null if they haven't */
 		joined: joined,
-		joinSession: (code: string, name: string) => setJoined({ code: code, name: name }),
+		joinSession: (code: string, name: string) => {
+			if (pageHasConnected) {
+				// This page has been connected before, so it might not connect again; reload it, and join from there
+				sessionStorage.setItem(PENDING_JOIN_KEY, JSON.stringify({ code: code, name: name }));
+				window.location.reload();
+				return;
+			}
+			setJoined({ code: code, name: name });
+		},
 		leaveSession: () => setJoined(null)
 	};
 };

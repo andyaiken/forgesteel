@@ -26,6 +26,9 @@ export type PlayerMessage =
 	| HostingStoppedMessage
 	| ChatSendMessage
 	| RollSendMessage
+	| AbilityUseMessage
+	| EndTurnMessage
+	| InitiativeRollMessage
 	| MiniMoveMessage
 	| MapPingSendMessage
 	| MapPingMessage
@@ -230,6 +233,34 @@ export interface RollSendMessage {
 	modifier: number;
 	/** The director's request this answers, if any */
 	requestID: string | null;
+}
+
+/**
+ * Sent by a player to the director: their hero uses one of its abilities.
+ * The director's app checks the hero has it, makes its power roll (if it has one), and tells everyone, as a ChatMessage.
+ */
+export interface AbilityUseMessage {
+	kind: 'ability-use';
+	abilityID: string;
+	/** For its power roll: edges and banes */
+	rollState: RollState;
+	/** The minis the player chose as its targets, on the shared map */
+	targetIDs: string[];
+}
+
+/**
+ * Sent by a player: their hero has finished their turn in the encounter.
+ */
+export interface EndTurnMessage {
+	kind: 'end-turn';
+}
+
+/**
+ * Sent by a player: they roll the initiative the director asked for (by its chat entry).
+ */
+export interface InitiativeRollMessage {
+	kind: 'initiative-roll';
+	entryID: string;
 }
 
 /**

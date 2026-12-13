@@ -193,7 +193,7 @@ export const SessionDirectorPage = (props: Props) => {
 							updateHero={props.updateHero}
 							updateEncounter={props.updateEncounter}
 							pings={playerHost.pings}
-							onPing={(session.playerViewID === map.id) && (!!playerHost.code || secondScreen.open) ? (x, y) => playerHost.sendPing(map.id, x, y) : undefined}
+							onPing={(session.playerViewID === map.id) && (!!playerHost.code || secondScreen.open) ? (x, y, z) => playerHost.sendPing(map.id, x, y, z) : undefined}
 						/>
 					</div>
 				);

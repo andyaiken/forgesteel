@@ -314,10 +314,10 @@ export class PlayerHostLogic {
 				break;
 			}
 			case 'mini-move':
-				PlayerHostLogic.receiveMiniMove(result, world, player, message.mapID, message.miniID, message.x, message.y);
+				PlayerHostLogic.receiveMiniMove(result, world, player, message.mapID, message.miniID, message.x, message.y, message.z);
 				break;
 			case 'map-ping-send':
-				PlayerHostLogic.receiveMapPing(result, world, player, message.mapID, message.x, message.y);
+				PlayerHostLogic.receiveMapPing(result, world, player, message.mapID, message.x, message.y, message.z);
 				break;
 			case 'snapshot-request':
 				PlayerHostLogic.sendSnapshot(result, from);
@@ -419,7 +419,7 @@ export class PlayerHostLogic {
 	 * A player wants to move a mini: allowed only on the map being shared, only for a mini showing the hero they're playing,
 	 * and only onto tiles, without going through a wall that blocks movement.
 	 */
-	private static receiveMiniMove = (result: HostResult, world: HostWorld, player: ConnectedPlayer, mapID: unknown, miniID: unknown, x: unknown, y: unknown) => {
+	private static receiveMiniMove = (result: HostResult, world: HostWorld, player: ConnectedPlayer, mapID: unknown, miniID: unknown, x: unknown, y: unknown, z?: unknown) => {
 		if ((typeof mapID !== 'string') || (typeof miniID !== 'string') || !Number.isInteger(x) || !Number.isInteger(y)) {
 			return;
 		}
@@ -436,10 +436,20 @@ export class PlayerHostLogic {
 		}
 		// Players have to stay on the map's tiles, and can't go through walls that block movement
 		const mini = map.items.find(item => (item.id === miniID) && (item.type === 'mini'));
-		if (!mini || (mini.type !== 'mini') || !TacticalMapLogic.canPlayerMoveMini(map, mini, mini.position, { x: x as number, y: y as number })) {
+		if (!mini || (mini.type !== 'mini')) {
 			return;
 		}
-		const items = map.items.map(item => ((item.id === miniID) && (item.type === 'mini')) ? { ...item, position: { ...item.position, x: x as number, y: y as number } } : item);
+		let position = { ...mini.position, x: x as number, y: y as number };
+		if ((z !== undefined) && (z !== mini.position.z)) {
+			// Changing level: only by taking the stairs or ladder the mini is on, without moving across the map
+			if (!Number.isInteger(z) || (x !== mini.position.x) || (y !== mini.position.y) || (TacticalMapLogic.getStairsDestination(map, mini) !== z)) {
+				return;
+			}
+			position = { ...mini.position, z: z as number };
+		} else if (!TacticalMapLogic.canPlayerMoveMini(map, mini, mini.position, { x: x as number, y: y as number })) {
+			return;
+		}
+		const items = map.items.map(item => ((item.id === miniID) && (item.type === 'mini')) ? { ...item, position: position } : item);
 		if (JSON.stringify(items) === JSON.stringify(map.items)) {
 			return;
 		}
@@ -451,13 +461,13 @@ export class PlayerHostLogic {
 	/**
 	 * A player pings a square: allowed only on the map being shared, and not more than once a second.
 	 */
-	private static receiveMapPing = (result: HostResult, world: HostWorld, player: ConnectedPlayer, mapID: unknown, x: unknown, y: unknown) => {
+	private static receiveMapPing = (result: HostResult, world: HostWorld, player: ConnectedPlayer, mapID: unknown, x: unknown, y: unknown, z?: unknown) => {
 		const last = result.state.pingTimes[player.clientID];
 		if ((last !== undefined) && (world.now - last < PING_INTERVAL)) {
 			return;
 		}
 		const label = PlayerHostLogic.getPlayerHero(result.state, world, player.clientID)?.name || player.name;
-		if (PlayerHostLogic.ping(result, world, player.clientID, label, mapID, x, y)) {
+		if (PlayerHostLogic.ping(result, world, player.clientID, label, mapID, x, y, z)) {
 			result.state = { ...result.state, pingTimes: { ...result.state.pingTimes, [player.clientID]: world.now } };
 		}
 	};
@@ -465,11 +475,11 @@ export class PlayerHostLogic {
 	/**
 	 * Sends a ping to every player, and shows it on the director's own screens. Returns false if it isn't a ping on the shared map.
 	 */
-	private static ping = (result: HostResult, world: HostWorld, senderID: string, label: string, mapID: unknown, x: unknown, y: unknown) => {
+	private static ping = (result: HostResult, world: HostWorld, senderID: string, label: string, mapID: unknown, x: unknown, y: unknown, z?: unknown) => {
 		if ((typeof mapID !== 'string') || (world.session.playerViewID !== mapID) || !world.session.tacticalMaps.some(tm => tm.id === mapID)) {
 			return false;
 		}
-		if (!Number.isInteger(x) || !Number.isInteger(y)) {
+		if (!Number.isInteger(x) || !Number.isInteger(y) || ((z !== undefined) && !Number.isInteger(z))) {
 			return false;
 		}
 		const ping: MapPing = {
@@ -480,6 +490,9 @@ export class PlayerHostLogic {
 			label: label,
 			color: PlayerHostLogic.getPingColor(senderID)
 		};
+		if (z !== undefined) {
+			ping.z = z as number;
+		}
 		const peers = Object.keys(result.state.players);
 		if (peers.length > 0) {
 			result.outbox.push({ message: { kind: 'map-ping', ping: ping }, to: peers });
@@ -675,9 +688,9 @@ export class PlayerHostLogic {
 	/**
 	 * The director pings a square on the shared map.
 	 */
-	static sendPing = (state: HostState, world: HostWorld, mapID: string, x: number, y: number): HostResult => {
+	static sendPing = (state: HostState, world: HostWorld, mapID: string, x: number, y: number, z?: number): HostResult => {
 		const result = PlayerHostLogic.result(state);
-		PlayerHostLogic.ping(result, world, DIRECTOR_CHAT_ID, 'Director', mapID, x, y);
+		PlayerHostLogic.ping(result, world, DIRECTOR_CHAT_ID, 'Director', mapID, x, y, z);
 		return result;
 	};
 

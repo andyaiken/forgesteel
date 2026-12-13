@@ -71,6 +71,31 @@
 		transform: scale(1.2);
 	}
 
+	// Off the ground: a shadow underneath, and a badge saying how high
+	&.elevated .mini-content {
+		box-shadow: 0 8px 10px rgba(0, 0, 0, 0.6);
+	}
+
+	&.elevated.colored .mini-content {
+		box-shadow: 0 0 0 3px var(--group-color), 0 8px 10px rgba(0, 0, 0, 0.6);
+	}
+
+	.mini-elevation {
+		position: absolute;
+		right: -4px;
+		bottom: -4px;
+		min-width: 18px;
+		padding: 0 4px;
+		border-radius: 9px;
+		background-color: var(--fs-accent-light);
+		color: black;
+		font-size: 11px;
+		font-weight: 600;
+		line-height: 18px;
+		text-align: center;
+		pointer-events: none;
+	}
+
 	.mini-content {
 		position: absolute;
 		width: 100%;

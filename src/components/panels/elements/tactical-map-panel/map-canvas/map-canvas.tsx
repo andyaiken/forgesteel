@@ -1,5 +1,6 @@
 import { MapBoundaries, TacticalMap } from '@/models/tactical-map';
 import { useEffect, useRef } from 'react';
+import { LightFromLevel } from '@/logic/tactical-map-logic';
 import { MapCanvasRenderer } from '@/components/panels/elements/tactical-map-panel/map-canvas/map-canvas-renderer';
 import { TacticalMapDisplayType } from '@/enums/tactical-map-display-type';
 
@@ -10,6 +11,8 @@ interface Props {
 	boundaries: MapBoundaries;
 	size: number;
 	display: TacticalMapDisplayType;
+	// Lights on other levels that shine through gaps in the floor
+	otherLights?: LightFromLevel[];
 }
 
 // Keep the backing store under ~16 megapixels, which every browser can allocate
@@ -35,7 +38,7 @@ export const MapCanvas = (props: Props) => {
 			default:
 				return null;
 		}
-	}).filter(i => !!i));
+	}).filter(i => !!i)) + JSON.stringify(props.otherLights || []);
 
 	const width = (props.boundaries.maxX - props.boundaries.minX + 1) * props.size;
 	const height = (props.boundaries.maxY - props.boundaries.minY + 1) * props.size;
@@ -57,7 +60,7 @@ export const MapCanvas = (props: Props) => {
 		}
 		ctx.setTransform(scale, 0, 0, scale, 0, 0);
 
-		const renderer = new MapCanvasRenderer(ctx, props.map, props.boundaries, props.size, props.display);
+		const renderer = new MapCanvasRenderer(ctx, props.map, props.boundaries, props.size, props.display, props.otherLights);
 
 		// Flicker only animates in the live map, never in thumbnails, and not if the user prefers reduced motion
 		const animate = renderer.hasFlicker && (props.display !== TacticalMapDisplayType.Thumbnail) && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;

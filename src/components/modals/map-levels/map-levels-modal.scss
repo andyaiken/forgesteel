@@ -1,0 +1,51 @@
+.map-levels-modal {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	padding: 20px;
+
+	.map-level {
+		display: flex;
+		gap: 12px;
+		align-items: flex-start;
+		padding: 8px;
+		border: 1px solid var(--fs-card-outline);
+		border-radius: 10px;
+		background: var(--fs-surface-raised);
+		box-shadow: var(--fs-shadow-raised);
+
+		&.selected {
+			border-color: var(--fs-accent);
+			background: var(--fs-accent-wash);
+		}
+
+		.map-level-thumbnail {
+			display: flex;
+			flex: 0 0 auto;
+			align-items: center;
+			justify-content: center;
+			overflow: hidden;
+			border-radius: 6px;
+			background: var(--fs-surface-sunken);
+			cursor: pointer;
+
+			.map-level-canvas {
+				position: relative;
+			}
+		}
+
+		.map-level-details {
+			display: flex;
+			flex: 1 1 0;
+			flex-direction: column;
+			gap: 6px;
+			min-width: 0;
+		}
+
+		.map-level-controls {
+			display: flex;
+			gap: 8px;
+			align-items: center;
+		}
+	}
+}

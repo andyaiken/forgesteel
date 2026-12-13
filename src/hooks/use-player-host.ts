@@ -91,7 +91,7 @@ export interface PlayerHost {
 	/** Pings showing on the shared map right now */
 	pings: MapPing[];
 	/** Ping a square on the shared map, for players and the second screen */
-	sendPing: (mapID: string, x: number, y: number) => void;
+	sendPing: (mapID: string, x: number, y: number, z?: number) => void;
 }
 
 const createCode = () => {
@@ -413,7 +413,7 @@ export const usePlayerHost = (active: boolean, onPing?: (ping: MapPing) => void)
 	};
 
 	// Pings work without hosting too, for the second screen
-	const sendPing = (mapID: string, x: number, y: number) => apply(PlayerHostLogic.sendPing(getState(), getWorld(), mapID, x, y));
+	const sendPing = (mapID: string, x: number, y: number, z?: number) => apply(PlayerHostLogic.sendPing(getState(), getWorld(), mapID, x, y, z));
 
 	const requestRoll = (spec: RollSpec, rollState: RollState, playerIDs: string[]) => {
 		if (transportRef.current) {

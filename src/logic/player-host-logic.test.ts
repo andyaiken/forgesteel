@@ -442,6 +442,29 @@ describe('PlayerHostLogic', () => {
 		expect(move(7, 4).saves).toHaveLength(1);
 	});
 
+	test('a player can change level only by taking the stairs their mini is on', () => {
+		const world = createWorld();
+		const map = FactoryLogic.createTacticalMap();
+		const keth = { ...FactoryLogic.createMapMini(), id: 'mini-keth', position: { x: 1, y: 4, z: 0 }, content: { type: 'hero' as const, encounterID: '', id: 'keth' } };
+		const stairs = { ...FactoryLogic.createMapFurniture('stairs'), position: { x: 1, y: 4, z: 0 }, dimensions: { width: 1, height: 2, depth: 1 }, toLevel: 3 };
+		map.items.push(floor(), stairs, keth);
+		world.session.tacticalMaps.push(map);
+		world.session.playerViewID = map.id;
+		const state = createJoined(world);
+
+		const move = (x: number, y: number, z: number) => PlayerHostLogic.receive(state, world, { kind: 'mini-move', mapID: map.id, miniID: 'mini-keth', x: x, y: y, z: z }, 'p-ann');
+		// Not to a level the stairs don't go to, and not while moving across the map
+		expect(move(1, 4, 2).saves).toEqual([]);
+		expect(move(2, 4, 3).saves).toEqual([]);
+		const saves = move(1, 4, 3).saves;
+		expect(saves).toHaveLength(1);
+		const saved = saves[0].kind === 'session' ? saves[0].session.tacticalMaps[0].items.find(i => i.id === 'mini-keth') : null;
+		expect(saved && (saved.type === 'mini') ? saved.position : null).toEqual({ x: 1, y: 4, z: 3 });
+		// Off the stairs, there's no way up
+		keth.position = { x: 3, y: 4, z: 0 };
+		expect(move(3, 4, 3).saves).toEqual([]);
+	});
+
 	test('a ping on the shared map goes to everyone, labelled with the hero, at most once a second each', () => {
 		const world = createWorld();
 		const map = FactoryLogic.createTacticalMap();
@@ -463,6 +486,12 @@ describe('PlayerHostLogic', () => {
 		expect(PlayerHostLogic.receive(sent.state, { ...world, now: 3001 }, { kind: 'map-ping-send', mapID: map.id, x: 3, y: 4 }, 'p-ann').pings).toHaveLength(1);
 		expect(ping('p-ann', 2000, map.id, 2.5).pings).toEqual([]);
 		expect(ping('p-ann', 2000, 'another-map').pings).toEqual([]);
+
+		// A ping keeps the level it was made on; from an older app it has none, and shows on every level
+		expect(PlayerHostLogic.receive(state, { ...world, now: 2000 }, { kind: 'map-ping-send', mapID: map.id, x: 3, y: 4, z: 2 }, 'p-ann').pings[0].z).toBe(2);
+		expect(sent.pings[0].z).toBeUndefined();
+		expect(PlayerHostLogic.receive(state, { ...world, now: 2000 }, { kind: 'map-ping-send', mapID: map.id, x: 3, y: 4, z: 1.5 }, 'p-ann').pings).toEqual([]);
+		expect(PlayerHostLogic.sendPing(createState(), world, map.id, 1, 1, 4).pings[0].z).toBe(4);
 
 		// The director can ping too, even with nobody connected (for the second screen)
 		const alone = PlayerHostLogic.sendPing(createState(), world, map.id, 1, 1);

@@ -331,10 +331,10 @@ export const usePlayerJoin = (code: string | null, name: string) => {
 	const sendEndTurn = () => sendRef.current?.({ kind: 'end-turn' });
 
 	// Ask the director to move one of this player's minis on the shared map
-	const moveMini = (mapID: string, miniID: string, x: number, y: number) => sendRef.current?.({ kind: 'mini-move', mapID: mapID, miniID: miniID, x: x, y: y });
+	const moveMini = (mapID: string, miniID: string, x: number, y: number, z?: number) => sendRef.current?.(z === undefined ? { kind: 'mini-move', mapID: mapID, miniID: miniID, x: x, y: y } : { kind: 'mini-move', mapID: mapID, miniID: miniID, x: x, y: y, z: z });
 
 	// Ping a square on the shared map
-	const sendPing = (mapID: string, x: number, y: number) => sendRef.current?.({ kind: 'map-ping-send', mapID: mapID, x: x, y: y });
+	const sendPing = (mapID: string, x: number, y: number, z?: number) => sendRef.current?.(z === undefined ? { kind: 'map-ping-send', mapID: mapID, x: x, y: y } : { kind: 'map-ping-send', mapID: mapID, x: x, y: y, z: z });
 
 	// Claim a hero (or give it up)
 	const claimHero = (heroID: string | null) => sendRef.current?.({ kind: 'claim-hero', heroID: heroID });

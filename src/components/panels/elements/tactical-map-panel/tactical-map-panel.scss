@@ -79,6 +79,41 @@
 		overflow: hidden;
 	}
 
+	// The level below the one being shown, seen faintly through gaps in its floor
+	.level-below {
+		position: absolute;
+		inset: 0;
+		opacity: 0.35;
+		filter: grayscale(0.5);
+		pointer-events: none;
+	}
+
+	// The ends of stairs and ladders that lead to another level: the far end is outlined, and both have a badge to go there
+	.map-level-link {
+		position: absolute;
+		pointer-events: none;
+
+		&.landing {
+			outline: 2px dashed var(--fs-accent-light);
+			outline-offset: -2px;
+		}
+
+		.map-level-link-badge {
+			position: absolute;
+			top: 2px;
+			left: 2px;
+			padding: 0 5px;
+			border-radius: 9px;
+			background-color: var(--fs-accent-light);
+			color: black;
+			font-size: 11px;
+			font-weight: 600;
+			line-height: 18px;
+			cursor: pointer;
+			pointer-events: auto;
+		}
+	}
+
 	// Holding a square pings it, so a long press mustn't select text or open the browser's menu
 	.grid.pingable {
 		user-select: none;
@@ -89,6 +124,12 @@
 		position: absolute;
 		z-index: 200;
 		pointer-events: none;
+
+		// Pinged on another level: still worth a look, but fainter, and with a dashed ring
+		&.other-level .map-ping-ring {
+			border-style: dashed;
+			opacity: 0.6;
+		}
 
 		// Centred on the square; at least 32px across, so it stands out on a map zoomed out to fit
 		.map-ping-ring {

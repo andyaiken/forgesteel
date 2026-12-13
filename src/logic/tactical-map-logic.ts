@@ -1,4 +1,4 @@
-import { MapBoundaries, MapItem, MapMini, MapPosition, MapTile, MapWall, MapWallTexture, TacticalMap } from '@/models/tactical-map';
+import { MapBoundaries, MapFurniture, MapFurnitureKind, MapItem, MapLight, MapMini, MapPosition, MapTile, MapWall, MapWallTexture, TacticalMap } from '@/models/tactical-map';
 import { Collections } from '@/utils/collections';
 import { Encounter } from '@/models/encounter';
 import { EncounterLogic } from '@/logic/encounter-logic';
@@ -6,6 +6,19 @@ import { FactoryLogic } from '@/logic/factory-logic';
 import { Hero } from '@/models/hero';
 import { Monster } from '@/models/monster';
 import { Random } from '@/utils/random';
+
+// A light on another level, as it reaches the level being shown: only through gaps in the floors in between
+export interface LightFromLevel {
+	// Its radius is what's left after coming up or down from its own level
+	light: MapLight;
+	// Light from above falls through gaps onto the floor; light from below comes up through them, and spills onto the floor around them
+	fromBelow: boolean;
+	// What casts shadows on its own level
+	walls: MapWall[];
+	furniture: MapFurniture[];
+	// The floors in between that stop it (from above, its own level's included; from below, the level being shown's included)
+	floors: MapTile[];
+}
 
 export class TacticalMapLogic {
 	/**
@@ -83,14 +96,18 @@ export class TacticalMapLogic {
 	static canPlayerMoveMini = (map: TacticalMap, mini: MapMini, from: { x: number, y: number }, to: { x: number, y: number }) => {
 		const width = Math.max(1, mini.dimensions.width);
 		const height = Math.max(1, mini.dimensions.height);
-		const tiles = map.items.filter(item => item.type === 'tile');
-		const walls = map.items.filter(item => item.type === 'wall').filter(wall => wall.blocksMovement);
+		// Only the floor and walls of the level the mini is on (or flying above) count
+		const level = TacticalMapLogic.getFloorLevel(map, mini.position.z);
+		const tiles = map.items.filter(item => item.type === 'tile').filter(tile => tile.position.z === level);
+		const walls = map.items.filter(item => item.type === 'wall').filter(wall => wall.blocksMovement).filter(wall => wall.pointA.z === level);
+		// The top (or bottom) of stairs from another level counts as floor here, even if there's no tile under it
+		const landings = TacticalMapLogic.getLevelLinks(map).filter(l => l.to === level).map(l => l.furniture);
 
 		for (let dx = 0; dx < width; ++dx) {
 			for (let dy = 0; dy < height; ++dy) {
 				const x = to.x + dx;
 				const y = to.y + dy;
-				const onTile = tiles.some(tile => (x >= tile.position.x) && (x < tile.position.x + tile.dimensions.width) && (y >= tile.position.y) && (y < tile.position.y + tile.dimensions.height));
+				const onTile = [ ...tiles, ...landings ].some(tile => (x >= tile.position.x) && (x < tile.position.x + tile.dimensions.width) && (y >= tile.position.y) && (y < tile.position.y + tile.dimensions.height));
 				if (!onTile) {
 					return false;
 				}
@@ -122,6 +139,214 @@ export class TacticalMapLogic {
 		}
 		return ((d1 === 0) && within(c, d, a)) || ((d2 === 0) && within(c, d, b)) || ((d3 === 0) && within(a, b, c)) || ((d4 === 0) && within(a, b, d));
 	};
+
+	// #region Levels
+
+	// A level is a height (in squares) that has something other than minis on it: a floor, a wall, a piece of furniture and so on
+	// Minis belong to the highest level at or below them; any height above that level is how far they are off the ground
+
+	static getItemZ = (item: MapItem) => {
+		return item.type === 'wall' ? item.pointA.z : item.position.z;
+	};
+
+	static getLevels = (map: TacticalMap): number[] => {
+		// The level stairs or a ladder lead to counts too, even before anything is put there
+		const heights = map.items.filter(i => i.type !== 'mini').map(TacticalMapLogic.getItemZ);
+		const targets = map.items.filter(i => i.type === 'furniture').filter(f => TacticalMapLogic.canLinkLevels(f.kind) && (f.toLevel !== undefined)).map(f => f.toLevel!);
+		const named = (map.levels || []).map(l => l.z);
+		const levels = Collections.distinct([ ...heights, ...targets, ...named ], z => z);
+		return levels.length > 0 ? levels.sort((a, b) => a - b) : [ 0 ];
+	};
+
+	static getLevelName = (map: TacticalMap, z: number) => {
+		return (map.levels || []).find(l => l.z === z)?.name || ('Level ' + z);
+	};
+
+	static setLevelName = (map: TacticalMap, z: number, name: string) => {
+		const existing = (map.levels || []).find(l => l.z === z);
+		const levels = (map.levels || []).filter(l => l.z !== z);
+		levels.push({ ...existing, z: z, name: name });
+		map.levels = levels.sort((a, b) => a.z - b.z);
+	};
+
+	static isLevelHidden = (map: TacticalMap, z: number) => {
+		return !!(map.levels || []).find(l => l.z === z)?.hidden;
+	};
+
+	static setLevelHidden = (map: TacticalMap, z: number, hidden: boolean) => {
+		const existing = (map.levels || []).find(l => l.z === z);
+		const levels = (map.levels || []).filter(l => l.z !== z);
+		levels.push({ name: '', ...existing, z: z, hidden: hidden });
+		map.levels = levels.sort((a, b) => a.z - b.z);
+	};
+
+	// The levels a player can look at: any the director hasn't hidden, and any of their minis is on
+	static getPlayerLevels = (map: TacticalMap, ownMiniIDs: string[]) => {
+		const ownLevels = map.items
+			.filter(i => (i.type === 'mini') && ownMiniIDs.includes(i.id))
+			.map(i => TacticalMapLogic.getFloorLevel(map, TacticalMapLogic.getItemZ(i)));
+		return TacticalMapLogic.getLevels(map).filter(l => !TacticalMapLogic.isLevelHidden(map, l) || ownLevels.includes(l));
+	};
+
+	// The level an item is on: for a mini, the one it stands on (or flies above)
+	private static getItemLevel = (item: MapItem, levels: number[]) => {
+		const z = TacticalMapLogic.getItemZ(item);
+		if (item.type !== 'mini') {
+			return z;
+		}
+		const below = levels.filter(l => l <= z);
+		return below.length > 0 ? Math.max(...below) : null;
+	};
+
+	/**
+	 * Moves whole levels to new heights: everything on each level (the minis on it included, keeping how high they fly),
+	 * the stairs that lead to it, and its name. Levels not in the mapping stay where they are.
+	 */
+	static moveLevels = (map: TacticalMap, mapping: Map<number, number>) => {
+		const levels = TacticalMapLogic.getLevels(map);
+		map.items.forEach(item => {
+			const level = TacticalMapLogic.getItemLevel(item, levels);
+			if ((level !== null) && mapping.has(level)) {
+				const dz = mapping.get(level)! - level;
+				if (item.type === 'wall') {
+					item.pointA.z += dz;
+					item.pointB.z += dz;
+				} else {
+					item.position.z += dz;
+				}
+			}
+			if ((item.type === 'furniture') && (item.toLevel !== undefined) && mapping.has(item.toLevel)) {
+				item.toLevel = mapping.get(item.toLevel);
+			}
+		});
+		if (map.levels) {
+			map.levels = map.levels.map(l => ({ ...l, z: mapping.get(l.z) ?? l.z })).sort((a, b) => a.z - b.z);
+		}
+	};
+
+	// Swaps a level with the one above (or below) it
+	static swapLevels = (map: TacticalMap, a: number, b: number) => {
+		TacticalMapLogic.moveLevels(map, new Map([ [ a, b ], [ b, a ] ]));
+	};
+
+	// Removes a level and everything on it (the minis on it included); stairs that led to it now lead nowhere
+	static deleteLevel = (map: TacticalMap, z: number) => {
+		const levels = TacticalMapLogic.getLevels(map);
+		map.items = map.items.filter(item => TacticalMapLogic.getItemLevel(item, levels) !== z);
+		map.items.forEach(item => {
+			if ((item.type === 'furniture') && (item.toLevel === z)) {
+				delete item.toLevel;
+			}
+		});
+		if (map.levels) {
+			map.levels = map.levels.filter(l => l.z !== z);
+		}
+	};
+
+	// The level something at this height stands on (or flies above), or null if it's below every level
+	static getFloorLevel = (map: TacticalMap, z: number): number | null => {
+		const below = TacticalMapLogic.getLevels(map).filter(level => level <= z);
+		return below.length > 0 ? Math.max(...below) : null;
+	};
+
+	// Whether an item shows when looking at a level: everything but minis has to be on it; a mini has to be at it or above it, with no other level in between
+	static isOnLevel = (map: TacticalMap, item: MapItem, level: number, levels: number[] = TacticalMapLogic.getLevels(map)) => {
+		const z = TacticalMapLogic.getItemZ(item);
+		if (item.type !== 'mini') {
+			return z === level;
+		}
+		return (z >= level) && !levels.some(l => (l > level) && (l <= z));
+	};
+
+	// A copy of the map with only what shows on this level
+	static getLevelMap = (map: TacticalMap, level: number): TacticalMap => {
+		const levels = TacticalMapLogic.getLevels(map);
+		return {
+			...map,
+			items: map.items.filter(i => TacticalMapLogic.isOnLevel(map, i, level, levels))
+		};
+	};
+
+	// The lights on levels above this one that could reach down to it: a light loses as much of its reach as it has to come down, by Pythagoras
+	static getLightFromAbove = (map: TacticalMap, level: number): LightFromLevel[] => {
+		return TacticalMapLogic.getLightFromLevels(map, level, light => light.position.z > level);
+	};
+
+	static getLightFromBelow = (map: TacticalMap, level: number): LightFromLevel[] => {
+		return TacticalMapLogic.getLightFromLevels(map, level, light => light.position.z < level);
+	};
+
+	static getLightFromOtherLevels = (map: TacticalMap, level: number): LightFromLevel[] => {
+		return [ ...TacticalMapLogic.getLightFromAbove(map, level), ...TacticalMapLogic.getLightFromBelow(map, level) ];
+	};
+
+	private static getLightFromLevels = (map: TacticalMap, level: number, include: (light: MapLight) => boolean): LightFromLevel[] => {
+		return map.items
+			.filter(i => i.type === 'light')
+			.filter(include)
+			.map(light => {
+				const fromBelow = light.position.z < level;
+				const height = Math.abs(light.position.z - level);
+				const radius = Math.sqrt((light.radius ** 2) - (height ** 2));
+				// The floors between the light and this level: from above, its own level's included; from below, this level's included
+				const low = Math.min(light.position.z, level);
+				const high = Math.max(light.position.z, level);
+				return {
+					light: { ...light, radius: radius },
+					fromBelow: fromBelow,
+					walls: map.items.filter(i => i.type === 'wall').filter(w => w.blocksLineOfSight && (w.pointA.z === light.position.z)),
+					furniture: map.items.filter(i => i.type === 'furniture').filter(f => f.blocksLineOfSight && (f.position.z === light.position.z)),
+					floors: map.items.filter(i => i.type === 'tile').filter(t => (t.position.z > low) && (t.position.z <= high))
+				};
+			})
+			.filter(l => Number.isFinite(l.light.radius) && (l.light.radius > 0));
+	};
+
+	// Stairs and ladders can lead from their own level to another one
+	static canLinkLevels = (kind: MapFurnitureKind) => {
+		return (kind === 'stairs') || (kind === 'ladder');
+	};
+
+	// The stairs and ladders that lead somewhere, each with the two levels it joins
+	static getLevelLinks = (map: TacticalMap): { furniture: MapFurniture, from: number, to: number }[] => {
+		return map.items
+			.filter(i => i.type === 'furniture')
+			.filter(f => TacticalMapLogic.canLinkLevels(f.kind) && (f.toLevel !== undefined) && (f.toLevel !== f.position.z))
+			.map(f => ({ furniture: f, from: f.position.z, to: f.toLevel! }));
+	};
+
+	private static overlaps = (a: { x: number, y: number, width: number, height: number }, b: { x: number, y: number, width: number, height: number }) => {
+		return (a.x < b.x + b.width) && (b.x < a.x + a.width) && (a.y < b.y + b.height) && (b.y < a.y + a.height);
+	};
+
+	// The level a mini can get to from where it stands, by the stairs or ladder it's on (at either end), or null if it isn't on any
+	static getStairsDestination = (map: TacticalMap, mini: MapMini): number | null => {
+		const level = TacticalMapLogic.getFloorLevel(map, mini.position.z);
+		const footprint = { x: mini.position.x, y: mini.position.y, width: Math.max(1, mini.dimensions.width), height: Math.max(1, mini.dimensions.height) };
+		const link = TacticalMapLogic.getLevelLinks(map)
+			.filter(l => (l.from === level) || (l.to === level))
+			.find(l => TacticalMapLogic.overlaps(footprint, { x: l.furniture.position.x, y: l.furniture.position.y, width: l.furniture.dimensions.width, height: l.furniture.dimensions.height }));
+		if (!link) {
+			return null;
+		}
+		return link.from === level ? link.to : link.from;
+	};
+
+	// The stairs and ladders a player's own minis are standing on, with where each leads (which can be a level they can't look at yet)
+	static getPlayerStairs = (map: TacticalMap, ownMiniIDs: string[]): { mini: MapMini, to: number }[] => {
+		return map.items
+			.filter(i => i.type === 'mini')
+			.filter(mini => ownMiniIDs.includes(mini.id))
+			.map(mini => ({ mini: mini, to: TacticalMapLogic.getStairsDestination(map, mini) }))
+			.filter((s): s is { mini: MapMini, to: number } => s.to !== null);
+	};
+
+	// A level (what getLevelMap gives) is only dark if it has a light of its own: with none, it's drawn fully lit, whatever is lit on other levels
+	static isLevelDark = (levelMap: TacticalMap) => {
+		return levelMap.items.some(i => i.type === 'light');
+	};
+
+	// #endregion
 
 	static getMapSize = (map: TacticalMap) => {
 		const tiles = map.items.filter(item => item.type === 'tile');
@@ -516,7 +741,7 @@ export class TacticalMapLogic {
 	}
 
 	static addLights(map: TacticalMap) {
-		// Put a torch on the north wall of most rooms (not corridors)
+		// Put a torch in the middle of one wall (any of the four) of most rooms (not corridors)
 		map.items
 			.filter(i => i.type === 'tile')
 			.filter(tile => (tile.dimensions.width >= 3) && (tile.dimensions.height >= 3))
@@ -524,12 +749,19 @@ export class TacticalMapLogic {
 				if (Random.randomNumber(4) === 0) {
 					return;
 				}
+				const { x, y, z } = tile.position;
+				const { width, height } = tile.dimensions;
+				const midX = x + Math.floor(width / 2);
+				const midY = y + Math.floor(height / 2);
+				const walls = [
+					{ x: midX, y: y },
+					{ x: midX, y: y + height - 1 },
+					{ x: x, y: midY },
+					{ x: x + width - 1, y: midY }
+				];
+				const wall = walls[Random.randomNumber(walls.length)];
 				const light = FactoryLogic.createMapLight();
-				light.position = {
-					x: tile.position.x + Math.floor(tile.dimensions.width / 2),
-					y: tile.position.y,
-					z: tile.position.z
-				};
+				light.position = { x: wall.x, y: wall.y, z: z };
 				light.radius = Math.max(4, Math.min(8, Math.ceil(Math.max(tile.dimensions.width, tile.dimensions.height) * 0.8)));
 				map.items.push(light);
 			});

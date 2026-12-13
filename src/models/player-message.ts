@@ -206,6 +206,8 @@ export interface MiniMoveMessage {
 	miniID: string;
 	x: number;
 	y: number;
+	// Only when taking stairs or a ladder to another level: the level (missing, for older apps, is the mini's own level)
+	z?: number;
 }
 
 /**
@@ -216,6 +218,8 @@ export interface MapPingSendMessage {
 	mapID: string;
 	x: number;
 	y: number;
+	// The level (missing, from older apps, shows on every level)
+	z?: number;
 }
 
 /**

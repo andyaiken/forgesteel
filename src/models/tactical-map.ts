@@ -2,6 +2,17 @@ import { Element } from '@/models/element';
 
 export interface TacticalMap extends Element {
 	items: MapItem[];
+	// Levels the director has added or named; a level also exists wherever there's something other than a mini (missing, for older maps, is none)
+	levels?: MapLevel[];
+}
+
+export interface MapLevel {
+	// Height, in squares
+	z: number;
+	// Empty to use the default ("Level 3")
+	name: string;
+	// Players can't look at it, unless one of their minis is on it (missing, for older maps, is not hidden)
+	hidden?: boolean;
 }
 
 export interface MapBoundaries {
@@ -147,4 +158,6 @@ export interface MapFurniture {
 	seed: number;
 	blocksMovement: boolean;
 	blocksLineOfSight: boolean;
+	// Only for stairs and ladders: the level they lead to (missing, or the furniture's own level, if they lead nowhere)
+	toLevel?: number;
 }

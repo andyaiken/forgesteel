@@ -20,6 +20,8 @@ interface Props {
 	content: Hero | Monster | null;
 	groupColor?: string;
 	arrivesInRound?: number;
+	// How many squares the mini is above the floor of the level being shown
+	elevation?: number;
 	display: TacticalMapDisplayType;
 	selectable: boolean;
 	selected: boolean;
@@ -115,6 +117,12 @@ export const MapMiniPanel = (props: Props) => {
 			);
 		}
 
+		if (props.elevation) {
+			content.push(
+				<div key='elevation' className='ds-text'>{props.elevation} {props.elevation === 1 ? 'square' : 'squares'} off the ground.</div>
+			);
+		}
+
 		if (props.mini.notes) {
 			content.push(
 				<Markdown
@@ -168,6 +176,9 @@ export const MapMiniPanel = (props: Props) => {
 	if (props.groupColor) {
 		className += ' colored';
 	}
+	if (props.elevation) {
+		className += ' elevated';
+	}
 
 	return (
 		<ErrorBoundary>
@@ -207,6 +218,11 @@ export const MapMiniPanel = (props: Props) => {
 					<div className='mini-content'>
 						{getContent()}
 					</div>
+					{
+						props.elevation ?
+							<div className='mini-elevation'>{props.elevation > 0 ? '↑' : '↓'}{Math.abs(props.elevation)}</div>
+							: null
+					}
 				</div>
 			</Popover>
 		</ErrorBoundary>

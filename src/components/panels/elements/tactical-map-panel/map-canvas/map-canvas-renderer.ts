@@ -1,7 +1,7 @@
+import { LightFromLevel, TacticalMapLogic } from '@/logic/tactical-map-logic';
 import { MapBoundaries, MapFurniture, MapLight, MapSticker, MapTile, MapWall, MapWallTexture, TacticalMap } from '@/models/tactical-map';
 import { drawFurnitureArt, isFlatFurniture } from '@/components/panels/elements/tactical-map-panel/map-canvas/map-furniture-art';
 import { TacticalMapDisplayType } from '@/enums/tactical-map-display-type';
-import { TacticalMapLogic } from '@/logic/tactical-map-logic';
 import { drawStickerArt } from '@/components/panels/elements/tactical-map-panel/map-canvas/map-sticker-art';
 
 // #region Helpers
@@ -50,8 +50,9 @@ export class MapCanvasRenderer {
 	private readonly width: number;
 	private readonly height: number;
 	private readonly detailed: boolean;
+	private readonly otherLights: LightFromLevel[];
 
-	constructor(ctx: CanvasRenderingContext2D, map: TacticalMap, bounds: MapBoundaries, size: number, display: TacticalMapDisplayType) {
+	constructor(ctx: CanvasRenderingContext2D, map: TacticalMap, bounds: MapBoundaries, size: number, display: TacticalMapDisplayType, otherLights: LightFromLevel[] = []) {
 		this.ctx = ctx;
 		this.map = map;
 		this.bounds = bounds;
@@ -60,6 +61,7 @@ export class MapCanvasRenderer {
 		this.width = (bounds.maxX - bounds.minX + 1) * size;
 		this.height = (bounds.maxY - bounds.minY + 1) * size;
 		this.detailed = size >= 16;
+		this.otherLights = otherLights;
 	}
 
 	private px = (x: number) => (x - this.bounds.minX) * this.size;
@@ -87,6 +89,8 @@ export class MapCanvasRenderer {
 	private frameLayer: { layer: HTMLCanvasElement, lctx: CanvasRenderingContext2D } | null = null;
 	private lightGeometry: { light: MapLight, centre: Point, radius: number, polygon: Point[], phase: number }[] | null = null;
 	private floorPath: Path2D | null = null;
+	// The colour that light from other levels leaves on the floor; it doesn't flicker, so it's painted once
+	private bloomFromOtherLevels: HTMLCanvasElement | null = null;
 
 	get hasFlicker() {
 		return this.lights.some(l => !!l.flicker);
@@ -2855,25 +2859,31 @@ export class MapCanvasRenderer {
 		return { radius: 1 + (wave * 0.1 * strength), alpha: 1 - (strength * 0.18 * (0.5 - (wave * 0.5))) };
 	};
 
+	// The edges that cast shadows: walls, and the sides of furniture, that block line of sight
+	private getShadowSegments = (walls: MapWall[], furniture: MapFurniture[]) => {
+		const segments = walls
+			.filter(w => w.blocksLineOfSight)
+			.map(this.wallSegment);
+		furniture
+			.filter(f => f.blocksLineOfSight)
+			.forEach(f => {
+				const left = this.px(f.position.x);
+				const top = this.py(f.position.y);
+				const right = left + (f.dimensions.width * this.size);
+				const bottom = top + (f.dimensions.height * this.size);
+				segments.push(
+					{ a: { x: left, y: top }, b: { x: right, y: top } },
+					{ a: { x: right, y: top }, b: { x: right, y: bottom } },
+					{ a: { x: right, y: bottom }, b: { x: left, y: bottom } },
+					{ a: { x: left, y: bottom }, b: { x: left, y: top } }
+				);
+			});
+		return segments;
+	};
+
 	private getLightGeometry = () => {
 		if (!this.lightGeometry) {
-			const segments = this.walls
-				.filter(w => w.blocksLineOfSight)
-				.map(this.wallSegment);
-			this.furniture
-				.filter(f => f.blocksLineOfSight)
-				.forEach(f => {
-					const left = this.px(f.position.x);
-					const top = this.py(f.position.y);
-					const right = left + (f.dimensions.width * this.size);
-					const bottom = top + (f.dimensions.height * this.size);
-					segments.push(
-						{ a: { x: left, y: top }, b: { x: right, y: top } },
-						{ a: { x: right, y: top }, b: { x: right, y: bottom } },
-						{ a: { x: right, y: bottom }, b: { x: left, y: bottom } },
-						{ a: { x: left, y: bottom }, b: { x: left, y: top } }
-					);
-				});
+			const segments = this.getShadowSegments(this.walls, this.furniture);
 
 			this.lightGeometry = this.lights.map(light => {
 				const centre = { x: this.px(light.position.x) + (this.size / 2), y: this.py(light.position.y) + (this.size / 2) };
@@ -2890,9 +2900,86 @@ export class MapCanvasRenderer {
 		return this.lightGeometry;
 	};
 
+	/**
+	 * Light from another level, where it gets through the floors in between: cut out of the darkness, and painted (in its colour) on a layer for the floor.
+	 * From above, it falls straight through the gaps; from below, it comes up through them and spills a little way onto the floor around them.
+	 */
+	private paintLightFromOtherLevels = (mask: CanvasRenderingContext2D, bloom: CanvasRenderingContext2D) => {
+		this.otherLights.forEach(other => {
+			const centre = { x: this.px(other.light.position.x) + (this.size / 2), y: this.py(other.light.position.y) + (this.size / 2) };
+			const radius = other.light.radius * this.size;
+			const polygon = MapCanvasRenderer.polygonPath(MapCanvasRenderer.visibilityPolygon(centre, radius, this.getShadowSegments(other.walls, other.furniture)));
+			const c = parseColor(other.light.color);
+
+			const { layer, lctx } = this.createLayer();
+			lctx.save();
+			lctx.clip(polygon);
+			let g = lctx.createRadialGradient(centre.x, centre.y, 0, centre.x, centre.y, radius);
+			// Dimmer than it is on its own level (from below, it has to spill out from the gaps, so it starts out brighter)
+			g.addColorStop(0, other.fromBelow ? 'rgba(0, 0, 0, 1)' : 'rgba(0, 0, 0, 0.8)');
+			g.addColorStop(0.5, other.fromBelow ? 'rgba(0, 0, 0, 0.7)' : 'rgba(0, 0, 0, 0.45)');
+			g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+			lctx.fillStyle = g;
+			lctx.fillRect(0, 0, this.width, this.height);
+			lctx.restore();
+			if (other.fromBelow) {
+				// The gaps, blurred so that they spread out onto the floor around them
+				const { layer: gaps, lctx: gctx } = this.createLayer();
+				gctx.fillStyle = 'black';
+				gctx.fillRect(0, 0, this.width, this.height);
+				gctx.globalCompositeOperation = 'destination-out';
+				other.floors.forEach(tile => gctx.fill(this.tilePath(tile)));
+				lctx.save();
+				lctx.setTransform(1, 0, 0, 1, 0, 0);
+				lctx.globalCompositeOperation = 'destination-in';
+				// Spilling out about a square and a half; drawn twice, so it's still fairly strong at the edge of the gap
+				const spill = document.createElement('canvas');
+				spill.width = gaps.width;
+				spill.height = gaps.height;
+				const sctx = spill.getContext('2d')!;
+				sctx.filter = `blur(${this.size * 1.5 * (layer.width / this.width)}px)`;
+				sctx.drawImage(gaps, 0, 0);
+				sctx.drawImage(gaps, 0, 0);
+				lctx.drawImage(spill, 0, 0);
+				lctx.restore();
+			} else {
+				lctx.globalCompositeOperation = 'destination-out';
+				lctx.fillStyle = 'black';
+				other.floors.forEach(tile => lctx.fill(this.tilePath(tile)));
+			}
+
+			mask.save();
+			mask.setTransform(1, 0, 0, 1, 0, 0);
+			mask.globalCompositeOperation = 'destination-out';
+			mask.drawImage(layer, 0, 0);
+			mask.restore();
+
+			// The same shape again, in the light's colour
+			lctx.globalCompositeOperation = 'source-in';
+			g = lctx.createRadialGradient(centre.x, centre.y, 0, centre.x, centre.y, radius);
+			g.addColorStop(0, rgba(c, 0.6));
+			g.addColorStop(1, rgba(c, 0));
+			lctx.fillStyle = g;
+			lctx.fillRect(0, 0, this.width, this.height);
+			bloom.save();
+			bloom.setTransform(1, 0, 0, 1, 0, 0);
+			bloom.drawImage(layer, 0, 0);
+			bloom.restore();
+		});
+	};
+
 	private drawLighting = (time: number) => {
-		if (this.lights.length === 0) {
+		// A level with no lights of its own isn't dark, whatever is lit on other levels; their light still colours its floor where it gets through
+		if (!TacticalMapLogic.isLevelDark(this.map)) {
 			this.drawVignette();
+			if (this.otherLights.length > 0) {
+				if (!this.bloomFromOtherLevels) {
+					const { layer: bloom, lctx: bloomCtx } = this.createLayer();
+					this.paintLightFromOtherLevels(this.createLayer().lctx, bloomCtx);
+					this.bloomFromOtherLevels = bloom;
+				}
+				this.drawBloomFromOtherLevels();
+			}
 			return;
 		}
 
@@ -2907,7 +2994,10 @@ export class MapCanvasRenderer {
 			bctx.globalCompositeOperation = 'source-in';
 			bctx.fillStyle = this.display === TacticalMapDisplayType.Player ? 'rgba(6, 5, 8, 0.9)' : 'rgba(6, 5, 8, 0.62)';
 			bctx.fillRect(0, 0, this.width, this.height);
+			const { layer: bloom, lctx: bloomCtx } = this.createLayer();
+			this.paintLightFromOtherLevels(bctx, bloomCtx);
 			this.darkBase = base;
+			this.bloomFromOtherLevels = this.otherLights.length > 0 ? bloom : null;
 		}
 		if (!this.frameLayer) {
 			this.frameLayer = this.createLayer();
@@ -2938,13 +3028,8 @@ export class MapCanvasRenderer {
 		this.drawLayer(dark);
 
 		// Warm colour bloom inside each light's reach
-		// Light only lands on the floor: through a window it must not spill onto the page behind
-		if (!this.floorPath) {
-			const floor = new Path2D();
-			this.tiles.forEach(tile => floor.addPath(this.tilePath(tile)));
-			this.floorPath = floor;
-		}
-		const floor = this.floorPath;
+		const floor = this.getFloorPath();
+		this.drawBloomFromOtherLevels();
 
 		lit.forEach(({ light, centre, radius, polygon, alpha }) => {
 			const c = parseColor(light.color);
@@ -2983,6 +3068,29 @@ export class MapCanvasRenderer {
 		ctx.beginPath();
 		ctx.arc(centre.x, centre.y, r, 0, Math.PI * 2);
 		ctx.fill();
+		ctx.restore();
+	};
+
+	// Light only lands on the floor: through a window it must not spill onto the page behind
+	private getFloorPath = () => {
+		if (!this.floorPath) {
+			const floor = new Path2D();
+			this.tiles.forEach(tile => floor.addPath(this.tilePath(tile)));
+			this.floorPath = floor;
+		}
+		return this.floorPath;
+	};
+
+	private drawBloomFromOtherLevels = () => {
+		if (!this.bloomFromOtherLevels) {
+			return;
+		}
+		const ctx = this.ctx;
+		ctx.save();
+		ctx.clip(this.getFloorPath());
+		ctx.globalCompositeOperation = 'soft-light';
+		ctx.setTransform(1, 0, 0, 1, 0, 0);
+		ctx.drawImage(this.bloomFromOtherLevels, 0, 0);
 		ctx.restore();
 	};
 

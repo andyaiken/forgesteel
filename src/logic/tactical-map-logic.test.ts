@@ -1,4 +1,4 @@
-import { MapTexture, MapTile, MapWallTexture } from '@/models/tactical-map';
+import { MapMini, MapTexture, MapTile, MapWallTexture } from '@/models/tactical-map';
 import { describe, expect, test } from 'vitest';
 import { FactoryLogic } from '@/logic/factory-logic';
 import { MonsterData } from '@/data/monster-data';
@@ -102,6 +102,192 @@ describe('TacticalMapLogic.canPlayerMoveMini', () => {
 		expect(TacticalMapLogic.canPlayerMoveMini(map, mini, { x: 2, y: 0 }, { x: 3, y: 1 })).toBe(false);
 		// Going round it is fine
 		expect(TacticalMapLogic.canPlayerMoveMini(map, mini, { x: 2, y: 1 }, { x: 3, y: 1 })).toBe(true);
+	});
+});
+
+describe('levels', () => {
+	// A ground floor at 0 and an upper floor at 3, each with a wall around one side
+	const levelledMap = () => {
+		const map = FactoryLogic.createTacticalMap();
+		const upper = texturedTile('wood', 0, 0, 3, 3);
+		upper.position.z = 3;
+		const groundWall = FactoryLogic.createMapWall();
+		groundWall.pointA = { x: 1, y: 0, z: 0 };
+		groundWall.pointB = { x: 1, y: 3, z: 0 };
+		groundWall.blocksMovement = true;
+		const mini = (id: string, z: number) => ({ ...FactoryLogic.createMapMini(), id: id, position: { x: 0, y: 0, z: z } });
+		map.items.push(texturedTile('flagstone'), upper, groundWall, mini('standing', 0), mini('flying', 2), mini('upstairs', 3), mini('soaring', 5));
+		return map;
+	};
+
+	test('the levels are the heights of everything but minis', () => {
+		expect(TacticalMapLogic.getLevels(levelledMap())).toEqual([ 0, 3 ]);
+		expect(TacticalMapLogic.getLevels(FactoryLogic.createTacticalMap())).toEqual([ 0 ]);
+	});
+
+	test('a mini shows on the highest level at or below it', () => {
+		const ids = (level: number) => TacticalMapLogic.getLevelMap(levelledMap(), level).items.filter(i => i.type === 'mini').map(i => i.id);
+		expect(ids(0)).toEqual([ 'standing', 'flying' ]);
+		expect(ids(3)).toEqual([ 'upstairs', 'soaring' ]);
+		expect(TacticalMapLogic.getFloorLevel(levelledMap(), 2)).toBe(0);
+		expect(TacticalMapLogic.getFloorLevel(levelledMap(), -1)).toBeNull();
+	});
+
+	test('a player can take stairs to a level that is hidden from them', () => {
+		const map = levelledMap();
+		const stairs = { ...FactoryLogic.createMapFurniture('stairs'), position: { x: 0, y: 0, z: 0 }, dimensions: { width: 1, height: 2, depth: 1 }, toLevel: 3 };
+		map.items.push(stairs);
+		TacticalMapLogic.setLevelHidden(map, 3, true);
+
+		// Only the ground floor to look at, but the stairs are still there to take
+		expect(TacticalMapLogic.getPlayerLevels(map, [ 'standing' ])).toEqual([ 0 ]);
+		const taken = TacticalMapLogic.getPlayerStairs(map, [ 'standing' ]);
+		expect(taken.map(s => [ s.mini.id, s.to ])).toEqual([ [ 'standing', 3 ] ]);
+
+		// Not for other people's minis, or with no stairs underfoot
+		expect(TacticalMapLogic.getPlayerStairs(map, [])).toEqual([]);
+		expect(TacticalMapLogic.getPlayerStairs(levelledMap(), [ 'standing' ])).toEqual([]);
+	});
+
+	test('a level with no lights of its own is not dark, even when light reaches it from another level', () => {
+		const map = levelledMap();
+		const torch = { ...FactoryLogic.createMapLight(), position: { x: 1, y: 1, z: 0 }, radius: 6 };
+		map.items.push(torch);
+
+		expect(TacticalMapLogic.getLightFromOtherLevels(map, 3).length).toBe(1);
+		expect(TacticalMapLogic.isLevelDark(TacticalMapLogic.getLevelMap(map, 3))).toBe(false);
+		expect(TacticalMapLogic.isLevelDark(TacticalMapLogic.getLevelMap(map, 0))).toBe(true);
+	});
+
+	test('stairs lead between their own level and the one they go to, from either end', () => {
+		const map = levelledMap();
+		const stairs = { ...FactoryLogic.createMapFurniture('stairs'), position: { x: 0, y: 0, z: 0 }, dimensions: { width: 1, height: 2, depth: 1 }, toLevel: 3 };
+		map.items.push(stairs);
+		const mini = (x: number, y: number, z: number) => ({ ...FactoryLogic.createMapMini(), position: { x: x, y: y, z: z } });
+		expect(TacticalMapLogic.getStairsDestination(map, mini(0, 1, 0))).toBe(3);
+		expect(TacticalMapLogic.getStairsDestination(map, mini(0, 1, 3))).toBe(0);
+		expect(TacticalMapLogic.getStairsDestination(map, mini(2, 2, 0))).toBeNull();
+		// A table isn't a way up, however it's set
+		stairs.kind = 'table';
+		expect(TacticalMapLogic.getStairsDestination(map, mini(0, 1, 0))).toBeNull();
+	});
+
+	test('the level stairs lead to is a level, and their top counts as floor there', () => {
+		const map = FactoryLogic.createTacticalMap();
+		const stairs = { ...FactoryLogic.createMapFurniture('ladder'), position: { x: 0, y: 0, z: 0 }, dimensions: { width: 1, height: 1, depth: 1 }, toLevel: 4 };
+		map.items.push(texturedTile('flagstone'), stairs);
+		expect(TacticalMapLogic.getLevels(map)).toEqual([ 0, 4 ]);
+		const climber = { ...FactoryLogic.createMapMini(), position: { x: 0, y: 0, z: 4 } };
+		expect(TacticalMapLogic.canPlayerMoveMini(map, climber, { x: 0, y: 0 }, { x: 0, y: 0 })).toBe(true);
+		expect(TacticalMapLogic.canPlayerMoveMini(map, climber, { x: 0, y: 0 }, { x: 1, y: 0 })).toBe(false);
+	});
+
+	test('light from a level above loses as much reach as it comes down, and only floors in between stop it', () => {
+		const map = levelledMap();
+		const lamp = { ...FactoryLogic.createMapLight(), position: { x: 1, y: 1, z: 3 }, radius: 5 };
+		const candle = { ...FactoryLogic.createMapLight(), position: { x: 1, y: 1, z: 3 }, radius: 2 };
+		const groundLight = { ...FactoryLogic.createMapLight(), position: { x: 1, y: 1, z: 0 }, radius: 5 };
+		map.items.push(lamp, candle, groundLight);
+
+		const above = TacticalMapLogic.getLightFromAbove(map, 0);
+		// The candle can't reach that far down, and lights on this level aren't from above
+		expect(above.map(a => a.light.id)).toEqual([ lamp.id ]);
+		expect(above[0].light.radius).toBe(4);
+		// The upper floor stops it; the ground floor (and the ground floor's wall) don't come into it
+		expect(above[0].floors.map(t => t.position.z)).toEqual([ 3 ]);
+		expect(above[0].walls).toEqual([]);
+		expect(TacticalMapLogic.getLightFromAbove(map, 3)).toEqual([]);
+	});
+
+	test('light from a level below comes up through the floors in between, this level\'s included', () => {
+		const map = levelledMap();
+		const brazier = { ...FactoryLogic.createMapLight(), position: { x: 1, y: 1, z: 0 }, radius: 5 };
+		const lamp = { ...FactoryLogic.createMapLight(), position: { x: 1, y: 1, z: 3 }, radius: 5 };
+		map.items.push(brazier, lamp);
+
+		const below = TacticalMapLogic.getLightFromBelow(map, 3);
+		expect(below.map(b => [ b.light.id, b.light.radius, b.fromBelow ])).toEqual([ [ brazier.id, 4, true ] ]);
+		// The upper floor is what it has to get through; the ground floor (under it) doesn't come into it
+		expect(below[0].floors.map(t => t.position.z)).toEqual([ 3 ]);
+		// The ground floor's wall casts its shadows
+		expect(below[0].walls).toHaveLength(1);
+		expect(TacticalMapLogic.getLightFromOtherLevels(map, 0).map(l => [ l.light.id, l.fromBelow ])).toEqual([ [ lamp.id, false ] ]);
+	});
+
+	test('a level can be added and named before anything is on it', () => {
+		const map = levelledMap();
+		TacticalMapLogic.setLevelName(map, 6, 'Tower');
+		expect(TacticalMapLogic.getLevels(map)).toEqual([ 0, 3, 6 ]);
+		expect(TacticalMapLogic.getLevelName(map, 6)).toBe('Tower');
+		expect(TacticalMapLogic.getLevelName(map, 3)).toBe('Level 3');
+	});
+
+	test('moving a level takes everything on it, its flying minis and the stairs that lead to it', () => {
+		const map = levelledMap();
+		const stairs = { ...FactoryLogic.createMapFurniture('stairs'), position: { x: 0, y: 0, z: 0 }, toLevel: 3 };
+		map.items.push(stairs);
+		TacticalMapLogic.setLevelName(map, 3, 'Attic');
+		TacticalMapLogic.moveLevels(map, new Map([ [ 3, 5 ] ]));
+
+		const z = (id: string) => TacticalMapLogic.getItemZ(map.items.find(i => i.id === id)!);
+		expect(TacticalMapLogic.getLevels(map)).toEqual([ 0, 5 ]);
+		expect([ z('standing'), z('flying'), z('upstairs'), z('soaring') ]).toEqual([ 0, 2, 5, 7 ]);
+		expect(stairs.toLevel).toBe(5);
+		expect(TacticalMapLogic.getLevelName(map, 5)).toBe('Attic');
+	});
+
+	test('swapping levels swaps everything on them', () => {
+		const map = levelledMap();
+		TacticalMapLogic.swapLevels(map, 0, 3);
+		const z = (id: string) => TacticalMapLogic.getItemZ(map.items.find(i => i.id === id)!);
+		expect([ z('standing'), z('flying'), z('upstairs'), z('soaring') ]).toEqual([ 3, 5, 0, 2 ]);
+		const walls = map.items.filter(i => i.type === 'wall');
+		expect(walls.map(w => [ w.pointA.z, w.pointB.z ])).toEqual([ [ 3, 3 ] ]);
+	});
+
+	test('deleting a level removes everything on it, and stairs to it lead nowhere', () => {
+		const map = levelledMap();
+		const stairs = { ...FactoryLogic.createMapFurniture('stairs'), position: { x: 0, y: 0, z: 0 }, toLevel: 3 };
+		map.items.push(stairs);
+		TacticalMapLogic.setLevelName(map, 3, 'Attic');
+		TacticalMapLogic.deleteLevel(map, 3);
+		expect(TacticalMapLogic.getLevels(map)).toEqual([ 0 ]);
+		expect(map.items.filter(i => i.type === 'mini').map(i => i.id)).toEqual([ 'standing', 'flying' ]);
+		expect(stairs.toLevel).toBeUndefined();
+		expect(map.levels).toEqual([]);
+	});
+
+	test('players can\'t see hidden levels, unless one of their minis is on it', () => {
+		const map = levelledMap();
+		TacticalMapLogic.setLevelName(map, 3, 'Vault');
+		TacticalMapLogic.setLevelHidden(map, 3, true);
+		expect(TacticalMapLogic.getLevelName(map, 3)).toBe('Vault');
+		expect(TacticalMapLogic.getPlayerLevels(map, [ 'standing' ])).toEqual([ 0 ]);
+		expect(TacticalMapLogic.getPlayerLevels(map, [ 'standing', 'upstairs' ])).toEqual([ 0, 3 ]);
+		// Renaming it doesn't show it again
+		TacticalMapLogic.setLevelName(map, 3, 'Secret Vault');
+		expect(TacticalMapLogic.isLevelHidden(map, 3)).toBe(true);
+	});
+
+	test('only the walls on a mini\'s own level block it', () => {
+		const map = levelledMap();
+		const mini = (id: string) => map.items.find(i => i.id === id) as MapMini;
+		// The ground floor wall at x = 1 is in the way downstairs, but not upstairs
+		expect(TacticalMapLogic.canPlayerMoveMini(map, mini('standing'), { x: 0, y: 0 }, { x: 2, y: 0 })).toBe(false);
+		expect(TacticalMapLogic.canPlayerMoveMini(map, mini('upstairs'), { x: 0, y: 0 }, { x: 2, y: 0 })).toBe(true);
+	});
+});
+
+describe('addLights', () => {
+	test('a room\'s torch goes in the middle of any of its four walls, and corridors get none', () => {
+		const seen = new Set<string>();
+		for (let n = 0; n < 200; ++n) {
+			const map = FactoryLogic.createTacticalMap();
+			map.items.push(texturedTile('flagstone', 10, 20, 5, 7), texturedTile('flagstone', 0, 0, 1, 6));
+			TacticalMapLogic.addLights(map);
+			map.items.filter(i => i.type === 'light').forEach(l => seen.add(`${l.position.x},${l.position.y}`));
+		}
+		expect([ ...seen ].sort()).toEqual([ '10,23', '12,20', '12,26', '14,23' ]);
 	});
 });
 

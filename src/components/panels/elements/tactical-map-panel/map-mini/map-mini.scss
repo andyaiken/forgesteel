@@ -23,6 +23,11 @@
 		outline: 6px solid var(--fs-accent-light);
 	}
 
+	// Clicking it shows what it can see
+	&.sight {
+		cursor: pointer;
+	}
+
 	// A connected player's own mini, which they can drag
 	// While choosing an ability's targets: any mini can be clicked, and those chosen have a ring
 	&.targetable {

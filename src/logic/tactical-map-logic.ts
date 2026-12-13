@@ -476,110 +476,81 @@ export class TacticalMapLogic {
 		}
 	}
 
-	/*
-	static canSee(
-		walls: { horizontal: { start: number, end: number, y: number }[], vertical: { start: number, end: number, x: number }[] },
-		a: { x: number, y: number },
-		b: { x: number, y: number }
-	): boolean {
-		const intersects = (light: { a: { x: number, y: number }, b: { x: number, y: number } }, wall: { a: { x: number, y: number }, b: { x: number, y: number } }) => {
-			const det = (light.b.x - light.a.x) * (wall.b.y - wall.a.y) - (wall.b.x - wall.a.x) * (light.b.y - light.a.y);
-			if (det === 0) {
-				return false;
-			} else {
-				const lambda = ((wall.b.y - wall.a.y) * (wall.b.x - light.a.x) + (wall.a.x - wall.b.x) * (wall.b.y - light.a.y)) / det;
-				const gamma = ((light.a.y - light.b.y) * (wall.b.x - light.a.x) + (light.b.x - light.a.x) * (wall.b.y - light.a.y)) / det;
-				return (0 <= lambda && lambda <= 1) && (0 <= gamma && gamma <= 1);
+	// #region Line of sight
+
+	static getSquareKey = (x: number, y: number) => `${x},${y}`;
+
+	/**
+	 * The squares a mini can see, on the level it's on (or flying above): those a straight line can reach, from somewhere in the mini's
+	 * space to somewhere in the square, without touching a wall or piece of furniture that blocks line of sight.
+	 * Furniture the mini is in, or that's in the square itself, doesn't hide the square. Light and darkness aren't taken into account.
+	 * Lines run from just inside each square's corners and from its centre, so one can't slip through the point where two walls meet.
+	 */
+	static getVisibleSquares = (map: TacticalMap, mini: MapMini, boundaries: MapBoundaries, from: { x: number, y: number } = mini.position): Set<string> => {
+		const level = TacticalMapLogic.getFloorLevel(map, mini.position.z);
+		const width = Math.max(1, mini.dimensions.width);
+		const height = Math.max(1, mini.dimensions.height);
+
+		const INSET = 0.1;
+		const getPoints = (x: number, y: number) => [
+			{ x: x + 0.5, y: y + 0.5 },
+			{ x: x + INSET, y: y + INSET },
+			{ x: x + 1 - INSET, y: y + INSET },
+			{ x: x + INSET, y: y + 1 - INSET },
+			{ x: x + 1 - INSET, y: y + 1 - INSET }
+		];
+		const covers = (f: MapFurniture, x: number, y: number) =>
+			(x >= f.position.x) && (x < f.position.x + f.dimensions.width) && (y >= f.position.y) && (y < f.position.y + f.dimensions.height);
+
+		const walls = map.items
+			.filter(i => i.type === 'wall')
+			.filter(w => w.blocksLineOfSight && (w.pointA.z === level))
+			.map(w => ({ a: w.pointA, b: w.pointB }));
+
+		const furniture = map.items
+			.filter(i => i.type === 'furniture')
+			.filter(f => f.blocksLineOfSight && (f.position.z === level))
+			// Not anything the mini is in
+			.filter(f => (f.position.x >= from.x + width) || (f.position.x + f.dimensions.width <= from.x) || (f.position.y >= from.y + height) || (f.position.y + f.dimensions.height <= from.y))
+			.map(f => {
+				const left = f.position.x;
+				const top = f.position.y;
+				const right = left + f.dimensions.width;
+				const bottom = top + f.dimensions.height;
+				return {
+					furniture: f,
+					edges: [
+						{ a: { x: left, y: top }, b: { x: right, y: top } },
+						{ a: { x: right, y: top }, b: { x: right, y: bottom } },
+						{ a: { x: right, y: bottom }, b: { x: left, y: bottom } },
+						{ a: { x: left, y: bottom }, b: { x: left, y: top } }
+					]
+				};
+			});
+
+		const origins: { x: number, y: number }[] = [];
+		for (let dx = 0; dx < width; ++dx) {
+			for (let dy = 0; dy < height; ++dy) {
+				origins.push(...getPoints(from.x + dx, from.y + dy));
 			}
-		};
-
-		return !(walls.horizontal.some(wall => intersects({ a: a, b: b }, { a: { x: wall.start, y: wall.y }, b: { x: wall.end, y: wall.y } }))
-			|| walls.vertical.some(wall => intersects({ a: a, b: b }, { a: { x: wall.x, y: wall.start }, b: { x: wall.x, y: wall.end } })));
-	}
-
-	static calculateDistance(item: { x: number, y: number, z: number, width: number, height: number, depth: number}, x: number, y: number, z: number) {
-		let dx = 0;
-		if ((item.x) > x) {
-			dx = item.x - x;
-		}
-		if ((item.x + Math.max(item.width, 1) - 1) < x) {
-			dx = x - (item.x + Math.max(item.width, 1) - 1);
 		}
 
-		let dy = 0;
-		if (item.y > y) {
-			dy = item.y - y;
-		}
-		if ((item.y + Math.max(item.height, 1) - 1) < y) {
-			dy = y - (item.y + Math.max(item.height, 1) - 1);
-		}
-
-		let dz = 0;
-		if (item.z > z) {
-			dz = item.z - z;
-		}
-		if ((item.z + Math.max(item.depth, 1) - 1) < z) {
-			dz = z - (item.z + Math.max(item.depth, 1) - 1);
-		}
-
-		return Math.ceil(Math.sqrt(Math.pow(dx, 2) + Math.pow(dy, 2) + Math.pow(dz, 2))) * 5;
-	}
-
-	static getWalls(map: TacticalMap, filter: (wall: MapWall) => boolean) {
-		const horizontalWalls: { start: number, end: number, y: number }[] = [];
-		map.walls
-			.filter(w => filter(w))
-			.filter(w => this.getWallOrientation(w) === 'horizontal')
-			.map(w => ({
-				start: Math.min(w.pointA.x, w.pointB.x),
-				end: Math.max(w.pointA.x, w.pointB.x),
-				y: w.pointA.y
-			}))
-			.forEach(section => {
-				const before = horizontalWalls.find(s => s.y === section.y && s.end === section.start);
-				const after = horizontalWalls.find(s => s.y === section.y && s.start === section.end);
-				if (before && after) {
-					before.end = after.end;
-					horizontalWalls.splice(horizontalWalls.indexOf(after), 1);
-				} else if (before) {
-					before.end = section.end;
-				} else if (after) {
-					after.start = section.start;
-				} else {
-					horizontalWalls.push(section);
+		const visible = new Set<string>();
+		for (let x = boundaries.minX; x <= boundaries.maxX; ++x) {
+			for (let y = boundaries.minY; y <= boundaries.maxY; ++y) {
+				const blockers = [ ...walls, ...furniture.filter(f => !covers(f.furniture, x, y)).flatMap(f => f.edges) ];
+				const targets = getPoints(x, y);
+				const seen = origins.some(o => targets.some(t => !blockers.some(s => TacticalMapLogic.segmentsTouch(o, t, s.a, s.b))));
+				if (seen) {
+					visible.add(TacticalMapLogic.getSquareKey(x, y));
 				}
-			});
+			}
+		}
 
-		const verticalWalls: { start: number, end: number, x: number }[] = [];
-		map.walls
-			.filter(w => filter(w))
-			.filter(w => this.getWallOrientation(w) === 'vertical')
-			.map(w => ({
-				start: Math.min(w.pointA.y, w.pointB.y),
-				end: Math.max(w.pointA.y, w.pointB.y),
-				x: w.pointA.x
-			}))
-			.forEach(section => {
-				const before = verticalWalls.find(s => s.x === section.x && s.end === section.start);
-				const after = verticalWalls.find(s => s.x === section.x && s.start === section.end);
-				if (before && after) {
-					before.end = after.end;
-					verticalWalls.splice(verticalWalls.indexOf(after), 1);
-				} else if (before) {
-					before.end = section.end;
-				} else if (after) {
-					after.start = section.start;
-				} else {
-					verticalWalls.push(section);
-				}
-			});
+		return visible;
+	};
 
-		return {
-			horizontal: horizontalWalls,
-			vertical: verticalWalls
-		};
-	}
-	*/
+	// #endregion
 
 	static itemsAt(map: TacticalMap, x: number, y: number) {
 		const items: MapItem[] = [];

@@ -120,6 +120,22 @@
 		-webkit-touch-callout: none;
 	}
 
+	// The squares the selected mini can't see: dimmed for the director, hidden from a player (matching how fog looks to each)
+	.map-sight {
+		position: absolute;
+		top: 0;
+		left: 0;
+		pointer-events: none;
+
+		&.dim path {
+			fill: rgba(10, 10, 14, 0.55);
+		}
+
+		&.hide path {
+			fill: rgba(10, 10, 14, 0.94);
+		}
+	}
+
 	.map-ping {
 		position: absolute;
 		z-index: 200;

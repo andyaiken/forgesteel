@@ -165,6 +165,8 @@ export const TacticalMapPanel = (props: Props) => {
 
 	const panelRef = useRef<HTMLDivElement>(null);
 	const longPressRef = useRef<{ timer: number, x: number, y: number } | null>(null);
+	// Working out what a mini can see takes a while on a big map, so it's only done again when something has changed
+	const sightCacheRef = useRef<{ map: TacticalMap, key: string, squares: Set<string> } | null>(null);
 	// A player's moves that the director's app hasn't confirmed yet: each mini is shown at its new square meanwhile
 	const [ pendingMoves, setPendingMoves ] = useState<Record<string, { x: number, y: number }>>({});
 	const requestMove = (miniID: string, x: number, y: number) => {
@@ -726,26 +728,26 @@ export const TacticalMapPanel = (props: Props) => {
 		};
 	};
 
-	/*
-	const lineOfSightCache: { a: string, b: string, visible: boolean }[] = [];
+	// The selected mini, if it's on the level being shown, and the squares it can see (set once the map's boundaries are known)
+	const sightMini = props.display === TacticalMapDisplayType.Thumbnail ? undefined : levelMap.items.filter(i => i.type === 'mini').find(i => i.id === selectedMapItemID);
+	let visibleSquares: Set<string> | null = null;
 
-	const getLineOfSight = (
-		walls: { horizontal: { start: number, end: number, y: number }[], vertical: { start: number, end: number, x: number }[] },
-		a: { x: number, y: number },
-		b: { x: number, y: number }
-	) => {
-		const aStr = JSON.stringify(a);
-		const bStr = JSON.stringify(b);
-		const known = lineOfSightCache.find(i => ((i.a === aStr) && (i.b === bStr)) || ((i.a === bStr) && (i.b === aStr)));
-		if (known) {
-			return known.visible;
+	// A player doesn't see the minis that the selected mini can't see
+	const isMiniInSight = (mini: MapMini) => {
+		if (!visibleSquares || (props.display !== TacticalMapDisplayType.Player) || (mini.id === sightMini?.id)) {
+			return true;
 		}
 
-		const visible = Mercator.canSee(walls, a, b);
-		lineOfSightCache.push({ a: aStr, b: bStr, visible: visible });
-		return visible;
+		const position = pendingMoves[mini.id] ?? mini.position;
+		for (let dx = 0; dx < Math.max(1, mini.dimensions.width); ++dx) {
+			for (let dy = 0; dy < Math.max(1, mini.dimensions.height); ++dy) {
+				if (visibleSquares.has(TacticalMapLogic.getSquareKey(position.x + dx, position.y + dy))) {
+					return true;
+				}
+			}
+		}
+		return false;
 	};
-	*/
 
 	// #region Rendering
 
@@ -2166,6 +2168,7 @@ export const TacticalMapPanel = (props: Props) => {
 		return levelBelowMap.items
 			.filter(i => i.type === 'mini')
 			.filter(isMiniShown)
+			.filter(isMiniInSight)
 			.map(mini => {
 				const content = getMiniContent(mini);
 				const groupInfo = getMiniGroupInfo(mini);
@@ -2196,6 +2199,7 @@ export const TacticalMapPanel = (props: Props) => {
 		return levelMap.items
 			.filter(i => i.type === 'mini')
 			.filter(isMiniShown)
+			.filter(isMiniInSight)
 			.map(mini => {
 				const content = getMiniContent(mini);
 				const groupInfo = getMiniGroupInfo(mini);
@@ -2217,6 +2221,7 @@ export const TacticalMapPanel = (props: Props) => {
 						onTarget={targeting ? m => props.onToggleTarget!(m.id) : undefined}
 						style={getMapItemStyle(pendingMoves[mini.id]?.x ?? mini.position.x, pendingMoves[mini.id]?.y ?? mini.position.y, mini.dimensions.width, mini.dimensions.height, 'circle', boundaries)}
 						selectMini={mini => setSelectedMapItemID(mini.id)}
+						onShowSight={(props.display === TacticalMapDisplayType.DirectorView) || (props.display === TacticalMapDisplayType.Player) ? mini => setSelectedMapItemID(mini.id) : undefined}
 						squareSize={size}
 						moveMini={(dx, dy) => {
 							if (movable) {
@@ -2410,6 +2415,43 @@ export const TacticalMapPanel = (props: Props) => {
 			));
 	};
 
+	// The squares the selected mini can't see: dimmed for the director, hidden from a player
+	const getSight = (boundaries: MapBoundaries) => {
+		if (!visibleSquares) {
+			return null;
+		}
+
+		// One rectangle for each run of unseen squares in a row
+		let path = '';
+		for (let y = boundaries.minY; y <= boundaries.maxY; ++y) {
+			let runStart: number | null = null;
+			for (let x = boundaries.minX; x <= boundaries.maxX + 1; ++x) {
+				const unseen = (x <= boundaries.maxX) && !visibleSquares.has(TacticalMapLogic.getSquareKey(x, y));
+				if (unseen && (runStart === null)) {
+					runStart = x;
+				}
+				if (!unseen && (runStart !== null)) {
+					path += `M${(runStart - boundaries.minX) * size} ${(y - boundaries.minY) * size}h${(x - runStart) * size}v${size}h${-(x - runStart) * size}z`;
+					runStart = null;
+				}
+			}
+		}
+
+		if (!path) {
+			return null;
+		}
+
+		return (
+			<svg
+				className={props.display === TacticalMapDisplayType.Player ? 'map-sight hide' : 'map-sight dim'}
+				width={(boundaries.maxX - boundaries.minX + 1) * size}
+				height={(boundaries.maxY - boundaries.minY + 1) * size}
+			>
+				<path d={path} shapeRendering='crispEdges' />
+			</svg>
+		);
+	};
+
 	const getGrid = (boundaries: MapBoundaries) => {
 		const grid: ReactNode[] = [];
 
@@ -2506,6 +2548,18 @@ export const TacticalMapPanel = (props: Props) => {
 		boundaries.minY -= paddingSquares;
 		boundaries.maxX += paddingSquares;
 		boundaries.maxY += paddingSquares;
+	}
+
+	if (sightMini) {
+		const from = pendingMoves[sightMini.id] ?? sightMini.position;
+		const key = JSON.stringify([ sightMini.id, from.x, from.y, sightMini.position.z, sightMini.dimensions, boundaries ]);
+		const cached = sightCacheRef.current;
+		if (cached && (cached.map === map) && (cached.key === key)) {
+			visibleSquares = cached.squares;
+		} else {
+			visibleSquares = TacticalMapLogic.getVisibleSquares(map, sightMini, boundaries, from);
+			sightCacheRef.current = { map: map, key: key, squares: visibleSquares };
+		}
 	}
 
 	// Long-press a square to ping it (not while the director is drawing on the map)
@@ -2608,6 +2662,7 @@ export const TacticalMapPanel = (props: Props) => {
 						{getStickers(boundaries)}
 						{getLevelLinks(boundaries)}
 						{getFog(boundaries)}
+						{getSight(boundaries)}
 						{getPings(boundaries)}
 						{getGrid(boundaries)}
 						{getWallVertices(boundaries)}

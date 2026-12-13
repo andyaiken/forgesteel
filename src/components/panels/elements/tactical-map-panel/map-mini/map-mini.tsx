@@ -34,6 +34,8 @@ interface Props {
 	squareSize: number;
 	moveMini: (dx: number, dy: number) => void;
 	selectMini: (mini: MapMini) => void;
+	// Where minis can't otherwise be selected: clicking one shows what it can see
+	onShowSight?: (mini: MapMini) => void;
 	selectHero: (hero: Hero) => void;
 	selectMonster: (monster: Monster) => void;
 	updateMini: (mini: MapMini) => void;
@@ -161,6 +163,9 @@ export const MapMiniPanel = (props: Props) => {
 	if (props.movable) {
 		className += ' movable';
 	}
+	if (props.onShowSight) {
+		className += ' sight';
+	}
 	if (props.onTarget) {
 		className += ' targetable';
 	}
@@ -197,6 +202,11 @@ export const MapMiniPanel = (props: Props) => {
 						if (props.selectable) {
 							e.stopPropagation();
 							props.selectMini(props.mini);
+							return;
+						}
+						if (props.onShowSight) {
+							e.stopPropagation();
+							props.onShowSight(props.mini);
 						}
 					}}
 					onDoubleClick={e => {

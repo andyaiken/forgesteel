@@ -456,3 +456,91 @@ describe('furniture', () => {
 		expect(bed.rotation).toBe(90);
 	});
 });
+
+describe('TacticalMapLogic.getVisibleSquares', () => {
+	const wall = (ax: number, ay: number, bx: number, by: number, texture: MapWallTexture = 'masonry', z = 0) => {
+		const w = FactoryLogic.createMapWall();
+		w.pointA = { x: ax, y: ay, z: z };
+		w.pointB = { x: bx, y: by, z: z };
+		w.texture = texture;
+		w.blocksLineOfSight = TacticalMapLogic.wallBlocksLineOfSight(texture);
+		w.blocksMovement = TacticalMapLogic.wallBlocksMovement(texture);
+		return w;
+	};
+
+	// A 7x3 room, with a mini in it
+	const setup = (x: number, y: number) => {
+		const map = FactoryLogic.createTacticalMap();
+		map.items.push(texturedTile('flagstone', 0, 0, 7, 3));
+		const mini = { ...FactoryLogic.createMapMini(), position: { x: x, y: y, z: 0 }, dimensions: { width: 1, height: 1, depth: 1 } };
+		map.items.push(mini);
+		const boundaries = { minX: 0, maxX: 6, minY: 0, maxY: 2, minZ: 0, maxZ: 0 };
+		return { map, mini, boundaries };
+	};
+
+	const sees = (squares: Set<string>, x: number, y: number) => squares.has(TacticalMapLogic.getSquareKey(x, y));
+
+	test('with nothing in the way, a mini sees every square', () => {
+		const { map, mini, boundaries } = setup(1, 1);
+		expect(TacticalMapLogic.getVisibleSquares(map, mini, boundaries).size).toBe(21);
+	});
+
+	test('a wall that blocks line of sight hides what\'s behind it, and one that can be seen through doesn\'t', () => {
+		const masonry = setup(1, 1);
+		masonry.map.items.push(wall(3, 0, 3, 3));
+		const squares = TacticalMapLogic.getVisibleSquares(masonry.map, masonry.mini, masonry.boundaries);
+		expect(sees(squares, 2, 0)).toBe(true);
+		expect(sees(squares, 3, 1)).toBe(false);
+		expect(sees(squares, 6, 2)).toBe(false);
+
+		const glass = setup(1, 1);
+		glass.map.items.push(wall(3, 0, 3, 3, 'window'));
+		expect(TacticalMapLogic.getVisibleSquares(glass.map, glass.mini, glass.boundaries).size).toBe(21);
+	});
+
+	test('a mini can see through a doorway', () => {
+		const { map, mini, boundaries } = setup(1, 1);
+		map.items.push(wall(3, 0, 3, 1), wall(3, 2, 3, 3));
+		const squares = TacticalMapLogic.getVisibleSquares(map, mini, boundaries);
+		expect(sees(squares, 4, 1)).toBe(true);
+		expect(sees(squares, 6, 1)).toBe(true);
+	});
+
+	test('a mini can\'t see through the point where two walls meet', () => {
+		// (3, 0) is walled off on its left and bottom; the mini at (2, 1) is diagonally across the corner
+		const { map, mini, boundaries } = setup(2, 1);
+		map.items.push(wall(3, 0, 3, 1), wall(3, 1, 4, 1));
+		const squares = TacticalMapLogic.getVisibleSquares(map, mini, boundaries);
+		expect(sees(squares, 3, 0)).toBe(false);
+		expect(sees(squares, 3, 1)).toBe(true);
+		expect(sees(squares, 2, 0)).toBe(true);
+	});
+
+	test('furniture that blocks line of sight hides what\'s behind it, but not itself, and not from a mini in it', () => {
+		const { map, mini, boundaries } = setup(1, 1);
+		const pillar = FactoryLogic.createMapFurniture('pillar');
+		pillar.position = { x: 3, y: 1, z: 0 };
+		map.items.push(pillar);
+		const squares = TacticalMapLogic.getVisibleSquares(map, mini, boundaries);
+		expect(sees(squares, 3, 1)).toBe(true);
+		expect(sees(squares, 5, 1)).toBe(false);
+		expect(sees(squares, 5, 0)).toBe(true);
+
+		mini.position = { x: 3, y: 1, z: 0 };
+		expect(sees(TacticalMapLogic.getVisibleSquares(map, mini, boundaries), 5, 1)).toBe(true);
+	});
+
+	test('walls on another level don\'t get in the way', () => {
+		const { map, mini, boundaries } = setup(1, 1);
+		map.items.push(wall(3, 0, 3, 3, 'masonry', 1));
+		expect(TacticalMapLogic.getVisibleSquares(map, mini, boundaries).size).toBe(21);
+	});
+
+	test('sight can be worked out from where a mini is being moved to', () => {
+		const { map, mini, boundaries } = setup(1, 1);
+		map.items.push(wall(3, 0, 3, 3));
+		const squares = TacticalMapLogic.getVisibleSquares(map, mini, boundaries, { x: 5, y: 1 });
+		expect(sees(squares, 6, 2)).toBe(true);
+		expect(sees(squares, 1, 1)).toBe(false);
+	});
+});

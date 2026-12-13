@@ -416,7 +416,8 @@ export class PlayerHostLogic {
 	};
 
 	/**
-	 * A player wants to move a mini: allowed only on the map being shared, and only for a mini showing the hero they're playing.
+	 * A player wants to move a mini: allowed only on the map being shared, only for a mini showing the hero they're playing,
+	 * and only onto tiles, without going through a wall that blocks movement.
 	 */
 	private static receiveMiniMove = (result: HostResult, world: HostWorld, player: ConnectedPlayer, mapID: unknown, miniID: unknown, x: unknown, y: unknown) => {
 		if ((typeof mapID !== 'string') || (typeof miniID !== 'string') || !Number.isInteger(x) || !Number.isInteger(y)) {
@@ -431,6 +432,11 @@ export class PlayerHostLogic {
 		}
 		const map = world.session.tacticalMaps[mapIndex];
 		if (!TacticalMapLogic.getMovableMiniIDs(map, result.state.claims[player.clientID]?.heroID, world.session.encounters).includes(miniID)) {
+			return;
+		}
+		// Players have to stay on the map's tiles, and can't go through walls that block movement
+		const mini = map.items.find(item => (item.id === miniID) && (item.type === 'mini'));
+		if (!mini || (mini.type !== 'mini') || !TacticalMapLogic.canPlayerMoveMini(map, mini, mini.position, { x: x as number, y: y as number })) {
 			return;
 		}
 		const items = map.items.map(item => ((item.id === miniID) && (item.type === 'mini')) ? { ...item, position: { ...item.position, x: x as number, y: y as number } } : item);

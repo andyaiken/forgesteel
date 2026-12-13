@@ -53,7 +53,6 @@ describe('MapGeneratorLogic', () => {
 			const map = generate(type, 5);
 			const doors = map.items.filter(i => i.type === 'wall').filter(w => TacticalMapLogic.isDoor(w.texture));
 			expect(doors.length).toBeGreaterThan(0);
-			doors.forEach(door => expect(door.isOpenable).toBe(true));
 
 			// The squares either side of each door are clear
 			const blocked = new Set(map.items.filter(i => i.type === 'furniture').filter(f => f.blocksMovement).flatMap(footprint));

@@ -57,8 +57,12 @@ export interface MapWall {
 	texture: MapWallTexture;
 	blocksLineOfSight: boolean;
 	blocksMovement: boolean;
-	isOpenable: boolean;
 	isConcealed: boolean;
+	// Only how a door or portcullis is drawn: whether it blocks movement or line of sight is set separately
+	// (missing, for older maps, is closed)
+	drawOpen?: boolean;
+	// Only how a window or stained glass is drawn (missing, for older maps, is whole)
+	drawBroken?: boolean;
 }
 
 export interface MapZone {

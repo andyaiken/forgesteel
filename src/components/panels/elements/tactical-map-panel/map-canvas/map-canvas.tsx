@@ -25,7 +25,7 @@ export const MapCanvas = (props: Props) => {
 			case 'tile':
 				return [ i.id, i.position, i.dimensions, i.corners, i.content.type, i.content.type === 'texture' ? i.content.texture : i.content.type === 'color' ? i.content.color : '' ];
 			case 'wall':
-				return [ i.id, i.pointA, i.pointB, i.texture, i.isOpenable, i.isConcealed, i.blocksLineOfSight ];
+				return [ i.id, i.pointA, i.pointB, i.texture, i.isConcealed, i.drawOpen, i.drawBroken, i.blocksLineOfSight ];
 			case 'light':
 				return [ i.id, i.position, i.radius, i.color, i.flicker ];
 			case 'furniture':

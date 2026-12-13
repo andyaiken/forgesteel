@@ -239,7 +239,6 @@ class MapBuilder {
 				wall.pointB = run.edge.orientation === 'h'
 					? { x: run.edge.x + run.length, y: run.edge.y, z: 0 }
 					: { x: run.edge.x, y: run.edge.y + run.length, z: 0 };
-				wall.isOpenable = TacticalMapLogic.isDoor(run.texture);
 				wall.blocksLineOfSight = TacticalMapLogic.wallBlocksLineOfSight(run.texture);
 				wall.blocksMovement = TacticalMapLogic.wallBlocksMovement(run.texture);
 				this.map.items.push(wall);

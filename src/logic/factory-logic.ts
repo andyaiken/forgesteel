@@ -1022,8 +1022,9 @@ export class FactoryLogic {
 			texture: 'masonry',
 			blocksLineOfSight: true,
 			blocksMovement: true,
-			isOpenable: false,
-			isConcealed: false
+			isConcealed: false,
+			drawOpen: false,
+			drawBroken: false
 		};
 	};
 

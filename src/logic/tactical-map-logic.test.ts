@@ -40,6 +40,71 @@ describe('TacticalMapLogic.getMovableMiniIDs', () => {
 	});
 });
 
+describe('TacticalMapLogic.canPlayerMoveMini', () => {
+	// Two 3x3 rooms side by side, with a wall between them along x = 3
+	const setup = (texture: MapWallTexture = 'masonry') => {
+		const map = FactoryLogic.createTacticalMap();
+		map.items.push(texturedTile('flagstone', 0, 0), texturedTile('flagstone', 3, 0));
+		const wall = FactoryLogic.createMapWall();
+		wall.pointA = { x: 3, y: 0, z: 0 };
+		wall.pointB = { x: 3, y: 3, z: 0 };
+		wall.texture = texture;
+		wall.blocksLineOfSight = TacticalMapLogic.wallBlocksLineOfSight(texture);
+		wall.blocksMovement = TacticalMapLogic.wallBlocksMovement(texture);
+		map.items.push(wall);
+		const mini = { ...FactoryLogic.createMapMini(), position: { x: 1, y: 1, z: 0 }, dimensions: { width: 1, height: 1, depth: 1 } };
+		map.items.push(mini);
+		return { map, mini, wall };
+	};
+
+	test('a mini can move anywhere on the tiles that doesn\'t mean going through a wall', () => {
+		const { map, mini } = setup();
+		expect(TacticalMapLogic.canPlayerMoveMini(map, mini, mini.position, { x: 0, y: 0 })).toBe(true);
+		expect(TacticalMapLogic.canPlayerMoveMini(map, mini, mini.position, { x: 2, y: 2 })).toBe(true);
+	});
+
+	test('a mini can\'t move off the tiles', () => {
+		const { map, mini } = setup();
+		expect(TacticalMapLogic.canPlayerMoveMini(map, mini, mini.position, { x: -1, y: 1 })).toBe(false);
+		expect(TacticalMapLogic.canPlayerMoveMini(map, mini, mini.position, { x: 1, y: 3 })).toBe(false);
+	});
+
+	test('a large mini has to fit on the tiles', () => {
+		const { map, mini } = setup('curtain');
+		mini.dimensions = { width: 2, height: 2, depth: 1 };
+		mini.position = { x: 0, y: 0, z: 0 };
+		expect(TacticalMapLogic.canPlayerMoveMini(map, mini, mini.position, { x: 1, y: 1 })).toBe(true);
+		expect(TacticalMapLogic.canPlayerMoveMini(map, mini, mini.position, { x: 1, y: 2 })).toBe(false);
+	});
+
+	test('a mini can\'t go through a wall that blocks movement, including a closed door or one that can be seen through', () => {
+		const masonry = setup('masonry');
+		expect(TacticalMapLogic.canPlayerMoveMini(masonry.map, masonry.mini, { x: 2, y: 1 }, { x: 3, y: 1 })).toBe(false);
+		const door = setup('door');
+		expect(TacticalMapLogic.canPlayerMoveMini(door.map, door.mini, { x: 2, y: 1 }, { x: 4, y: 1 })).toBe(false);
+		const glass = setup('window');
+		expect(TacticalMapLogic.canPlayerMoveMini(glass.map, glass.mini, { x: 2, y: 1 }, { x: 3, y: 1 })).toBe(false);
+	});
+
+	test('a mini can go through a wall that doesn\'t block movement, even one that blocks line of sight', () => {
+		const curtain = setup('curtain');
+		expect(curtain.wall.blocksLineOfSight).toBe(true);
+		expect(TacticalMapLogic.canPlayerMoveMini(curtain.map, curtain.mini, { x: 2, y: 1 }, { x: 3, y: 1 })).toBe(true);
+		const masonry = setup('masonry');
+		masonry.wall.blocksMovement = false;
+		expect(TacticalMapLogic.canPlayerMoveMini(masonry.map, masonry.mini, { x: 2, y: 1 }, { x: 3, y: 1 })).toBe(true);
+	});
+
+	test('a mini can\'t slip diagonally past the end of a wall', () => {
+		// A short wall along x = 3 from y = 0 to y = 1: moving from (2, 0) to (3, 1) passes through its end
+		const { map, mini, wall } = setup();
+		wall.pointB = { x: 3, y: 1, z: 0 };
+		expect(TacticalMapLogic.canPlayerMoveMini(map, mini, { x: 2, y: 0 }, { x: 3, y: 1 })).toBe(false);
+		// Going round it is fine
+		expect(TacticalMapLogic.canPlayerMoveMini(map, mini, { x: 2, y: 1 }, { x: 3, y: 1 })).toBe(true);
+	});
+});
+
 describe('getMatchingWallTexture', () => {
 	test.each<[ MapTexture, MapWallTexture ]>([
 		[ 'flagstone', 'masonry' ],
@@ -82,6 +147,14 @@ describe('wall rules', () => {
 		expect(TacticalMapLogic.isDoor('portcullis')).toBe(true);
 		expect(TacticalMapLogic.isDoor('railing')).toBe(false);
 		expect(TacticalMapLogic.isDoor('masonry')).toBe(false);
+	});
+
+	test('windows and stained glass can be broken; nothing else can', () => {
+		expect(TacticalMapLogic.isBreakable('window')).toBe(true);
+		expect(TacticalMapLogic.isBreakable('stained-glass')).toBe(true);
+		expect(TacticalMapLogic.isBreakable('door')).toBe(false);
+		expect(TacticalMapLogic.isBreakable('bars')).toBe(false);
+		expect(TacticalMapLogic.isBreakable('masonry')).toBe(false);
 	});
 
 	test.each<[ MapWallTexture, boolean ]>([
@@ -131,7 +204,6 @@ describe('addWalls', () => {
 
 		const doors = map.items.filter(i => i.type === 'wall').filter(w => TacticalMapLogic.isDoor(w.texture));
 		expect(doors.length).toBe(2);
-		doors.forEach(door => expect(door.isOpenable).toBe(true));
 		expect(doors.find(d => d.pointA.x === 0)!.texture).toBe('metal-door');
 		expect(doors.find(d => d.pointA.x === 10)!.texture).toBe('door');
 	});

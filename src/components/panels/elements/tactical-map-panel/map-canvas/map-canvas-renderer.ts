@@ -1511,10 +1511,10 @@ export class MapCanvasRenderer {
 		b: { x: this.px(wall.pointB.x), y: this.py(wall.pointB.y) }
 	});
 
-	// How this wall looks to the current viewer: a concealed door shows as plain masonry to players
+	// How this wall looks to the current viewer: a concealed door shows as plain masonry to players, until it's drawn open
 	private wallLook = (wall: MapWall): MapWallTexture => {
-		const look = wall.texture || (wall.isOpenable ? 'door' : 'masonry');
-		if (TacticalMapLogic.isDoor(look) && wall.isConcealed && (this.display === TacticalMapDisplayType.Player)) {
+		const look = wall.texture || 'masonry';
+		if (TacticalMapLogic.isDoor(look) && wall.isConcealed && !wall.drawOpen && (this.display === TacticalMapDisplayType.Player)) {
 			// A concealed door looks like the wall it's hidden in
 			return look === 'metal-door' ? 'metal' : 'masonry';
 		}
@@ -1536,7 +1536,7 @@ export class MapCanvasRenderer {
 		ctx.shadowBlur = this.size * 0.6;
 		ctx.shadowOffsetX = offset;
 		ctx.beginPath();
-		this.walls.forEach(wall => {
+		this.walls.filter(wall => !(wall.drawOpen && TacticalMapLogic.isDoor(this.wallLook(wall)))).forEach(wall => {
 			const seg = this.wallSegment(wall);
 			ctx.moveTo(seg.a.x - offset, seg.a.y);
 			ctx.lineTo(seg.b.x - offset, seg.b.y);
@@ -1552,12 +1552,22 @@ export class MapCanvasRenderer {
 		const horizontal = seg.a.y === seg.b.y;
 		const look = this.wallLook(wall);
 
+		const open = !!wall.drawOpen && TacticalMapLogic.isDoor(look);
+
 		switch (look) {
 			case 'door':
-				this.drawDoor(seg, t, horizontal);
+				if (open) {
+					this.drawOpenDoor(seg, t, horizontal);
+				} else {
+					this.drawDoor(seg, t, horizontal);
+				}
 				return;
 			case 'metal-door':
-				this.drawMetalDoor(seg, t, horizontal);
+				if (open) {
+					this.drawOpenMetalDoor(seg, t, horizontal);
+				} else {
+					this.drawMetalDoor(seg, t, horizontal);
+				}
 				return;
 			case 'rock':
 			case 'earth':
@@ -1574,7 +1584,11 @@ export class MapCanvasRenderer {
 				this.drawBulkhead(seg, t, horizontal);
 				return;
 			case 'window':
-				this.drawWindow(seg, t, horizontal);
+				if (wall.drawBroken) {
+					this.drawBrokenGlass(seg, t, horizontal, t * 0.32, [ '#a8d4e4', '#d2eef6', '#8fc0d4' ]);
+				} else {
+					this.drawWindow(seg, t, horizontal);
+				}
 				return;
 			case 'bars':
 				this.drawBars(seg, t, horizontal);
@@ -1589,10 +1603,19 @@ export class MapCanvasRenderer {
 				this.drawPalisade(seg, t, horizontal);
 				return;
 			case 'portcullis':
-				this.drawPortcullis(seg, t, horizontal);
+				if (open) {
+					// Raised out of sight: only the posts it runs in are left
+					this.drawDoorPosts(seg, t * 1.4, '#5a534c');
+				} else {
+					this.drawPortcullis(seg, t, horizontal);
+				}
 				return;
 			case 'stained-glass':
-				this.drawStainedGlass(seg, t, horizontal);
+				if (wall.drawBroken) {
+					this.drawBrokenGlass(seg, t, horizontal, t * 0.4, [ '#b02a30', '#2a4ab0', '#d8a830', '#2a8a4a', '#7a3aa0', '#d06a20' ]);
+				} else {
+					this.drawStainedGlass(seg, t, horizontal);
+				}
 				return;
 			case 'curtain':
 				this.drawCurtain(seg, t, horizontal);
@@ -2062,6 +2085,26 @@ export class MapCanvasRenderer {
 		this.drawDoorPosts(seg, post, '#4c535c', '#111316');
 	};
 
+	// A sliding door, open: its two leaves have slid back, leaving only their edges showing beside the posts
+	private drawOpenMetalDoor = (seg: Segment, t: number, horizontal: boolean) => {
+		const ctx = this.ctx;
+		const post = t * 1.25;
+		const leaf = this.spanRect(seg, t * 0.8, post * 0.35, horizontal);
+		const stub = Math.min(t * 0.5, (horizontal ? leaf.w : leaf.h) / 4);
+		const stubs = horizontal ?
+			[ { x: leaf.x, y: leaf.y, w: stub, h: leaf.h }, { x: leaf.x + leaf.w - stub, y: leaf.y, w: stub, h: leaf.h } ]
+			:
+			[ { x: leaf.x, y: leaf.y, w: leaf.w, h: stub }, { x: leaf.x, y: leaf.y + leaf.h - stub, w: leaf.w, h: stub } ];
+		stubs.forEach(r => {
+			ctx.fillStyle = '#646c76';
+			ctx.fillRect(r.x, r.y, r.w, r.h);
+			ctx.strokeStyle = '#111316';
+			ctx.lineWidth = Math.max(1, this.size * 0.025);
+			ctx.strokeRect(r.x, r.y, r.w, r.h);
+		});
+		this.drawDoorPosts(seg, post, '#4c535c', '#111316');
+	};
+
 	private drawDoorPosts = (seg: Segment, post: number, fill = '#46403a', outline = '#141213') => {
 		const ctx = this.ctx;
 		[ seg.a, seg.b ].forEach(p => {
@@ -2416,6 +2459,79 @@ export class MapCanvasRenderer {
 		this.drawDoorPosts(seg, post, '#5a534c');
 	};
 
+	// A window that's been smashed: an empty frame with jagged glass left at each end, and shards on the floor either side
+	private drawBrokenGlass = (seg: Segment, t: number, horizontal: boolean, depth: number, colors: string[]) => {
+		const ctx = this.ctx;
+		const s = this.size;
+		const post = t * 1.15;
+		const frame = this.spanRect(seg, t * 0.7, 0, horizontal);
+		const pane = this.spanRect(seg, depth, post * 0.4, horizontal);
+		const length = horizontal ? pane.w : pane.h;
+		const seed = (Math.round(Math.min(seg.a.x, seg.b.x) / s) * 31) + Math.round(Math.min(seg.a.y, seg.b.y) / s);
+		const rnd = (k: number) => hash(seed, k, 4170);
+		// Distance along the wall (u) and across it (v), as a point on the map
+		const at = (u: number, v: number) => horizontal ?
+			{ x: pane.x + u, y: pane.y + (pane.h / 2) + v }
+			:
+			{ x: pane.x + (pane.w / 2) + v, y: pane.y + u };
+		const fillShape = (points: { x: number, y: number }[], color: string) => {
+			ctx.beginPath();
+			points.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+			ctx.closePath();
+			ctx.fillStyle = color;
+			ctx.fill();
+			ctx.stroke();
+		};
+
+		// The sill, as for a whole window
+		ctx.save();
+		ctx.shadowColor = 'rgba(0, 0, 0, 0.6)';
+		ctx.shadowBlur = s * 0.15;
+		ctx.shadowOffsetY = s * 0.05;
+		ctx.fillStyle = '#5a534c';
+		ctx.fillRect(frame.x, frame.y, frame.w, frame.h);
+		ctx.restore();
+		ctx.lineWidth = Math.max(1, s * 0.02);
+		ctx.strokeStyle = '#141213';
+		ctx.strokeRect(frame.x, frame.y, frame.w, frame.h);
+
+		// Jagged glass still stuck in the frame at each end
+		const half = depth / 2;
+		ctx.strokeStyle = 'rgba(20, 30, 40, 0.8)';
+		ctx.lineWidth = Math.max(1, s * 0.012);
+		[ 0, 1 ].forEach(end => {
+			const reach = (k: number) => length * (0.08 + (rnd((end * 10) + k) * 0.22));
+			const u = (d: number) => (end === 0 ? d : length - d);
+			fillShape([
+				at(u(0), -half),
+				at(u(reach(1)), -half),
+				at(u(reach(2) * 0.5), -half / 3),
+				at(u(reach(3)), half / 3),
+				at(u(reach(4) * 0.6), half),
+				at(u(0), half)
+			], colors[end % colors.length]);
+		});
+
+		// Shards scattered on the floor on both sides
+		const count = Math.max(4, Math.round(length / (s * 0.1)));
+		for (let i = 0; i < count; ++i) {
+			const u = length * (0.1 + (rnd(100 + i) * 0.8));
+			const side = rnd(200 + i) < 0.5 ? -1 : 1;
+			const v = side * (t * 0.5 + (rnd(300 + i) * s * 0.4));
+			const centre = at(u, v);
+			const size = s * (0.03 + (rnd(400 + i) * 0.05));
+			const turn = rnd(500 + i) * Math.PI * 2;
+			const corner = (a: number, r: number) => ({ x: centre.x + (Math.cos(turn + a) * r), y: centre.y + (Math.sin(turn + a) * r) });
+			ctx.save();
+			ctx.globalAlpha = 0.85;
+			ctx.lineWidth = Math.max(0.5, s * 0.008);
+			fillShape([ corner(0, size), corner(2.1, size * 0.6), corner(4.0, size * 0.9) ], colors[Math.floor(rnd(600 + i) * colors.length)]);
+			ctx.restore();
+		}
+
+		this.drawDoorPosts(seg, post);
+	};
+
 	// A window of coloured glass in lead cames
 	private drawStainedGlass = (seg: Segment, t: number, horizontal: boolean) => {
 		const ctx = this.ctx;
@@ -2565,7 +2681,31 @@ export class MapCanvasRenderer {
 	// #endregion
 
 	// A door is a framed, iron-banded leaf, outlined so it stands out on any floor
+	// A door swung open on its hinge (at the wall's first end), standing out into the room at an angle
+	private drawOpenDoor = (seg: Segment, t: number, horizontal: boolean) => {
+		const ctx = this.ctx;
+		const post = t * 1.25;
+		const inset = post * 0.35;
+		const start = { x: Math.min(seg.a.x, seg.b.x), y: Math.min(seg.a.y, seg.b.y) };
+		const hinge = horizontal ? { x: start.x + inset, y: start.y } : { x: start.x, y: start.y + inset };
+		// Swung most of the way open, clockwise for a horizontal door and anticlockwise for a vertical one,
+		// so both open towards the same side of the map
+		const angle = (horizontal ? 1 : -1) * Math.PI * 0.42;
+		ctx.save();
+		ctx.translate(hinge.x, hinge.y);
+		ctx.rotate(angle);
+		ctx.translate(-hinge.x, -hinge.y);
+		this.drawDoorLeaf(seg, t, horizontal);
+		ctx.restore();
+		this.drawDoorPosts(seg, post);
+	};
+
 	private drawDoor = (seg: Segment, t: number, horizontal: boolean) => {
+		this.drawDoorLeaf(seg, t, horizontal);
+		this.drawDoorPosts(seg, t * 1.25);
+	};
+
+	private drawDoorLeaf = (seg: Segment, t: number, horizontal: boolean) => {
 		const ctx = this.ctx;
 		const x1 = Math.min(seg.a.x, seg.b.x);
 		const y1 = Math.min(seg.a.y, seg.b.y);
@@ -2643,8 +2783,6 @@ export class MapCanvasRenderer {
 		ctx.strokeStyle = '#141213';
 		ctx.lineWidth = Math.max(1, this.size * 0.025);
 		ctx.strokeRect(rx, ry, rw, rh);
-
-		this.drawDoorPosts(seg, post);
 	};
 
 	// #endregion
@@ -2696,13 +2834,25 @@ export class MapCanvasRenderer {
 		ctx.restore();
 	};
 
+	// How strongly a light flickers: gentle through the middle of the range, building steeply towards the top,
+	// so the most flickery lights gutter and lurch rather than just shimmer
+	private static flickerStrength = (amount: number) => amount + (2 * (amount ** 4));
+
 	private getFlicker = (light: MapLight, phase: number, time: number) => {
 		const amount = light.flicker || 0;
 		if ((amount <= 0) || (time === 0)) {
 			return { radius: 1, alpha: 1 };
 		}
-		const wave = (Math.sin((time * 9) + phase) + (Math.sin((time * 14.7) + (phase * 1.9)) * 0.6) + (Math.sin((time * 3.1) + (phase * 0.7)) * 0.8)) / 2.4;
-		return { radius: 1 + (wave * 0.1 * amount), alpha: 1 - (amount * 0.18 * (0.5 - (wave * 0.5))) };
+		// A fast, uneven flutter that only really shows at the flickery end
+		const jitter = amount ** 2;
+		const wave = (
+			Math.sin((time * 9) + phase)
+			+ (Math.sin((time * 14.7) + (phase * 1.9)) * 0.6)
+			+ (Math.sin((time * 3.1) + (phase * 0.7)) * 0.8)
+			+ (Math.sin((time * 23.3) + (phase * 2.3)) * Math.sin((time * 5.3) + phase) * jitter)
+		) / (2.4 + jitter);
+		const strength = MapCanvasRenderer.flickerStrength(amount);
+		return { radius: 1 + (wave * 0.1 * strength), alpha: 1 - (strength * 0.18 * (0.5 - (wave * 0.5))) };
 	};
 
 	private getLightGeometry = () => {
@@ -2729,7 +2879,7 @@ export class MapCanvasRenderer {
 				const centre = { x: this.px(light.position.x) + (this.size / 2), y: this.py(light.position.y) + (this.size / 2) };
 				const radius = light.radius * this.size;
 				// Flickering lights can swell beyond their radius
-				const polygon = MapCanvasRenderer.visibilityPolygon(centre, radius * (1 + (0.1 * (light.flicker || 0))), segments);
+				const polygon = MapCanvasRenderer.visibilityPolygon(centre, radius * (1 + (0.1 * MapCanvasRenderer.flickerStrength(light.flicker || 0))), segments);
 				let phase = 0;
 				for (let n = 0; n < light.id.length; ++n) {
 					phase = (phase + (light.id.charCodeAt(n) * (n + 1))) % 628;

@@ -1166,9 +1166,12 @@ export const TacticalMapPanel = (props: Props) => {
 			const setWallTexture = (value: MapWallTexture) => {
 				const copy = Utils.copy(item) as MapWall;
 				copy.texture = value;
-				copy.isOpenable = TacticalMapLogic.isDoor(value);
-				if (!copy.isOpenable) {
+				if (!TacticalMapLogic.isDoor(value)) {
 					copy.isConcealed = false;
+					copy.drawOpen = false;
+				}
+				if (!TacticalMapLogic.isBreakable(value)) {
+					copy.drawBroken = false;
 				}
 				copy.blocksLineOfSight = TacticalMapLogic.wallBlocksLineOfSight(value);
 				copy.blocksMovement = TacticalMapLogic.wallBlocksMovement(value);
@@ -1178,6 +1181,18 @@ export const TacticalMapPanel = (props: Props) => {
 			const setIsConcealed = (value: boolean) => {
 				const copy = Utils.copy(item) as MapWall;
 				copy.isConcealed = value;
+				updateMapItem(copy);
+			};
+
+			const setDrawOpen = (value: boolean) => {
+				const copy = Utils.copy(item) as MapWall;
+				copy.drawOpen = value;
+				updateMapItem(copy);
+			};
+
+			const setDrawBroken = (value: boolean) => {
+				const copy = Utils.copy(item) as MapWall;
+				copy.drawBroken = value;
 				updateMapItem(copy);
 			};
 
@@ -1415,13 +1430,11 @@ export const TacticalMapPanel = (props: Props) => {
 									content={
 										<>
 											<Toggle
-												style={{ display: 'none' }}
 												label='Blocks movement'
 												value={item.blocksMovement}
 												onChange={setBlocksMovement}
 											/>
 											<Toggle
-												style={{ display: 'none' }}
 												label='Blocks line-of-sight'
 												value={item.blocksLineOfSight}
 												onChange={setBlocksLOS}
@@ -1431,6 +1444,18 @@ export const TacticalMapPanel = (props: Props) => {
 												label='Concealed door'
 												value={item.isConcealed}
 												onChange={setIsConcealed}
+											/>
+											<Toggle
+												disabled={!TacticalMapLogic.isDoor(item.texture)}
+												label='Draw as open'
+												value={!!item.drawOpen}
+												onChange={setDrawOpen}
+											/>
+											<Toggle
+												disabled={!TacticalMapLogic.isBreakable(item.texture)}
+												label='Draw as broken'
+												value={!!item.drawBroken}
+												onChange={setDrawBroken}
 											/>
 										</>
 									}
@@ -1956,7 +1981,11 @@ export const TacticalMapPanel = (props: Props) => {
 						moveMini={(dx, dy) => {
 							if (movable) {
 								const from = pendingMoves[mini.id] ?? mini.position;
-								requestMove(mini.id, from.x + dx, from.y + dy);
+								const to = { x: from.x + dx, y: from.y + dy };
+								// The director's app would refuse it anyway; this way the mini goes straight back
+								if (TacticalMapLogic.canPlayerMoveMini(map, mini, from, to)) {
+									requestMove(mini.id, to.x, to.y);
+								}
 							} else {
 								moveMapItemBy(mini.id, dx, dy);
 							}

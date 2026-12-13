@@ -2,6 +2,7 @@ import { Alert, Button, Drawer, Flex, Popover, Segmented, Select, Space, Upload 
 import { DownOutlined, DownloadOutlined, PlusOutlined, SnippetsOutlined, ThunderboltOutlined } from '@ant-design/icons';
 import { MapGeneratorLogic, MapGeneratorType } from '@/logic/map-generator-logic';
 import { Sourcebook, SourcebookElementKind } from '@/models/sourcebook';
+import { Collections } from '@/utils/collections';
 import { DestinationSelector } from '@/components/pages/library/library-list/controls/destination-selector';
 import { Element } from '@/models/element';
 import { Encounter } from '@/models/encounter';
@@ -185,7 +186,7 @@ export const AddBtn = (props: Props) => {
 					<Expander key='random' title='Generate a random map'>
 						<Select
 							style={{ width: '100%', marginTop: '15px' }}
-							options={MapGeneratorLogic.generators.map(g => ({ value: g.type, label: g.label, description: g.description }))}
+							options={Collections.sort(MapGeneratorLogic.generators, g => g.label).map(g => ({ value: g.type, label: g.label, description: g.description }))}
 							optionRender={option => <Field label={option.data.label} value={option.data.description} />}
 							value={mapGenerateType}
 							onChange={setMapGenerator}

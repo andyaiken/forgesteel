@@ -18,6 +18,9 @@ import { PlayerRollLogic } from '@/logic/player-roll-logic';
 import { RollState } from '@/enums/roll-state';
 import { Utils } from '@/utils/utils';
 
+// A 10x10 floor for minis to move about on
+const floor = () => ({ ...FactoryLogic.createMapTile(), position: { x: 0, y: 0, z: 0 }, dimensions: { width: 10, height: 10, depth: 1 } });
+
 const createHero = (id: string, name: string) => {
 	const hero = FactoryLogic.createHero();
 	hero.id = id;
@@ -379,6 +382,7 @@ describe('PlayerHostLogic', () => {
 		encounter.heroes.push(keth);
 		world.session.encounters.push(encounter);
 		const map = FactoryLogic.createTacticalMap();
+		map.items.push(floor());
 		map.items.push({ ...FactoryLogic.createMapMini(), id: 'mini-wolf', content: { type: 'monster' as const, encounterID: encounter.id, id: 'wolf' } });
 		world.session.tacticalMaps.push(map);
 		world.session.playerViewID = map.id;
@@ -394,7 +398,7 @@ describe('PlayerHostLogic', () => {
 		const map = FactoryLogic.createTacticalMap();
 		const keth = { ...FactoryLogic.createMapMini(), id: 'mini-keth', content: { type: 'hero' as const, encounterID: '', id: 'keth' } };
 		const goblin = { ...FactoryLogic.createMapMini(), id: 'mini-goblin', content: { type: 'monster' as const, encounterID: 'e', id: 'goblin' } };
-		map.items.push(keth, goblin);
+		map.items.push(floor(), keth, goblin);
 		world.session.tacticalMaps.push(map);
 		world.session.playerViewID = map.id;
 		const state = createJoined(world);
@@ -416,6 +420,26 @@ describe('PlayerHostLogic', () => {
 		expect(move('mini-keth', 'p-ann', 2.5).saves).toEqual([]);
 		const notShared = { ...world, session: { ...world.session, playerViewID: null } };
 		expect(PlayerHostLogic.receive(state, notShared, { kind: 'mini-move', mapID: map.id, miniID: 'mini-keth', x: 3, y: 4 }, 'p-ann').saves).toEqual([]);
+	});
+
+	test('a player can\'t move a mini off the tiles or through a wall that blocks movement', () => {
+		const world = createWorld();
+		const map = FactoryLogic.createTacticalMap();
+		const keth = { ...FactoryLogic.createMapMini(), id: 'mini-keth', position: { x: 1, y: 4, z: 0 }, content: { type: 'hero' as const, encounterID: '', id: 'keth' } };
+		const wall = { ...FactoryLogic.createMapWall(), pointA: { x: 5, y: 0, z: 0 }, pointB: { x: 5, y: 10, z: 0 }, blocksMovement: true };
+		map.items.push(floor(), wall, keth);
+		world.session.tacticalMaps.push(map);
+		world.session.playerViewID = map.id;
+		const state = createJoined(world);
+
+		const move = (x: number, y: number) => PlayerHostLogic.receive(state, world, { kind: 'mini-move', mapID: map.id, miniID: 'mini-keth', x: x, y: y }, 'p-ann');
+		expect(move(3, 4).saves).toHaveLength(1);
+		// Off the floor, and through the wall
+		expect(move(1, 12).saves).toEqual([]);
+		expect(move(7, 4).saves).toEqual([]);
+		// A wall that doesn't block movement can be walked through
+		wall.blocksMovement = false;
+		expect(move(7, 4).saves).toHaveLength(1);
 	});
 
 	test('a ping on the shared map goes to everyone, labelled with the hero, at most once a second each', () => {

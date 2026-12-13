@@ -75,6 +75,54 @@ export class TacticalMapLogic {
 			.map(mini => mini.id);
 	};
 
+	/**
+	 * Whether a connected player may move a mini from one square to another: every square it would cover has to be
+	 * on a tile, and it can't pass through a wall that blocks movement (a closed door included).
+	 * The director can put minis anywhere, so this is only for players' moves.
+	 */
+	static canPlayerMoveMini = (map: TacticalMap, mini: MapMini, from: { x: number, y: number }, to: { x: number, y: number }) => {
+		const width = Math.max(1, mini.dimensions.width);
+		const height = Math.max(1, mini.dimensions.height);
+		const tiles = map.items.filter(item => item.type === 'tile');
+		const walls = map.items.filter(item => item.type === 'wall').filter(wall => wall.blocksMovement);
+
+		for (let dx = 0; dx < width; ++dx) {
+			for (let dy = 0; dy < height; ++dy) {
+				const x = to.x + dx;
+				const y = to.y + dy;
+				const onTile = tiles.some(tile => (x >= tile.position.x) && (x < tile.position.x + tile.dimensions.width) && (y >= tile.position.y) && (y < tile.position.y + tile.dimensions.height));
+				if (!onTile) {
+					return false;
+				}
+
+				// The path each square of the mini takes, centre to centre
+				const start = { x: from.x + dx + 0.5, y: from.y + dy + 0.5 };
+				const end = { x: x + 0.5, y: y + 0.5 };
+				if (walls.some(wall => TacticalMapLogic.segmentsTouch(start, end, wall.pointA, wall.pointB))) {
+					return false;
+				}
+			}
+		}
+
+		return true;
+	};
+
+	// Whether two line segments cross or touch; touching counts, so a mini can't squeeze diagonally past the end of a wall
+	private static segmentsTouch = (a: { x: number, y: number }, b: { x: number, y: number }, c: { x: number, y: number }, d: { x: number, y: number }) => {
+		const cross = (o: { x: number, y: number }, p: { x: number, y: number }, q: { x: number, y: number }) => ((p.x - o.x) * (q.y - o.y)) - ((p.y - o.y) * (q.x - o.x));
+		const within = (o: { x: number, y: number }, p: { x: number, y: number }, q: { x: number, y: number }) =>
+			(Math.min(o.x, p.x) <= q.x) && (q.x <= Math.max(o.x, p.x)) && (Math.min(o.y, p.y) <= q.y) && (q.y <= Math.max(o.y, p.y));
+
+		const d1 = cross(c, d, a);
+		const d2 = cross(c, d, b);
+		const d3 = cross(a, b, c);
+		const d4 = cross(a, b, d);
+		if ((((d1 > 0) && (d2 < 0)) || ((d1 < 0) && (d2 > 0))) && (((d3 > 0) && (d4 < 0)) || ((d3 < 0) && (d4 > 0)))) {
+			return true;
+		}
+		return ((d1 === 0) && within(c, d, a)) || ((d2 === 0) && within(c, d, b)) || ((d3 === 0) && within(a, b, c)) || ((d4 === 0) && within(a, b, d));
+	};
+
 	static getMapSize = (map: TacticalMap) => {
 		const tiles = map.items.filter(item => item.type === 'tile');
 		return Collections.sum(tiles, tile => tile.dimensions.width * tile.dimensions.height);
@@ -723,6 +771,11 @@ export class TacticalMapLogic {
 		return (texture === 'door') || (texture === 'metal-door') || (texture === 'portcullis');
 	}
 
+	// Anything with glass in it that can be drawn broken
+	static isBreakable(texture: MapWallTexture) {
+		return (texture === 'window') || (texture === 'stained-glass');
+	}
+
 	// Walls that can be seen through: glass, bars, railings and fences
 	static wallBlocksLineOfSight(texture: MapWallTexture) {
 		const seeThrough: MapWallTexture[] = [ 'window', 'bars', 'railing', 'iron-fence', 'portcullis', 'stained-glass', 'force-field', 'fence' ];
@@ -803,7 +856,6 @@ export class TacticalMapLogic {
 
 		const addDoor = (tile: MapTile, xA: number, yA: number, xB: number, yB: number) => {
 			const door = FactoryLogic.createMapWall();
-			door.isOpenable = true;
 			door.texture = this.getMatchingDoorTexture(tile);
 			door.pointA = { x: xA, y: yA, z: 0 };
 			door.pointB = { x: xB, y: yB, z: 0 };

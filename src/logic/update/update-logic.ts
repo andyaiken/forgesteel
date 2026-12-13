@@ -1,5 +1,6 @@
 import { Encounter, EncounterObjective } from '@/models/encounter';
 import { Feature, FeatureMaliceAbility, FeatureMaliceAbilityData } from '@/models/feature';
+import { MapWall, TacticalMap } from '@/models/tactical-map';
 import { Ability } from '@/models/ability';
 import { AbilityUsage } from '@/enums/ability-usage';
 import { Adventure } from '@/models/adventure';
@@ -44,7 +45,6 @@ import { Skill } from '@/models/skill';
 import { Sourcebook } from '@/models/sourcebook';
 import { SourcebookType } from '@/enums/sourcebook-type';
 import { SubClass } from '@/models/subclass';
-import { TacticalMap } from '@/models/tactical-map';
 import { Terrain } from '@/models/terrain';
 import { Title } from '@/models/title';
 import { Utils } from '@/utils/utils';
@@ -1083,9 +1083,12 @@ export class UpdateLogic {
 		map.items
 			.filter(item => item.type === 'wall')
 			.forEach(wall => {
+				// Walls used to say whether they could be opened; now that follows from their texture
+				const old = wall as MapWall & { isOpenable?: boolean };
 				if (wall.texture === undefined) {
-					wall.texture = wall.isOpenable ? 'door' : 'masonry';
+					wall.texture = old.isOpenable ? 'door' : 'masonry';
 				}
+				delete old.isOpenable;
 			});
 	};
 

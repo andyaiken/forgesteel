@@ -258,6 +258,8 @@ To show players a map, start it on the Session screen, click **Sharing**, and sw
 
 **Moving minis**: a player can drag the mini of the hero they're playing, and the minis of anything their hero controls in the encounter - their companion, retainers and summons. These have an outline on their map. Their device asks your app to move one; your app checks it's theirs and moves it, and everyone sees it move. Players can't move anything else.
 
+A player's mini has to stay on the map's floor, and can't go through a wall that blocks movement - a closed door, or a window or bars, included - but it can go through one that doesn't, such as a curtain. You can change whether any wall blocks movement in the map builder. You aren't limited: you can put any mini anywhere, through walls or off the map.
+
 A hero's companion joins an encounter with them, under their control. Retainers and summons are under the hero's control once you add them to the hero in the running encounter.
 
 **Pinging**: to point at a square, press and hold it for half a second. A ring pulses on that square for a few seconds, on everyone's map and on the second screen, labelled with who sent it - the hero's name, or the player's - in a colour of their own. A quick click or tap doesn't ping, and players can ping at most once a second.

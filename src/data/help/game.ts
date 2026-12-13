@@ -253,7 +253,7 @@ When you **Start** a tactical map, it's added to the Session screen alongside yo
 
 **Fog**: hide the parts of the map the heroes haven't seen. Click **Fill Fog** to cover the whole map, then click and drag across an area to reveal it as the heroes explore; drag across a clear area to cover it again. **Clear Fog** removes it all. You can always see through the fog; your players can't.
 
-The usual editing modes - **Map**, **Tiles**, **Walls**, **Overlays** and **Lights** - are still there, so you can change the map on the fly: knock down a wall, flood a room, or put out the lights. See [Tactical maps](#/help/maps).
+The usual editing modes - **Map**, **Tiles**, **Walls**, **Overlays** and **Lights** - are still there, so you can change the map on the fly: knock down a wall, open a door, flood a room, or put out the lights. See [Tactical maps](#/help/maps).
 
 To show the map to your players, use the [second screen](#/help/second-screen). Each square's size on screen can be set separately for your view and theirs, under **Tactical Maps** in [Settings](#/help/settings).
 `

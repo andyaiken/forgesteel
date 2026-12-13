@@ -130,7 +130,7 @@ Open the **Tactical Maps** category of the Library to see your maps. To make a n
 
 * **Create** a blank map and draw it yourself.
 * **Use a battlemap** - upload an image, or an animated video, and set how many squares wide and high it is. A grid is laid over it.
-* **Generate a random map** - a dungeon (with a number of rooms) or a cavern (of a given size).
+* **Generate a random map** - choose a kind of map: a dungeon, cavern, building, town streets, harbour, sewers, temple, graveyard, war camp, ship, mine, fortress, ruins, farmstead, wilderness (forest, snow, desert, swamp or volcanic) or starship (intact or derelict). Set its size, and you get a finished map - furnished, lit and decorated - ready to edit.
 
 Maps are drawn in an illustrated style, with textured floors, walls and lighting.
 
@@ -138,7 +138,14 @@ In the map builder, the toolbar has a mode for each kind of thing you can add:
 
 * **Map** - the map as a whole: rotate it, or clear it.
 * **Tiles** - floors of different kinds: flagstones, grass, water, ice, and so on.
-* **Walls** - walls, doors, windows, bars and hedges. Walls can block movement, line of sight, or both, and doors can be concealed.
+* **Walls** - walls, doors, windows, bars and hedges. Select a wall and click its options button to set:
+    * **Blocks movement** - whether connected players can move their minis through it. A curtain can be walked through; most other walls can't.
+    * **Blocks line-of-sight** - whether light passes through it. Windows, bars and fences let light through; most other walls don't.
+    * **Concealed door** - for doors and portcullises: your players see plain wall until you turn this off, or draw it as open.
+    * **Draw as open** - for doors and portcullises: a door is drawn swung open, and a portcullis raised.
+    * **Draw as broken** - for windows and stained glass: the glass is drawn smashed, with shards on the floor.
+
+    Choosing a wall's type sets whether it blocks movement and line of sight to suit it, so change these after choosing the type. **Draw as open** and **Draw as broken** only change how the wall looks: to let players through an open door, or light through it, turn off **Blocks movement** or **Blocks line-of-sight** as well.
 * **Overlays** - zones such as difficult terrain, hazards and areas of effect.
 * **Lights** - light sources. Choose a preset such as a torch, candle or magical light, then adjust its radius, color and flicker.
 * **Furniture** - objects such as tables, chairs, barrels, rugs and pools. Click a square to place one, or drag to set its size. You can set whether it blocks movement or line of sight.

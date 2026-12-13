@@ -53,18 +53,30 @@ const setSyncBase = (heroID: string, key: string) => {
 	}
 };
 
+// The session this device has joined, kept so that if the page reloads (or a phone throws it away while it's in the background),
+// it rejoins by itself; the director recognises the device (by its client ID), so the player is back as the same hero.
+// Forgotten when the player leaves, the director ends the session, or the director removes them.
+const JOINED_KEY = 'forgesteel-player-joined';
+
 // A page that has already been connected to a director's session often can't connect again (Trystero keeps something from the
 // first connection that stops the second working; reloading clears it). So joining a second time reloads the page first,
-// with the session to join kept here for the reloaded page.
-const PENDING_JOIN_KEY = 'forgesteel-pending-join';
+// and the reloaded page joins the session kept above.
 let pageHasConnected = false;
 
-const getPendingJoin = (): JoinedSession | null => {
+const getStoredJoin = (): JoinedSession | null => {
 	try {
-		const pending = JSON.parse(sessionStorage.getItem(PENDING_JOIN_KEY) ?? 'null') as JoinedSession | null;
-		return pending && (typeof pending.code === 'string') && (typeof pending.name === 'string') ? pending : null;
+		const joined = JSON.parse(localStorage.getItem(JOINED_KEY) ?? 'null') as JoinedSession | null;
+		return joined && (typeof joined.code === 'string') && (typeof joined.name === 'string') ? joined : null;
 	} catch {
 		return null;
+	}
+};
+
+const storeJoin = (joined: JoinedSession | null) => {
+	if (joined) {
+		localStorage.setItem(JOINED_KEY, JSON.stringify(joined));
+	} else {
+		localStorage.removeItem(JOINED_KEY);
 	}
 };
 
@@ -431,10 +443,12 @@ export const getPlayerJoinStatusText = (status: PlayerJoinStatus) => {
 			return 'Connected';
 		case 'reconnecting':
 			return 'Lost touch with your director; reconnecting...';
+		case 'away':
+			return 'Your director has closed Forge Steel; you\'ll reconnect when they\'re back.';
 		case 'removed':
 			return 'Your director has removed you from the session.';
 		case 'stopped':
-			return 'Your director has stopped hosting.';
+			return 'Your director has ended the session.';
 		case 'outdated':
 			return 'Your app is older than your director\'s. Refresh this page to update it, then join again.';
 		case 'director-outdated':
@@ -447,24 +461,48 @@ export const getPlayerJoinStatusText = (status: PlayerJoinStatus) => {
  * so the player can go to their hero and back without losing it.
  */
 export const usePlayerConnection = () => {
-	// After a reload to join again (see joinSession), join straight away
-	const [ joined, setJoined ] = useState<JoinedSession | null>(getPendingJoin);
-	useEffect(() => sessionStorage.removeItem(PENDING_JOIN_KEY), []);
+	// The session this device joined before the page loaded, if any (including after a reload to join again; see joinSession)
+	const [ joined, setJoined ] = useState<JoinedSession | null>(getStoredJoin);
+	// Whether that's what this page started with, rather than the player joining here
+	const [ restored ] = useState(() => !!joined);
 	const connection = usePlayerJoin(joined ? joined.code : null, joined ? joined.name : '');
+	// Why the player was last logged out of a session by their director, if they were
+	const [ ended, setEnded ] = useState<string | null>(null);
+
+	// When the director ends the session, the player is logged out, and told why
+	if (joined && (connection.status === 'stopped')) {
+		setJoined(null);
+		setEnded(getPlayerJoinStatusText('stopped'));
+	}
+
+	// Remember the session, unless it has ended for this player (an app that needs refreshing rejoins once it's refreshed)
+	const forget = !joined || [ 'stopped', 'removed' ].includes(connection.status);
+	useEffect(() => storeJoin(forget ? null : joined), [ joined, forget ]);
+
 	return {
 		...connection,
 		/** The session this player has joined, or null if they haven't */
 		joined: joined,
+		/** Whether the player had joined before this page loaded, so it rejoined by itself */
+		restored: restored,
+		/** Why the player was last logged out of a session by their director (it ended), if they were */
+		ended: ended,
+		clearEnded: () => setEnded(null),
 		joinSession: (code: string, name: string) => {
+			setEnded(null);
 			if (pageHasConnected) {
 				// This page has been connected before, so it might not connect again; reload it, and join from there
-				sessionStorage.setItem(PENDING_JOIN_KEY, JSON.stringify({ code: code, name: name }));
+				storeJoin({ code: code, name: name });
 				window.location.reload();
 				return;
 			}
+			storeJoin({ code: code, name: name });
 			setJoined({ code: code, name: name });
 		},
-		leaveSession: () => setJoined(null)
+		leaveSession: () => {
+			storeJoin(null);
+			setJoined(null);
+		}
 	};
 };
 

@@ -84,9 +84,9 @@ You get a short **code**. Click **Copy join link** and send the link to your pla
 The **Hosting** dialog lists everyone who has joined, which hero each of them is playing, and the heroes nobody has chosen yet. A player whose device has gone quiet shows as **Not responding**; they usually come back by themselves.
 
 * **Remove** - disconnects a player and frees their hero. They can't rejoin; the next time you start hosting there's a new code, which anyone can use.
-* **Stop hosting** - disconnects everyone. The chat is cleared, and each player's device tells them the session has ended.
+* **Stop hosting** - ends the session. Each player is logged out and told the session has ended, and the chat is cleared.
 
-If you reload the page or your device loses its connection, hosting carries on with the same code, and players reconnect by themselves, still playing the same heroes, with the chat as it was.
+If you close the app, players are told you're away, and wait for you. When you open it again - or if you just reload the page, or your device loses its connection - hosting carries on with the same code, and players reconnect by themselves, still playing the same heroes, with the chat as it was.
 
 **What players see**: only the map you choose with **Sharing**. Nothing else from your session is sent to their devices. See [The shared map](#/help/connected-map).
 
@@ -115,6 +115,10 @@ At the table you can use your hero's abilities, with **Abilities** at the top (s
 * Under **Your Heroes** are your own heroes. Click **Bring** to add one to the party and play it. It has to be the campaign's level, and only use the campaign's sourcebooks; if it doesn't, it says why. The hero you're playing is listed here too (it's saved to your heroes), with **Update**, which sends the director your copy straight away - though your changes are usually sent by themselves (see below).
 
 **Your hero stays in step**: the hero you're playing is saved to your own heroes, and kept in step both ways while you're connected. Change it on your device (spend a recovery, say), and the change reaches your director; when your director changes it (damage in an encounter, say), the change reaches your copy. If you both changed it at the same time, your director's version is kept, and you're told.
+
+**If your page reloads**, or your phone closes it while you're in another app, you rejoin by yourself when you open it again, playing the same hero. If you were choosing an ability's targets, you carry on where you were. To stop rejoining, click **Leave**.
+
+**If your director closes their app**, you're told they're away. Wait, and you'll reconnect by yourself when they're back. When they end the session, you're logged out and told; to join their next session, use the code they give you then.
 
 If you can't connect at all, see [A player can't connect](#/help/faq-connected-players).
 `

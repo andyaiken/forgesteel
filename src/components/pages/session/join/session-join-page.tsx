@@ -30,6 +30,35 @@ import './session-join-page.scss';
 
 const PLAYER_NAME_KEY = 'forgesteel-player-name';
 
+// The ability a player is using (choosing its targets), kept for this tab so it survives the page reloading
+const USING_KEY = 'forgesteel-player-using';
+
+interface UsingPick {
+	/** The session it's in, so it isn't carried into another */
+	code: string;
+	abilityID: string;
+	rollState: RollState;
+	/** The minis chosen as its targets */
+	targetIDs: string[];
+}
+
+const getStoredPick = (code: string): UsingPick | null => {
+	try {
+		const pick = JSON.parse(sessionStorage.getItem(USING_KEY) ?? 'null') as UsingPick | null;
+		return pick && (pick.code === code) && (typeof pick.abilityID === 'string') && Array.isArray(pick.targetIDs) ? pick : null;
+	} catch {
+		return null;
+	}
+};
+
+const storePick = (pick: UsingPick | null) => {
+	if (pick) {
+		sessionStorage.setItem(USING_KEY, JSON.stringify(pick));
+	} else {
+		sessionStorage.removeItem(USING_KEY);
+	}
+};
+
 interface FrameProps {
 	params: FooterParams;
 	header?: ReactNode;
@@ -92,11 +121,17 @@ const Joined = (props: JoinedProps) => {
 	const [ choosingAbility, setChoosingAbility ] = useState(false);
 	// Waiting for the director to end the hero's turn, after the player said so
 	const [ endingTurn, setEndingTurn ] = useState(false);
-	const [ using, setUsing ] = useState<{ ability: Ability, rollState: RollState, targetIDs: string[] } | null>(null);
+	// (Kept for this tab, with the session's code, so that if the page reloads mid-pick the player carries on where they were)
+	const code = props.connection.joined?.code ?? '';
+	const [ usingPick, setUsingPick ] = useState<UsingPick | null>(() => getStoredPick(code));
+	useEffect(() => storePick(usingPick), [ usingPick ]);
 	const abilities = useMemo(
 		() => hero ? PlayerRollLogic.getUsableAbilities(hero, [ ...props.sourcebooks, ...ownSourcebooks ], options.shownStandardAbilities) : [],
 		[ hero, props.sourcebooks, ownSourcebooks, options.shownStandardAbilities ]
 	);
+	// The ability being used, once the hero (with it) is here
+	const usingAbility = usingPick ? (abilities.find(a => a.ability.id === usingPick.abilityID)?.ability ?? null) : null;
+	const using = usingPick && usingAbility ? { ability: usingAbility, rollState: usingPick.rollState, targetIDs: usingPick.targetIDs } : null;
 	const finished = [ 'removed', 'stopped', 'outdated', 'director-outdated' ].includes(status);
 	const clientID = getClientID();
 
@@ -128,18 +163,18 @@ const Joined = (props: JoinedProps) => {
 	};
 
 	const pickAbility = (ability: Ability) => {
-		setUsing({ ability: ability, rollState: RollState.Standard, targetIDs: [] });
+		setUsingPick({ code: code, abilityID: ability.id, rollState: RollState.Standard, targetIDs: [] });
 		setChoosingAbility(false);
 	};
 
 	const toggleTarget = (miniID: string) => {
-		setUsing(u => u ? { ...u, targetIDs: u.targetIDs.includes(miniID) ? u.targetIDs.filter(id => id !== miniID) : [ ...u.targetIDs, miniID ] } : u);
+		setUsingPick(u => u ? { ...u, targetIDs: u.targetIDs.includes(miniID) ? u.targetIDs.filter(id => id !== miniID) : [ ...u.targetIDs, miniID ] } : u);
 	};
 
 	const submitAbility = () => {
 		if (usingNow) {
 			props.connection.sendAbility(usingNow.ability.id, usingNow.rollState, mapShared ? usingNow.targetIDs : []);
-			setUsing(null);
+			setUsingPick(null);
 		}
 	};
 	const header = (
@@ -169,6 +204,11 @@ const Joined = (props: JoinedProps) => {
 								</span>
 							}
 						/>
+						: null
+				}
+				{
+					status === 'away' ?
+						<Alert type='info' showIcon={true} title={getPlayerJoinStatusText('away')} />
 						: null
 				}
 				{
@@ -245,12 +285,12 @@ const Joined = (props: JoinedProps) => {
 												size='small'
 												options={ROLL_STATES}
 												value={usingNow.rollState}
-												onChange={rollState => setUsing(u => u ? { ...u, rollState: rollState } : u)}
+												onChange={rollState => setUsingPick(u => u ? { ...u, rollState: rollState } : u)}
 											/>
 											: null
 									}
 									<div className='session-join-ability-bar-buttons'>
-										<Button onClick={() => setUsing(null)}>Cancel</Button>
+										<Button onClick={() => setUsingPick(null)}>Cancel</Button>
 										<Button type='primary' onClick={submitAbility}>{usingNow.ability.sections.some(s => s.type === 'roll') ? 'Use and roll' : 'Use'}</Button>
 									</div>
 								</div>
@@ -340,6 +380,11 @@ export const SessionJoinPage = (props: Props) => {
 		<JoinPageFrame params={props.params}>
 			<div className='session-join-form'>
 				<Space orientation='vertical' style={{ width: '100%' }}>
+					{
+						connection && connection.ended ?
+							<Alert className='session-join-ended' type='info' showIcon={true} closable={{ onClose: connection.clearEnded }} title={connection.ended} />
+							: null
+					}
 					<HeaderText>Join your director's session</HeaderText>
 					<p>Enter the code your director gives you. You'll see whatever they're sharing.</p>
 					<Input

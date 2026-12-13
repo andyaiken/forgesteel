@@ -122,6 +122,28 @@ describe('PlayerJoinLogic', () => {
 		expect(PlayerJoinLogic.wentQuiet(PlayerJoinLogic.createState()).status).toBe('connecting');
 	});
 
+	test('when the director\'s app closes, the player waits for it, keeping what\'s shown, until it\'s back', () => {
+		const state = { ...createConnected(), chat: [ chatEntry('Hi') ] };
+		// Only the director can say they're away
+		expect(PlayerJoinLogic.receive(state, { kind: 'director-away' }, 'player').state).toBe(state);
+
+		const away = PlayerJoinLogic.receive(state, { kind: 'director-away' }, 'host').state;
+		expect(away.status).toBe('away');
+		expect(away.hostID).toBeNull();
+		expect(away.chat).toHaveLength(1);
+		expect(PlayerJoinLogic.isFinished(away.status)).toBe(false);
+
+		// Their connection closing, going quiet, or starting a fresh connection, doesn't change that
+		expect(PlayerJoinLogic.peerLeft(away, 'host').status).toBe('away');
+		expect(PlayerJoinLogic.wentQuiet(away).status).toBe('away');
+		expect(PlayerJoinLogic.reconnect(away).status).toBe('away');
+
+		// Back again (as a new device, after their page reloads)
+		const back = PlayerJoinLogic.receive(away, { kind: 'session-snapshot', session: FactoryLogic.createSession(), revision: 1 }, 'host-again').state;
+		expect(back.status).toBe('connected');
+		expect(back.hostID).toBe('host-again');
+	});
+
 	test('missing files are listed until they arrive', () => {
 		const portrait = `data:image/png;base64,${'A'.repeat(2000)}`;
 		const extracted = PlayerSyncLogic.extractAssets({ ...createHero('Keth'), picture: portrait });

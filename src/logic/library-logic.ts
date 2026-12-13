@@ -216,12 +216,16 @@ export class LibraryLogic {
 
 	static getMonsters = (sourcebooks: Sourcebook[], searchTerm: string, filter: MonsterFilter) => {
 		try {
+			const groups = sourcebooks.flatMap(sb => sb.monsterGroups);
 			return SourcebookLogic.getMonsters(sourcebooks)
 				.filter(item => MonsterLogic.matches(item, filter))
-				.filter(item => Utils.textMatches([
-					item.name,
-					item.description
-				], searchTerm));
+				.filter(item => {
+					const group = groups.find(g => g.monsters.some(m => m.id === item.id));
+					return Utils.textMatches([
+						[ item.name, group ? group.name : '', ...item.keywords ].join(' '),
+						item.description
+					], searchTerm);
+				});
 		} catch (ex) {
 			console.error(ex);
 			return [];

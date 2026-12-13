@@ -10,7 +10,7 @@ import { PlayerProtocolLogic } from '@/logic/player-protocol-logic';
 import { PlayerSyncLogic } from '@/logic/player-sync-logic';
 import { Session } from '@/models/session';
 
-export type PlayerJoinStatus = 'connecting' | 'connected' | 'reconnecting' | 'removed' | 'stopped' | 'outdated' | 'director-outdated';
+export type PlayerJoinStatus = 'connecting' | 'connected' | 'reconnecting' | 'away' | 'removed' | 'stopped' | 'outdated' | 'director-outdated';
 
 /** What the director said about a hero this player submitted: accepted if there are no problems */
 export interface SubmitHeroResult {
@@ -224,6 +224,12 @@ export class PlayerJoinLogic {
 			case 'hosting-stopped':
 				result.state = { ...state, status: 'stopped' };
 				break;
+			case 'director-away':
+				// The director's app has closed (or is reloading): wait for it to come back, which it says hello as it does
+				if (fromHost) {
+					result.state = { ...state, hostID: null, status: 'away' };
+				}
+				break;
 			case 'version-mismatch':
 				// Whichever app is older needs refreshing
 				result.state = { ...state, status: PlayerProtocolLogic.compare(message.version) === 'newer' ? 'outdated' : 'director-outdated' };
@@ -239,7 +245,8 @@ export class PlayerJoinLogic {
 		if (PlayerJoinLogic.isFinished(state.status) || (peerID !== state.hostID)) {
 			return state;
 		}
-		return { ...state, hostID: null, status: 'reconnecting' };
+		// (If the director said they were going, they're still away, not lost)
+		return { ...state, hostID: null, status: (state.status === 'away') ? 'away' : 'reconnecting' };
 	};
 
 	/**

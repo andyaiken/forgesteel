@@ -296,11 +296,13 @@ Your companion gains all the benefits of your kit, with the following exceptions
 		return [ ...simplified, ...toAdd ];
 	};
 
-	static matches = (monster: Monster, filter: MonsterFilter) => {
+	static matches = (monster: Monster, filter: MonsterFilter, group?: MonsterGroup) => {
 		if (filter.name) {
 			const tokens = filter.name.toLowerCase().split(' ');
-			const monsterName = MonsterLogic.getMonsterName(monster);
-			if (!tokens.every(token => monsterName.toLowerCase().includes(token))) {
+			const monsterName = MonsterLogic.getMonsterName(monster).toLowerCase();
+			const keywords = monster.keywords.map(k => k.toLowerCase());
+			const groupName = group ? group.name.toLowerCase() : '';
+			if (!tokens.every(token => monsterName.includes(token) || groupName.includes(token) || keywords.some(k => k.includes(token)))) {
 				return false;
 			}
 		}

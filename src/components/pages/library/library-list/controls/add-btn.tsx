@@ -1,5 +1,6 @@
-import { Alert, Button, Drawer, Flex, Popover, Segmented, Space, Upload } from 'antd';
+import { Alert, Button, Drawer, Flex, Popover, Segmented, Select, Space, Upload } from 'antd';
 import { DownOutlined, DownloadOutlined, PlusOutlined, SnippetsOutlined, ThunderboltOutlined } from '@ant-design/icons';
+import { MapGeneratorLogic, MapGeneratorType } from '@/logic/map-generator-logic';
 import { Sourcebook, SourcebookElementKind } from '@/models/sourcebook';
 import { DestinationSelector } from '@/components/pages/library/library-list/controls/destination-selector';
 import { Element } from '@/models/element';
@@ -11,7 +12,6 @@ import { FactoryLogic } from '@/logic/factory-logic';
 import { Field } from '@/components/controls/field/field';
 import { ImportCodeModal } from '@/components/modals/import-code/import-code-modal';
 import { NumberSpin } from '@/components/controls/number-spin/number-spin';
-import { TacticalMapLogic } from '@/logic/tactical-map-logic';
 import { useHiddenSourcebookIDs } from '@/contexts/data-context';
 import { useState } from 'react';
 
@@ -31,8 +31,9 @@ export const AddBtn = (props: Props) => {
 	const [ mapImportData, setMapImportData ] = useState<string>('');
 	const [ mapImportWidth, setMapImportWidth ] = useState<number>(10);
 	const [ mapImportHeight, setMapImportHeight ] = useState<number>(5);
-	const [ mapGenerateType, setMapGenerateType ] = useState<'dungeon' | 'cavern'>('dungeon');
+	const [ mapGenerateType, setMapGenerateType ] = useState<MapGeneratorType>('dungeon');
 	const [ mapGenerateSize, setMapGenerateSize ] = useState<number>(5);
+	const [ mapGenerateVariant, setMapGenerateVariant ] = useState<string | undefined>(undefined);
 	const [ codeVisible, setCodeVisible ] = useState<boolean>(false);
 	const hiddenSourcebookIDs = useHiddenSourcebookIDs();
 	const visibleSourcebooks = props.sourcebooks.filter(sb => !hiddenSourcebookIDs.includes(sb.id));
@@ -83,16 +84,16 @@ export const AddBtn = (props: Props) => {
 		props.createElement(props.category, props.sourcebookID, map);
 	};
 
+	const mapGenerator = MapGeneratorLogic.generators.find(g => g.type === mapGenerateType);
+
+	const setMapGenerator = (type: MapGeneratorType) => {
+		setMapGenerateType(type);
+		setMapGenerateVariant(MapGeneratorLogic.generators.find(g => g.type === type)?.variants?.[0].value);
+	};
+
 	const generateMap = () => {
 		const map = FactoryLogic.createTacticalMap();
-		switch (mapGenerateType) {
-			case 'dungeon':
-				TacticalMapLogic.generateDungeon(mapGenerateSize, map);
-				break;
-			case 'cavern':
-				TacticalMapLogic.generateCavern(mapGenerateSize * 50, map);
-				break;
-		}
+		MapGeneratorLogic.generate(mapGenerateType, mapGenerateSize, map, mapGenerateVariant);
 		props.createElement(props.category, props.sourcebookID, map);
 	};
 
@@ -182,18 +183,26 @@ export const AddBtn = (props: Props) => {
 						</Space>
 					</Expander>,
 					<Expander key='random' title='Generate a random map'>
-						<Segmented
-							style={{ marginTop: '15px' }}
-							block={true}
-							options={[
-								{ value: 'dungeon', label: 'Dungeon' },
-								{ value: 'cavern', label: 'Cavern' }
-							]}
+						<Select
+							style={{ width: '100%', marginTop: '15px' }}
+							options={MapGeneratorLogic.generators.map(g => ({ value: g.type, label: g.label, description: g.description }))}
+							optionRender={option => <Field label={option.data.label} value={option.data.description} />}
 							value={mapGenerateType}
-							onChange={setMapGenerateType}
+							onChange={setMapGenerator}
 						/>
+						{
+							mapGenerator?.variants ?
+								<Segmented
+									style={{ marginTop: '10px' }}
+									block={true}
+									options={mapGenerator.variants}
+									value={mapGenerateVariant}
+									onChange={setMapGenerateVariant}
+								/>
+								: null
+						}
 						<NumberSpin min={1} value={mapGenerateSize} onChange={setMapGenerateSize}>
-							<Field orientation='vertical' label={mapGenerateType === 'dungeon' ? 'Rooms' : 'Size'} value={mapGenerateSize} />
+							<Field orientation='vertical' label={mapGenerator?.sizeLabel ?? 'Size'} value={mapGenerateSize} />
 						</NumberSpin>
 						<Button block={true} type='primary' icon={<ThunderboltOutlined />} onClick={generateMap}>Generate</Button>
 					</Expander>

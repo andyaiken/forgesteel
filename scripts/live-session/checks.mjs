@@ -445,13 +445,86 @@ export const checks = [
 	},
 	{
 		name: 'stop-hosting',
-		description: 'Players are told when hosting stops, and the director\'s hosting data is cleared',
+		description: 'When hosting stops, players are logged out and told the session has ended; the director\'s hosting data is cleared',
 		run: async ({ director, players: { Ann, Bob } }) => {
 			await stopHosting(director);
-			await waitForStatus(Ann, 'stopped hosting');
-			await waitForStatus(Bob, 'stopped hosting');
+			for (const player of [ Ann, Bob ]) {
+				// Back to the join form, saying why, with nothing left of the connection in the footer
+				await player.locator('.session-join-ended', { hasText: 'ended the session' }).waitFor({ timeout: 15000 });
+				await player.locator('.session-join-form').getByRole('button', { name: 'Join' }).waitFor();
+				assert.equal(await player.locator('.player-connection-status').count(), 0);
+			}
 			const keys = await director.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('forgesteel-hosting')));
 			assert.deepEqual(keys, []);
+		}
+	},
+	{
+		name: 'player-reload',
+		description: 'A player whose page reloads rejoins by themselves, playing the same hero; one that reopens at the start page is taken back to the table',
+		run: async ({ director, players: { Ann } }) => {
+			await claimHero(Ann, 'Keth');
+			await closeDialog(Ann);
+
+			await Ann.reload({ waitUntil: 'networkidle' });
+			await waitForStatus(Ann, 'Connected', 90000);
+			await Ann.locator('.app-header button:has(.anticon-user)', { hasText: 'Keth' }).waitFor({ timeout: 15000 });
+			assert.match(await hostingText(director), /Ann[\s\S]*Keth/);
+
+			// As an installed app does, the app opens at its start page: the player is taken back to the table
+			await Ann.evaluate(() => window.location.hash = '#/');
+			await Ann.reload({ waitUntil: 'networkidle' });
+			await Ann.waitForURL(/#\/session\/join\//, { timeout: 15000 });
+			await waitForStatus(Ann, 'Connected', 90000);
+		}
+	},
+	{
+		name: 'reload-mid-ability',
+		description: 'A player choosing an ability\'s targets when their page reloads carries on where they were, with the same targets chosen',
+		run: async ({ director, players: { Ann, Bob } }) => {
+			await shareMap(director, MAP);
+			await claimHero(Ann, 'Keth');
+			await closeDialog(Ann);
+			const mini = Ann.locator(`.session-join-content [data-mini-id="${COMPANION_MINI}"]`);
+			await mini.waitFor({ timeout: 15000 });
+
+			// Pick the ability and a target, but don't use it yet
+			await Ann.locator('.app-header').getByRole('button', { name: 'Abilities' }).click();
+			await Ann.locator('.ant-drawer-open .player-abilities-modal .player-ability-row', { hasText: 'Brutal Slam' }).first().click();
+			await Ann.locator('.ant-drawer-mask').waitFor({ state: 'detached' }).catch(() => {});
+			await mini.click();
+			await Ann.locator(`.session-join-content [data-mini-id="${COMPANION_MINI}"].targeted`).waitFor();
+
+			await Ann.reload({ waitUntil: 'networkidle' });
+			await waitForStatus(Ann, 'Connected', 90000);
+			const bar = Ann.locator('.session-join-ability-bar', { hasText: 'Brutal Slam' });
+			await bar.waitFor({ timeout: 30000 });
+			await bar.getByText('1 target chosen').waitFor();
+			await Ann.locator(`.session-join-content [data-mini-id="${COMPANION_MINI}"].targeted`).waitFor({ timeout: 15000 });
+
+			// And it can be used from there
+			await bar.getByRole('button', { name: /^Use/ }).click();
+			await waitForChat(Bob, 'used');
+		}
+	},
+	{
+		name: 'director-away',
+		description: 'When the director\'s app closes, players are told they\'re away; when it opens again, everyone reconnects by themselves',
+		run: async ({ director, players: { Ann, Bob } }) => {
+			const context = director.context();
+			const url = director.url();
+			await director.close();
+			for (const player of [ Ann, Bob ]) {
+				await waitForStatus(player, 'closed Forge Steel', 15000);
+				await player.locator('.session-join-joined .ant-alert', { hasText: 'closed Forge Steel' }).waitFor();
+			}
+
+			// The director opens the app again: hosting carries on, with the same code
+			const again = await context.newPage();
+			await again.goto(url, { waitUntil: 'networkidle' });
+			for (const player of [ Ann, Bob ]) {
+				await waitForStatus(player, 'Connected', 90000);
+			}
+			assert.equal(await Ann.locator('.session-join-joined .ant-alert', { hasText: 'closed Forge Steel' }).count(), 0);
 		}
 	},
 	{

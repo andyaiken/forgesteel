@@ -580,7 +580,7 @@ export const EncounterEditPanel = (props: Props) => {
 			.flatMap(sb => sb.monsterGroups)
 			.flatMap(g => g.monsters.map(m => ({ monster: m, group: g })))
 			.filter(x => x.monster.role.organization !== MonsterOrganizationType.Retainer)
-			.filter(x => MonsterLogic.matches(x.monster, monsterFilter));
+			.filter(x => MonsterLogic.matches(x.monster, monsterFilter, x.group));
 		const sorted = [ ...monsters ].sort((x, y) => {
 			const a = x.monster;
 			const b = y.monster;

@@ -249,6 +249,30 @@ export class MapCanvasRenderer {
 			case 'metal':
 				this.drawMetalDeck(tile, path, base);
 				break;
+			case 'cobblestone':
+				this.drawCobblestones(tile, path, base);
+				break;
+			case 'marble':
+				this.drawMarble(tile, path, base);
+				break;
+			case 'ice':
+				this.drawIce(tile, path, base);
+				break;
+			case 'grating':
+				this.drawGrating(tile, path, base);
+				break;
+			case 'gravel':
+				this.drawGravel(tile, path, base);
+				break;
+			case 'acid':
+				this.drawAcid(tile, path, base);
+				break;
+			case 'straw':
+				this.drawStraw(tile, path, base);
+				break;
+			case 'chasm':
+				this.drawChasm(tile, path, base);
+				break;
 			default:
 				// Grout, then stones
 				ctx.fillStyle = shade(base, 0.35);
@@ -273,7 +297,15 @@ export class MapCanvasRenderer {
 		undergrowth: { r: 43, g: 65, b: 34 },
 		snow: { r: 222, g: 228, b: 236 },
 		lava: { r: 88, g: 27, b: 18 },
-		metal: { r: 72, g: 78, b: 86 }
+		metal: { r: 72, g: 78, b: 86 },
+		cobblestone: { r: 112, g: 106, b: 98 },
+		marble: { r: 222, g: 218, b: 210 },
+		ice: { r: 182, g: 214, b: 232 },
+		grating: { r: 74, g: 78, b: 84 },
+		gravel: { r: 132, g: 124, b: 112 },
+		acid: { r: 104, g: 176, b: 40 },
+		straw: { r: 198, g: 168, b: 94 },
+		chasm: { r: 92, g: 84, b: 76 }
 	};
 
 	// Every cell a tile covers, plus a one-cell margin: features that spill over a cell's edge are
@@ -304,6 +336,276 @@ export class MapCanvasRenderer {
 			}
 		});
 	};
+
+	// #region Cobbles, marble, ice, grating, gravel, acid, straw and chasm
+
+	// Rounded setts in rough rows, with dark grout between
+	private drawCobblestones = (tile: MapTile, path: Path2D, base: RGB) => {
+		const ctx = this.ctx;
+		const s = this.size;
+		ctx.fillStyle = shade(base, 0.4);
+		ctx.fill(path);
+		const per = 3;
+		const unit = s / per;
+		this.forEachCellWithMargin(tile, (cx, cy) => {
+			for (let row = 0; row < per; ++row) {
+				const offset = ((cy * per) + row) % 2 === 0 ? 0 : unit / 2;
+				for (let col = -1; col < per; ++col) {
+					const k = (col * 7) + row;
+					const x = this.px(cx) + (col * unit) + offset + (unit / 2) + ((hash(cx, cy, 600 + k) - 0.5) * unit * 0.15);
+					const y = this.py(cy) + (row * unit) + (unit / 2) + ((hash(cx, cy, 630 + k) - 0.5) * unit * 0.15);
+					const rx = unit * (0.4 + (hash(cx, cy, 660 + k) * 0.06));
+					const ry = unit * (0.36 + (hash(cx, cy, 690 + k) * 0.06));
+					const bright = 0.8 + (hash(cx, cy, 720 + k) * 0.4);
+					const g = ctx.createRadialGradient(x - (rx * 0.35), y - (ry * 0.35), 0, x, y, Math.max(rx, ry));
+					g.addColorStop(0, shade(base, bright * 1.2));
+					g.addColorStop(1, shade(base, bright * 0.78));
+					ctx.fillStyle = g;
+					ctx.beginPath();
+					ctx.ellipse(x, y, rx, ry, hash(cx, cy, 750 + k) * 0.6, 0, Math.PI * 2);
+					ctx.fill();
+				}
+			}
+		});
+		this.mottle(tile, base, { count: 2, radius: 0.4, spread: 0.5, light: 0.6, range: 0.4, alpha: 0.25, seed: 780 });
+	};
+
+	// Polished chequered marble, with veins that wander across each slab
+	private drawMarble = (tile: MapTile, path: Path2D, base: RGB) => {
+		const ctx = this.ctx;
+		const s = this.size;
+		const dark = { r: 46, g: 46, b: 54 };
+		for (let cx = tile.position.x; cx < tile.position.x + tile.dimensions.width; ++cx) {
+			for (let cy = tile.position.y; cy < tile.position.y + tile.dimensions.height; ++cy) {
+				const light = ((cx + cy) % 2 + 2) % 2 === 0;
+				const c = light ? base : dark;
+				const x = this.px(cx);
+				const y = this.py(cy);
+				const g = ctx.createLinearGradient(x, y, x + s, y + s);
+				g.addColorStop(0, shade(c, 1.08));
+				g.addColorStop(1, shade(c, 0.92));
+				ctx.fillStyle = g;
+				ctx.fillRect(x, y, s, s);
+				if (this.detailed) {
+					ctx.strokeStyle = light ? 'rgba(120, 115, 110, 0.35)' : 'rgba(200, 200, 210, 0.18)';
+					ctx.lineWidth = Math.max(0.5, s * 0.01);
+					for (let v = 0; v < 2; ++v) {
+						ctx.beginPath();
+						ctx.moveTo(x + (hash(cx, cy, 800 + v) * s), y);
+						ctx.bezierCurveTo(x + (hash(cx, cy, 810 + v) * s), y + (s * 0.33), x + (hash(cx, cy, 820 + v) * s), y + (s * 0.66), x + (hash(cx, cy, 830 + v) * s), y + s);
+						ctx.stroke();
+					}
+				}
+				ctx.strokeStyle = 'rgba(20, 20, 24, 0.5)';
+				ctx.lineWidth = Math.max(0.5, s * 0.015);
+				ctx.strokeRect(x, y, s, s);
+			}
+		}
+		// A sheen across the whole floor
+		const x0 = this.px(tile.position.x);
+		const y0 = this.py(tile.position.y);
+		const sheen = ctx.createLinearGradient(x0, y0, x0 + (tile.dimensions.width * s), y0 + (tile.dimensions.height * s));
+		sheen.addColorStop(0, 'rgba(255, 255, 255, 0.08)');
+		sheen.addColorStop(0.5, 'rgba(255, 255, 255, 0)');
+		sheen.addColorStop(1, 'rgba(255, 255, 255, 0.06)');
+		ctx.fillStyle = sheen;
+		ctx.fill(path);
+	};
+
+	// Smooth, pale ice with cracks and the odd glint
+	private drawIce = (tile: MapTile, path: Path2D, base: RGB) => {
+		const ctx = this.ctx;
+		const s = this.size;
+		ctx.fillStyle = shade(base, 1);
+		ctx.fill(path);
+		this.mottle(tile, base, { count: 3, radius: 0.5, spread: 0.6, light: 0.8, range: 0.35, alpha: 0.45, seed: 850 });
+		this.mottle(tile, { r: 255, g: 255, b: 255 }, { count: 1, radius: 0.3, spread: 0.4, light: 1, range: 0, alpha: 0.25, seed: 860 });
+		ctx.lineWidth = Math.max(0.5, s * 0.012);
+		this.forEachCellWithMargin(tile, (cx, cy) => {
+			if (hash(cx, cy, 870) > 0.55) {
+				return;
+			}
+			let x = this.px(cx) + (hash(cx, cy, 871) * s);
+			let y = this.py(cy) + (hash(cx, cy, 872) * s);
+			ctx.strokeStyle = 'rgba(255, 255, 255, 0.7)';
+			ctx.beginPath();
+			ctx.moveTo(x, y);
+			for (let i = 0; i < 4; ++i) {
+				x += (hash(cx, cy, 873 + i) - 0.5) * s * 0.6;
+				y += (hash(cx, cy, 878 + i) - 0.5) * s * 0.6;
+				ctx.lineTo(x, y);
+			}
+			ctx.stroke();
+			ctx.strokeStyle = 'rgba(70, 120, 160, 0.35)';
+			ctx.translate(s * 0.015, s * 0.015);
+			ctx.stroke();
+			ctx.translate(-s * 0.015, -s * 0.015);
+		});
+	};
+
+	// An iron grid over darkness
+	private drawGrating = (tile: MapTile, path: Path2D, base: RGB) => {
+		const ctx = this.ctx;
+		const s = this.size;
+		ctx.fillStyle = 'rgb(10, 10, 12)';
+		ctx.fill(path);
+		this.mottle(tile, { r: 40, g: 46, b: 40 }, { count: 2, radius: 0.4, spread: 0.4, light: 0.8, range: 0.4, alpha: 0.5, seed: 900 });
+		const x0 = this.px(tile.position.x);
+		const y0 = this.py(tile.position.y);
+		const w = tile.dimensions.width * s;
+		const h = tile.dimensions.height * s;
+		const bar = Math.max(1, s * 0.05);
+		const frame = Math.max(1.5, s * 0.1);
+		ctx.fillStyle = shade(base, 1);
+		for (let d = 0; d <= w + 0.5; d += s / 4) {
+			const f = Math.abs((d / s) - Math.round(d / s)) < 0.01;
+			ctx.fillRect(x0 + d - ((f ? frame : bar) / 2), y0, f ? frame : bar, h);
+		}
+		for (let d = 0; d <= h + 0.5; d += s / 4) {
+			const f = Math.abs((d / s) - Math.round(d / s)) < 0.01;
+			ctx.fillRect(x0, y0 + d - ((f ? frame : bar) / 2), w, f ? frame : bar);
+		}
+		// Highlights on the frame, and rust
+		ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
+		ctx.lineWidth = Math.max(0.5, s * 0.015);
+		for (let d = 0; d <= w + 0.5; d += s) {
+			ctx.beginPath();
+			ctx.moveTo(x0 + d - (frame / 2), y0);
+			ctx.lineTo(x0 + d - (frame / 2), y0 + h);
+			ctx.stroke();
+		}
+		this.mottle(tile, { r: 120, g: 60, b: 30 }, { count: 1, radius: 0.25, spread: 0.3, light: 0.9, range: 0.3, alpha: 0.3, seed: 910 });
+	};
+
+	// Loose pebbles of mixed colour
+	private drawGravel = (tile: MapTile, path: Path2D, base: RGB) => {
+		const ctx = this.ctx;
+		const s = this.size;
+		ctx.fillStyle = shade(base, 0.7);
+		ctx.fill(path);
+		this.forEachCellWithMargin(tile, (cx, cy) => {
+			const count = this.detailed ? 26 : 0;
+			for (let i = 0; i < count; ++i) {
+				const x = this.px(cx) + (hash(cx, cy, 950 + i) * s);
+				const y = this.py(cy) + (hash(cx, cy, 980 + i) * s);
+				const r = s * (0.025 + (hash(cx, cy, 1010 + i) * 0.035));
+				const f = 0.75 + (hash(cx, cy, 1040 + i) * 0.55);
+				ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+				ctx.beginPath();
+				ctx.ellipse(x + (r * 0.2), y + (r * 0.3), r, r * 0.8, 0, 0, Math.PI * 2);
+				ctx.fill();
+				ctx.fillStyle = shade(base, f, (hash(cx, cy, 1070 + i) - 0.5) * 30);
+				ctx.beginPath();
+				ctx.ellipse(x, y, r, r * 0.8, hash(cx, cy, 1100 + i) * Math.PI, 0, Math.PI * 2);
+				ctx.fill();
+			}
+		});
+	};
+
+	// A bubbling, glowing pool of acid or slime
+	private drawAcid = (tile: MapTile, path: Path2D, base: RGB) => {
+		const ctx = this.ctx;
+		const s = this.size;
+		ctx.fillStyle = shade(base, 0.8);
+		ctx.fill(path);
+		this.mottle(tile, base, { count: 3, radius: 0.5, spread: 0.6, light: 0.6, range: 0.8, alpha: 0.55, seed: 1150 });
+		this.mottle(tile, { r: 220, g: 255, b: 120 }, { count: 1, radius: 0.3, spread: 0.3, light: 1, range: 0, alpha: 0.25, seed: 1160 });
+		ctx.lineWidth = Math.max(0.75, s * 0.015);
+		this.forEachCellWithMargin(tile, (cx, cy) => {
+			for (let i = 0; i < 3; ++i) {
+				if (hash(cx, cy, 1170 + i) > 0.6) {
+					continue;
+				}
+				const x = this.px(cx) + (hash(cx, cy, 1180 + i) * s);
+				const y = this.py(cy) + (hash(cx, cy, 1190 + i) * s);
+				const r = s * (0.03 + (hash(cx, cy, 1200 + i) * 0.06));
+				ctx.strokeStyle = 'rgba(230, 255, 170, 0.6)';
+				ctx.beginPath();
+				ctx.arc(x, y, r, 0, Math.PI * 2);
+				ctx.stroke();
+				ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
+				ctx.beginPath();
+				ctx.arc(x - (r * 0.35), y - (r * 0.35), r * 0.25, 0, Math.PI * 2);
+				ctx.fill();
+			}
+		});
+	};
+
+	// Strewn straw: short golden strokes, mostly lying one way
+	private drawStraw = (tile: MapTile, path: Path2D, base: RGB) => {
+		const ctx = this.ctx;
+		const s = this.size;
+		ctx.fillStyle = shade(base, 0.75);
+		ctx.fill(path);
+		this.mottle(tile, base, { count: 3, radius: 0.4, spread: 0.5, light: 0.6, range: 0.5, alpha: 0.4, seed: 1250 });
+		ctx.lineCap = 'round';
+		ctx.lineWidth = Math.max(0.75, s * 0.018);
+		this.forEachCellWithMargin(tile, (cx, cy) => {
+			const lean = hash(cx, cy, 1260) * Math.PI;
+			const count = this.detailed ? 22 : 0;
+			for (let i = 0; i < count; ++i) {
+				const x = this.px(cx) + (hash(cx, cy, 1270 + i) * s);
+				const y = this.py(cy) + (hash(cx, cy, 1300 + i) * s);
+				const a = lean + ((hash(cx, cy, 1330 + i) - 0.5) * 1.4);
+				const l = s * (0.12 + (hash(cx, cy, 1360 + i) * 0.18));
+				ctx.strokeStyle = shade(base, 0.85 + (hash(cx, cy, 1390 + i) * 0.5));
+				ctx.beginPath();
+				ctx.moveTo(x - (Math.cos(a) * l / 2), y - (Math.sin(a) * l / 2));
+				ctx.lineTo(x + (Math.cos(a) * l / 2), y + (Math.sin(a) * l / 2));
+				ctx.stroke();
+			}
+		});
+		ctx.lineCap = 'butt';
+	};
+
+	// A drop into darkness, with a broken rocky lip around its edge
+	private drawChasm = (tile: MapTile, path: Path2D, base: RGB) => {
+		const ctx = this.ctx;
+		const s = this.size;
+		ctx.fillStyle = 'rgb(6, 5, 8)';
+		ctx.fill(path);
+		this.mottle(tile, { r: 40, g: 34, b: 50 }, { count: 2, radius: 0.5, spread: 0.6, light: 0.6, range: 0.6, alpha: 0.35, seed: 1450 });
+		// Depth: the walls of the drop fade from the rim into the dark
+		ctx.save();
+		ctx.lineWidth = s * 0.9;
+		ctx.strokeStyle = rgbaShade(base, 0.45, 0.5);
+		ctx.shadowColor = 'rgba(0, 0, 0, 1)';
+		ctx.shadowBlur = s * 0.4;
+		ctx.stroke(path);
+		ctx.restore();
+		// The lip: broken rocks along each edge
+		if (tile.corners === 'square') {
+			const x0 = tile.position.x;
+			const y0 = tile.position.y;
+			const x1 = x0 + tile.dimensions.width;
+			const y1 = y0 + tile.dimensions.height;
+			const rock = (x: number, y: number, r: number, k: number) => {
+				ctx.fillStyle = shade(base, 0.75 + (hash(Math.round(x * 4), Math.round(y * 4), 1470 + k) * 0.4));
+				ctx.beginPath();
+				for (let n = 0; n < 6; ++n) {
+					const a = (n / 6) * Math.PI * 2;
+					const rad = r * (0.7 + (hash(Math.round(x * 4), Math.round(y * 4), 1480 + n) * 0.5));
+					ctx.lineTo(this.px(x) + (Math.cos(a) * rad), this.py(y) + (Math.sin(a) * rad));
+				}
+				ctx.closePath();
+				ctx.fill();
+			};
+			for (let x = x0; x < x1; x += 0.25) {
+				rock(x, y0, s * 0.12, 0);
+				rock(x, y1, s * 0.12, 1);
+			}
+			for (let y = y0; y < y1; y += 0.25) {
+				rock(x0, y, s * 0.12, 2);
+				rock(x1, y, s * 0.12, 3);
+			}
+		} else {
+			ctx.lineWidth = s * 0.2;
+			ctx.strokeStyle = shade(base, 0.9);
+			ctx.stroke(path);
+		}
+	};
+
+	// #endregion
 
 	// #region Sand, mud, brick and lava
 
@@ -1238,6 +1540,27 @@ export class MapCanvasRenderer {
 			case 'bars':
 				this.drawBars(seg, t, horizontal);
 				return;
+			case 'railing':
+				this.drawRailing(seg, t, horizontal);
+				return;
+			case 'iron-fence':
+				this.drawIronFence(seg, t, horizontal);
+				return;
+			case 'palisade':
+				this.drawPalisade(seg, t, horizontal);
+				return;
+			case 'portcullis':
+				this.drawPortcullis(seg, t, horizontal);
+				return;
+			case 'stained-glass':
+				this.drawStainedGlass(seg, t, horizontal);
+				return;
+			case 'curtain':
+				this.drawCurtain(seg, t, horizontal);
+				return;
+			case 'force-field':
+				this.drawForceField(seg, t, horizontal);
+				return;
 		}
 
 		// Drop shadow cast "south" by the wall's height
@@ -1808,6 +2131,321 @@ export class MapCanvasRenderer {
 
 		this.drawDoorPosts(seg, post);
 	};
+
+	// #region Railings, fences, palisades, portcullises, stained glass, curtains and force fields
+
+	// Posts every square along the wall, drawn on top of whatever runs between them
+	private drawPosts = (seg: Segment, horizontal: boolean, draw: (x: number, y: number) => void) => {
+		const s = this.size;
+		const length = horizontal ? Math.abs(seg.b.x - seg.a.x) : Math.abs(seg.b.y - seg.a.y);
+		const start = horizontal ? Math.min(seg.a.x, seg.b.x) : Math.min(seg.a.y, seg.b.y);
+		for (let d = 0; d <= length + 0.5; d += s) {
+			const p = start + d;
+			draw(horizontal ? p : seg.a.x, horizontal ? seg.a.y : p);
+		}
+	};
+
+	// A wooden handrail on posts: waist height, so it stops movement but not sight
+	private drawRailing = (seg: Segment, t: number, horizontal: boolean) => {
+		const ctx = this.ctx;
+		const s = this.size;
+		const rail = this.spanRect(seg, t * 0.5, 0, horizontal);
+		ctx.save();
+		ctx.shadowColor = 'rgba(0, 0, 0, 0.8)';
+		ctx.shadowBlur = s * 0.12;
+		ctx.shadowOffsetY = s * 0.05;
+		const g = horizontal ? ctx.createLinearGradient(0, rail.y, 0, rail.y + rail.h) : ctx.createLinearGradient(rail.x, 0, rail.x + rail.w, 0);
+		g.addColorStop(0, '#d0a070');
+		g.addColorStop(1, '#7a5030');
+		ctx.fillStyle = g;
+		ctx.fillRect(rail.x, rail.y, rail.w, rail.h);
+		ctx.restore();
+		ctx.lineWidth = Math.max(0.75, s * 0.015);
+		ctx.strokeStyle = '#1a120b';
+		ctx.strokeRect(rail.x, rail.y, rail.w, rail.h);
+		const post = t * 0.85;
+		this.drawPosts(seg, horizontal, (x, y) => {
+			ctx.fillStyle = '#8a5a30';
+			ctx.fillRect(x - (post / 2), y - (post / 2), post, post);
+			ctx.strokeStyle = '#1a120b';
+			ctx.strokeRect(x - (post / 2), y - (post / 2), post, post);
+		});
+	};
+
+	// Wrought iron: a thin rail with spear-headed uprights along it
+	private drawIronFence = (seg: Segment, t: number, horizontal: boolean) => {
+		const ctx = this.ctx;
+		const s = this.size;
+		const rail = this.spanRect(seg, Math.max(1, t * 0.18), 0, horizontal);
+		ctx.save();
+		ctx.shadowColor = 'rgba(0, 0, 0, 0.6)';
+		ctx.shadowBlur = s * 0.08;
+		ctx.shadowOffsetY = s * 0.04;
+		ctx.fillStyle = '#1c1c20';
+		ctx.fillRect(rail.x, rail.y, rail.w, rail.h);
+		const length = horizontal ? rail.w : rail.h;
+		const count = Math.max(2, Math.round(length / (s * 0.16)));
+		const r = Math.max(1, t * 0.16);
+		for (let i = 0; i <= count; ++i) {
+			const d = (length * i) / count;
+			const cx = horizontal ? rail.x + d : rail.x + (rail.w / 2);
+			const cy = horizontal ? rail.y + (rail.h / 2) : rail.y + d;
+			ctx.fillStyle = '#2a2a30';
+			ctx.beginPath();
+			// A diamond for each spearhead
+			ctx.moveTo(cx - r, cy);
+			ctx.lineTo(cx, cy - r);
+			ctx.lineTo(cx + r, cy);
+			ctx.lineTo(cx, cy + r);
+			ctx.closePath();
+			ctx.fill();
+		}
+		ctx.restore();
+		const post = t * 0.6;
+		this.drawPosts(seg, horizontal, (x, y) => {
+			const g = ctx.createRadialGradient(x - (post * 0.2), y - (post * 0.2), 0, x, y, post / 2);
+			g.addColorStop(0, '#6a6a72');
+			g.addColorStop(1, '#141418');
+			ctx.fillStyle = g;
+			ctx.beginPath();
+			ctx.arc(x, y, post / 2, 0, Math.PI * 2);
+			ctx.fill();
+		});
+	};
+
+	// A row of sharpened logs, seen end-on from above
+	private drawPalisade = (seg: Segment, t: number, horizontal: boolean) => {
+		const ctx = this.ctx;
+		const s = this.size;
+		const span = this.spanRect(seg, t * 1.3, -t * 0.4, horizontal);
+		const length = horizontal ? span.w : span.h;
+		const count = Math.max(2, Math.round(length / (t * 1.25)));
+		const r = (length / count) / 2;
+		ctx.save();
+		ctx.shadowColor = 'rgba(0, 0, 0, 0.75)';
+		ctx.shadowBlur = s * 0.25;
+		ctx.shadowOffsetY = s * 0.08;
+		for (let i = 0; i < count; ++i) {
+			const d = (r * 2 * i) + r;
+			const cx = horizontal ? span.x + d : span.x + (span.w / 2);
+			const cy = horizontal ? span.y + (span.h / 2) : span.y + d;
+			const k = Math.round((horizontal ? cx : cy) / Math.max(1, r));
+			const rad = r * (0.92 + (hash(k, 0, 1500) * 0.12));
+			const g = ctx.createRadialGradient(cx - (rad * 0.3), cy - (rad * 0.3), 0, cx, cy, rad);
+			g.addColorStop(0, '#b08458');
+			g.addColorStop(0.6, '#7a5230');
+			g.addColorStop(1, '#3e2814');
+			ctx.fillStyle = g;
+			ctx.beginPath();
+			ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+			ctx.fill();
+		}
+		ctx.restore();
+		if (this.detailed) {
+			// The sharpened points: a few facets meeting at the centre of each log
+			ctx.strokeStyle = 'rgba(40, 24, 10, 0.55)';
+			ctx.lineWidth = Math.max(0.5, s * 0.01);
+			for (let i = 0; i < count; ++i) {
+				const d = (r * 2 * i) + r;
+				const cx = horizontal ? span.x + d : span.x + (span.w / 2);
+				const cy = horizontal ? span.y + (span.h / 2) : span.y + d;
+				for (let f = 0; f < 5; ++f) {
+					const a = (f / 5) * Math.PI * 2;
+					ctx.beginPath();
+					ctx.moveTo(cx, cy);
+					ctx.lineTo(cx + (Math.cos(a) * r * 0.85), cy + (Math.sin(a) * r * 0.85));
+					ctx.stroke();
+				}
+			}
+		}
+	};
+
+	// A heavy iron grille in a stone arch; it can be raised, so it works like a door
+	private drawPortcullis = (seg: Segment, t: number, horizontal: boolean) => {
+		const ctx = this.ctx;
+		const s = this.size;
+		const post = t * 1.4;
+		const span = this.spanRect(seg, t * 0.7, 0, horizontal);
+		const length = horizontal ? span.w : span.h;
+		ctx.save();
+		ctx.shadowColor = 'rgba(0, 0, 0, 0.6)';
+		ctx.shadowBlur = s * 0.12;
+		ctx.shadowOffsetY = s * 0.05;
+		// Cross members along the wall
+		ctx.fillStyle = '#2a2a2e';
+		const rail = Math.max(1, span.h * 0.22);
+		if (horizontal) {
+			ctx.fillRect(span.x, span.y, span.w, rail);
+			ctx.fillRect(span.x, span.y + span.h - rail, span.w, rail);
+		} else {
+			const rw = Math.max(1, span.w * 0.22);
+			ctx.fillRect(span.x, span.y, rw, span.h);
+			ctx.fillRect(span.x + span.w - rw, span.y, rw, span.h);
+		}
+		// Square uprights with iron points
+		const count = Math.max(3, Math.round(length / (s * 0.18)));
+		const half = Math.max(1, Math.min(t * 0.28, (length / count) * 0.3));
+		for (let i = 0; i <= count; ++i) {
+			const d = (length * i) / count;
+			const cx = horizontal ? span.x + d : span.x + (span.w / 2);
+			const cy = horizontal ? span.y + (span.h / 2) : span.y + d;
+			const g = ctx.createLinearGradient(cx - half, cy - half, cx + half, cy + half);
+			g.addColorStop(0, '#8a8a92');
+			g.addColorStop(1, '#1e1e22');
+			ctx.fillStyle = g;
+			ctx.fillRect(cx - half, cy - half, half * 2, half * 2);
+		}
+		ctx.restore();
+		this.drawDoorPosts(seg, post, '#5a534c');
+	};
+
+	// A window of coloured glass in lead cames
+	private drawStainedGlass = (seg: Segment, t: number, horizontal: boolean) => {
+		const ctx = this.ctx;
+		const s = this.size;
+		const post = t * 1.15;
+		const frame = this.spanRect(seg, t * 0.7, 0, horizontal);
+		const pane = this.spanRect(seg, t * 0.4, post * 0.4, horizontal);
+		ctx.save();
+		ctx.shadowColor = 'rgba(0, 0, 0, 0.6)';
+		ctx.shadowBlur = s * 0.15;
+		ctx.shadowOffsetY = s * 0.05;
+		ctx.fillStyle = '#5a534c';
+		ctx.fillRect(frame.x, frame.y, frame.w, frame.h);
+		ctx.restore();
+		const palette = [ '#b02a30', '#2a4ab0', '#d8a830', '#2a8a4a', '#7a3aa0', '#d06a20' ];
+		const length = horizontal ? pane.w : pane.h;
+		const count = Math.max(2, Math.round(length / (s * 0.16)));
+		for (let i = 0; i < count; ++i) {
+			const d = (length * i) / count;
+			const k = Math.round(((horizontal ? pane.x : pane.y) + d) / Math.max(1, s * 0.16));
+			const fixed = Math.round((horizontal ? seg.a.y : seg.a.x) / s);
+			ctx.fillStyle = palette[Math.floor(hash(k, fixed, 1550) * palette.length)];
+			if (horizontal) {
+				ctx.fillRect(pane.x + d, pane.y, length / count, pane.h);
+			} else {
+				ctx.fillRect(pane.x, pane.y + d, pane.w, length / count);
+			}
+		}
+		// Lead between the pieces, and a glint
+		ctx.strokeStyle = '#141213';
+		ctx.lineWidth = Math.max(1, s * 0.015);
+		ctx.beginPath();
+		for (let i = 1; i < count; ++i) {
+			const d = (length * i) / count;
+			if (horizontal) {
+				ctx.moveTo(pane.x + d, pane.y);
+				ctx.lineTo(pane.x + d, pane.y + pane.h);
+			} else {
+				ctx.moveTo(pane.x, pane.y + d);
+				ctx.lineTo(pane.x + pane.w, pane.y + d);
+			}
+		}
+		ctx.stroke();
+		ctx.fillStyle = 'rgba(255, 255, 255, 0.18)';
+		if (horizontal) {
+			ctx.fillRect(pane.x, pane.y, pane.w, pane.h * 0.35);
+		} else {
+			ctx.fillRect(pane.x, pane.y, pane.w * 0.35, pane.h);
+		}
+		ctx.strokeRect(pane.x, pane.y, pane.w, pane.h);
+		this.drawDoorPosts(seg, post);
+	};
+
+	// A hanging curtain in soft folds: it hides what's behind it but anyone can walk through
+	private drawCurtain = (seg: Segment, t: number, horizontal: boolean) => {
+		const ctx = this.ctx;
+		const s = this.size;
+		const span = this.spanRect(seg, t * 0.55, 0, horizontal);
+		const length = horizontal ? span.w : span.h;
+		const depth = horizontal ? span.h : span.w;
+		const folds = Math.max(2, Math.round(length / (s * 0.2)));
+		ctx.save();
+		ctx.shadowColor = 'rgba(0, 0, 0, 0.5)';
+		ctx.shadowBlur = s * 0.1;
+		ctx.shadowOffsetY = s * 0.04;
+		ctx.beginPath();
+		// One wavy edge, back along the other
+		for (let i = 0; i <= folds * 4; ++i) {
+			const d = (length * i) / (folds * 4);
+			const wave = Math.sin((i / 4) * Math.PI * 2) * depth * 0.25;
+			const x = horizontal ? span.x + d : span.x + (depth * 0.1) + wave;
+			const y = horizontal ? span.y + (depth * 0.1) + wave : span.y + d;
+			ctx.lineTo(x, y);
+		}
+		for (let i = folds * 4; i >= 0; --i) {
+			const d = (length * i) / (folds * 4);
+			const wave = Math.sin((i / 4) * Math.PI * 2) * depth * 0.25;
+			const x = horizontal ? span.x + d : span.x + (depth * 0.9) + wave;
+			const y = horizontal ? span.y + (depth * 0.9) + wave : span.y + d;
+			ctx.lineTo(x, y);
+		}
+		ctx.closePath();
+		ctx.fillStyle = 'rgb(130, 30, 45)';
+		ctx.fill();
+		ctx.restore();
+		// Shading on each fold
+		ctx.save();
+		ctx.clip();
+		for (let i = 0; i < folds; ++i) {
+			const d = (length * i) / folds;
+			const fg = horizontal ? ctx.createLinearGradient(span.x + d, 0, span.x + d + (length / folds), 0) : ctx.createLinearGradient(0, span.y + d, 0, span.y + d + (length / folds));
+			fg.addColorStop(0, 'rgba(0, 0, 0, 0.35)');
+			fg.addColorStop(0.5, 'rgba(255, 200, 200, 0.15)');
+			fg.addColorStop(1, 'rgba(0, 0, 0, 0.35)');
+			ctx.fillStyle = fg;
+			if (horizontal) {
+				ctx.fillRect(span.x + d, span.y - depth, length / folds, depth * 3);
+			} else {
+				ctx.fillRect(span.x - depth, span.y + d, depth * 3, length / folds);
+			}
+		}
+		ctx.restore();
+		// The rod it hangs from
+		ctx.strokeStyle = '#c8a050';
+		ctx.lineWidth = Math.max(1, s * 0.02);
+		ctx.beginPath();
+		ctx.moveTo(seg.a.x, seg.a.y);
+		ctx.lineTo(seg.b.x, seg.b.y);
+		ctx.stroke();
+	};
+
+	// A shimmering barrier between two emitters: it can be seen through but not crossed
+	private drawForceField = (seg: Segment, t: number, horizontal: boolean) => {
+		const ctx = this.ctx;
+		const s = this.size;
+		const span = this.spanRect(seg, t * 0.9, 0, horizontal);
+		ctx.save();
+		ctx.shadowColor = 'rgba(80, 200, 255, 0.9)';
+		ctx.shadowBlur = s * 0.3;
+		const g = horizontal ? ctx.createLinearGradient(0, span.y, 0, span.y + span.h) : ctx.createLinearGradient(span.x, 0, span.x + span.w, 0);
+		g.addColorStop(0, 'rgba(80, 200, 255, 0.05)');
+		g.addColorStop(0.5, 'rgba(160, 235, 255, 0.75)');
+		g.addColorStop(1, 'rgba(80, 200, 255, 0.05)');
+		ctx.fillStyle = g;
+		ctx.fillRect(span.x, span.y, span.w, span.h);
+		ctx.restore();
+		if (this.detailed) {
+			// Interference bands
+			const length = horizontal ? span.w : span.h;
+			ctx.strokeStyle = 'rgba(220, 250, 255, 0.5)';
+			ctx.lineWidth = Math.max(0.5, s * 0.01);
+			ctx.beginPath();
+			for (let d = 0; d < length; d += s * 0.12) {
+				if (horizontal) {
+					ctx.moveTo(span.x + d, span.y + (span.h * 0.2));
+					ctx.lineTo(span.x + d + (s * 0.05), span.y + (span.h * 0.8));
+				} else {
+					ctx.moveTo(span.x + (span.w * 0.2), span.y + d);
+					ctx.lineTo(span.x + (span.w * 0.8), span.y + d + (s * 0.05));
+				}
+			}
+			ctx.stroke();
+		}
+		this.drawDoorPosts(seg, t * 1.2, '#3a4450', '#80d8ff');
+	};
+
+	// #endregion
 
 	// A door is a framed, iron-banded leaf, outlined so it stands out on any floor
 	private drawDoor = (seg: Segment, t: number, horizontal: boolean) => {

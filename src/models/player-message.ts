@@ -24,6 +24,7 @@ export type PlayerMessage =
 	| RemovedMessage
 	| VersionMismatchMessage
 	| HostingStoppedMessage
+	| DirectorAwayMessage
 	| ChatSendMessage
 	| RollSendMessage
 	| AbilityUseMessage
@@ -150,10 +151,18 @@ export interface VersionMismatchMessage {
 }
 
 /**
- * Sent by the director to everyone when they stop hosting.
+ * Sent by the director to everyone when they stop hosting: the session has ended.
  */
 export interface HostingStoppedMessage {
 	kind: 'hosting-stopped';
+}
+
+/**
+ * Sent by the director to everyone as their app closes (or reloads) while still hosting:
+ * the session carries on when they open it again, so players wait for them.
+ */
+export interface DirectorAwayMessage {
+	kind: 'director-away';
 }
 
 /**

@@ -1,6 +1,6 @@
 import { PlayerHostContext, usePlayerHost } from '@/hooks/use-player-host';
 import { PlayerJoinContext, usePlayerConnection } from '@/hooks/use-player-join';
-import { ReactNode, useState } from 'react';
+import { ReactNode, useEffect, useState } from 'react';
 import { SecondScreenContext, useSecondScreenHost } from '@/hooks/use-second-screen';
 import { Spin, notification } from 'antd';
 import { ConnectionSettings } from '@/models/connection-settings';
@@ -13,6 +13,7 @@ import { useHeroActions } from '@/hooks/use-hero-actions';
 import { useLibraryActions } from '@/hooks/use-library-actions';
 import { useLocation } from 'react-router';
 import { useModals } from '@/hooks/use-modals';
+import { useNavigation } from '@/hooks/use-navigation';
 import { usePersistence } from '@/hooks/use-persistence';
 import { useSessionActions } from '@/hooks/use-session-actions';
 
@@ -35,6 +36,24 @@ export const Main = (props: Props) => {
 
 	// A player's connection to a director's session; it lasts while they move between pages
 	const playerConnection = usePlayerConnection();
+
+	// A player who was in a session when the app last closed (or reloaded) has rejoined it by itself;
+	// if the app opened at its start page (as an installed app does), take them back to the table
+	const navigation = useNavigation();
+	useEffect(() => {
+		if (playerConnection.restored && playerConnection.joined && (pathname === '/')) {
+			navigation.goToJoin(playerConnection.joined.code);
+		}
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, []);
+
+	// When a director ends the session a player has joined, tell them, wherever in the app they are
+	useEffect(() => {
+		if (playerConnection.ended) {
+			notify.info({ title: 'Session ended', description: playerConnection.ended, placement: 'top' });
+		}
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [ playerConnection.ended ]);
 
 	// Windows that are themselves player views (a second screen, or a joined player) don't host
 	const pathname = useLocation().pathname;

@@ -54,7 +54,15 @@ describe('getMatchingWallTexture', () => {
 		[ 'snow', 'ice' ],
 		[ 'water', 'masonry' ],
 		[ 'lava', 'rock' ],
-		[ 'metal', 'metal' ]
+		[ 'metal', 'metal' ],
+		[ 'cobblestone', 'masonry' ],
+		[ 'marble', 'masonry' ],
+		[ 'ice', 'ice' ],
+		[ 'grating', 'metal' ],
+		[ 'gravel', 'earth' ],
+		[ 'acid', 'masonry' ],
+		[ 'straw', 'wood' ],
+		[ 'chasm', 'rock' ]
 	])('a %s floor gets %s walls', (floor, wall) => {
 		expect(TacticalMapLogic.getMatchingWallTexture(texturedTile(floor))).toBe(wall);
 	});
@@ -63,6 +71,38 @@ describe('getMatchingWallTexture', () => {
 		const tile = FactoryLogic.createMapTile();
 		tile.content = { type: 'color', color: 'C8C8C8FF' };
 		expect(TacticalMapLogic.getMatchingWallTexture(tile)).toBe('masonry');
+	});
+});
+
+describe('wall rules', () => {
+	test('doors and portcullises open; nothing else does', () => {
+		expect(TacticalMapLogic.isDoor('door')).toBe(true);
+		expect(TacticalMapLogic.isDoor('metal-door')).toBe(true);
+		expect(TacticalMapLogic.isDoor('portcullis')).toBe(true);
+		expect(TacticalMapLogic.isDoor('railing')).toBe(false);
+		expect(TacticalMapLogic.isDoor('masonry')).toBe(false);
+	});
+
+	test.each<[ MapWallTexture, boolean ]>([
+		[ 'masonry', true ],
+		[ 'palisade', true ],
+		[ 'curtain', true ],
+		[ 'door', true ],
+		[ 'window', false ],
+		[ 'bars', false ],
+		[ 'railing', false ],
+		[ 'iron-fence', false ],
+		[ 'portcullis', false ],
+		[ 'stained-glass', false ],
+		[ 'force-field', false ]
+	])('%s blocks line of sight: %s', (texture, blocks) => {
+		expect(TacticalMapLogic.wallBlocksLineOfSight(texture)).toBe(blocks);
+	});
+
+	test('only a curtain can be walked through', () => {
+		expect(TacticalMapLogic.wallBlocksMovement('curtain')).toBe(false);
+		expect(TacticalMapLogic.wallBlocksMovement('railing')).toBe(true);
+		expect(TacticalMapLogic.wallBlocksMovement('force-field')).toBe(true);
 	});
 });
 

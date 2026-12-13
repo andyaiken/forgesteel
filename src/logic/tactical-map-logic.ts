@@ -718,8 +718,20 @@ export class TacticalMapLogic {
 		return null;
 	}
 
+	// Anything that can be opened: doors, and a portcullis that can be raised
 	static isDoor(texture: MapWallTexture) {
-		return (texture === 'door') || (texture === 'metal-door');
+		return (texture === 'door') || (texture === 'metal-door') || (texture === 'portcullis');
+	}
+
+	// Walls that can be seen through: glass, bars, railings and fences
+	static wallBlocksLineOfSight(texture: MapWallTexture) {
+		const seeThrough: MapWallTexture[] = [ 'window', 'bars', 'railing', 'iron-fence', 'portcullis', 'stained-glass', 'force-field' ];
+		return !seeThrough.includes(texture);
+	}
+
+	// Every wall stops movement except a curtain, which can be walked through
+	static wallBlocksMovement(texture: MapWallTexture) {
+		return texture !== 'curtain';
 	}
 
 	static getWallOrientation(wall: MapWall) {
@@ -755,11 +767,19 @@ export class TacticalMapLogic {
 				return 'wood';
 			case 'cave':
 			case 'lava':
+			case 'chasm':
 				return 'rock';
 			case 'dirt':
 			case 'mud':
 			case 'sand':
+			case 'gravel':
 				return 'earth';
+			case 'straw':
+				return 'wood';
+			case 'ice':
+				return 'ice';
+			case 'grating':
+				return 'metal';
 			case 'grass':
 			case 'undergrowth':
 				return 'hedge';

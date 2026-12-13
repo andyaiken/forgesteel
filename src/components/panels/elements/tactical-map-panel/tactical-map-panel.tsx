@@ -1164,8 +1164,8 @@ export const TacticalMapPanel = (props: Props) => {
 				if (!copy.isOpenable) {
 					copy.isConcealed = false;
 				}
-				copy.blocksLineOfSight = (value !== 'window') && (value !== 'bars');
-				copy.blocksMovement = true;
+				copy.blocksLineOfSight = TacticalMapLogic.wallBlocksLineOfSight(value);
+				copy.blocksMovement = TacticalMapLogic.wallBlocksMovement(value);
 				updateMapItem(copy);
 			};
 
@@ -1297,17 +1297,25 @@ export const TacticalMapPanel = (props: Props) => {
 										<Select
 											style={{ width: '150px', flexShrink: 0 }}
 											options={[
+												{ value: 'acid', label: 'Acid' },
 												{ value: 'brick', label: 'Brickwork' },
 												{ value: 'cave', label: 'Cave floor' },
+												{ value: 'chasm', label: 'Chasm' },
+												{ value: 'cobblestone', label: 'Cobblestones' },
 												{ value: 'dirt', label: 'Dirt' },
 												{ value: 'flagstone', label: 'Flagstones' },
 												{ value: 'wood', label: 'Floorboards' },
 												{ value: 'grass', label: 'Grass' },
+												{ value: 'grating', label: 'Grating' },
+												{ value: 'gravel', label: 'Gravel' },
+												{ value: 'ice', label: 'Ice' },
 												{ value: 'lava', label: 'Lava' },
+												{ value: 'marble', label: 'Marble' },
 												{ value: 'metal', label: 'Metal deck' },
 												{ value: 'mud', label: 'Mud' },
 												{ value: 'sand', label: 'Sand' },
-												{ value: 'snow', label: 'Snow and ice' },
+												{ value: 'snow', label: 'Snow' },
+												{ value: 'straw', label: 'Straw' },
 												{ value: 'undergrowth', label: 'Undergrowth' },
 												{ value: 'water', label: 'Water' }
 											]}
@@ -1429,14 +1437,21 @@ export const TacticalMapPanel = (props: Props) => {
 									options={[
 										{ value: 'bars', label: 'Bars' },
 										{ value: 'brick', label: 'Brickwork' },
+										{ value: 'curtain', label: 'Curtain' },
 										{ value: 'metal-door', label: 'Door (metal)' },
 										{ value: 'door', label: 'Door (wood)' },
 										{ value: 'earth', label: 'Earth bank' },
+										{ value: 'force-field', label: 'Force field' },
 										{ value: 'hedge', label: 'Hedge' },
 										{ value: 'ice', label: 'Ice' },
+										{ value: 'iron-fence', label: 'Iron fence' },
 										{ value: 'masonry', label: 'Masonry' },
 										{ value: 'metal', label: 'Metal bulkhead' },
+										{ value: 'palisade', label: 'Palisade' },
+										{ value: 'portcullis', label: 'Portcullis' },
+										{ value: 'railing', label: 'Railing' },
 										{ value: 'rock', label: 'Rock' },
+										{ value: 'stained-glass', label: 'Stained glass' },
 										{ value: 'wood', label: 'Timber' },
 										{ value: 'window', label: 'Window' }
 									]}

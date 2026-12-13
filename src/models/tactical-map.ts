@@ -27,7 +27,8 @@ export interface MapDimensions {
 
 export type MapItem = MapTile | MapWall | MapZone | MapMini | MapFog | MapLight | MapSticker | MapFurniture;
 
-export type MapTexture = 'flagstone' | 'brick' | 'wood' | 'cave' | 'dirt' | 'mud' | 'sand' | 'grass' | 'undergrowth' | 'snow' | 'water' | 'lava' | 'metal';
+export type MapTexture = 'flagstone' | 'brick' | 'wood' | 'cave' | 'dirt' | 'mud' | 'sand' | 'grass' | 'undergrowth' | 'snow' | 'water' | 'lava' | 'metal'
+	| 'cobblestone' | 'marble' | 'ice' | 'grating' | 'gravel' | 'acid' | 'straw' | 'chasm';
 
 export interface MapTile {
 	id: string;
@@ -44,7 +45,8 @@ export interface MapTile {
 		{ type: 'link', url: string, isVideo: boolean };
 }
 
-export type MapWallTexture = 'masonry' | 'brick' | 'rock' | 'wood' | 'earth' | 'hedge' | 'ice' | 'metal' | 'door' | 'metal-door' | 'window' | 'bars';
+export type MapWallTexture = 'masonry' | 'brick' | 'rock' | 'wood' | 'earth' | 'hedge' | 'ice' | 'metal' | 'door' | 'metal-door' | 'window' | 'bars'
+	| 'railing' | 'iron-fence' | 'palisade' | 'portcullis' | 'stained-glass' | 'curtain' | 'force-field';
 
 export interface MapWall {
 	id: string;
@@ -99,7 +101,9 @@ export interface MapLight {
 	flicker?: number;
 }
 
-export type MapStickerKind = 'blood-splatter' | 'blood-smear' | 'footprints' | 'claw-marks' | 'scorch' | 'cracks' | 'rubble' | 'bones' | 'webbing' | 'roots' | 'mushrooms' | 'sigil' | 'summoning-circle' | 'portal';
+export type MapStickerKind = 'blood-splatter' | 'blood-smear' | 'footprints' | 'claw-marks' | 'scorch' | 'cracks' | 'rubble' | 'bones' | 'webbing' | 'roots' | 'mushrooms' | 'sigil' | 'summoning-circle' | 'portal'
+	| 'pressure-plate' | 'trapdoor' | 'spikes' | 'oil-slick' | 'puddle' | 'frost' | 'broken-glass' | 'fog' | 'coins' | 'papers' | 'wheel-ruts'
+	| 'leaves' | 'flowers' | 'grass-tufts' | 'moss' | 'vines';
 
 export interface MapSticker {
 	id: string;
@@ -117,7 +121,12 @@ export interface MapSticker {
 	seed: number;
 }
 
-export type MapFurnitureKind = 'altar' | 'barrel' | 'bed' | 'bookshelf' | 'brazier' | 'chair' | 'chest' | 'crate' | 'pillar' | 'pool' | 'rug' | 'statue' | 'table';
+export type MapFurnitureKind = 'altar' | 'barrel' | 'bed' | 'bookshelf' | 'brazier' | 'chair' | 'chest' | 'crate' | 'pillar' | 'pool' | 'rug' | 'statue' | 'table'
+	| 'cargo-container' | 'console' | 'cryo-pod' | 'holo-table' | 'machinery' | 'reactor' | 'teleport-pad' | 'turret'
+	| 'alchemy-table' | 'boiler' | 'clockwork' | 'crystal' | 'orrery' | 'pipe' | 'tesla-coil' | 'workbench'
+	| 'fireplace' | 'grandfather-clock' | 'piano' | 'sofa'
+	| 'stairs' | 'ladder' | 'tent' | 'campfire' | 'cart' | 'market-stall' | 'gravestone' | 'coffin' | 'sarcophagus' | 'cage' | 'gallows' | 'throne' | 'banner'
+	| 'weapon-rack' | 'bar-counter' | 'well' | 'anvil' | 'cauldron' | 'haystack' | 'mine-cart' | 'tree-stump' | 'mast' | 'cannon' | 'rails' | 'support-beam' | 'ships-wheel' | 'rubble-pile' | 'wreckage';
 
 export interface MapFurniture {
 	id: string;

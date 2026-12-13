@@ -238,6 +238,16 @@ export const usePlayerHost = (active: boolean, onPing?: (ping: MapPing) => void)
 			onError: (_code, message) => setError(message)
 		});
 
+		// As the page closes (or reloads), tell the players the director is away, rather than leaving them to find out the connection has gone;
+		// hosting carries on when the director opens the app again, and players reconnect by themselves
+		const onPageHide = () => {
+			const players = Object.keys(host().getState().players);
+			if (players.length > 0) {
+				transport.send({ kind: 'director-away' }, players);
+			}
+		};
+		window.addEventListener('pagehide', onPageHide);
+
 		// Players ping every few seconds, so if every one of them has gone quiet, it's probably this end that has lost its connection
 		const timer = setInterval(() => {
 			const expectingPlayers = (Object.keys(host().getState().players).length > 0) || (failedAttemptsRef.current > 0);
@@ -249,6 +259,7 @@ export const usePlayerHost = (active: boolean, onPing?: (ping: MapPing) => void)
 		}, CHECK_MS);
 
 		return () => {
+			window.removeEventListener('pagehide', onPageHide);
 			clearInterval(timer);
 			unsubscribe();
 			unsubscribeEvents();

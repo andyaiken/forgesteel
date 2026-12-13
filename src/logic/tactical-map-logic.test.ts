@@ -1,8 +1,8 @@
-import { MapMini, MapTexture, MapTile, MapWallTexture } from '@/models/tactical-map';
+import { MapMini, MapTexture, MapTile, MapWallTexture, TacticalMap } from '@/models/tactical-map';
+import { ScatterToken, TacticalMapLogic } from '@/logic/tactical-map-logic';
 import { describe, expect, test } from 'vitest';
 import { FactoryLogic } from '@/logic/factory-logic';
 import { MonsterData } from '@/data/monster-data';
-import { TacticalMapLogic } from '@/logic/tactical-map-logic';
 
 const texturedTile = (texture: MapTexture, x = 0, y = 0, width = 3, height = 3): MapTile => {
 	const tile = FactoryLogic.createMapTile();
@@ -542,5 +542,71 @@ describe('TacticalMapLogic.getVisibleSquares', () => {
 		const squares = TacticalMapLogic.getVisibleSquares(map, mini, boundaries, { x: 5, y: 1 });
 		expect(sees(squares, 6, 2)).toBe(true);
 		expect(sees(squares, 1, 1)).toBe(false);
+	});
+});
+
+describe('TacticalMapLogic.scatterCombatants', () => {
+	// Two 10x10 rooms side by side, with a wall between them along x = 10
+	const setup = () => {
+		const map = FactoryLogic.createTacticalMap();
+		map.items.push(texturedTile('flagstone', 0, 0, 10, 10), texturedTile('flagstone', 10, 0, 10, 10));
+		const wall = FactoryLogic.createMapWall();
+		wall.pointA = { x: 10, y: 0, z: 0 };
+		wall.pointB = { x: 10, y: 10, z: 0 };
+		wall.blocksMovement = true;
+		map.items.push(wall);
+		return map;
+	};
+
+	const token = (id: string, group?: string, size = 1): ScatterToken => ({ type: 'monster', encounterID: 'e', id: id, size: size, group: group });
+	const minis = (map: TacticalMap) => map.items.filter(i => i.type === 'mini');
+	const gap = (a: MapMini, b: MapMini) => Math.max(
+		0,
+		b.position.x - (a.position.x + a.dimensions.width), a.position.x - (b.position.x + b.dimensions.width),
+		b.position.y - (a.position.y + a.dimensions.height), a.position.y - (b.position.y + b.dimensions.height)
+	);
+	const side = (mini: MapMini) => mini.position.x < 10 ? 'left' : 'right';
+
+	test('every mini in a group is within a square of another, on the same side of a wall', () => {
+		for (let n = 0; n < 20; ++n) {
+			const map = setup();
+			TacticalMapLogic.scatterCombatants(map, [ token('a', 'squad'), token('b', 'squad'), token('c', 'squad'), token('d', 'squad'), token('e', 'squad', 2) ]);
+			const placed = minis(map);
+			expect(placed).toHaveLength(5);
+			placed.forEach(mini => {
+				expect(placed.some(other => (other !== mini) && (gap(mini, other) <= 1))).toBe(true);
+			});
+			expect(new Set(placed.map(side)).size).toBe(1);
+		}
+	});
+
+	test('a group\'s minis needn\'t be next to each other in the list', () => {
+		for (let n = 0; n < 20; ++n) {
+			const map = setup();
+			TacticalMapLogic.scatterCombatants(map, [ token('a', 'one'), token('x'), token('b', 'two'), token('c', 'one'), token('d', 'two') ]);
+			const byID = (id: string) => minis(map).find(m => m.content?.id === id)!;
+			expect(gap(byID('a'), byID('c'))).toBeLessThanOrEqual(1);
+			expect(gap(byID('b'), byID('d'))).toBeLessThanOrEqual(1);
+		}
+	});
+
+	test('a mini is put near the rest of its group that is already on the map', () => {
+		for (let n = 0; n < 20; ++n) {
+			const map = setup();
+			const hero = { ...FactoryLogic.createMapMini(), position: { x: 15, y: 5, z: 0 }, dimensions: { width: 1, height: 1, depth: 1 }, content: { type: 'hero' as const, encounterID: '', id: 'hero' } };
+			map.items.push(hero);
+			TacticalMapLogic.scatterCombatants(map, [ token('wolf', 'hero hero') ], { hero: 'hero hero', wolf: 'hero hero' });
+			const wolf = minis(map).find(m => m.content?.id === 'wolf')!;
+			expect(gap(hero, wolf)).toBeLessThanOrEqual(1);
+			expect(side(wolf)).toBe('right');
+		}
+	});
+
+	test('if there\'s no room within a square, a mini still goes as close as it can', () => {
+		// Two single squares, far apart: whichever the first goblin takes, the second has to take the other
+		const map = FactoryLogic.createTacticalMap();
+		map.items.push(texturedTile('flagstone', 0, 0, 1, 1), texturedTile('flagstone', 5, 0, 1, 1));
+		TacticalMapLogic.scatterCombatants(map, [ token('a', 'squad'), token('b', 'squad') ]);
+		expect(minis(map).map(m => m.position.x).sort()).toEqual([ 0, 5 ]);
 	});
 });

@@ -177,6 +177,23 @@ describe('generateEncounter', () => {
 		});
 	});
 
+	test('leaves its slots empty, so starting the encounter doesn\'t make an extra monster in each', () => {
+		const encounter = FactoryLogic.createEncounter();
+		EncounterLogic.generateEncounter(encounter, sourcebooks, {
+			heroCount: 4,
+			heroLevel: 1,
+			keywords: [],
+			minStrength: 25,
+			maxStrength: 30,
+			maxLevel: 2,
+			rng: seeded(1)
+		});
+
+		const slots = encounter.groups.flatMap(g => g.slots);
+		expect(slots.length).toBeGreaterThan(0);
+		slots.forEach(s => expect(s.monsters).toHaveLength(0));
+	});
+
 	test('only uses monsters with the given keywords', () => {
 		const encounter = FactoryLogic.createEncounter();
 		EncounterLogic.generateEncounter(encounter, sourcebooks, {

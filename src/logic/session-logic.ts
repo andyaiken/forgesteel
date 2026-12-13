@@ -59,8 +59,11 @@ export class SessionLogic {
 
 	/**
 	 * Makes the monster copies for each slot of an encounter that is being started.
+	 * Any copies a slot already has are replaced: an encounter's design shouldn't have any, but some saved ones do.
 	 */
 	static populateMonsters = (copy: Encounter, sourcebooks: Sourcebook[], activeHeroCount: number) => {
+		copy.groups.flatMap(g => g.slots).forEach(slot => slot.monsters = []);
+
 		const monsterInfo: { monsterID: string, monster: Monster, name: string, count: number, added: number }[] = [];
 		copy.groups
 			.filter(g => {

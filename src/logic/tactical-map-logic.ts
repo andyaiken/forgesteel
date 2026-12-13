@@ -20,6 +20,15 @@ export interface LightFromLevel {
 	floors: MapTile[];
 }
 
+// A mini to scatter onto a map; tokens with the same group (a hero and the monsters they control, or the minions in a squad) are kept close together
+export interface ScatterToken {
+	type: 'hero' | 'monster';
+	encounterID: string;
+	id: string;
+	size: number;
+	group?: string;
+}
+
 export class TacticalMapLogic {
 	/**
 	 * The creature a mini shows: a hero or monster in its encounter (including those a hero controls), or a hero from the list.
@@ -447,33 +456,93 @@ export class TacticalMapLogic {
 			.some(item => (x >= item.position.x) && (x < item.position.x + item.dimensions.width) && (y >= item.position.y) && (y < item.position.y + item.dimensions.height));
 	}
 
-	static scatterCombatants(map: TacticalMap, tokens: { type: 'hero' | 'monster', encounterID: string, id: string, size: number }[]) {
+	/**
+	 * Puts minis on random empty squares.
+	 * Tokens that share a group (a hero and the monsters they control, or the minions in a squad) are kept together: each is put
+	 * no more than a square away from one already placed, with no wall in between that blocks movement. If there's no room for that,
+	 * it goes as close as it can. Minis already on the map count too: give the group of each one's hero or monster in existingGroups.
+	 */
+	static scatterCombatants(map: TacticalMap, tokens: ScatterToken[], existingGroups: Record<string, string> = {}) {
 		const dimensions = this.getMapBoundaries(map);
-		if (dimensions) {
-			tokens.forEach(token => {
-				// Find all squares that we could add this token to
-				const candidateSquares: { x: number, y: number }[] = [];
-				for (let x = dimensions.minX; x <= dimensions.maxX; ++x) {
-					for (let y = dimensions.minY; y <= dimensions.maxY; ++y) {
-						const canAddHere = this.canAddMonsterHere(map, x, y, token.size);
-						if (canAddHere) {
-							candidateSquares.push({ x: x, y: y });
-						}
+		if (!dimensions) {
+			return;
+		}
+
+		const walls = map.items
+			.filter(i => i.type === 'wall')
+			.filter(w => w.blocksMovement && (w.pointA.z === 0))
+			.map(w => ({ a: w.pointA, b: w.pointB }));
+
+		// How many empty squares lie between two minis (0 if they're next to each other)
+		const getGap = (a: { x: number, y: number }, aSize: number, b: { x: number, y: number }, bSize: number) => {
+			const gapX = Math.max(0, b.x - (a.x + aSize), a.x - (b.x + bSize));
+			const gapY = Math.max(0, b.y - (a.y + aSize), a.y - (b.y + bSize));
+			return Math.max(gapX, gapY);
+		};
+		// Whether there's a wall between the middles of two minis
+		const isWalledOff = (a: { x: number, y: number }, aSize: number, b: { x: number, y: number }, bSize: number) => {
+			const from = { x: a.x + (aSize / 2), y: a.y + (aSize / 2) };
+			const to = { x: b.x + (bSize / 2), y: b.y + (bSize / 2) };
+			return walls.some(w => TacticalMapLogic.segmentsTouch(from, to, w.a, w.b));
+		};
+
+		// Each group's minis go one after another, where its first one would have gone
+		const ordered: ScatterToken[] = [];
+		tokens.forEach(token => {
+			if (ordered.includes(token)) {
+				return;
+			}
+			ordered.push(token);
+			if (token.group) {
+				ordered.push(...tokens.filter(t => (t !== token) && (t.group === token.group)));
+			}
+		});
+
+		const placed: { group: string | undefined, size: number, square: { x: number, y: number } }[] = map.items
+			.filter(i => i.type === 'mini')
+			.filter(mini => !!mini.content && !!existingGroups[mini.content.id] && (mini.position.z === 0))
+			.map(mini => ({ group: existingGroups[mini.content!.id], size: Math.max(1, mini.dimensions.width), square: mini.position }));
+		ordered.forEach(token => {
+			const size = Math.max(1, token.size);
+
+			// Find all squares that we could add this token to
+			let candidateSquares: { x: number, y: number }[] = [];
+			for (let x = dimensions.minX; x <= dimensions.maxX; ++x) {
+				for (let y = dimensions.minY; y <= dimensions.maxY; ++y) {
+					if (this.canAddMonsterHere(map, x, y, size)) {
+						candidateSquares.push({ x: x, y: y });
 					}
 				}
+			}
 
-				if (candidateSquares.length > 0) {
-					const square = Collections.draw(candidateSquares);
-
-					const mini = FactoryLogic.createMapMini();
-					mini.position = { x: square.x, y: square.y, z: 0 };
-					mini.dimensions = { width: token.size, height: token.size, depth: 1 };
-					mini.content = { type: token.type, encounterID: token.encounterID, id: token.id };
-
-					map.items.push(mini);
+			const friends = placed.filter(p => !!token.group && (p.group === token.group));
+			if (friends.length > 0) {
+				// How far each square is from the nearest friend it isn't walled off from
+				const distances = candidateSquares.map(square => {
+					const gaps = friends
+						.filter(f => !isWalledOff(square, size, f.square, f.size))
+						.map(f => getGap(square, size, f.square, f.size));
+					return { square: square, gap: gaps.length > 0 ? Math.min(...gaps) : Infinity };
+				});
+				// Within a square of a friend if possible; otherwise as close as possible
+				const best = Math.max(1, Math.min(...distances.map(d => d.gap)));
+				if (best !== Infinity) {
+					candidateSquares = distances.filter(d => d.gap <= best).map(d => d.square);
 				}
-			});
-		}
+			}
+
+			if (candidateSquares.length > 0) {
+				const square = Collections.draw(candidateSquares);
+
+				const mini = FactoryLogic.createMapMini();
+				mini.position = { x: square.x, y: square.y, z: 0 };
+				mini.dimensions = { width: token.size, height: token.size, depth: 1 };
+				mini.content = { type: token.type, encounterID: token.encounterID, id: token.id };
+
+				map.items.push(mini);
+				placed.push({ group: token.group, size: size, square: square });
+			}
+		});
 	}
 
 	// #region Line of sight

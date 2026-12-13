@@ -1,9 +1,10 @@
-import { BarsOutlined, BlockOutlined, CloseOutlined, DownloadOutlined, DragOutlined, ExpandOutlined, FileTextOutlined, InfoCircleOutlined, LinkOutlined, RotateRightOutlined } from '@ant-design/icons';
+import { BarsOutlined, BlockOutlined, CloseOutlined, DownOutlined, DownloadOutlined, DragOutlined, ExpandOutlined, FileTextOutlined, InfoCircleOutlined, LinkOutlined, RotateRightOutlined } from '@ant-design/icons';
 import { Button, ColorPicker, Divider, Drawer, Popover, Segmented, Select, Slider, Space, Upload } from 'antd';
 import { CSSProperties, MouseEvent, PointerEvent, ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { HeroToken, MonsterToken } from '@/components/panels/token/token';
 import { MapArtCategory, MapArtPreview } from '@/components/panels/elements/tactical-map-panel/map-art-preview/map-art-preview';
 import { MapBoundaries, MapFurniture, MapFurnitureKind, MapItem, MapLight, MapMini, MapPosition, MapSticker, MapStickerKind, MapTexture, MapTile, MapWall, MapWallTexture, MapZone, TacticalMap } from '@/models/tactical-map';
+import { ScatterToken, TacticalMapLogic } from '@/logic/tactical-map-logic';
 import { floorTextures, wallTextures } from '@/components/panels/elements/tactical-map-panel/map-canvas/map-texture-options';
 import { furnitureKinds, getFurnitureDefaultColor } from '@/components/panels/elements/tactical-map-panel/map-canvas/map-furniture-art';
 import { getStickerDefaultColor, stickerKinds } from '@/components/panels/elements/tactical-map-panel/map-canvas/map-sticker-art';
@@ -46,7 +47,6 @@ import { Sourcebook } from '@/models/sourcebook';
 import { SourcebookLogic } from '@/logic/sourcebook-logic';
 import { TacticalMapDisplayType } from '@/enums/tactical-map-display-type';
 import { TacticalMapEditMode } from '@/enums/tactical-map-edit-mode';
-import { TacticalMapLogic } from '@/logic/tactical-map-logic';
 import { TextInput } from '@/components/controls/text-input/text-input';
 import { Toggle } from '@/components/controls/toggle/toggle';
 import { UndoButtons } from '@/components/controls/undo-buttons/undo-buttons';
@@ -811,12 +811,6 @@ export const TacticalMapPanel = (props: Props) => {
 			setSelectedMapItemID(null);
 		};
 
-		const rotateMap = () => {
-			const copy = Utils.copy(map) as TacticalMap;
-			TacticalMapLogic.rotateMap(copy);
-			updateMap(copy);
-		};
-
 		const clearMap = () => {
 			const copy = Utils.copy(map) as TacticalMap;
 			copy.items = [];
@@ -937,25 +931,29 @@ export const TacticalMapPanel = (props: Props) => {
 				}
 				{
 					editMode === TacticalMapEditMode.Map ?
-						<Button disabled={map.items.length === 0} icon={<RotateRightOutlined />} onClick={rotateMap}>Rotate</Button>
-						: null
-				}
-				{
-					editMode === TacticalMapEditMode.Map ?
-						<NumberSpin
-							min={minSquareSize}
-							max={maxSquareSize}
-							steps={[ 5 ]}
-							value={squareSize}
-							onChange={setSquareSize}
+						<Popover
+							trigger='click'
+							placement='bottom'
+							content={
+								<Space orientation='vertical' style={{ width: '200px' }}>
+									<NumberSpin
+										min={minSquareSize}
+										max={maxSquareSize}
+										steps={[ 5 ]}
+										value={squareSize}
+										onChange={setSquareSize}
+									>
+										<span>Square size</span>
+									</NumberSpin>
+									<Button block={true} icon={<ExpandOutlined />} onClick={zoomToFit}>Fit</Button>
+								</Space>
+							}
 						>
-							<span>Zoom</span>
-						</NumberSpin>
-						: null
-				}
-				{
-					editMode === TacticalMapEditMode.Map ?
-						<Button icon={<ExpandOutlined />} onClick={zoomToFit}>Fit</Button>
+							<Button>
+								Zoom
+								<DownOutlined />
+							</Button>
+						</Popover>
 						: null
 				}
 				{
@@ -1051,6 +1049,12 @@ export const TacticalMapPanel = (props: Props) => {
 				updateMap(copy);
 			};
 
+			const rotateMap = () => {
+				const copy = Utils.copy(map) as TacticalMap;
+				TacticalMapLogic.rotateMap(copy);
+				updateMap(copy);
+			};
+
 			return (
 				<div className='tactical-map-toolbar bottom-toolbar'>
 					<TextInput
@@ -1060,6 +1064,7 @@ export const TacticalMapPanel = (props: Props) => {
 						value={map.name}
 						onChange={setName}
 					/>
+					<Button disabled={map.items.length === 0} icon={<RotateRightOutlined />} onClick={rotateMap}>Rotate</Button>
 				</div>
 			);
 		}
@@ -1914,15 +1919,20 @@ export const TacticalMapPanel = (props: Props) => {
 			const monsters: Monster[] = [];
 			const encounterHeroes: { hero: Hero, encounter: Encounter }[] = [];
 			const encounterMonsters: { monster: Monster, encounter: Encounter }[] = [];
+			// Scatter keeps groups together: a hero and the monsters they control, and the minions in a squad
+			// (this includes minis already on the map, so the rest of a group can be put near them)
+			const groups: Record<string, string> = {};
 
 			if (props.heroes) {
 				props.heroes
 					.filter(h => h.folder === miniSource)
 					.forEach(h => {
+						groups[h.id] = 'hero ' + h.id;
 						if (!onMap.includes(h.id)) {
 							heroes.push(h);
 						}
 						HeroLogic.getCompanions(h).forEach(m => {
+							groups[m.id] = 'hero ' + h.id;
 							if (!onMap.includes(m.id)) {
 								monsters.push(m);
 							}
@@ -1941,16 +1951,26 @@ export const TacticalMapPanel = (props: Props) => {
 								}
 							});
 						// The companions, retainers and summons the heroes control
-						enc.heroes
-							.flatMap(h => h.state.controlledSlots)
-							.flatMap(s => s.monsters)
-							.forEach(m => {
-								if (!onMap.includes(m.id)) {
-									encounterMonsters.push({ monster: m, encounter: enc });
-								}
-							});
+						enc.heroes.forEach(h => {
+							groups[h.id] = 'hero ' + h.id;
+							h.state.controlledSlots
+								.flatMap(s => s.monsters)
+								.forEach(m => {
+									groups[m.id] = 'hero ' + h.id;
+									if (!onMap.includes(m.id)) {
+										encounterMonsters.push({ monster: m, encounter: enc });
+									}
+								});
+						});
 						enc.groups.forEach(g => {
 							g.slots.forEach(s => {
+								s.monsters
+									.filter(m => m.role.organization === MonsterOrganizationType.Minion)
+									.forEach(m => groups[m.id] = 'squad ' + s.id);
+								// The squad's captain goes with it
+								if (s.state.captainID && s.monsters.some(m => m.role.organization === MonsterOrganizationType.Minion)) {
+									groups[s.state.captainID] = 'squad ' + s.id;
+								}
 								s.monsters
 									.filter(m => !onMap.includes(m.id))
 									.forEach(m => encounterMonsters.push({ monster: m, encounter: enc }));
@@ -1962,12 +1982,12 @@ export const TacticalMapPanel = (props: Props) => {
 			const scatterMinis = () => {
 				const copy = Utils.copy(map);
 
-				const tokens: { type: 'hero' | 'monster', encounterID: string, id: string, size: number }[] = [];
-				heroes.forEach(h => tokens.push({ type: 'hero', encounterID: '', id: h.id, size: HeroLogic.getSize(h).value }));
-				monsters.forEach(m => tokens.push({ type: 'monster', encounterID: '', id: m.id, size: m.size.value }));
-				encounterHeroes.forEach(h => tokens.push({ type: 'hero', encounterID: h.encounter.id, id: h.hero.id, size: HeroLogic.getSize(h.hero).value }));
-				encounterMonsters.forEach(m => tokens.push({ type: 'monster', encounterID: m.encounter.id, id: m.monster.id, size: m.monster.size.value }));
-				TacticalMapLogic.scatterCombatants(copy, tokens);
+				const tokens: ScatterToken[] = [];
+				heroes.forEach(h => tokens.push({ type: 'hero', encounterID: '', id: h.id, size: HeroLogic.getSize(h).value, group: groups[h.id] }));
+				monsters.forEach(m => tokens.push({ type: 'monster', encounterID: '', id: m.id, size: m.size.value, group: groups[m.id] }));
+				encounterHeroes.forEach(h => tokens.push({ type: 'hero', encounterID: h.encounter.id, id: h.hero.id, size: HeroLogic.getSize(h.hero).value, group: groups[h.hero.id] }));
+				encounterMonsters.forEach(m => tokens.push({ type: 'monster', encounterID: m.encounter.id, id: m.monster.id, size: m.monster.size.value, group: groups[m.monster.id] }));
+				TacticalMapLogic.scatterCombatants(copy, tokens, groups);
 
 				updateMap(copy);
 			};

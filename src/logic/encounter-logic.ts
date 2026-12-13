@@ -539,7 +539,8 @@ export class EncounterLogic {
 			if (existing) {
 				existing.count += 1;
 			} else {
-				entry.group.slots.push(FactoryLogic.createEncounterSlotFromMonster(monster));
+				// An empty slot: the monster copies are made when the encounter is started
+				entry.group.slots.push(FactoryLogic.createEncounterSlot(monster.id));
 			}
 			entry.strength += monster.encounterValue;
 			statBlocks.add(monster.id);

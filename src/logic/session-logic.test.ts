@@ -8,6 +8,7 @@ import { FactoryLogic } from '@/logic/factory-logic';
 import { Hero } from '@/models/hero';
 import { MonsterData } from '@/data/monster-data';
 import { MonsterLogic } from '@/logic/monster-logic';
+import { MonsterOrganizationType } from '@/enums/monster-organization-type';
 import { Options } from '@/models/options';
 import { SessionLogic } from '@/logic/session-logic';
 import { Sourcebook } from '@/models/sourcebook';
@@ -52,6 +53,27 @@ describe('startEncounter', () => {
 
 		expect(started.groups[0].slots[0].monsters).toHaveLength(0);
 		expect(started.heroes).toHaveLength(1);
+	});
+});
+
+describe('startEncounter with monster copies already in its slots', () => {
+	// Encounters made by the generator used to be saved with a monster copy in each slot
+	test('makes exactly the slot\'s monsters, all numbered, with nothing left over', () => {
+		const goblins = MonsterData.goblin.monsters;
+		const minion = goblins.find(m => m.role.organization === MonsterOrganizationType.Minion)!;
+		const other = goblins.find(m => m.role.organization !== MonsterOrganizationType.Minion)!;
+		const encounter = FactoryLogic.createEncounter();
+		const group = FactoryLogic.createEncounterGroup();
+		group.slots.push(FactoryLogic.createEncounterSlotFromMonster(minion), FactoryLogic.createEncounterSlotFromMonster(other));
+		group.slots[1].count = 2;
+		encounter.groups.push(group);
+
+		const started = SessionLogic.startEncounter(encounter, [ core ], [], { party: '' } as Options);
+
+		const [ minions, others ] = started.groups[0].slots;
+		expect(minions.monsters).toHaveLength(MonsterLogic.getRoleMultiplier(MonsterOrganizationType.Minion));
+		expect(others.monsters).toHaveLength(2);
+		[ ...minions.monsters, ...others.monsters ].forEach(m => expect(m.name).toMatch(/ \d+$/));
 	});
 });
 

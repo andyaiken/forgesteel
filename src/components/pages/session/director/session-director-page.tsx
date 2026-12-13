@@ -222,6 +222,8 @@ export const SessionDirectorPage = (props: Props) => {
 							updateEncounter={props.updateEncounter}
 							pings={playerHost.pings}
 							onPing={(session.playerViewID === map.id) && (!!playerHost.code || secondScreen.open) ? (x, y, z) => playerHost.sendPing(map.id, x, y, z) : undefined}
+							measures={playerHost.measures}
+							onMeasure={(session.playerViewID === map.id) && (!!playerHost.code || secondScreen.open) ? playerHost.sendMeasure : undefined}
 							onUseAbility={(creature, ability) => setDirectorPick({ mapID: map.id, actorID: creature.id, abilityID: ability.id, rollState: RollState.Standard, targetIDs: [] })}
 							targetIDs={pick ? pick.targetIDs : undefined}
 							footer={
@@ -232,6 +234,7 @@ export const SessionDirectorPage = (props: Props) => {
 										rollState={pick.rollState}
 										onChangeRollState={rollState => setDirectorPick(p => p ? { ...p, rollState: rollState } : p)}
 										targetCount={pick.targetIDs.length}
+										reactionUsed={!!pickActor.state.reactionUsed}
 										onCancel={() => setDirectorPick(null)}
 										onUse={() => {
 											const entry = playerHost.sendAbility(pick.actorID, pick.abilityID, pick.rollState, pick.mapID, pick.targetIDs);

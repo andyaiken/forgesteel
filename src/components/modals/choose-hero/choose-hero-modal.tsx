@@ -3,6 +3,7 @@ import { HeroInfo, PregenInfo } from '@/components/panels/token/token';
 import { Button } from 'antd';
 import { ClaimableHero } from '@/models/hero-claim';
 import { Empty } from '@/components/controls/empty/empty';
+import { GroupColorPicker } from '@/components/controls/group-color/group-color';
 import { HeaderText } from '@/components/controls/header-text/header-text';
 import { Hero } from '@/models/hero';
 import { Modal } from '@/components/modals/modal/modal';
@@ -21,6 +22,11 @@ interface Props {
 	sourcebooks: Sourcebook[];
 	/** Whether the player is connected (they can only choose while connected) */
 	connected: boolean;
+	/** The player's colour on the shared map (an EncounterGroupColors key), if they've been given one yet */
+	color: string | undefined;
+	/** The colours other players have (by key), with who has each */
+	takenColors: Record<string, string>;
+	onSetColor: (color: string) => void;
 	onClaim: (heroID: string | null) => void;
 	onSubmit: (hero: Hero) => void;
 	onClose: () => void;
@@ -35,6 +41,15 @@ export const ChooseHeroModal = (props: Props) => {
 			content={
 				<div className='choose-hero-modal'>
 					<HeaderText level={1}>Choose a Hero</HeaderText>
+					<HeaderText>Your Colour</HeaderText>
+					<div className='ds-text dimmed-text'>Your pings and measures on the map are shown in this colour. Colours other players have can't be chosen.</div>
+					<GroupColorPicker
+						value={props.color}
+						allowNone={false}
+						unavailable={props.takenColors}
+						disabled={!props.connected}
+						onChange={color => color && props.onSetColor(color)}
+					/>
 					<HeaderText>From the Director</HeaderText>
 					{
 						props.heroes.length === 0 ?

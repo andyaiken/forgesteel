@@ -719,3 +719,83 @@ describe('TacticalMapLogic.destroyWallSegment', () => {
 		expect(map.items).toEqual([ wall ]);
 	});
 });
+
+describe('TacticalMapLogic.getDistanceToSquare', () => {
+	const mini = (width: number, z = 0): MapMini => ({ ...FactoryLogic.createMapMini(), position: { x: 5, y: 5, z: z }, dimensions: { width: width, height: width, depth: 1 } });
+	const distance = (m: MapMini, x: number, y: number, z = 0) => TacticalMapLogic.getDistanceToSquare(m, m.position, { x: x, y: y, z: z });
+
+	test('counts squares in a straight line, a diagonal counting as one', () => {
+		expect(distance(mini(1), 5, 5)).toBe(0);
+		expect(distance(mini(1), 8, 5)).toBe(3);
+		expect(distance(mini(1), 2, 5)).toBe(3);
+		expect(distance(mini(1), 8, 8)).toBe(3);
+		expect(distance(mini(1), 6, 9)).toBe(4);
+	});
+
+	test('a bigger mini measures from its nearest square', () => {
+		// A 2x2 mini covers 5-6 across and down
+		expect(distance(mini(2), 6, 6)).toBe(0);
+		expect(distance(mini(2), 7, 5)).toBe(1);
+		expect(distance(mini(2), 4, 4)).toBe(1);
+		expect(distance(mini(2), 9, 6)).toBe(3);
+	});
+
+	test('a mini flying above the floor is that much further away', () => {
+		expect(distance(mini(1, 3), 5, 5)).toBe(3);
+		expect(distance(mini(1, 3), 6, 5)).toBe(3);
+		expect(distance(mini(1, 3), 10, 5)).toBe(5);
+		// Measured from the square it's moved to, not where it stands
+		expect(TacticalMapLogic.getDistanceToSquare(mini(1), { x: 0, y: 0 }, { x: 2, y: 0, z: 0 })).toBe(2);
+	});
+});
+
+describe('TacticalMapLogic.getRoutes', () => {
+	// A 10x10 floor, with the mini at 1,4
+	const setup = (wall?: { ax: number, ay: number, bx: number, by: number }, size = 1) => {
+		const map = FactoryLogic.createTacticalMap();
+		map.items.push(texturedTile('flagstone', 0, 0, 10, 10));
+		if (wall) {
+			map.items.push({ ...FactoryLogic.createMapWall(), pointA: { x: wall.ax, y: wall.ay, z: 0 }, pointB: { x: wall.bx, y: wall.by, z: 0 }, blocksMovement: true });
+		}
+		const mini: MapMini = { ...FactoryLogic.createMapMini(), position: { x: 1, y: 4, z: 0 }, dimensions: { width: size, height: size, depth: 1 } };
+		map.items.push(mini);
+		const routes = TacticalMapLogic.getRoutes(map, mini, mini.position, TacticalMapLogic.getMapBoundaries(map)!);
+		return { map: map, mini: mini, route: (x: number, y: number) => TacticalMapLogic.getRoute(routes, mini, { x: x, y: y, z: 0 }) };
+	};
+
+	test('on open floor, the route is as long as the straight line', () => {
+		const { mini, route } = setup();
+		const r = route(5, 6)!;
+		expect(r.distance).toBe(TacticalMapLogic.getDistanceToSquare(mini, mini.position, { x: 5, y: 6, z: 0 }));
+		expect(r.path[0]).toEqual({ x: 1, y: 4 });
+		expect(r.path[r.path.length - 1]).toEqual({ x: 5, y: 6 });
+		expect(r.path).toHaveLength(5);
+		expect(route(1, 4)!.distance).toBe(0);
+	});
+
+	test('the route goes round the end of a wall, and every step is one a player could take', () => {
+		// A wall between columns 4 and 5, from the top down to row 6
+		const { map, mini, route } = setup({ ax: 5, ay: 0, bx: 5, by: 6 });
+		const r = route(6, 1)!;
+		// Down to row 6, across the gap, and back up: further than in a straight line
+		expect(r.distance).toBeGreaterThan(TacticalMapLogic.getDistanceToSquare(mini, mini.position, { x: 6, y: 1, z: 0 }));
+		expect(r.path.some(p => p.y === 6)).toBe(true);
+		r.path.slice(1).forEach((p, n) => expect(TacticalMapLogic.canPlayerMoveMini(map, mini, r.path[n], p)).toBe(true));
+	});
+
+	test('there is no route through a wall with no way round, or off the floor', () => {
+		const { route } = setup({ ax: 5, ay: 0, bx: 5, by: 10 });
+		expect(route(7, 4)).toBeNull();
+		expect(route(3, 4)!.distance).toBe(2);
+		expect(route(12, 4)).toBeNull();
+	});
+
+	test('a bigger mini only needs to cover the square, and has to fit where it goes', () => {
+		const { route } = setup(undefined, 2);
+		// A 2x2 mini at 1,4 covers 1-2 across, 4-5 down
+		expect(route(2, 5)!.distance).toBe(0);
+		expect(route(4, 4)!.distance).toBe(2);
+		// The bottom row is floor, but a 2x2 mini can't put its corner there
+		expect(route(5, 9)!.path.slice(-1)[0].y).toBe(8);
+	});
+});

@@ -88,9 +88,11 @@ The **Hosting** dialog lists everyone who has joined, which hero each of them is
 
 If you close the app, players are told you're away, and wait for you. When you open it again - or if you just reload the page, or your device loses its connection - hosting carries on with the same code, and players reconnect by themselves, still playing the same heroes, with the chat as it was.
 
-**What players see**: only the map you choose with **Sharing**. Nothing else from your session is sent to their devices. See [The shared map](#/help/connected-map).
+**What players see**: only the map or file (an image or PDF) you choose with **Sharing**. Nothing else from your session is sent to their devices. See [The shared map](#/help/connected-map).
 
 **Heroes during an encounter**: if a player's hero is in an encounter you're running, they play the encounter's copy, so the stamina, conditions and so on you change in the encounter reach their device, and their changes reach the encounter.
+
+**X-cards**: a player can send you an X-card from their device, asking for the game to move on from what's happening now. A notice appears at the top of your screen, and stays until you close it. It doesn't say who sent it, and nobody else is told, so you can steer the game elsewhere without anyone having to explain.
 `
 };
 
@@ -103,7 +105,7 @@ const connectedJoining: HelpTopic = {
 	content: `
 *Connected players is still being developed.*
 
-To join your director's session, open the join link they sent you. (Or go to the join page, and enter the code they give you.) Enter your name, and click **Join**.
+To join your director's session, open the join link they sent you. (Or go to the join page, and enter the code they give you.) Enter your name, and click **Join**. As you join, the director's app gives you a colour of your own - whichever free colour is easiest to tell apart from everyone else's - and your pings and measures are shown in it. If you drop out and come back, you keep your colour. Your colour is the dot on your hero button at the top. To change it, click that button, and choose another under **Your Colour**; colours other players have are greyed out. Your director sees each player's colour beside their name.
 
 You see the map your director is sharing, if any, and the chat: this is the **Table** screen. Once you've joined, the bar at the bottom of the app has **Table**, to come back here, and (once you're playing one) your hero, to see their sheet. To leave, click **Leave**.
 
@@ -117,6 +119,8 @@ At the table you can use your hero's abilities, with **Abilities** at the top (s
 * Under **Your Heroes** are your own heroes. Click **Bring** to add one to the party and play it. It has to be the campaign's level, and only use the campaign's sourcebooks; if it doesn't, it says why. The hero you're playing is listed here too (it's saved to your heroes), with **Update**, which sends the director your copy straight away - though your changes are usually sent by themselves (see below).
 
 **Your hero stays in step**: the hero you're playing is saved to your own heroes, and kept in step both ways while you're connected. Change it on your device (spend a recovery, say), and the change reaches your director; when your director changes it (damage in an encounter, say), the change reaches your copy. If you both changed it at the same time, your director's version is kept, and you're told.
+
+**X-card**: if you'd like the game to move on from what's happening - for any reason - click **X-card** at the top of the page, then **Send the X-card**. Your director is told that a player sent it, but not who, and nobody else is told. You don't need to explain.
 
 **If your page reloads**, or your phone closes it while you're in another app, you rejoin by yourself when you open it again, playing the same hero. If you were choosing an ability's targets, you carry on where you were. To stop rejoining, click **Leave**.
 
@@ -260,17 +264,19 @@ const connectedMap: HelpTopic = {
 	content: `
 *Connected players is still being developed.*
 
-To show players a map, start it on the Session screen, click **Sharing**, and switch the map on. Only maps can be shared. Players see it as the [second screen](#/help/second-screen) does: everything under the fog of war is hidden, and so are hidden minis and reinforcements that haven't arrived yet. As you change the map, their view changes with it.
+To show players a map, start it on the Session screen, click **Sharing**, and switch the map on. (You can share an image or PDF instead - see [The second screen](#/help/second-screen).) Players see it as the [second screen](#/help/second-screen) does: everything under the fog of war is hidden, and so are hidden minis and reinforcements that haven't arrived yet. As you change the map, their view changes with it.
 
 **Moving minis**: a player can drag the mini of the hero they're playing, and the minis of anything their hero controls in the encounter - their companion, retainers and summons. These have an outline on their map. Their device asks your app to move one; your app checks it's theirs and moves it, and everyone sees it move. Players can't move anything else.
 
 The squares a mini is dragged over count towards its movement for the turn, and show on a badge on the mini; the count starts again at the start of its turn. If the move shouldn't count - they've been pushed, say - the player holds **Shift** as they let go. Hovering over a mini shows its stamina, conditions, speed and how far it's moved; double-clicking one of their own opens its vitals, resources and abilities.
 
+**Distance and routes**: a player who sets **Measure from the selected mini** under **Tactical Maps** in [Settings](#/help/settings) can click a mini, then hover over any square to see how many squares away it is: in a straight line with **Distance** (diagonals count as one), or with **Route**, along the shortest way the mini could walk there, drawn on the map. **Esc** hides it, until they click a mini again. Everyone else - the director, the other players and the second screen - sees it too, as it changes, in that player's colour and labelled with their hero's name. Routes are shown exactly as the player sees them. Nobody sees a measure from a mini they can't see.
+
 A player's mini has to stay on the map's floor, and can't go through a wall that blocks movement - a closed door, or a window or bars, included - but it can go through one that doesn't, such as a curtain. You can change whether any wall blocks movement in the map builder. You aren't limited: you can put any mini anywhere, through walls or off the map.
 
 A hero's companion joins an encounter with them, under their control. Retainers and summons are under the hero's control once you add them to the hero in the running encounter.
 
-**Pinging**: to point at a square, press and hold it for half a second. A ring pulses on that square for a few seconds, on everyone's map and on the second screen, labelled with who sent it - the hero's name, or the player's - in a colour of their own. A quick click or tap doesn't ping, and players can ping at most once a second.
+**Pinging**: to point at a square, press and hold it for half a second. A ring pulses on that square for a few seconds, on everyone's map and on the second screen, labelled with who sent it - the hero's name, or the player's - in their colour (the director's are slate grey). A quick click or tap doesn't ping, and players can ping at most once a second.
 
 You can ping your own map too, while it's the map you're sharing (though not while you're adding things to it, or painting fog). Your pings are labelled **Director**.
 `

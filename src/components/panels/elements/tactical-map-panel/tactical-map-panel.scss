@@ -188,6 +188,84 @@
 			animation: map-ping-fade 3s ease-in forwards;
 		}
 	}
+
+	// The distance or route from a selected mini to the square under the pointer: this person's own in the accent colour,
+	// and other people's in theirs
+	.map-measure {
+		--measure-color: var(--fs-accent);
+		display: contents;
+
+		&.shared {
+			.map-route-square {
+				background-color: color-mix(in srgb, var(--measure-color) 25%, transparent);
+			}
+		}
+	}
+
+	.map-distance {
+		position: absolute;
+		z-index: 190;
+		pointer-events: none;
+		border: 2px dashed var(--measure-color, var(--fs-accent));
+		border-radius: 3px;
+
+		.map-distance-label {
+			position: absolute;
+			bottom: 100%;
+			left: 50%;
+			transform: translateX(-50%);
+			margin-bottom: 4px;
+			padding: 1px 6px;
+			border-radius: 4px;
+			background-color: var(--measure-color, var(--fs-accent));
+			color: white;
+			font-size: 12px;
+			white-space: nowrap;
+		}
+
+		&.route {
+			border: 3px solid var(--measure-color, var(--fs-accent));
+		}
+
+		&.unreachable {
+			border-color: var(--ant-color-error);
+
+			.map-distance-label {
+				background-color: var(--ant-color-error);
+			}
+		}
+	}
+
+	.map-route-square {
+		position: absolute;
+		z-index: 188;
+		pointer-events: none;
+		background-color: color-mix(in srgb, var(--measure-color, var(--fs-accent)) 35%, transparent);
+	}
+
+	.map-route-line {
+		position: absolute;
+		top: 0;
+		left: 0;
+		z-index: 189;
+		pointer-events: none;
+		overflow: visible;
+
+		polyline {
+			fill: none;
+			stroke-linecap: round;
+			stroke-linejoin: round;
+		}
+
+		.map-route-line-casing {
+			stroke: white;
+			opacity: 0.8;
+		}
+
+		.map-route-line-stroke {
+			stroke: var(--measure-color, var(--fs-accent));
+		}
+	}
 }
 
 @keyframes map-ping-pulse {

@@ -90,6 +90,55 @@ describe('EncounterLogic.setRound', () => {
 	});
 });
 
+describe('EncounterLogic reactions', () => {
+	const createEncounter = () => {
+		const monster = (id: string) => ({ ...Utils.copy(MonsterData.angulotl.monsters[0]), id: id });
+		const encounter = FactoryLogic.createEncounter();
+		const hero = { ...FactoryLogic.createHero(), id: 'keth' };
+		const controlled = FactoryLogic.createEncounterSlot('companion');
+		controlled.monsters.push(monster('wolf'));
+		hero.state.controlledSlots.push(controlled);
+		encounter.heroes.push(hero);
+		const group = FactoryLogic.createEncounterGroup();
+		const slot = FactoryLogic.createEncounterSlot('goblin');
+		slot.monsters.push(monster('goblin'), monster('minion'));
+		group.slots.push(slot);
+		encounter.groups.push(group);
+		encounter.round = 1;
+		return encounter;
+	};
+	const used = (encounter: Encounter) => [ 'keth', 'wolf', 'goblin', 'minion' ].filter(id => EncounterLogic.getCombatant(encounter, id)?.state.reactionUsed);
+
+	test('marks a hero, a monster, a minion or a controlled monster as having used their reaction, and clears it', () => {
+		const encounter = createEncounter();
+		expect(used(encounter)).toEqual([]);
+		[ 'keth', 'wolf', 'goblin', 'minion' ].forEach(id => expect(EncounterLogic.setReactionUsed(encounter, id, true)).toBe(true));
+		expect(used(encounter)).toEqual([ 'keth', 'wolf', 'goblin', 'minion' ]);
+
+		EncounterLogic.setReactionUsed(encounter, 'goblin', false);
+		expect(used(encounter)).toEqual([ 'keth', 'wolf', 'minion' ]);
+	});
+
+	test('there is no one to mark with an unknown ID', () => {
+		expect(EncounterLogic.setReactionUsed(createEncounter(), 'nobody', true)).toBe(false);
+	});
+
+	test('a new round frees up everyone\'s reaction', () => {
+		const encounter = createEncounter();
+		[ 'keth', 'wolf', 'goblin', 'minion' ].forEach(id => EncounterLogic.setReactionUsed(encounter, id, true));
+		EncounterLogic.setRound(encounter, 2);
+		expect(used(encounter)).toEqual([]);
+	});
+
+	test('going back a round leaves reactions as they are', () => {
+		const encounter = createEncounter();
+		encounter.round = 3;
+		EncounterLogic.setReactionUsed(encounter, 'keth', true);
+		EncounterLogic.setRound(encounter, 2);
+		expect(used(encounter)).toEqual([ 'keth' ]);
+	});
+});
+
 describe('getAllMaliceFeatures', () => {
 	afterEach(() => {
 		vi.resetAllMocks();

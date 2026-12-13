@@ -1,11 +1,16 @@
+import { MapMeasure, SharedMapMeasure } from '@/models/map-measure';
+import { Session, SharedFile } from '@/models/session';
+import { useEffect, useState } from 'react';
 import { Empty } from '@/components/controls/empty/empty';
 import { MapPing } from '@/models/map-ping';
 import { PanelMode } from '@/enums/panel-mode';
-import { Session } from '@/models/session';
 import { Sourcebook } from '@/models/sourcebook';
 import { TacticalMapDisplayType } from '@/enums/tactical-map-display-type';
 import { TacticalMapLogic } from '@/logic/tactical-map-logic';
 import { TacticalMapPanel } from '@/components/panels/elements/tactical-map-panel/tactical-map-panel';
+import { Utils } from '@/utils/utils';
+
+import './player-view-content.scss';
 
 interface Props {
 	session: Session;
@@ -16,6 +21,9 @@ interface Props {
 	// Pings showing on the map, and (for a connected player) how to send one
 	pings?: MapPing[];
 	onPing?: (mapID: string, x: number, y: number, z: number) => void;
+	// What other people are measuring on the map, and (for a connected player) how to share what they're measuring
+	measures?: SharedMapMeasure[];
+	onMeasure?: (measure: MapMeasure | null) => void;
 	// For a connected player choosing an ability's targets: the minis chosen, and what to do when they click one
 	targetIDs?: string[];
 	onToggleTarget?: (miniID: string) => void;
@@ -26,7 +34,7 @@ interface Props {
 }
 
 /**
- * What players see: the tactical map the director is sharing (the only thing that can be shared), read-only.
+ * What players see: the tactical map or file (an image or PDF) the director is sharing, read-only.
  */
 export const PlayerViewContent = (props: Props) => {
 	const session = props.session;
@@ -46,6 +54,8 @@ export const PlayerViewContent = (props: Props) => {
 				onMoveMini={props.onMoveMini ? (miniID, x, y, z, path, free) => props.onMoveMini!(map.id, miniID, x, y, z, path, free) : undefined}
 				pings={props.pings}
 				onPing={props.onPing ? (x, y, z) => props.onPing!(map.id, x, y, z) : undefined}
+				measures={props.measures}
+				onMeasure={props.onMeasure}
 				targetIDs={props.targetIDs}
 				onToggleTarget={props.onToggleTarget}
 				onSelectMini={props.onSelectMini ? mini => mini.content && props.onSelectMini!(mini.content.id) : undefined}
@@ -54,5 +64,41 @@ export const PlayerViewContent = (props: Props) => {
 		);
 	}
 
-	return <Empty text='Your director is not currently sharing a map with you.' />;
+	const file = session.file;
+	if (file && (file.id === session.playerViewID)) {
+		return <SharedFileView key={file.id} file={file} />;
+	}
+
+	return <Empty text='Your director is not currently sharing anything with you.' />;
+};
+
+/**
+ * A shared image, fitted to the space; or a shared PDF, in the browser's own PDF viewer.
+ */
+const SharedFileView = (props: { file: SharedFile }) => {
+	const [ url, setUrl ] = useState<string | null>(null);
+
+	// Browsers won't show a PDF from a data URL in a frame, so show it from a blob URL instead
+	useEffect(() => {
+		if (props.file.type !== 'pdf') {
+			return;
+		}
+		const objectUrl = URL.createObjectURL(Utils.dataUrlToBlob(props.file.data));
+		setUrl(objectUrl);
+		return () => URL.revokeObjectURL(objectUrl);
+	}, [ props.file ]);
+
+	if (props.file.type === 'pdf') {
+		return (
+			<div className='player-view-file pdf'>
+				{url ? <iframe src={url} title={props.file.name} /> : null}
+			</div>
+		);
+	}
+
+	return (
+		<div className='player-view-file image'>
+			<img src={props.file.data} alt={props.file.name} />
+		</div>
+	);
 };

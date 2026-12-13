@@ -191,7 +191,8 @@ describe('reroll', () => {
 				simulation = rerolled;
 			}
 		}
-	});
+	// Each case runs dozens of full physics simulations: about 2s for the d10s on their own, and well over the default 5s when the whole suite is running at once
+	}, 30000);
 
 	it('refuses a value the die cannot show', () => {
 		const simulation = DiceLogic.simulate([ { type: DieType.D3, value: 1 } ], bounds);

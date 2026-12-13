@@ -2,6 +2,7 @@ import { PlayerHostContext, usePlayerHost } from '@/hooks/use-player-host';
 import { PlayerJoinContext, usePlayerConnection } from '@/hooks/use-player-join';
 import { ReactNode, useEffect, useState } from 'react';
 import { SecondScreenContext, useSecondScreenHost } from '@/hooks/use-second-screen';
+import { SharedFilesContext, useSharedFiles } from '@/hooks/use-shared-files';
 import { Spin, notification } from 'antd';
 import { ConnectionSettings } from '@/models/connection-settings';
 import { DataService } from '@/services/data-service';
@@ -59,8 +60,25 @@ export const Main = (props: Props) => {
 	const pathname = useLocation().pathname;
 	// (/session/player is the second screen's old address, which redirects)
 	const isPlayerWindow = !!playerConnection.joined || [ '/session/second-screen', '/session/player', '/session/join' ].some(path => pathname.startsWith(path));
-	const secondScreen = useSecondScreenHost(!isPlayerWindow);
-	const playerHost = usePlayerHost(!isPlayerWindow, secondScreen.sendPing);
+	// Files the director loads to show players; they aren't saved
+	const sharedFiles = useSharedFiles();
+	const secondScreen = useSecondScreenHost(!isPlayerWindow, sharedFiles.files);
+	const playerHost = usePlayerHost(!isPlayerWindow, sharedFiles.files, secondScreen.sendPing, secondScreen.sendMeasure);
+
+	// A player has sent an X-card: tell the director (not who), and keep telling them until they close it;
+	// another one while it's showing just shows it again
+	useEffect(() => {
+		if (playerHost.xCards > 0) {
+			notify.warning({
+				key: 'x-card',
+				title: 'X-card',
+				description: 'A player has tapped the X-card. Move the game on from what\'s happening now - there\'s no need to ask who, or why.',
+				duration: 0,
+				placement: 'top'
+			});
+		}
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [ playerHost.xCards ]);
 
 	const persistence = usePersistence({
 		notify,
@@ -110,17 +128,19 @@ export const Main = (props: Props) => {
 			<PlayerHostContext value={playerHost}>
 				<PlayerJoinContext value={playerConnection}>
 					<SecondScreenContext value={secondScreen}>
-						<AppRoutes
-							footerParams={footerParams}
-							connectionSettings={connectionSettings}
-							drawer={drawer}
-							setDrawer={setDrawer}
-							persistence={persistence}
-							libraryActions={libraryActions}
-							heroActions={heroActions}
-							sessionActions={sessionActions}
-							modals={modals}
-						/>
+						<SharedFilesContext value={sharedFiles}>
+							<AppRoutes
+								footerParams={footerParams}
+								connectionSettings={connectionSettings}
+								drawer={drawer}
+								setDrawer={setDrawer}
+								persistence={persistence}
+								libraryActions={libraryActions}
+								heroActions={heroActions}
+								sessionActions={sessionActions}
+								modals={modals}
+							/>
+						</SharedFilesContext>
 					</SecondScreenContext>
 				</PlayerJoinContext>
 			</PlayerHostContext>

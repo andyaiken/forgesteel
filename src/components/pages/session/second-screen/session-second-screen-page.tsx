@@ -25,7 +25,7 @@ export const SessionSecondScreenPage = (props: Props) => {
 				<AppHeader subheader='Forge Steel' />
 				<ErrorBoundary>
 					<div className='session-second-screen-page-content'>
-						<PlayerViewContent session={session} sourcebooks={props.sourcebooks} pings={client.pings} />
+						<PlayerViewContent session={session} sourcebooks={props.sourcebooks} pings={client.pings} measures={client.measures} />
 					</div>
 				</ErrorBoundary>
 				<AppFooter

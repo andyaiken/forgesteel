@@ -9,6 +9,7 @@ import { PlayerMessage } from '@/models/player-message';
 import { PlayerProtocolLogic } from '@/logic/player-protocol-logic';
 import { PlayerSyncLogic } from '@/logic/player-sync-logic';
 import { Session } from '@/models/session';
+import { SharedMapMeasure } from '@/models/map-measure';
 
 export type PlayerJoinStatus = 'connecting' | 'connected' | 'reconnecting' | 'away' | 'removed' | 'stopped' | 'outdated' | 'director-outdated';
 
@@ -66,6 +67,8 @@ export interface JoinResult {
 	asset: { id: string, data: string } | null;
 	/** A ping on the shared map, to show for a few seconds */
 	ping: MapPing | null;
+	/** What someone is now measuring on the shared map (measure is null when they stop) */
+	measure: { senderID: string, measure: SharedMapMeasure | null } | null;
 }
 
 /**
@@ -129,7 +132,7 @@ export class PlayerJoinLogic {
 	 * Only the director's app sends these; anything another player sends directly is ignored.
 	 */
 	static receive = (state: JoinState, message: PlayerMessage, from: string): JoinResult => {
-		const result: JoinResult = { state: state, replies: [], heardFromHost: false, changed: { session: false, hero: false }, asset: null, ping: null };
+		const result: JoinResult = { state: state, replies: [], heardFromHost: false, changed: { session: false, hero: false }, asset: null, ping: null, measure: null };
 		if (PlayerJoinLogic.isFinished(state.status)) {
 			return result;
 		}
@@ -184,6 +187,11 @@ export class PlayerJoinLogic {
 			case 'map-ping':
 				if (fromHost) {
 					result.ping = message.ping;
+				}
+				break;
+			case 'map-measure':
+				if (fromHost && (typeof message.senderID === 'string')) {
+					result.measure = { senderID: message.senderID, measure: message.measure ?? null };
 				}
 				break;
 			case 'chat-update':

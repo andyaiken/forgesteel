@@ -58,6 +58,8 @@ interface EncounterGroupHeroProps {
 	onRemoveMonsterFromSquad: (hero: Hero, slotID: string, monsterID: string) => void;
 	onSetMonsterDefeated: (monster: Monster, value: boolean) => void;
 	onSetMonsterHidden: (monster: Monster, value: boolean) => void;
+	// Whether the hero, or a monster they control, has taken their triggered action this round
+	onSetReactionUsed: (id: string, value: boolean) => void;
 	onDelete: (hero: Hero) => void;
 }
 
@@ -110,6 +112,7 @@ export const EncounterGroupHero = (props: EncounterGroupHeroProps) => {
 									value={props.hero.state.encounterState}
 									onChange={value => props.onSetState(props.hero, value as 'ready' | 'current' | 'finished')}
 								/>
+								<Toggle label='Reaction used' value={!!props.hero.state.reactionUsed} onChange={value => props.onSetReactionUsed(props.hero.id, value)} />
 								<DangerButton mode='block' onConfirm={() => props.onDelete(props.hero)} />
 							</div>
 						)}
@@ -188,6 +191,7 @@ export const EncounterGroupHero = (props: EncounterGroupHeroProps) => {
 								<Flex gap={3}>
 									{[ 'healthy', 'injured' ].includes(HeroLogic.getCombatState(props.hero)) ? null : <Tag variant='outlined'>{Format.capitalize(HeroLogic.getCombatState(props.hero))}</Tag>}
 									{props.hero.state.hidden ? <Tag variant='outlined'>Hidden</Tag> : null}
+									{props.hero.state.reactionUsed ? <Tag variant='outlined'>Reaction used</Tag> : null}
 									{props.hero.state.conditions.map(getConditionTag)}
 								</Flex>
 							</div>
@@ -272,6 +276,7 @@ export const EncounterGroupHero = (props: EncounterGroupHeroProps) => {
 									onSelectMinionSlot={props.onSelectMinionSlot}
 									onSetDefeated={props.onSetMonsterDefeated}
 									onSetHidden={props.onSetMonsterHidden}
+									onSetReactionUsed={props.onSetReactionUsed}
 									onRemove={monster => props.onRemoveMonsterFromSquad(props.hero, slot.id, monster.id)}
 								/>
 								{slot.monsters.length === 0 ? <div>Empty</div> : null}
@@ -300,6 +305,8 @@ interface EncounterGroupMonsterProps {
 	onDelete: (group: EncounterGroup) => void;
 	onSetDefeated: (monster: Monster, value: boolean) => void;
 	onSetHidden: (monster: Monster, value: boolean) => void;
+	// Whether a monster has taken their triggered action this round
+	onSetReactionUsed: (id: string, value: boolean) => void;
 	onRemoveMonster: (slot: EncounterSlot, monster: Monster) => void;
 	onMoveSlot: (slot: EncounterSlot, toGroupID: string) => void;
 	onCopySlot: (slot: EncounterSlot, toGroupID: string) => void;
@@ -429,6 +436,7 @@ export const EncounterGroupMonster = (props: EncounterGroupMonsterProps) => {
 							onSelectMinionSlot={props.onSelectMinionSlot}
 							onSetDefeated={props.onSetDefeated}
 							onSetHidden={props.onSetHidden}
+							onSetReactionUsed={props.onSetReactionUsed}
 							onRemove={monster => props.onRemoveMonster(slot, monster)}
 						/>
 					))
@@ -446,6 +454,8 @@ interface MonsterSlotProps {
 	onSelectMinionSlot: (slot: EncounterSlot) => void;
 	onSetDefeated: (monster: Monster, value: boolean) => void;
 	onSetHidden: (monster: Monster, value: boolean) => void;
+	// Whether a monster has taken their triggered action this round (leave it out where there's no running encounter)
+	onSetReactionUsed?: (id: string, value: boolean) => void;
 	onRemove: (monster: Monster) => void;
 }
 
@@ -667,6 +677,7 @@ export const MonsterSlot = (props: MonsterSlotProps) => {
 									<Flex gap={3}>
 										{[ 'healthy', 'injured' ].includes(MonsterLogic.getCombatState(monster)) ? null : <Tag variant='outlined'>{Format.capitalize(MonsterLogic.getCombatState(monster))}</Tag>}
 										{monster.state.hidden ? <Tag variant='outlined'>Hidden</Tag> : null}
+										{monster.state.reactionUsed ? <Tag variant='outlined'>Reaction used</Tag> : null}
 										{monster.state.conditions.map(getConditionTag)}
 									</Flex>
 								</div>
@@ -685,6 +696,11 @@ export const MonsterSlot = (props: MonsterSlotProps) => {
 											onChange={value => props.onSetDefeated(monster, value)}
 										/>
 										<Toggle label='Hidden' value={monster.state.hidden} onChange={value => props.onSetHidden(monster, value)} />
+										{
+											props.onSetReactionUsed ?
+												<Toggle label='Reaction used' value={monster.state.reactionUsed} onChange={value => props.onSetReactionUsed!(monster.id, value)} />
+												: null
+										}
 										{
 											isMinionSlot ?
 												<DangerButton mode='block' label='Remove From Squad' onConfirm={() => props.onRemove(monster)} />

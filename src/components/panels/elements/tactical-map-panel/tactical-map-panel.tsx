@@ -4,6 +4,7 @@ import { CSSProperties, MouseEvent, PointerEvent, ReactNode, useEffect, useLayou
 import { HeroToken, MonsterToken } from '@/components/panels/token/token';
 import { MapArtCategory, MapArtPreview } from '@/components/panels/elements/tactical-map-panel/map-art-preview/map-art-preview';
 import { MapBoundaries, MapFurniture, MapFurnitureKind, MapItem, MapLight, MapMini, MapPosition, MapSticker, MapStickerKind, MapTexture, MapTile, MapWall, MapWallTexture, MapZone, TacticalMap } from '@/models/tactical-map';
+import { MapMeasure, SharedMapMeasure } from '@/models/map-measure';
 import { ScatterToken, TacticalMapLogic } from '@/logic/tactical-map-logic';
 import { floorTextures, wallTextures } from '@/components/panels/elements/tactical-map-panel/map-canvas/map-texture-options';
 import { furnitureKinds, getFurnitureDefaultColor } from '@/components/panels/elements/tactical-map-panel/map-canvas/map-furniture-art';
@@ -54,6 +55,7 @@ import { UndoButtons } from '@/components/controls/undo-buttons/undo-buttons';
 import { Utils } from '@/utils/utils';
 import { getEncounterGroupColor } from '@/data/encounter-group-colors';
 import { mapLightPresets } from '@/data/map-light-presets';
+import { useOptions } from '@/contexts/data-context';
 import { useUndoHistory } from '@/hooks/use-undo-history';
 
 import './tactical-map-panel.scss';
@@ -107,7 +109,13 @@ interface Props {
 	// Pings showing on this map, and what to do when someone long-presses a square to ping it
 	pings?: MapPing[];
 	onPing?: (x: number, y: number, z: number) => void;
+	// What other people are measuring on this map, and (if this map is being shared) how to share what this person is measuring
+	measures?: SharedMapMeasure[];
+	onMeasure?: (measure: MapMeasure | null) => void;
 }
+
+// What someone is measuring is shared at most this often (in milliseconds), however fast the pointer moves
+const MEASURE_INTERVAL = 100;
 
 // How long a player's moved mini waits at its new square for the director's app to confirm the move, before going back
 const PENDING_MOVE_MS = 5000;
@@ -117,6 +125,7 @@ const LONG_PRESS_MS = 500;
 const LONG_PRESS_SLOP = 8;
 
 export const TacticalMapPanel = (props: Props) => {
+	const options = useOptions();
 	const history = useUndoHistory<TacticalMap>(Utils.copy(props.map), value => props.updateMap?.(value), { keyboard: !!props.updateMap });
 	const map = history.value;
 	const updateMap = (value: TacticalMap, encounter?: Encounter) => {
@@ -206,6 +215,60 @@ export const TacticalMapPanel = (props: Props) => {
 
 	const panelRef = useRef<HTMLDivElement>(null);
 	const longPressRef = useRef<{ timer: number, x: number, y: number } | null>(null);
+	// The square under the pointer, for showing how far it is from the selected mini
+	const [ hoverSquare, setHoverSquare ] = useState<{ x: number, y: number } | null>(null);
+	// Esc hides the distance (or route) from the selected mini, until a mini is selected again
+	const [ measureHidden, setMeasureHidden ] = useState(false);
+	useEffect(() => setMeasureHidden(false), [ selectedMapItemID ]);
+	useEffect(() => {
+		if ((options.mapDistance === 'none') || !selectedMapItemID || measureHidden) {
+			return;
+		}
+		const onKeyDown = (e: KeyboardEvent) => {
+			if ((e.key === 'Escape') && !e.defaultPrevented) {
+				setMeasureHidden(true);
+				setHoverSquare(null);
+			}
+		};
+		window.addEventListener('keydown', onKeyDown);
+		return () => window.removeEventListener('keydown', onKeyDown);
+	}, [ options.mapDistance, selectedMapItemID, measureHidden ]);
+	// The routes from the selected mini, worked out once for where it is on this map, not each time the pointer moves
+	const routesRef = useRef<{ map: TacticalMap, miniID: string, x: number, y: number, z: number, routes: ReturnType<typeof TacticalMapLogic.getRoutes> } | null>(null);
+	// What this person is measuring, as the map was last drawn; shared whenever it changes, but not more often than MEASURE_INTERVAL
+	const measureRef = useRef<MapMeasure | null>(null);
+	const onMeasureRef = useRef(props.onMeasure);
+	onMeasureRef.current = props.onMeasure;
+	const measureSendRef = useRef({ sent: 'null', at: 0, timer: 0 });
+	useEffect(() => {
+		const send = measureSendRef.current;
+		const key = JSON.stringify(measureRef.current);
+		window.clearTimeout(send.timer);
+		if (!props.onMeasure || (key === send.sent)) {
+			return;
+		}
+		const go = () => {
+			send.sent = JSON.stringify(measureRef.current);
+			send.at = Date.now();
+			onMeasureRef.current?.(measureRef.current);
+		};
+		const wait = MEASURE_INTERVAL - (Date.now() - send.at);
+		if (wait <= 0) {
+			go();
+		} else {
+			send.timer = window.setTimeout(go, wait);
+		}
+	});
+	// Stop sharing when the map goes away
+	useEffect(() => {
+		const send = measureSendRef.current;
+		return () => {
+			window.clearTimeout(send.timer);
+			if (send.sent !== 'null') {
+				onMeasureRef.current?.(null);
+			}
+		};
+	}, []);
 	// Working out what a mini can see takes a while on a big map, so it's only done again when something has changed
 	const sightCacheRef = useRef<{ map: TacticalMap, key: string, squares: Set<string> } | null>(null);
 	// A player's moves that the director's app hasn't confirmed yet: each mini is shown at its new square meanwhile
@@ -2351,11 +2414,15 @@ export const TacticalMapPanel = (props: Props) => {
 						targeted={targeting && !!props.targetIDs?.includes(mini.id)}
 						onTarget={targeting ? m => props.onToggleTarget!(m.id) : undefined}
 						style={getMapItemStyle(pendingMoves[mini.id]?.x ?? mini.position.x, pendingMoves[mini.id]?.y ?? mini.position.y, mini.dimensions.width, mini.dimensions.height, 'circle', boundaries)}
-						selectMini={mini => setSelectedMapItemID(mini.id)}
+						selectMini={mini => {
+							setSelectedMapItemID(mini.id);
+							setMeasureHidden(false);
+						}}
 						onShowSight={
 							(props.display === TacticalMapDisplayType.DirectorView) || (props.display === TacticalMapDisplayType.Player) ?
 								mini => {
 									setSelectedMapItemID(mini.id);
+									setMeasureHidden(false);
 									props.onSelectMini?.(mini);
 								}
 								: undefined
@@ -2746,6 +2813,120 @@ export const TacticalMapPanel = (props: Props) => {
 		}
 		: {};
 
+	// How far the square under the pointer is from the selected mini, if that's switched on in the settings
+	// (not while the director is adding things to the map)
+	const showDistance = (options.mapDistance !== 'none') && !!sightMini && !measureHidden && !((props.display === TacticalMapDisplayType.DirectorEdit) && editAdding);
+	const distanceHandlers = showDistance ?
+		{
+			onPointerMove: (e: PointerEvent<HTMLDivElement>) => {
+				const rect = e.currentTarget.getBoundingClientRect();
+				const x = Math.floor(boundaries.minX + ((e.clientX - rect.left) / size));
+				const y = Math.floor(boundaries.minY + ((e.clientY - rect.top) / size));
+				if (!hoverSquare || (hoverSquare.x !== x) || (hoverSquare.y !== y)) {
+					setHoverSquare({ x: x, y: y });
+				}
+			},
+			onPointerLeave: () => setHoverSquare(null)
+		}
+		: {};
+	const gridHandlers = {
+		...pingHandlers,
+		...distanceHandlers,
+		onPointerMove: (e: PointerEvent<HTMLDivElement>) => {
+			pingHandlers.onPointerMove?.(e);
+			distanceHandlers.onPointerMove?.(e);
+		},
+		onPointerLeave: () => {
+			pingHandlers.onPointerLeave?.();
+			distanceHandlers.onPointerLeave?.();
+		}
+	};
+
+	// What this person is measuring from the selected mini to the square under the pointer, if anything
+	const getMeasure = (boundaries: MapBoundaries): MapMeasure | null => {
+		if (!showDistance || !hoverSquare) {
+			return null;
+		}
+		const mini = sightMini as MapMini;
+		const from = pendingMoves[mini.id] ?? mini.position;
+		const square = { x: hoverSquare.x, y: hoverSquare.y, z: zLevel };
+		const base = { mapID: map.id, miniID: mini.id, from: { x: from.x, y: from.y }, square: square };
+
+		if (options.mapDistance === 'distance') {
+			const distance = TacticalMapLogic.getDistanceToSquare(mini, from, square);
+			return distance === 0 ? null : { ...base, mode: 'distance', path: null, distance: distance };
+		}
+
+		// The shortest route the mini could take, going round walls and staying on the floor
+		const cached = routesRef.current;
+		let routes = cached?.routes;
+		if (!cached || (cached.map !== map) || (cached.miniID !== mini.id) || (cached.x !== from.x) || (cached.y !== from.y) || (cached.z !== mini.position.z)) {
+			routes = TacticalMapLogic.getRoutes(map, mini, from, boundaries);
+			routesRef.current = { map: map, miniID: mini.id, x: from.x, y: from.y, z: mini.position.z, routes: routes };
+		}
+		const route = TacticalMapLogic.getRoute(routes!, mini, square);
+		if (route && (route.distance === 0)) {
+			return null;
+		}
+		return { ...base, mode: 'route', path: route ? route.path : null, distance: route ? route.distance : null };
+	};
+
+	// A measure from a mini: this person's own (in the accent colour), or someone else's (in theirs, with their name)
+	const drawMeasure = (measure: MapMeasure, mini: MapMini, boundaries: MapBoundaries, shared?: SharedMapMeasure) => {
+		const key = shared ? shared.senderID : 'own';
+		const style = shared ? { '--measure-color': shared.color } as CSSProperties : undefined;
+		const className = shared ? 'map-measure shared' : 'map-measure';
+		const plural = (n: number) => `${n} ${n === 1 ? 'square' : 'squares'}`;
+		const label = (text: string) => <div className='map-distance-label'>{shared ? `${shared.label}: ${text}` : text}</div>;
+		const at = (x: number, y: number, w: number, h: number) => getMapItemStyle(x, y, w, h, 'square', boundaries);
+
+		if ((measure.mode === 'distance') || !measure.path) {
+			const text = measure.distance === null ? 'No route' : plural(measure.distance);
+			const unreachable = (measure.mode === 'route') ? ' unreachable' : '';
+			return (
+				<div key={key} className={className} style={style}>
+					<div className={`map-distance${unreachable}`} style={at(measure.square.x, measure.square.y, 1, 1)}>{label(text)}</div>
+				</div>
+			);
+		}
+
+		// The line runs through the middle of the mini, from where it is to where it would end up
+		const width = Math.max(1, mini.dimensions.width);
+		const height = Math.max(1, mini.dimensions.height);
+		const points = measure.path
+			.map(p => `${(p.x - boundaries.minX + (width / 2)) * size},${(p.y - boundaries.minY + (height / 2)) * size}`)
+			.join(' ');
+		const end = measure.path[measure.path.length - 1];
+		return (
+			<div key={key} className={className} style={style}>
+				{measure.path.slice(1).map(p => <div key={`${p.x},${p.y}`} className='map-route-square' style={at(p.x, p.y, width, height)} />)}
+				<svg className='map-route-line' width={(1 + boundaries.maxX - boundaries.minX) * size} height={(1 + boundaries.maxY - boundaries.minY) * size}>
+					<polyline className='map-route-line-casing' points={points} strokeWidth={Math.max(6, size / 4)} />
+					<polyline className='map-route-line-stroke' points={points} strokeWidth={Math.max(3, size / 8)} />
+				</svg>
+				<div className='map-distance route' style={at(end.x, end.y, width, height)}>{label(plural(measure.distance ?? 0))}</div>
+			</div>
+		);
+	};
+
+	const getDistance = (boundaries: MapBoundaries) => {
+		const own = getMeasure(boundaries);
+		measureRef.current = own;
+
+		// Other people's, on this map and level, from minis this person can see
+		const others = (props.measures ?? [])
+			.filter(m => (m.mapID === map.id) && (m.square.z === zLevel))
+			.map(m => ({ measure: m, mini: levelMap.items.filter(i => i.type === 'mini').find(i => i.id === m.miniID) }))
+			.filter(x => !!x.mini && isMiniShown(x.mini) && isMiniInSight(x.mini));
+
+		return (
+			<>
+				{others.map(x => drawMeasure(x.measure, x.mini!, boundaries, x.measure))}
+				{own ? drawMeasure(own, sightMini as MapMini, boundaries) : null}
+			</>
+		);
+	};
+
 	const getPings = (boundaries: MapBoundaries) => {
 		return (props.pings || [])
 			.filter(ping => ping.mapID === map.id)
@@ -2785,7 +2966,7 @@ export const TacticalMapPanel = (props: Props) => {
 					className={'tactical-map-panel ' + props.display}
 					style={{ width: widthInPixels + 'px', height: heightInPixels + 'px' }}
 				>
-					<div className={canPing ? 'grid pingable' : 'grid'} onClick={() => setSelectedMapItemID(null)} {...pingHandlers}>
+					<div className={canPing ? 'grid pingable' : 'grid'} onClick={() => setSelectedMapItemID(null)} {...gridHandlers}>
 						{
 							levelBelowMap ?
 								<div ref={levelBelowRef} className='level-below'>
@@ -2806,6 +2987,7 @@ export const TacticalMapPanel = (props: Props) => {
 						{getFog(boundaries)}
 						{getSight(boundaries)}
 						{getPings(boundaries)}
+						{getDistance(boundaries)}
 						{getGrid(boundaries)}
 						{getWallVertices(boundaries)}
 					</div>

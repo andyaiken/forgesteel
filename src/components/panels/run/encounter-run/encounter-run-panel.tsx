@@ -278,6 +278,12 @@ export const EncounterRunPanel = (props: Props) => {
 	};
 
 	const getCombatants = () => {
+		const setReactionUsed = (id: string, value: boolean) => {
+			const copy = Utils.copy(encounter);
+			EncounterLogic.setReactionUsed(copy, id, value);
+			updateEncounter(copy);
+		};
+
 		const getMonsterGroup = (group: EncounterGroup, index: number) => {
 			const duplicateGroup = () => {
 				const copy = Utils.copy(encounter);
@@ -456,6 +462,7 @@ export const EncounterRunPanel = (props: Props) => {
 					onDelete={deleteGroup}
 					onSetDefeated={setDefeated}
 					onSetHidden={setHidden}
+					onSetReactionUsed={setReactionUsed}
 					onRemoveMonster={removeMonster}
 					onMoveSlot={moveSlot}
 					onCopySlot={copySlot}
@@ -588,6 +595,7 @@ export const EncounterRunPanel = (props: Props) => {
 					onRemoveMonsterFromSquad={removeMonsterFromSquad}
 					onSetMonsterDefeated={setMonsterDefeated}
 					onSetMonsterHidden={setMonsterHidden}
+					onSetReactionUsed={setReactionUsed}
 					onDelete={deleteHero}
 				/>
 			);

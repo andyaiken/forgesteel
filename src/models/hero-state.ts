@@ -28,5 +28,7 @@ export interface HeroState {
 	encounterState: 'ready' | 'current' | 'finished';
 	// Squares moved on the map since the start of the hero's last turn (missing, for older data, is none)
 	squaresMoved?: number;
+	// Whether the hero has taken their triggered action this round (missing, for older data, is not)
+	reactionUsed?: boolean;
 	defeated: boolean;
 }

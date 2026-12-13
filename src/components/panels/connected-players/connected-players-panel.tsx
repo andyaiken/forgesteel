@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { CopyOutlined } from '@ant-design/icons';
 import { Empty } from '@/components/controls/empty/empty';
 import { ErrorBoundary } from '@/components/controls/error-boundary/error-boundary';
+import { GroupColorDot } from '@/components/controls/group-color/group-color';
 import { HeaderText } from '@/components/controls/header-text/header-text';
 import { usePlayerHostContext } from '@/hooks/use-player-host';
 import { useSession } from '@/contexts/data-context';
@@ -83,7 +84,7 @@ export const ConnectedPlayersPanel = () => {
 										return (
 											<div key={player.peerID} className='connected-player'>
 												<div className='connected-player-name'>
-													{player.name || 'Unnamed player'}
+													<GroupColorDot color={player.color} />{player.name || 'Unnamed player'}
 													{host.campaign ? <div className='ds-text dimmed-text'>{hero ? `Playing ${hero.name || 'Unnamed Hero'}` : 'No hero yet'}</div> : null}
 												</div>
 												<div className={silentFor > NOT_RESPONDING_MS ? 'connected-player-status not-responding' : 'connected-player-status'}>

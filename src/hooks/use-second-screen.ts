@@ -1,9 +1,12 @@
-import { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { Session, SharedFile } from '@/models/session';
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { BroadcastChannelTransport } from '@/services/player-link/broadcast-channel-transport';
 import { MapPing } from '@/models/map-ping';
 import { PlayerTransport } from '@/services/player-link/player-transport';
-import { Session } from '@/models/session';
+import { PlayerViewLogic } from '@/logic/player-view-logic';
+import { SharedMapMeasure } from '@/models/map-measure';
 import { Utils } from '@/utils/utils';
+import { useMapMeasures } from '@/hooks/use-map-measures';
 import { useMapPings } from '@/hooks/use-map-pings';
 import { useSession } from '@/contexts/data-context';
 
@@ -21,6 +24,8 @@ export interface SecondScreenHost {
 	openSecondScreen: () => void;
 	/** Show a ping on the second screen */
 	sendPing: (ping: MapPing) => void;
+	/** Show what someone is measuring on the second screen (null when they stop) */
+	sendMeasure: (senderID: string, measure: SharedMapMeasure | null) => void;
 }
 
 /**
@@ -29,9 +34,12 @@ export interface SecondScreenHost {
  * Also keeps track of whether any second screen is open.
  *
  * Pass enabled = false in a window that is itself a second screen or a joined player, so it doesn't answer for the director.
+ *
+ * @param files the files the director has loaded (which aren't saved with the session), in case one of them is being shown
  */
-export const useSecondScreenHost = (enabled: boolean): SecondScreenHost => {
-	const session = useSession();
+export const useSecondScreenHost = (enabled: boolean, files: SharedFile[]): SecondScreenHost => {
+	const savedSession = useSession();
+	const session = useMemo(() => PlayerViewLogic.withShownFile(savedSession, files), [ savedSession, files ]);
 	const [ open, setOpen ] = useState(false);
 
 	const transportRef = useRef<PlayerTransport | null>(null);
@@ -96,7 +104,8 @@ export const useSecondScreenHost = (enabled: boolean): SecondScreenHost => {
 	return {
 		open: open,
 		openSecondScreen: openSecondScreen,
-		sendPing: (ping: MapPing) => transportRef.current?.send({ kind: 'map-ping', ping: ping })
+		sendPing: (ping: MapPing) => transportRef.current?.send({ kind: 'map-ping', ping: ping }),
+		sendMeasure: (senderID: string, measure: SharedMapMeasure | null) => transportRef.current?.send({ kind: 'map-measure', senderID: senderID, measure: measure })
 	};
 };
 
@@ -112,13 +121,16 @@ export const useSecondScreenContext = () => {
 
 /**
  * Player side: the session as the director's app last sent it (or null until the first snapshot arrives),
- * and the pings showing on its map.
+ * and the pings and measures showing on its map.
  */
 export const useSecondScreenClient = () => {
 	const [ session, setSession ] = useState<Session | null>(null);
 	const { pings, addPing } = useMapPings();
 	const addPingRef = useRef(addPing);
 	addPingRef.current = addPing;
+	const { measures, setMeasure } = useMapMeasures();
+	const setMeasureRef = useRef(setMeasure);
+	setMeasureRef.current = setMeasure;
 
 	useEffect(() => {
 		const transport = createTransport();
@@ -130,6 +142,9 @@ export const useSecondScreenClient = () => {
 			}
 			if (message.kind === 'map-ping') {
 				addPingRef.current(message.ping);
+			}
+			if (message.kind === 'map-measure') {
+				setMeasureRef.current(message.senderID, message.measure);
 			}
 		});
 
@@ -175,5 +190,5 @@ export const useSecondScreenClient = () => {
 		};
 	}, []);
 
-	return { session, pings };
+	return { session, pings, measures };
 };

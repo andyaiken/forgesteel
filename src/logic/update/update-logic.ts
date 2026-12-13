@@ -868,6 +868,10 @@ export class UpdateLogic {
 			options.showDefeatedCombatants = false;
 		}
 
+		if (options.mapDistance === undefined) {
+			options.mapDistance = 'none';
+		}
+
 		if (options.shownStandardAbilities === undefined) {
 			options.shownStandardAbilities = [];
 		}

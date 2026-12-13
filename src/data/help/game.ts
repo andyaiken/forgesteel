@@ -109,7 +109,9 @@ const secondScreen: HelpTopic = {
 	content: `
 The **second screen** is a separate window that shows your players only what you want them to see. It's ideal for a monitor or TV at the table, or for sharing over Discord or another video call.
 
-On the Session screen, click **Open Second Screen**; it opens in a new window. Then click **Sharing** and choose which tactical map to share. (The **Sharing** button appears once a second screen is open.) Maps are the only thing that can be shared; encounters, montages, negotiations and counters stay on your screen.
+On the Session screen, click **Open Second Screen**; it opens in a new window. Then click **Sharing** and choose which tactical map to share. (The **Sharing** button appears once a second screen is open.) Encounters, montages, negotiations and counters stay on your screen.
+
+You can share a file instead - an image (a handout, say, or a picture of a scene) or a short PDF, of up to 5 MB. In **Sharing**, click **Load an image or PDF** and choose a file; it's shown straight away, and you can switch between the files you've loaded, or back to a map. Only one map or file is shown at a time. Files aren't saved with your session: they're gone when you close or reload the app, so load them again when you need them.
 
 To share it with players who aren't in the room, don't send them the link - it only works on your device. Share the window itself, on another monitor or using screen sharing in Discord or your video call.
 
@@ -132,7 +134,7 @@ The big button at the top of a running encounter always tells you what to do nex
 3. **End the turn** - when they've finished, click the button again. The panel lists any **conditions** on the creatures that have just acted, so you can remove the ones that end at the end of the turn - and roll a **save** for any that are "save ends".
 4. **End Round** - once everyone has acted, a new round starts. Everyone is ready to act again, reinforcements due this round arrive, you gain **malice**, and the heroes can claim their once-a-round heroic resource and surge gains again. (When the first round starts, each hero's heroic resource is also set to their victories, and every gain is freed up.) If you want to move on before everyone has acted, choose **Skip the remaining turns this round**.
 
-The **Round** counter in the header shows which round you're in. Changing it yourself works the same way: moving on a round frees up the heroes' once-a-round gains, and going from the start of the encounter to round 1 sets their heroic resource to their victories. Going back a round only changes the number. Under **Combatants**, everyone is sorted into **Acting Now**, **Ready To Act**, **Finished** and **Defeated**, so you can see at a glance who's still to go.
+The **Round** counter in the header shows which round you're in. Changing it yourself works the same way: moving on a round frees up the heroes' once-a-round gains, and going from the start of the encounter to round 1 sets their heroic resource to their victories. Moving on a round also frees up everyone's triggered action. When a hero or monster uses a triggered action through the app - a player using one of their hero's abilities, or you using one from the map - a **Reaction used** tag shows on their row until the next round starts. Free triggered actions don't count. If someone whose reaction is already used goes to use another triggered action, they're warned, but can still use it. For one taken at the table, open the **...** menu on their row and switch on **Reaction used** yourself. (Minions each have their own, on their own rows.) Going back a round only changes the number. Under **Combatants**, everyone is sorted into **Acting Now**, **Ready To Act**, **Finished** and **Defeated**, so you can see at a glance who's still to go.
 
 You don't have to use the turn button at all - if you'd rather track turns yourself, you can set each combatant's state from their own panel.
 `
@@ -262,6 +264,15 @@ The usual editing modes - **Map**, **Tiles**, **Walls**, **Overlays** and **Ligh
 **Minis in play**: hover over a mini to see the creature's stamina, conditions, speed and how far it's moved. Small badges on its corners show the squares it's moved this turn (top left), its conditions (top right) and its height above the floor (bottom right). Select a mini, and its toolbar has buttons to move it a square at a time, and to change its **Height** and the squares it has **Moved**.
 
 **Movement**: as you drag a mini, the squares it passes over are drawn, and counted towards its movement for the turn - the count starts again at the start of its turn. Hold **Shift** as you let go (or as you click a move button) for a move that doesn't count, such as a push.
+
+**Distance and routes**: under **Tactical Maps** in [Settings](#/help/settings), set **Measure from the selected mini** to **Distance** or **Route**. Then select a mini, and hover over any square.
+
+* **Distance** shows how far away the square is, in squares, in a straight line from the mini's nearest square. A diagonal counts as one square, and so does each square of the mini's height above the floor. It doesn't go round walls or other obstacles.
+* **Route** draws the shortest way the mini could walk there, and says how long it is. It goes round walls that block movement, and stays on the floor, just as a player's mini has to. If the mini can't get there at all, the square says **No route**.
+
+Press **Esc** to hide it, until you click a mini again.
+
+On the map you're sharing, while you're hosting players or have a second screen open, what you measure is shown to everyone too, in your colour and labelled **Director**; and you see what players measure, in theirs. Nobody sees a measure from a mini they can't see.
 
 **Using abilities**: double-click a mini (or select it and click its ⓘ button) to open its panel. For a monster, click an ability on its **Stat Block**; for a hero, on their **Abilities** tab. Then click **Use on the map**. A bar appears under the map: click minis to choose the targets, choose any edges or banes, and click **Use and roll**. If you're hosting connected players, the result goes into the chat; if not, it opens in a window, where you can apply its damage and conditions to the targets. See [Applying ability results](#/help/connected-outcomes).
 

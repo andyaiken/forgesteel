@@ -1238,6 +1238,8 @@ export class FactoryLogic {
 			party: '',
 			// Encounter: Running
 			showDefeatedCombatants: false,
+			// Tactical Maps
+			mapDistance: 'none',
 			// Encounter / Montage Difficulty
 			heroParty: '',
 			heroCount: 4,

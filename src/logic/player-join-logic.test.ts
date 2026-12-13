@@ -66,6 +66,14 @@ describe('PlayerJoinLogic', () => {
 		expect(PlayerJoinLogic.receive(state, { kind: 'map-ping', ping: ping }, 'stranger').ping).toBeNull();
 	});
 
+	test('what someone is measuring is shown only if it comes from the director', () => {
+		const state = createConnected();
+		const measure = { mapID: 'map', miniID: 'mini', mode: 'distance' as const, from: { x: 1, y: 1 }, square: { x: 4, y: 1, z: 0 }, path: null, distance: 3, senderID: 'bob', label: 'Bob', color: '#d0453b' };
+		expect(PlayerJoinLogic.receive(state, { kind: 'map-measure', senderID: 'bob', measure: measure }, 'host').measure).toEqual({ senderID: 'bob', measure: measure });
+		expect(PlayerJoinLogic.receive(state, { kind: 'map-measure', senderID: 'bob', measure: null }, 'host').measure).toEqual({ senderID: 'bob', measure: null });
+		expect(PlayerJoinLogic.receive(state, { kind: 'map-measure', senderID: 'bob', measure: measure }, 'stranger').measure).toBeNull();
+	});
+
 	test('chat, heroes and the player\'s hero are only taken from the director', () => {
 		const state = createConnected();
 		const entry = chatEntry('Hello');

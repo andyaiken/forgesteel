@@ -124,6 +124,24 @@ export class TacticalMapLogic {
 	};
 
 	/**
+	 * How far a square (on the floor of a level) is from a mini, in a straight line: from the mini's nearest square,
+	 * going diagonally where it can, and counting how high the mini is above that floor.
+	 * The mini's own squares are 0 away.
+	 */
+	static getDistanceToSquare = (mini: MapMini, from: { x: number, y: number }, square: MapPosition) => {
+		// How many squares a value is outside a run of squares (0 if it's in it)
+		const gap = (value: number, start: number, size: number) => {
+			const end = start + Math.max(1, size) - 1;
+			return value < start ? start - value : Math.max(0, value - end);
+		};
+		return Math.max(
+			gap(square.x, from.x, mini.dimensions.width),
+			gap(square.y, from.y, mini.dimensions.height),
+			Math.abs(mini.position.z - square.z)
+		);
+	};
+
+	/**
 	 * Counts a mini's move towards the squares its hero or monster has moved this turn.
 	 * A dragged move gives the squares it actually went through; otherwise it's the shortest way there.
 	 * Returns a changed copy of their encounter, or null if there's nothing to count (the encounter hasn't started, or the mini isn't anyone's).
@@ -146,34 +164,153 @@ export class TacticalMapLogic {
 	 * The director can put minis anywhere, so this is only for players' moves.
 	 */
 	static canPlayerMoveMini = (map: TacticalMap, mini: MapMini, from: { x: number, y: number }, to: { x: number, y: number }) => {
-		const width = Math.max(1, mini.dimensions.width);
-		const height = Math.max(1, mini.dimensions.height);
-		// Only the floor and walls of the level the mini is on (or flying above) count
+		return TacticalMapLogic.canStep(TacticalMapLogic.getMovementRules(map, mini), mini, from, to);
+	};
+
+	/**
+	 * The floor and walls a mini moves over, on the level it's on (or flying above), worked out once so that many moves can be checked quickly.
+	 */
+	private static getMovementRules = (map: TacticalMap, mini: MapMini) => {
 		const level = TacticalMapLogic.getFloorLevel(map, mini.position.z);
 		const tiles = map.items.filter(item => item.type === 'tile').filter(tile => tile.position.z === level);
-		const walls = map.items.filter(item => item.type === 'wall').filter(wall => wall.blocksMovement).filter(wall => wall.pointA.z === level);
 		// The top (or bottom) of stairs from another level counts as floor here, even if there's no tile under it
 		const landings = TacticalMapLogic.getLevelLinks(map).filter(l => l.to === level).map(l => l.furniture);
+		const floor = new Set<string>();
+		[ ...tiles, ...landings ].forEach(tile => {
+			for (let x = tile.position.x; x < tile.position.x + tile.dimensions.width; ++x) {
+				for (let y = tile.position.y; y < tile.position.y + tile.dimensions.height; ++y) {
+					floor.add(TacticalMapLogic.getSquareKey(x, y));
+				}
+			}
+		});
+
+		// Each wall is listed against every square it touches (edges and corners included),
+		// so a move need only check the walls listed against the squares it crosses
+		const walls = new Map<string, MapWall[]>();
+		map.items
+			.filter(item => item.type === 'wall')
+			.filter(wall => wall.blocksMovement && (wall.pointA.z === level))
+			.forEach(wall => {
+				for (let x = Math.ceil(Math.min(wall.pointA.x, wall.pointB.x)) - 1; x <= Math.floor(Math.max(wall.pointA.x, wall.pointB.x)); ++x) {
+					for (let y = Math.ceil(Math.min(wall.pointA.y, wall.pointB.y)) - 1; y <= Math.floor(Math.max(wall.pointA.y, wall.pointB.y)); ++y) {
+						const key = TacticalMapLogic.getSquareKey(x, y);
+						walls.set(key, [ ...(walls.get(key) ?? []), wall ]);
+					}
+				}
+			});
+
+		return {
+			isFloor: (x: number, y: number) => floor.has(TacticalMapLogic.getSquareKey(x, y)),
+			wallsNear: (x: number, y: number) => walls.get(TacticalMapLogic.getSquareKey(x, y)) ?? []
+		};
+	};
+
+	private static canStep = (rules: ReturnType<typeof TacticalMapLogic.getMovementRules>, mini: MapMini, from: { x: number, y: number }, to: { x: number, y: number }) => {
+		const width = Math.max(1, mini.dimensions.width);
+		const height = Math.max(1, mini.dimensions.height);
 
 		for (let dx = 0; dx < width; ++dx) {
 			for (let dy = 0; dy < height; ++dy) {
 				const x = to.x + dx;
 				const y = to.y + dy;
-				const onTile = [ ...tiles, ...landings ].some(tile => (x >= tile.position.x) && (x < tile.position.x + tile.dimensions.width) && (y >= tile.position.y) && (y < tile.position.y + tile.dimensions.height));
-				if (!onTile) {
+				if (!rules.isFloor(x, y)) {
 					return false;
 				}
 
 				// The path each square of the mini takes, centre to centre
-				const start = { x: from.x + dx + 0.5, y: from.y + dy + 0.5 };
+				const sx = from.x + dx;
+				const sy = from.y + dy;
+				const start = { x: sx + 0.5, y: sy + 0.5 };
 				const end = { x: x + 0.5, y: y + 0.5 };
-				if (walls.some(wall => TacticalMapLogic.segmentsTouch(start, end, wall.pointA, wall.pointB))) {
+				// The squares between the two (just those two, for a step to the next square) list every wall the path could touch
+				const walls = new Set<MapWall>();
+				for (let wx = Math.min(sx, x); wx <= Math.max(sx, x); ++wx) {
+					for (let wy = Math.min(sy, y); wy <= Math.max(sy, y); ++wy) {
+						rules.wallsNear(wx, wy).forEach(wall => walls.add(wall));
+					}
+				}
+				if ([ ...walls ].some(wall => TacticalMapLogic.segmentsTouch(start, end, wall.pointA, wall.pointB))) {
 					return false;
 				}
 			}
 		}
 
 		return true;
+	};
+
+	/**
+	 * The shortest routes a mini can take to every square it can reach, moving as a player's mini may (see canPlayerMoveMini),
+	 * one square at a time, a diagonal counting as one; worked out once, then read with getRoute.
+	 * Only squares within the boundaries are searched.
+	 */
+	static getRoutes = (map: TacticalMap, mini: MapMini, from: { x: number, y: number }, boundaries: MapBoundaries) => {
+		const rules = TacticalMapLogic.getMovementRules(map, mini);
+		// For each square the mini's corner can reach: how many steps it takes, and the square it came from
+		const reached = new Map<string, { steps: number, previous: { x: number, y: number } | null }>();
+		reached.set(TacticalMapLogic.getSquareKey(from.x, from.y), { steps: 0, previous: null });
+
+		// Straight steps first, so that routes go diagonally only where they need to
+		const directions = [ [ 1, 0 ], [ -1, 0 ], [ 0, 1 ], [ 0, -1 ], [ 1, 1 ], [ 1, -1 ], [ -1, 1 ], [ -1, -1 ] ];
+		let frontier = [ { x: from.x, y: from.y } ];
+		let steps = 0;
+		while (frontier.length > 0) {
+			steps += 1;
+			const next: { x: number, y: number }[] = [];
+			frontier.forEach(square => {
+				directions.forEach(([ dx, dy ]) => {
+					const to = { x: square.x + dx, y: square.y + dy };
+					if ((to.x < boundaries.minX) || (to.x > boundaries.maxX) || (to.y < boundaries.minY) || (to.y > boundaries.maxY)) {
+						return;
+					}
+					const key = TacticalMapLogic.getSquareKey(to.x, to.y);
+					if (reached.has(key) || !TacticalMapLogic.canStep(rules, mini, square, to)) {
+						return;
+					}
+					reached.set(key, { steps: steps, previous: square });
+					next.push(to);
+				});
+			});
+			frontier = next;
+		}
+
+		return reached;
+	};
+
+	/**
+	 * The shortest route (from getRoutes) for a mini to cover a square: the squares its corner moves through, from where it starts
+	 * (where the square is already under the mini, just that), and how many squares that is, counting how high the mini is above the floor;
+	 * or null if it can't get there.
+	 */
+	static getRoute = (routes: ReturnType<typeof TacticalMapLogic.getRoutes>, mini: MapMini, square: MapPosition) => {
+		// The mini covers the square from any of these places (more than one for a big mini); take the closest
+		const width = Math.max(1, mini.dimensions.width);
+		const height = Math.max(1, mini.dimensions.height);
+		let best: { x: number, y: number, steps: number } | null = null;
+		for (let dx = 0; dx < width; ++dx) {
+			for (let dy = 0; dy < height; ++dy) {
+				const x = square.x - dx;
+				const y = square.y - dy;
+				const found = routes.get(TacticalMapLogic.getSquareKey(x, y));
+				if (found && (!best || (found.steps < best.steps))) {
+					best = { x: x, y: y, steps: found.steps };
+				}
+			}
+		}
+		if (!best) {
+			return null;
+		}
+
+		const path: { x: number, y: number }[] = [];
+		let current: { x: number, y: number } | null = { x: best.x, y: best.y };
+		while (current) {
+			path.unshift(current);
+			current = routes.get(TacticalMapLogic.getSquareKey(current.x, current.y))?.previous ?? null;
+		}
+
+		return {
+			path: path,
+			distance: Math.max(best.steps, Math.abs(mini.position.z - square.z))
+		};
 	};
 
 	// Whether two line segments cross or touch; touching counts, so a mini can't squeeze diagonally past the end of a wall

@@ -8,18 +8,7 @@
 		gap: 20px;
 	}
 
-	.toggle-button {
-		flex: 1 1 0;
-		height: 65px;
-		border: 1px solid var(--fs-border);
-		border-radius: 5px;
-		background-color: var(--fs-surface);
-		padding: 5px;
-
-		.toggle-button-label {
-			text-align: center;
-			font-weight: 600;
-			padding-bottom: 3px;
-		}
+	.health-panel-toggles {
+		margin: 10px 0;
 	}
 }

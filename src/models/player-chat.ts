@@ -16,6 +16,8 @@ export interface ChatParticipant {
 	name: string;
 	/** The hero this player is playing, if any */
 	heroName?: string | null;
+	/** Their colour on the shared map, for pings and measures */
+	color?: string;
 }
 
 /**

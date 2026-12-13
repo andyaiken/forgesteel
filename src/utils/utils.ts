@@ -95,6 +95,54 @@ export class Utils {
 		});
 	};
 
+	/**
+	 * Shrinks an image so that neither side is longer than maxSize, keeping its shape.
+	 * Images already small enough, SVGs (which scale anyway) and GIFs (which may be animated) are left as they are.
+	 */
+	static getShrunkImage = (data: string, maxSize: number): Promise<string> => {
+		if (data.startsWith('data:image/svg') || data.startsWith('data:image/gif')) {
+			return Promise.resolve(data);
+		}
+
+		return new Promise(resolve => {
+			const img = new Image();
+			img.onload = () => {
+				const scale = maxSize / Math.max(img.width, img.height);
+				if (scale >= 1) {
+					resolve(data);
+					return;
+				}
+				const canvas = document.createElement('canvas');
+				canvas.width = Math.round(img.width * scale);
+				canvas.height = Math.round(img.height * scale);
+				const ctx = canvas.getContext('2d');
+				if (ctx) {
+					ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+					resolve(canvas.toDataURL('image/webp', 0.85));
+				} else {
+					resolve(data);
+				}
+			};
+			img.onerror = () => resolve(data);
+			img.src = data;
+		});
+	};
+
+	/**
+	 * Turns a base64 data URL back into the file it holds.
+	 */
+	static dataUrlToBlob = (data: string): Blob => {
+		const comma = data.indexOf(',');
+		const header = data.substring(0, comma);
+		const mimeType = header.substring(5).split(';')[0];
+		const bytes = atob(data.substring(comma + 1));
+		const array = new Uint8Array(bytes.length);
+		for (let n = 0; n < bytes.length; ++n) {
+			array[n] = bytes.charCodeAt(n);
+		}
+		return new Blob([ array ], { type: mimeType });
+	};
+
 	static exportData = (name: string, obj: unknown, ext: string) => {
 		Utils.saveFile(obj, name, ext);
 	};

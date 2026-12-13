@@ -1,6 +1,6 @@
 import { Alert, Button, Drawer, Input, Space } from 'antd';
 import { AppFooter, FooterParams } from '@/components/panels/app-footer/app-footer';
-import { LogoutOutlined, ThunderboltOutlined, UserOutlined } from '@ant-design/icons';
+import { CloseSquareOutlined, LogoutOutlined, ThunderboltOutlined, UserOutlined } from '@ant-design/icons';
 import { PlayerAbilitiesModal, PlayerCreaturePage } from '@/components/modals/player-abilities/player-abilities-modal';
 import { PlayerConnection, getClientID, getPlayerJoinStatusText, usePlayerJoinContext } from '@/hooks/use-player-join';
 import { ReactNode, useEffect, useMemo, useState } from 'react';
@@ -13,8 +13,10 @@ import { Characteristic } from '@/enums/characteristic';
 import { ChooseHeroModal } from '@/components/modals/choose-hero/choose-hero-modal';
 import { CreatureLogic } from '@/logic/creature-logic';
 import { Empty } from '@/components/controls/empty/empty';
+import { EncounterGroupColors } from '@/data/encounter-group-colors';
 import { ErrorBoundary } from '@/components/controls/error-boundary/error-boundary';
 import { FeatureFlags } from '@/utils/feature-flags';
+import { GroupColorDot } from '@/components/controls/group-color/group-color';
 import { HeaderText } from '@/components/controls/header-text/header-text';
 import { Hero } from '@/models/hero';
 import { HeroLogic } from '@/logic/hero-logic';
@@ -152,10 +154,37 @@ const Joined = (props: JoinedProps) => {
 	const yourHero = heroes.find(h => h.yours) ?? null;
 	// A hero already in the party is chosen from the party, unless it's this player's, when their copy can replace the director's
 	const bringable = ownHeroes.filter(own => !heroes.some(h => (h.id === own.id) && !h.yours));
+	// The hero button is also where the player sees (and changes) their colour, so it's always there
 	const heroLabel = yourHero ? yourHero.name : 'Choose a hero';
-	const showHeroMenu = !!rules || (heroes.length > 0);
+	// Everyone's colour comes with the participants list; the player's own is the one under their client ID
+	const colorKey = (value: string | undefined) => EncounterGroupColors.find(c => c.value === value)?.key;
+	const myColor = colorKey(participants.find(p => p.id === clientID)?.color);
+	const takenColors = Object.fromEntries(
+		participants
+			.filter(p => (p.id !== clientID) && !!colorKey(p.color))
+			.map(p => [ colorKey(p.color)!, p.heroName ? `${p.heroName} (${p.name})` : p.name ])
+	);
 
 	const leaveLabel = finished ? 'Back' : 'Leave';
+
+	// Whether this player has sent an X-card, to tell them it's gone
+	const [ xCardSent, setXCardSent ] = useState(false);
+	const sendXCard = () => {
+		props.connection.sendXCard();
+		setXCardSent(true);
+	};
+	const xCardPopover = (
+		<div className='session-join-x-card'>
+			<div className='ds-text'>
+				Send the X-card if you'd like the game to move on from what's happening now.
+				Your director is told that someone sent it, but not who, and you don't need to explain why.
+			</div>
+			{xCardSent ? <Alert type='success' showIcon={true} title='Sent. Your director has been told.' /> : null}
+			<Button danger={true} block={true} disabled={status !== 'connected'} onClick={sendXCard}>
+				{xCardSent ? 'Send another' : 'Send the X-card'}
+			</Button>
+		</div>
+	);
 	const canUseAbilities = !!hero && (status === 'connected');
 	// Targets are minis on the shared map, so there are only targets to choose when a map is shared
 	const mapShared = !!session && session.tacticalMaps.some(m => m.id === session.playerViewID);
@@ -241,7 +270,8 @@ const Joined = (props: JoinedProps) => {
 		<ButtonGroup
 			buttons={[
 				canUseAbilities && !finished ? { type: 'button', label: isSmall ? undefined : abilitiesLabel, tooltip: abilitiesLabel, icon: <ThunderboltOutlined />, onClick: openAbilities } : null,
-				showHeroMenu && !finished ? { type: 'button', label: isSmall ? undefined : heroLabel, tooltip: heroLabel, icon: <UserOutlined />, primary: !yourHero, onClick: () => setChoosingHero(true) } : null,
+				!finished ? { type: 'button', label: isSmall ? undefined : heroLabel, tooltip: heroLabel, icon: myColor ? <GroupColorDot color={myColor} /> : <UserOutlined />, primary: !yourHero && ((heroes.length > 0) || !!rules), onClick: () => setChoosingHero(true) } : null,
+				!finished ? { type: 'dropdown', label: isSmall ? undefined : 'X-card', tooltip: 'X-card', icon: <CloseSquareOutlined />, popover: xCardPopover } : null,
 				{ type: 'button', label: isSmall ? undefined : leaveLabel, tooltip: leaveLabel, icon: <LogoutOutlined />, onClick: leaveSession }
 			]}
 		/>
@@ -308,6 +338,8 @@ const Joined = (props: JoinedProps) => {
 										onMoveMini={props.connection.moveMini}
 										pings={props.connection.pings}
 										onPing={props.connection.sendPing}
+										measures={props.connection.measures}
+										onMeasure={props.connection.sendMeasure}
 										targetIDs={usingNow ? usingNow.targetIDs : undefined}
 										onToggleTarget={usingNow ? toggleTarget : undefined}
 										onSelectMini={selectMini}
@@ -336,6 +368,7 @@ const Joined = (props: JoinedProps) => {
 									rollState={usingNow.rollState}
 									onChangeRollState={rollState => setUsingPick(u => u ? { ...u, rollState: rollState } : u)}
 									targetCount={mapShared ? usingNow.targetIDs.length : null}
+									reactionUsed={!!pickActor?.state.reactionUsed}
 									onCancel={() => setUsingPick(null)}
 									onUse={submitAbility}
 								/>
@@ -383,6 +416,9 @@ const Joined = (props: JoinedProps) => {
 					ownHeroes={bringable}
 					sourcebooks={ownSourcebooks}
 					connected={status === 'connected'}
+					color={myColor}
+					takenColors={takenColors}
+					onSetColor={props.connection.setColor}
 					onClaim={claimHero}
 					onSubmit={submitHero}
 					onClose={() => setChoosingHero(false)}

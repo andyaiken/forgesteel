@@ -17,6 +17,7 @@ import { HeaderText } from '@/components/controls/header-text/header-text';
 import { HealthGauge } from '@/components/panels/health-gauge/health-gauge';
 import { Hero } from '@/models/hero';
 import { HeroLogic } from '@/logic/hero-logic';
+import { LabelControl } from '@/components/controls/label-control/label-control';
 import { Markdown } from '@/components/controls/markdown/markdown';
 import { Monster } from '@/models/monster';
 import { MonsterInfo } from '@/components/panels/token/token';
@@ -128,6 +129,15 @@ export const HeroHealthPanel = (props: HeroProps) => {
 		}
 	};
 
+	const setReactionUsed = (value: boolean) => {
+		const copy = Utils.copy(hero);
+		copy.state.reactionUsed = value;
+		setHero(copy);
+		if (props.onChange) {
+			props.onChange(copy);
+		}
+	};
+
 	const addCondition = (condition: Condition) => {
 		const copy = Utils.copy(hero);
 		copy.state.conditions.push(condition);
@@ -191,6 +201,10 @@ export const HeroHealthPanel = (props: HeroProps) => {
 			hidden={{
 				value: hero.state.hidden,
 				setValue: setHidden
+			}}
+			reactionUsed={{
+				value: !!hero.state.reactionUsed,
+				setValue: setReactionUsed
 			}}
 			defeated={{
 				value: hero.state.defeated,
@@ -308,6 +322,15 @@ export const MonsterHealthPanel = (props: MonsterProps) => {
 		}
 	};
 
+	const setReactionUsed = (value: boolean) => {
+		const copy = Utils.copy(monster);
+		copy.state.reactionUsed = value;
+		setMonster(copy);
+		if (props.onChange) {
+			props.onChange(copy);
+		}
+	};
+
 	const addCondition = (condition: Condition) => {
 		const copy = Utils.copy(monster);
 		copy.state.conditions.push(condition);
@@ -379,6 +402,10 @@ export const MonsterHealthPanel = (props: MonsterProps) => {
 			hidden={{
 				value: monster.state.hidden,
 				setValue: setHidden
+			}}
+			reactionUsed={{
+				value: !!monster.state.reactionUsed,
+				setValue: setReactionUsed
 			}}
 			defeated={{
 				value: monster.state.defeated,
@@ -565,6 +592,11 @@ interface Props {
 		value: boolean;
 		setValue: (value: boolean) => void;
 	};
+	// Whether they've taken their triggered action this round
+	reactionUsed?: {
+		value: boolean;
+		setValue: (value: boolean) => void;
+	};
 	captain?: {
 		captainID: string | undefined;
 		candidates: Monster[];
@@ -581,6 +613,7 @@ interface Props {
 }
 
 const HealthPanel = (props: Props) => {
+	const captain = props.captain ? props.captain.candidates.find(m => m.id === props.captain!.captainID) : undefined;
 	const [ page, setPage ] = useState<string>(!props.stamina && props.recoveries ? 'recoveries' : 'stamina');
 	const [ damageValue, setDamageValue ] = useState<number>(0);
 
@@ -779,69 +812,94 @@ Your allies can help you spend Recoveries in combat, and you can spend Recoverie
 					: null
 			}
 			{
-				props.showToggles && (props.hidden || props.defeated || props.captain) ?
+				props.showToggles && (props.hidden || props.defeated || props.reactionUsed || props.captain) ?
 					<>
-						<Flex align='center' justify='space-evenly' gap={10} style={{ margin: '10px 0' }}>
+						<div className='health-panel-toggles'>
 							{
 								props.hidden ?
-									<div className='toggle-button'>
-										<div className='toggle-button-label'>Hiding</div>
-										<Segmented
-											block={true}
-											options={[
-												{ value: true, label: 'Hidden' },
-												{ value: false, label: 'Visible' }
-											]}
-											value={props.hidden.value}
-											onChange={props.hidden.setValue}
-										/>
-									</div>
+									<LabelControl
+										label='Hiding'
+										control={
+											<Segmented
+												block={true}
+												options={[
+													{ value: true, label: 'Hidden' },
+													{ value: false, label: 'Visible' }
+												]}
+												value={props.hidden.value}
+												onChange={props.hidden.setValue}
+											/>
+										}
+									/>
 									: null
 							}
 							{
 								props.defeated ?
-									<div className='toggle-button'>
-										<div className='toggle-button-label'>State</div>
-										<Segmented
-											block={true}
-											options={[
-												{ value: true, label: 'Defeated' },
-												{ value: false, label: 'Active' }
-											]}
-											value={props.defeated.value}
-											onChange={props.defeated.setValue}
-										/>
-									</div>
+									<LabelControl
+										label='State'
+										control={
+											<Segmented
+												block={true}
+												options={[
+													{ value: true, label: 'Defeated' },
+													{ value: false, label: 'Active' }
+												]}
+												value={props.defeated.value}
+												onChange={props.defeated.setValue}
+											/>
+										}
+									/>
+									: null
+							}
+							{
+								props.reactionUsed ?
+									<LabelControl
+										label='Reaction'
+										control={
+											<Segmented
+												block={true}
+												options={[
+													{ value: true, label: 'Used' },
+													{ value: false, label: 'Available' }
+												]}
+												value={props.reactionUsed.value}
+												onChange={props.reactionUsed.setValue}
+											/>
+										}
+									/>
 									: null
 							}
 							{
 								props.captain ?
-									<DropdownButton
-										style={{ flex: '1 1 0' }}
-										className='tall-button'
+									<LabelControl
 										label='Captain'
-										items={
-											props.captain.candidates.map(m => ({
-												key: m.id,
-												label: (
-													<div
-														style={{
-															padding: '5px 10px',
-															borderRadius: '5px',
-															background: (m.id === props.captain!.captainID ? 'var(--fs-accent-light)' : undefined),
-															color: (m.id === props.captain!.captainID ? 'rgb(255, 255, 255)' : undefined)
-														}}
-													>
-														<MonsterInfo monster={m} />
-													</div>
-												)
-											}))
+										control={
+											<DropdownButton
+												label={captain ? MonsterLogic.getMonsterName(captain) : 'No captain'}
+												items={
+													props.captain.candidates.map(m => ({
+														key: m.id,
+														label: (
+															<div
+																style={{
+																	padding: '5px 10px',
+																	borderRadius: '5px',
+																	background: (m.id === props.captain!.captainID ? 'var(--fs-accent-light)' : undefined),
+																	color: (m.id === props.captain!.captainID ? 'rgb(255, 255, 255)' : undefined)
+																}}
+															>
+																<MonsterInfo monster={m} />
+															</div>
+														)
+													}))
+												}
+												onClick={props.captain.setCaptainID}
+											/>
 										}
-										onClick={props.captain.setCaptainID}
 									/>
 									: null
 							}
-						</Flex>
+						</div>
 					</>
 					: null
 			}

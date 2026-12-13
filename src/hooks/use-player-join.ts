@@ -6,6 +6,7 @@ import { useDataManager, useHeroes } from '@/contexts/data-context';
 import { Characteristic } from '@/enums/characteristic';
 import { Hero } from '@/models/hero';
 import { HeroSyncLogic } from '@/logic/hero-sync-logic';
+import { MapMeasure } from '@/models/map-measure';
 import { PlayerProtocolLogic } from '@/logic/player-protocol-logic';
 import { PlayerSyncLogic } from '@/logic/player-sync-logic';
 import { ReconnectLogic } from '@/logic/reconnect-logic';
@@ -13,6 +14,7 @@ import { RollState } from '@/enums/roll-state';
 import { Session } from '@/models/session';
 import { TrysteroTransport } from '@/services/player-link/trystero-transport';
 import { Utils } from '@/utils/utils';
+import { useMapMeasures } from '@/hooks/use-map-measures';
 import { useMapPings } from '@/hooks/use-map-pings';
 
 export type { PlayerJoinStatus, SubmitHeroResult } from '@/logic/player-join-logic';
@@ -106,6 +108,9 @@ export const usePlayerJoin = (code: string | null, name: string) => {
 	const { pings, addPing } = useMapPings();
 	const addPingRef = useRef(addPing);
 	addPingRef.current = addPing;
+	const { measures, setMeasure } = useMapMeasures();
+	const setMeasureRef = useRef(setMeasure);
+	setMeasureRef.current = setMeasure;
 	const stateRef = useRef(state);
 	stateRef.current = state;
 	// What's shown: what the director sent, with whatever large files (such as map images) have arrived
@@ -203,6 +208,9 @@ export const usePlayerJoin = (code: string | null, name: string) => {
 			}
 			if (result.ping) {
 				addPingRef.current(result.ping);
+			}
+			if (result.measure) {
+				setMeasureRef.current(result.measure.senderID, result.measure.measure);
 			}
 			if (result.heardFromHost) {
 				lastHeardAt = Date.now();
@@ -355,6 +363,15 @@ export const usePlayerJoin = (code: string | null, name: string) => {
 	// Ping a square on the shared map
 	const sendPing = (mapID: string, x: number, y: number, z?: number) => sendRef.current?.(z === undefined ? { kind: 'map-ping-send', mapID: mapID, x: x, y: y } : { kind: 'map-ping-send', mapID: mapID, x: x, y: y, z: z });
 
+	// Share what this player is measuring on the shared map (null when they stop)
+	const sendMeasure = (measure: MapMeasure | null) => sendRef.current?.({ kind: 'map-measure-send', measure: measure });
+
+	// Send the director an X-card (anonymously)
+	const sendXCard = () => sendRef.current?.({ kind: 'x-card' });
+
+	// Ask for another colour on the shared map (an EncounterGroupColors key); the director's app gives it only if it's free
+	const setColor = (color: string) => sendRef.current?.({ kind: 'set-color', color: color });
+
 	// Claim a hero (or give it up)
 	const claimHero = (heroID: string | null) => sendRef.current?.({ kind: 'claim-hero', heroID: heroID });
 
@@ -442,6 +459,10 @@ export const usePlayerJoin = (code: string | null, name: string) => {
 		moveMini: moveMini,
 		pings: pings,
 		sendPing: sendPing,
+		measures: measures,
+		sendMeasure: sendMeasure,
+		setColor: setColor,
+		sendXCard: sendXCard,
 		heroes: state.heroes,
 		claimHero: claimHero,
 		hero: hero,

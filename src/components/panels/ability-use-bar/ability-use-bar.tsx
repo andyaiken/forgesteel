@@ -1,5 +1,6 @@
-import { Button, Segmented } from 'antd';
+import { Alert, Button, Segmented } from 'antd';
 import { Ability } from '@/models/ability';
+import { AbilityLogic } from '@/logic/ability-logic';
 import { ROLL_STATES } from '@/components/modals/player-roll/player-roll-modal';
 import { RollState } from '@/enums/roll-state';
 
@@ -13,12 +14,15 @@ interface Props {
 	onChangeRollState: (rollState: RollState) => void;
 	// Its targets are minis on the shared map: how many are chosen, or null when there's no map to choose them on
 	targetCount: number | null;
+	// Whether whoever's using it has already taken their triggered action this round (if it's a triggered action, they're warned, but can still use it)
+	reactionUsed?: boolean;
 	onCancel: () => void;
 	onUse: () => void;
 }
 
 /**
- * The bar shown while someone is using an ability: what it is, how many targets are chosen, its edges or banes, and buttons to cancel or use it.
+ * The bar shown while someone is using an ability: what it is, how many targets are chosen, its edges or banes, and buttons to cancel or use it;
+ * and a warning when it's a triggered action and they've already taken one this round.
  */
 export const AbilityUseBar = (props: Props) => {
 	const hasRoll = props.ability.sections.some(s => s.type === 'roll');
@@ -33,8 +37,26 @@ export const AbilityUseBar = (props: Props) => {
 		return `${props.targetCount} target${props.targetCount === 1 ? '' : 's'} chosen; click a mini to add or remove one`;
 	};
 
+	const getReactionWarning = () => {
+		if (!props.reactionUsed || !AbilityLogic.usesReaction(props.ability)) {
+			return null;
+		}
+		const text = props.actorName ?
+			`${props.actorName} has already used a triggered action this round.`
+			: 'You\'ve already used a triggered action this round.';
+		return (
+			<Alert
+				className='ability-use-bar-warning'
+				type='warning'
+				showIcon={true}
+				title={`${text} A creature can normally take only one each round.`}
+			/>
+		);
+	};
+
 	return (
 		<div className='ability-use-bar'>
+			{getReactionWarning()}
 			<div className='ability-use-bar-text'>
 				<div>
 					{props.actorName ? <span>{props.actorName}: </span> : null}

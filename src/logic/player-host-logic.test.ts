@@ -1,9 +1,11 @@
-import { HostState, HostWorld, PlayerHostLogic } from '@/logic/player-host-logic';
+import { HostResult, HostState, HostWorld, PlayerHostLogic } from '@/logic/player-host-logic';
 import { describe, expect, test } from 'vitest';
 import { AbilityData } from '@/data/ability-data';
+import { AbilityUsage } from '@/enums/ability-usage';
 import { Characteristic } from '@/enums/characteristic';
 import { ConditionType } from '@/enums/condition-type';
 import { DIRECTOR_CHAT_ID } from '@/models/player-chat';
+import { EncounterLogic } from '@/logic/encounter-logic';
 import { FactoryLogic } from '@/logic/factory-logic';
 import { FeatureHeroicResource } from '@/models/feature';
 import { FeatureType } from '@/enums/feature-type';
@@ -18,6 +20,7 @@ import { PlayerMessage } from '@/models/player-message';
 import { PlayerProtocolLogic } from '@/logic/player-protocol-logic';
 import { PlayerRollLogic } from '@/logic/player-roll-logic';
 import { RollState } from '@/enums/roll-state';
+import { Session } from '@/models/session';
 import { Utils } from '@/utils/utils';
 
 // A 10x10 floor for minis to move about on
@@ -65,7 +68,7 @@ const kinds = (outbox: { message: PlayerMessage }[]) => outbox.map(o => o.messag
 describe('PlayerHostLogic', () => {
 	test('a player who says hello joins, and is sent the session, the chat, the heroes and their own hero', () => {
 		const result = PlayerHostLogic.receive(createState(), createWorld(), hello('ann', 'Ann'), 'p-ann');
-		expect(result.state.players['p-ann']).toEqual({ peerID: 'p-ann', clientID: 'ann', name: 'Ann', joinedAt: 1000, lastHeardAt: 1000 });
+		expect(result.state.players['p-ann']).toEqual({ peerID: 'p-ann', clientID: 'ann', name: 'Ann', color: 'red', joinedAt: 1000, lastHeardAt: 1000 });
 		expect(kinds(result.outbox)).toEqual([ 'session-snapshot', 'chat-history', 'heroes', 'your-hero' ]);
 		expect(result.outbox.every(o => o.to === 'p-ann')).toBe(true);
 	});
@@ -301,6 +304,56 @@ describe('PlayerHostLogic', () => {
 		expect(PlayerHostLogic.directorUseAbility(state, world, 'goblin', 'big-grab', RollState.Standard, map.id, []).outbox).toEqual([]);
 	});
 
+	test('a triggered action takes the hero\'s or monster\'s reaction for the round, in the encounter they\'re in; a free one, or any other action, doesn\'t', () => {
+		const grab = AbilityData.standardAbilities.find(a => a.id === 'grab')!;
+		const triggered = (id: string, free: boolean) => ({ ...grab, id: id, name: id, type: { ...grab.type, usage: AbilityUsage.Trigger, free: free } });
+		// Keth has 5 Ferocity, a triggered action that costs 3, and a free triggered action
+		const keth = createHero('keth', 'Keth');
+		keth.class = FactoryLogic.createClass();
+		keth.class.featuresByLevel[0].features.push(
+			FactoryLogic.feature.createAbility({ ability: { ...triggered('parry', false), cost: 3 } }),
+			FactoryLogic.feature.createAbility({ ability: triggered('dodge', true) })
+		);
+		keth.class.featuresByLevel
+			.flatMap(lvl => lvl.features)
+			.filter(f => f.type === FeatureType.HeroicResource)
+			.forEach(f => (f as FeatureHeroicResource).data.value = 5);
+		const world = createWorld([ keth, createHero('lliarion', 'Lliarion') ]);
+		// A goblin with a triggered action of its own
+		const goblin = { ...Utils.copy(MonsterData.angulotl.monsters[0]), id: 'goblin' };
+		goblin.features.push(FactoryLogic.feature.createAbility({ ability: triggered('snap', false) }));
+		const encounter = FactoryLogic.createEncounter();
+		encounter.heroes.push(Utils.copy(keth));
+		encounter.groups.push({ ...FactoryLogic.createEncounterGroup(), slots: [ { ...FactoryLogic.createEncounterSlot('g'), monsters: [ goblin ] } ] });
+		world.session.encounters.push(encounter);
+		const state = createJoined(world);
+		const savedSession = (result: HostResult) => result.saves.map(sv => sv.kind === 'session' ? sv.session : null).find(sv => !!sv) ?? null;
+		const used = (session: Session | null, id: string) => !!session && !!EncounterLogic.getCombatant(session.encounters[0], id)?.state.reactionUsed;
+
+		// The player uses Keth's triggered action: it's paid for and the reaction is used, in one save of the encounter
+		const parried = PlayerHostLogic.receive(state, world, { kind: 'ability-use', abilityID: 'parry', rollState: RollState.Standard, targetIDs: [] }, 'p-ann');
+		expect(parried.saves.map(sv => sv.kind)).toEqual([ 'session' ]);
+		const afterParry = savedSession(parried);
+		expect(used(afterParry, 'keth')).toBe(true);
+		expect(HeroLogic.getHeroicResources(afterParry!.encounters[0].heroes[0]).find(r => r.type === 'heroic')?.value).toBe(2);
+
+		// A free triggered action, or a main action, leaves it alone
+		expect(PlayerHostLogic.receive(state, world, { kind: 'ability-use', abilityID: 'dodge', rollState: RollState.Standard, targetIDs: [] }, 'p-ann').saves).toEqual([]);
+		expect(PlayerHostLogic.receive(state, world, { kind: 'ability-use', abilityID: 'grab', rollState: RollState.Standard, targetIDs: [] }, 'p-ann').saves).toEqual([]);
+
+		// The director uses the goblin's triggered action
+		const snapped = PlayerHostLogic.directorUseAbility(state, world, 'goblin', 'snap', RollState.Standard, 'no-map', []);
+		expect(used(savedSession(snapped), 'goblin')).toBe(true);
+		expect(used(savedSession(snapped), 'keth')).toBe(false);
+
+		// Once it's used, using another triggered action saves nothing more
+		world.session.encounters[0].groups[0].slots[0].monsters[0].state.reactionUsed = true;
+		expect(PlayerHostLogic.directorUseAbility(state, world, 'goblin', 'snap', RollState.Standard, 'no-map', []).saves).toEqual([]);
+
+		// A hero who isn't in an encounter has no reaction to use (Lliarion isn't in one)
+		expect(PlayerHostLogic.setReactionUsed(world.session, 'lliarion', null)).toBeNull();
+	});
+
 	test('an ability\'s targets are the minis the player chose on the shared map that players can see, by name, each once', () => {
 		const world = createWorld();
 		// Keth and two goblins are in an encounter on the shared map; one goblin is hidden
@@ -406,7 +459,7 @@ describe('PlayerHostLogic', () => {
 		const rolled = PlayerHostLogic.receive(asked.state, world, { kind: 'initiative-roll', entryID: entry.id }, 'p-ann');
 		const initiative = rolled.state.chatLog[0].initiative!;
 		expect(initiative.roll?.total).toBe(10);
-		expect(initiative.roller).toEqual({ id: 'ann', name: 'Ann', heroName: 'Keth' });
+		expect(initiative.roller).toEqual({ id: 'ann', name: 'Ann', heroName: 'Keth', color: PlayerHostLogic.getColorValue('red') });
 		expect(initiative.side).toBe('heroes');
 		expect(PlayerChatLogic.isOpen(rolled.state.chatLog[0])).toBe(false);
 		const save = rolled.saves[0];
@@ -636,6 +689,119 @@ describe('PlayerHostLogic', () => {
 		// The director can ping too, even with nobody connected (for the second screen)
 		const alone = PlayerHostLogic.sendPing(createState(), world, map.id, 1, 1);
 		expect(alone.pings[0].label).toBe('Director');
+		expect(alone.outbox).toEqual([]);
+	});
+
+	test('each player is given a colour as they join: the free one least like those in use', () => {
+		const world = createWorld();
+		const join = (state: HostState, clientID: string) => PlayerHostLogic.receive(state, world, hello(clientID, clientID), `p-${clientID}`).state;
+		const colorOf = (state: HostState, clientID: string) => state.players[`p-${clientID}`].color;
+
+		// The first, then whichever is furthest round the colour wheel from those in use
+		let state = join(createState(), 'ann');
+		expect(colorOf(state, 'ann')).toBe('red');
+		state = join(state, 'bob');
+		expect(colorOf(state, 'bob')).toBe('teal');
+		state = join(state, 'cat');
+		expect(colorOf(state, 'cat')).toBe('purple');
+		expect(PlayerHostLogic.chooseColor([ 'blue' ])).toBe('yellow');
+		// Once every colour is taken, one of the least used
+		const all = [ 'red', 'orange', 'yellow', 'green', 'teal', 'blue', 'purple', 'pink' ];
+		expect(PlayerHostLogic.chooseColor([ ...all, 'red' ])).not.toBe('red');
+
+		// A player who drops out and comes back keeps their colour, unless someone else has been given it meanwhile
+		const left = PlayerHostLogic.peerLeft(state, 'p-bob');
+		expect(colorOf(join(left, 'bob'), 'bob')).toBe('teal');
+		expect(PlayerHostLogic.chooseColor([ 'red', 'purple', 'teal' ], 'teal')).not.toBe('teal');
+		expect(PlayerHostLogic.chooseColor([ 'red' ], 'pink')).toBe('pink');
+		expect(PlayerHostLogic.chooseColor([ 'red' ], 'red')).toBe('teal');
+
+		// Pings and measures are shown in it; the director's are in a colour of their own
+		expect(PlayerHostLogic.getSenderColor(state, 'ann')).toBe(PlayerHostLogic.getColorValue('red'));
+		expect(PlayerHostLogic.getSenderColor(state, DIRECTOR_CHAT_ID)).not.toBe(PlayerHostLogic.getColorValue('red'));
+		// And everyone is told everyone else's
+		expect(PlayerHostLogic.getParticipants(state.players, {}, []).find(p => p.id === 'cat')?.color).toBe(PlayerHostLogic.getColorValue('purple'));
+	});
+
+	test('an X-card reaches the director, saying nothing about who sent it', () => {
+		const world = createWorld();
+		const state = createJoined(world);
+		const result = PlayerHostLogic.receive(state, world, { kind: 'x-card' }, 'p-ann');
+		expect(result.xCard).toBe(true);
+		// Nobody else is told, nothing is said in chat, and nothing about Ann is kept
+		expect(result.outbox).toEqual([]);
+		expect(result.state).toEqual(state);
+		expect(JSON.stringify(result)).toBe(JSON.stringify({ ...PlayerHostLogic.receive(state, world, { kind: 'x-card' }, 'p-bob'), state: result.state }));
+		// Only from a player who's connected
+		expect(PlayerHostLogic.receive(state, world, { kind: 'x-card' }, 'p-stranger').xCard).toBe(false);
+	});
+
+	test('a player can change to a colour nobody else has, and keeps it if they come back', () => {
+		const world = createWorld();
+		// Ann is red, Bob is teal
+		const state = createJoined(world);
+		const setColor = (from: string, color: unknown) => PlayerHostLogic.receive(state, world, { kind: 'set-color', color: color } as PlayerMessage, from).state;
+
+		const changed = setColor('p-ann', 'pink');
+		expect(changed.players['p-ann'].color).toBe('pink');
+		expect(PlayerHostLogic.getParticipants(changed.players, {}, []).find(p => p.id === 'ann')?.color).toBe(PlayerHostLogic.getColorValue('pink'));
+		expect(PlayerHostLogic.receive(PlayerHostLogic.peerLeft(changed, 'p-ann'), world, hello('ann', 'Ann'), 'p-ann2').state.players['p-ann2'].color).toBe('pink');
+
+		// Not to Bob's colour, or to something that isn't a colour; their own colour is fine
+		expect(setColor('p-ann', 'teal').players['p-ann'].color).toBe('red');
+		expect(setColor('p-ann', 'tartan').players['p-ann'].color).toBe('red');
+		expect(setColor('p-ann', 'red').players['p-ann'].color).toBe('red');
+		// Nor from someone who isn't connected
+		expect(setColor('p-stranger', 'pink')).toEqual(state);
+	});
+
+	test('what a player measures on the shared map goes, exactly as sent, to everyone else and the director\'s screens', () => {
+		const world = createWorld();
+		const map = FactoryLogic.createTacticalMap();
+		const mini = { ...FactoryLogic.createMapMini(), id: 'mini-keth', position: { x: 1, y: 1, z: 0 } };
+		map.items.push(floor(), mini);
+		world.session.tacticalMaps.push(map);
+		world.session.playerViewID = map.id;
+		const state = createJoined(world);
+		const route = { mapID: map.id, miniID: mini.id, mode: 'route' as const, from: { x: 1, y: 1 }, square: { x: 3, y: 1, z: 0 }, path: [ { x: 1, y: 1 }, { x: 2, y: 1 }, { x: 3, y: 1 } ], distance: 2 };
+		const measure = (measure: unknown, from = 'p-ann') => PlayerHostLogic.receive(state, world, { kind: 'map-measure-send', measure: measure } as PlayerMessage, from);
+
+		const sent = measure(route);
+		const shared = sent.measures[0].measure!;
+		expect(shared).toEqual({ ...route, senderID: 'ann', label: 'Keth', color: PlayerHostLogic.getSenderColor(state, 'ann') });
+		// Not back to the player who sent it
+		expect(sent.outbox).toEqual([ { message: { kind: 'map-measure', senderID: 'ann', measure: shared }, to: [ 'p-bob' ] } ]);
+
+		// A straight-line distance, and a route that can't be made, are fine too
+		expect(measure({ ...route, mode: 'distance', path: null }).measures[0].measure).not.toBeNull();
+		expect(measure({ ...route, path: null, distance: null }).measures[0].measure).not.toBeNull();
+
+		// Stopping, and anything unsound, is taken as stopping
+		[
+			null,
+			{ ...route, mapID: 'another-map' },
+			{ ...route, miniID: 'no-such-mini' },
+			{ ...route, mode: 'teleport' },
+			{ ...route, from: { x: 1.5, y: 1 } },
+			{ ...route, distance: -1 },
+			{ ...route, path: [] },
+			{ ...route, path: null },
+			{ ...route, mode: 'distance', path: null, distance: null }
+		].forEach(bad => {
+			const result = measure(bad);
+			expect(result.measures).toEqual([ { senderID: 'ann', measure: null } ]);
+			expect(result.outbox[0].message).toEqual({ kind: 'map-measure', senderID: 'ann', measure: null });
+		});
+
+		// When they go, whatever they were measuring goes with them
+		const left = PlayerHostLogic.leave(state, 'p-ann');
+		expect(left.state.players['p-ann']).toBeUndefined();
+		expect(left.measures).toEqual([ { senderID: 'ann', measure: null } ]);
+		expect(left.outbox).toEqual([ { message: { kind: 'map-measure', senderID: 'ann', measure: null }, to: [ 'p-bob' ] } ]);
+
+		// The director can measure too, even with nobody connected (for the second screen)
+		const alone = PlayerHostLogic.sendMeasure(createState(), world, route);
+		expect(alone.measures[0].measure).toMatchObject({ senderID: DIRECTOR_CHAT_ID, label: 'Director', distance: 2 });
 		expect(alone.outbox).toEqual([]);
 	});
 

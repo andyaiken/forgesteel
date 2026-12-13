@@ -37,7 +37,7 @@ describe('PlayerViewLogic.getSharedSession', () => {
 		expect([ ...shared.encounters, ...shared.montages, ...shared.negotiations, ...shared.tacticalMaps, ...shared.counters ]).toEqual([]);
 	});
 
-	test('only maps can be shared: anything else counts as sharing nothing', () => {
+	test('only maps and files can be shared: anything else counts as sharing nothing', () => {
 		const { session, sharedEncounter } = createSession();
 		session.playerViewID = sharedEncounter.id;
 		const shared = PlayerViewLogic.getSharedSession(session);
@@ -54,6 +54,41 @@ describe('PlayerViewLogic.getSharedSession', () => {
 		const shared = PlayerViewLogic.getSharedSession(session);
 		expect(shared.tacticalMaps.map(tm => tm.id)).toEqual([ map.id ]);
 		expect(shared.encounters.map(e => e.id)).toEqual([ miniEncounter.id ]);
+	});
+
+	test('shares the file being shown, and only that one', () => {
+		const { session } = createSession();
+		const shown = { id: 'shown', name: 'Handout', type: 'image' as const, data: 'data:image/png;base64,AAAA' };
+		const other = { id: 'other', name: 'Secret', type: 'pdf' as const, data: 'data:application/pdf;base64,BBBB' };
+		session.playerViewID = shown.id;
+		const shared = PlayerViewLogic.getSharedSession(session, [ shown, other ]);
+		expect(shared.playerViewID).toBe(shown.id);
+		expect(shared.file).toEqual(shown);
+		expect([ ...shared.encounters, ...shared.tacticalMaps ]).toEqual([]);
+	});
+
+	test('a file that is no longer loaded counts as sharing nothing', () => {
+		const { session } = createSession();
+		session.playerViewID = 'gone';
+		const shared = PlayerViewLogic.getSharedSession(session, []);
+		expect(shared.playerViewID).toBeNull();
+		expect(shared.file).toBeNull();
+	});
+
+	test('does not share loaded files while a map is shown', () => {
+		const { session, map } = createSession();
+		session.playerViewID = map.id;
+		expect(PlayerViewLogic.getSharedSession(session, [ { id: 'image', name: 'Image', type: 'image', data: '' } ]).file).toBeNull();
+	});
+
+	test('a second screen gets the whole session, with only the file being shown', () => {
+		const { session } = createSession();
+		const shown = { id: 'shown', name: 'Handout', type: 'pdf' as const, data: '' };
+		session.playerViewID = shown.id;
+		const viewed = PlayerViewLogic.withShownFile(session, [ shown, { id: 'other', name: 'Other', type: 'image' as const, data: '' } ]);
+		expect(viewed.file).toEqual(shown);
+		expect(viewed.montages).toEqual(session.montages);
+		expect(session.file).toBeUndefined();
 	});
 
 	test('does not change the session', () => {

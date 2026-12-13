@@ -5,13 +5,31 @@ import { Montage } from '@/models/montage';
 import { Negotiation } from '@/models/negotiation';
 import { TacticalMap } from '@/models/tactical-map';
 
+/**
+ * A file the director has loaded to show players: an image (a handout, or a picture of a scene) or a small PDF.
+ * Files are loaded in as they're needed and kept only while the director's app is open; they are never saved.
+ */
+export interface SharedFile {
+	id: string;
+	name: string;
+	/** How to show it */
+	type: 'image' | 'pdf';
+	/** The file itself, as a data URL */
+	data: string;
+}
+
 export interface Session {
 	counters: Counter[];
 	encounters: Encounter[];
 	montages: Montage[];
 	negotiations: Negotiation[];
 	tacticalMaps: TacticalMap[];
-	/** The tactical map being shown to players (on the second screen, and to connected players), if any */
+	/** The tactical map or file being shown to players (on the second screen, and to connected players), if any */
 	playerViewID: string | null;
+	/**
+	 * Only in what players are sent, never in a saved session: the file being shown, if that's what playerViewID is.
+	 * (Files aren't saved, so after the director's app reloads, playerViewID matches no file, and nothing is shown.)
+	 */
+	file?: SharedFile | null;
 	campaigns: Campaign[];
 }

@@ -1,6 +1,8 @@
 import { ChatEntry, ChatParticipant, DIRECTOR_CHAT_ID, RollSpec } from '@/models/player-chat';
 import { ConnectedPlayer, HostResult, HostState, HostWorld, PlayerHostLogic } from '@/logic/player-host-logic';
 import { HeroClaimLogic, HeroClaims } from '@/logic/hero-claim-logic';
+import { MapMeasure, SharedMapMeasure } from '@/models/map-measure';
+import { Session, SharedFile } from '@/models/session';
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useDataManager, useHeroes, useSession, useSourcebooks } from '@/contexts/data-context';
 import { Campaign } from '@/models/campaign';
@@ -15,9 +17,9 @@ import { PlayerTransport } from '@/services/player-link/player-transport';
 import { PlayerViewLogic } from '@/logic/player-view-logic';
 import { ReconnectLogic } from '@/logic/reconnect-logic';
 import { RollState } from '@/enums/roll-state';
-import { Session } from '@/models/session';
 import { TrysteroTransport } from '@/services/player-link/trystero-transport';
 import { Utils } from '@/utils/utils';
+import { useMapMeasures } from '@/hooks/use-map-measures';
 import { useMapPings } from '@/hooks/use-map-pings';
 
 export type { ConnectedPlayer } from '@/logic/player-host-logic';
@@ -95,6 +97,12 @@ export interface PlayerHost {
 	pings: MapPing[];
 	/** Ping a square on the shared map, for players and the second screen */
 	sendPing: (mapID: string, x: number, y: number, z?: number) => void;
+	/** What players are measuring on the shared map right now */
+	measures: SharedMapMeasure[];
+	/** Share what the director is measuring on the shared map (null when they stop), with players and the second screen */
+	sendMeasure: (measure: MapMeasure | null) => void;
+	/** How many X-cards players have sent while hosting (anonymously); goes up by one with each */
+	xCards: number;
 }
 
 const createCode = () => {
@@ -109,11 +117,19 @@ const createCode = () => {
  * If the director's tab reloads, hosting resumes with the same code, so players reconnect by themselves.
  *
  * Pass active = false in a window that is itself a player view (a second screen, or a joined player), so it doesn't host.
+ *
+ * @param files the files the director has loaded (which aren't saved with the session), in case one of them is being shown
+ * @param onPing called with each ping, to pass on to the second screen
+ * @param onMeasure called with what each person is measuring (null when they stop), to pass on to the second screen
  */
-export const usePlayerHost = (active: boolean, onPing?: (ping: MapPing) => void): PlayerHost => {
+export const usePlayerHost = (active: boolean, files: SharedFile[], onPing?: (ping: MapPing) => void, onMeasure?: (senderID: string, measure: SharedMapMeasure | null) => void): PlayerHost => {
 	const { pings, addPing } = useMapPings();
 	const onPingRef = useRef(onPing);
 	onPingRef.current = onPing;
+	const { measures, setMeasure } = useMapMeasures();
+	const [ xCards, setXCards ] = useState(0);
+	const onMeasureRef = useRef(onMeasure);
+	onMeasureRef.current = onMeasure;
 	const session = useSession();
 	const heroes = useHeroes();
 	const sessionRef = useRef(session);
@@ -145,7 +161,7 @@ export const usePlayerHost = (active: boolean, onPing?: (ping: MapPing) => void)
 	selectedElementIDRef.current = selectedElementID;
 
 	// What's shared, with large files (such as map images) taken out, to be sent separately
-	const prepared = useMemo(() => PlayerSyncLogic.extractAssets(PlayerViewLogic.getSharedSession(session)), [ session ]);
+	const prepared = useMemo(() => PlayerSyncLogic.extractAssets(PlayerViewLogic.getSharedSession(session, files)), [ session, files ]);
 
 	// Everything about hosting is worked out by PlayerHostLogic; this is its state, and copies of the parts the page shows
 	const resuming = available && !!localStorage.getItem(HOSTING_CODE_KEY);
@@ -207,6 +223,16 @@ export const usePlayerHost = (active: boolean, onPing?: (ping: MapPing) => void)
 			addPing(ping);
 			onPingRef.current?.(ping);
 		});
+		if (result.xCard) {
+			setXCards(n => n + 1);
+		}
+		result.measures.forEach(m => {
+			// The director's own measure is already showing on their map
+			if (m.senderID !== DIRECTOR_CHAT_ID) {
+				setMeasure(m.senderID, m.measure);
+			}
+			onMeasureRef.current?.(m.senderID, m.measure);
+		});
 	};
 	// The connection's message handler is set up once, so it reaches these through a ref
 	const hostRef = useRef({ apply, getState, getWorld });
@@ -237,7 +263,7 @@ export const usePlayerHost = (active: boolean, onPing?: (ping: MapPing) => void)
 		});
 
 		const unsubscribeEvents = transport.subscribeEvents({
-			onPeerLeave: peerID => host().apply({ state: PlayerHostLogic.peerLeft(host().getState(), peerID), outbox: [], saves: [], pings: [] }),
+			onPeerLeave: peerID => host().apply(PlayerHostLogic.leave(host().getState(), peerID)),
 			onError: (_code, message) => setError(message)
 		});
 
@@ -268,13 +294,15 @@ export const usePlayerHost = (active: boolean, onPing?: (ping: MapPing) => void)
 			unsubscribeEvents();
 			transport.close();
 			transportRef.current = null;
-			host().apply({ state: { ...host().getState(), players: {}, peerAssets: {} }, outbox: [], saves: [], pings: [] });
+			// Whatever the players were measuring goes with them
+			const measures = Object.values(host().getState().players).map(p => ({ senderID: p.clientID, measure: null }));
+			host().apply({ state: { ...host().getState(), players: {}, peerAssets: {} }, outbox: [], saves: [], pings: [], measures: measures, xCard: false });
 		};
 	}, [ code, active, attempt ]);
 
 	// If a claimed hero leaves the campaign (moved to another folder, deleted, or the campaign changed), drop the claim
 	useEffect(() => {
-		hostRef.current.apply({ state: PlayerHostLogic.tidyClaims(hostRef.current.getState(), campaignHeroes), outbox: [], saves: [], pings: [] });
+		hostRef.current.apply({ state: PlayerHostLogic.tidyClaims(hostRef.current.getState(), campaignHeroes), outbox: [], saves: [], pings: [], measures: [], xCard: false });
 	}, [ campaignHeroes ]);
 
 	// While hosting a campaign, its heroes are the ones that could be played, and a hero is in the party (active) exactly when
@@ -426,6 +454,9 @@ export const usePlayerHost = (active: boolean, onPing?: (ping: MapPing) => void)
 	// Pings work without hosting too, for the second screen
 	const sendPing = (mapID: string, x: number, y: number, z?: number) => apply(PlayerHostLogic.sendPing(getState(), getWorld(), mapID, x, y, z));
 
+	// So do measures
+	const sendMeasure = (measure: MapMeasure | null) => apply(PlayerHostLogic.sendMeasure(getState(), getWorld(), measure));
+
 	const requestRoll = (spec: RollSpec, rollState: RollState, playerIDs: string[]) => {
 		if (transportRef.current) {
 			apply(PlayerHostLogic.requestRoll(getState(), getWorld(), spec, rollState, playerIDs));
@@ -472,7 +503,10 @@ export const usePlayerHost = (active: boolean, onPing?: (ping: MapPing) => void)
 		rollInitiative: rollInitiative,
 		setSelectedElementID: setSelectedElementID,
 		pings: pings,
-		sendPing: sendPing
+		sendPing: sendPing,
+		measures: measures,
+		sendMeasure: sendMeasure,
+		xCards: xCards
 	};
 };
 

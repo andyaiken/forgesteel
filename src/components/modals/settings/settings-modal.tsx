@@ -532,6 +532,37 @@ export const SettingsModal = (props: Props) => {
 		);
 	};
 
+	const getTacticalMaps = () => {
+		const setMapDistance = (value: Options['mapDistance']) => {
+			const copy = Utils.copy(options);
+			copy.mapDistance = value;
+			setOptions(copy);
+			saveOptions(copy);
+		};
+
+		return (
+			<Expander title='Tactical Maps'>
+				<Space orientation='vertical' style={{ width: '100%' }}>
+					<LabelControl
+						label='Measure from the selected mini'
+						control={
+							<Segmented
+								block={true}
+								options={[
+									{ value: 'none', label: 'Off' },
+									{ value: 'distance', label: 'Distance' },
+									{ value: 'route', label: 'Route' }
+								]}
+								value={options.mapDistance}
+								onChange={setMapDistance}
+							/>
+						}
+					/>
+				</Space>
+			</Expander>
+		);
+	};
+
 	const getDifficulty = () => {
 		const setHeroParty = (value: string) => {
 			const copy = Utils.copy(options);
@@ -721,6 +752,7 @@ export const SettingsModal = (props: Props) => {
 						{getClassicView()}
 						{getMonsterBuilder()}
 						{getEncounterRunner()}
+						{getTacticalMaps()}
 						{getDifficulty()}
 						{getHomebrewing()}
 						{getConnections()}

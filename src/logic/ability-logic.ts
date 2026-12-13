@@ -220,6 +220,14 @@ export class AbilityLogic {
 		}
 	};
 
+	/**
+	 * Whether using this ability takes the creature's triggered action for the round:
+	 * a triggered action does, but a free triggered action costs nothing.
+	 */
+	static usesReaction = (ability: Ability) => {
+		return (ability.type.usage === AbilityUsage.Trigger) && !ability.type.free;
+	};
+
 	static usesDamage = (ability: Ability) => {
 		return ability.sections
 			.filter(s => s.type === 'roll')

@@ -1,4 +1,5 @@
 import { ChatEntry, ChatParticipant, RollSpec } from '@/models/player-chat';
+import { MapMeasure, SharedMapMeasure } from '@/models/map-measure';
 import { CampaignRules } from '@/logic/hero-submit-logic';
 import { Characteristic } from '@/enums/characteristic';
 import { ClaimableHero } from '@/models/hero-claim';
@@ -33,6 +34,10 @@ export type PlayerMessage =
 	| MiniMoveMessage
 	| MapPingSendMessage
 	| MapPingMessage
+	| MapMeasureSendMessage
+	| MapMeasureMessage
+	| SetColorMessage
+	| XCardMessage
 	| ChatMessage
 	| ChatUpdateMessage
 	| ChatHistoryMessage
@@ -233,6 +238,41 @@ export interface MapPingSendMessage {
 export interface MapPingMessage {
 	kind: 'map-ping';
 	ping: MapPing;
+}
+
+/**
+ * Sent by a player to the director, whenever it changes: what they're measuring on the shared map (null when they stop).
+ */
+export interface MapMeasureSendMessage {
+	kind: 'map-measure-send';
+	measure: MapMeasure | null;
+}
+
+/**
+ * Sent by a player to the director: an X-card, asking to move on from what's happening in the game.
+ * It's anonymous: the director's app tells the director that someone sent one, never who.
+ */
+export interface XCardMessage {
+	kind: 'x-card';
+}
+
+/**
+ * Sent by a player to the director: they'd like this colour (an EncounterGroupColors key) on the shared map.
+ * They only get it if no other player has it; everyone finds out through the next ParticipantsMessage.
+ */
+export interface SetColorMessage {
+	kind: 'set-color';
+	color: string;
+}
+
+/**
+ * Sent by the director (to players, and to second screens): what someone is measuring on the shared map
+ * (measure is null when they stop).
+ */
+export interface MapMeasureMessage {
+	kind: 'map-measure';
+	senderID: string;
+	measure: SharedMapMeasure | null;
 }
 
 /**

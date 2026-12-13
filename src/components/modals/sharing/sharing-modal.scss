@@ -1,3 +1,21 @@
 .sharing-modal {
 	padding: 0 20px 20px 20px;
+
+	.sharing-modal-file {
+		.sharing-modal-file-thumbnail {
+			flex: 0 0 auto;
+			width: 48px;
+			height: 48px;
+			object-fit: cover;
+			border-radius: 4px;
+
+			&.pdf {
+				display: flex;
+				align-items: center;
+				justify-content: center;
+				font-size: 24px;
+				background-color: var(--fs-canvas);
+			}
+		}
+	}
 }

@@ -1,7 +1,9 @@
 import { ChatEntry, ChatParticipant, DIRECTOR_CHAT_ID, RollSpec } from '@/models/player-chat';
 import { HeroClaimLogic, HeroClaims } from '@/logic/hero-claim-logic';
+import { MapMeasure, SharedMapMeasure } from '@/models/map-measure';
 import { Ability } from '@/models/ability';
 import { AbilityData } from '@/data/ability-data';
+import { AbilityLogic } from '@/logic/ability-logic';
 import { AbilityOutcomeLogic } from '@/logic/ability-outcome-logic';
 import { Campaign } from '@/models/campaign';
 import { Collections } from '@/utils/collections';
@@ -37,6 +39,8 @@ export interface ConnectedPlayer {
 	peerID: string;
 	clientID: string;
 	name: string;
+	/** Their colour on the shared map (an EncounterGroupColors key) */
+	color: string;
 	joinedAt: number;
 	lastHeardAt: number;
 }
@@ -72,6 +76,8 @@ export interface HostState {
 	sync: HostSyncState;
 	/** When each player (by client ID) last pinged the map, so nobody can flood it */
 	pingTimes: Record<string, number>;
+	/** The colour each player (by client ID) was last given, so they keep it if they drop out and come back */
+	playerColors: Record<string, string>;
 }
 
 /**
@@ -114,7 +120,19 @@ export interface HostResult {
 	saves: HostSave[];
 	/** Pings to show on the director's own screens (their map, and the second screen) */
 	pings: MapPing[];
+	/** What people are measuring, to show on the director's own screens (null when someone stops) */
+	measures: { senderID: string, measure: SharedMapMeasure | null }[];
+	/** Whether a player has sent an X-card, to show the director (who sent it is deliberately not kept) */
+	xCard: boolean;
 }
+
+/**
+ * The longest route anyone can share, in squares
+ */
+const MAX_MEASURE_PATH = 1000;
+
+// The director's colour on the shared map: a slate grey, unlike any player's
+const DIRECTOR_COLOR = '#55657a';
 
 // A player can ping the map at most this often
 const PING_INTERVAL = 1000;
@@ -134,7 +152,8 @@ export class PlayerHostLogic {
 			sentHeroes: {},
 			heroAssets: {},
 			sync: sync,
-			pingTimes: {}
+			pingTimes: {},
+			playerColors: {}
 		};
 	};
 
@@ -175,7 +194,7 @@ export class PlayerHostLogic {
 		Object.values(players).forEach(p => {
 			const claim = claims[p.clientID];
 			const hero = claim ? campaignHeroes.find(h => h.id === claim.heroID) : undefined;
-			byClient.set(p.clientID, { id: p.clientID, name: p.name, heroName: hero ? (hero.name || 'Unnamed Hero') : null });
+			byClient.set(p.clientID, { id: p.clientID, name: p.name, heroName: hero ? (hero.name || 'Unnamed Hero') : null, color: PlayerHostLogic.getColorValue(p.color) });
 		});
 		return [ DIRECTOR_PARTICIPANT, ...byClient.values() ];
 	};
@@ -184,7 +203,7 @@ export class PlayerHostLogic {
 
 	// #region Building results
 
-	private static result = (state: HostState): HostResult => ({ state: state, outbox: [], saves: [], pings: [] });
+	private static result = (state: HostState): HostResult => ({ state: state, outbox: [], saves: [], pings: [], measures: [], xCard: false });
 
 	/**
 	 * Send a player the assets in the list that they don't have yet.
@@ -321,6 +340,18 @@ export class PlayerHostLogic {
 			case 'map-ping-send':
 				PlayerHostLogic.receiveMapPing(result, world, player, message.mapID, message.x, message.y, message.z);
 				break;
+			case 'x-card':
+				// Anonymous: nothing about who sent it goes any further
+				result.xCard = true;
+				break;
+			case 'set-color':
+				PlayerHostLogic.receiveSetColor(result, from, message.color);
+				break;
+			case 'map-measure-send': {
+				const label = PlayerHostLogic.getPlayerHero(result.state, world, player.clientID)?.name || player.name;
+				PlayerHostLogic.measure(result, world, player.clientID, label, message.measure, from);
+				break;
+			}
 			case 'snapshot-request':
 				PlayerHostLogic.sendSnapshot(result, from);
 				break;
@@ -354,10 +385,13 @@ export class PlayerHostLogic {
 		// A player who reconnects arrives with a new peer ID; drop their old one
 		const existing = Object.values(state.players).find(p => p.clientID === clientID);
 		const players = Object.fromEntries(Object.entries(state.players).filter(([ , p ]) => p.clientID !== clientID));
-		players[from] = { peerID: from, clientID: clientID, name: name, joinedAt: existing?.joinedAt ?? world.now, lastHeardAt: world.now };
+		const inUse = Object.values(players).map(p => p.color);
+		// A player who drops out and comes back keeps their colour, if it's still free
+		const playerColor = PlayerHostLogic.chooseColor(inUse, state.playerColors[clientID]);
+		players[from] = { peerID: from, clientID: clientID, name: name, color: playerColor, joinedAt: existing?.joinedAt ?? world.now, lastHeardAt: world.now };
 		const peerAssets = Object.fromEntries(Object.entries(state.peerAssets).filter(([ peerID ]) => peerID !== existing?.peerID));
 		peerAssets[from] = Array.isArray(assetIDs) ? assetIDs : [];
-		result.state = { ...state, players: players, peerAssets: peerAssets };
+		result.state = { ...state, players: players, peerAssets: peerAssets, playerColors: { ...state.playerColors, [clientID]: playerColor } };
 
 		PlayerHostLogic.sendSnapshot(result, from);
 		const knows = PlayerHostLogic.getKnows(result.state, world, clientID);
@@ -526,7 +560,7 @@ export class PlayerHostLogic {
 			x: x as number,
 			y: y as number,
 			label: label,
-			color: PlayerHostLogic.getPingColor(senderID)
+			color: PlayerHostLogic.getSenderColor(result.state, senderID)
 		};
 		if (z !== undefined) {
 			ping.z = z as number;
@@ -540,14 +574,137 @@ export class PlayerHostLogic {
 	};
 
 	/**
-	 * Each sender always gets the same colour.
+	 * Passes on what someone is measuring (or that they've stopped) to every player but them, and to the director's own screens.
+	 * Anything that isn't a measure on the shared map is taken as them stopping.
 	 */
-	static getPingColor = (senderID: string) => {
-		let hash = 0;
-		for (let i = 0; i < senderID.length; i++) {
-			hash = ((hash * 31) + senderID.charCodeAt(i)) >>> 0;
+	private static measure = (result: HostResult, world: HostWorld, senderID: string, label: string, raw: unknown, fromPeer?: string) => {
+		const checked = PlayerHostLogic.checkMeasure(world, raw);
+		const shared: SharedMapMeasure | null = checked ? { ...checked, senderID: senderID, label: label, color: PlayerHostLogic.getSenderColor(result.state, senderID) } : null;
+		const peers = Object.keys(result.state.players).filter(peer => peer !== fromPeer);
+		if (peers.length > 0) {
+			result.outbox.push({ message: { kind: 'map-measure', senderID: senderID, measure: shared }, to: peers });
 		}
-		return EncounterGroupColors[hash % EncounterGroupColors.length].value;
+		result.measures.push({ senderID: senderID, measure: shared });
+	};
+
+	/**
+	 * A measure as it was sent, if it's a sound one, for a mini on the shared map; otherwise null.
+	 */
+	static checkMeasure = (world: HostWorld, raw: unknown): MapMeasure | null => {
+		if (!raw || (typeof raw !== 'object')) {
+			return null;
+		}
+		const m = raw as Record<string, unknown>;
+		const isPoint = (p: unknown): p is { x: number, y: number } => !!p && (typeof p === 'object') && Number.isInteger((p as { x: unknown }).x) && Number.isInteger((p as { y: unknown }).y);
+
+		if ((typeof m.mapID !== 'string') || (world.session.playerViewID !== m.mapID)) {
+			return null;
+		}
+		const map = world.session.tacticalMaps.find(tm => tm.id === m.mapID);
+		if (!map || (typeof m.miniID !== 'string') || !map.items.some(i => (i.type === 'mini') && (i.id === m.miniID))) {
+			return null;
+		}
+		if ((m.mode !== 'distance') && (m.mode !== 'route')) {
+			return null;
+		}
+		if (!isPoint(m.from) || !isPoint(m.square) || !Number.isInteger((m.square as unknown as { z: unknown }).z)) {
+			return null;
+		}
+		if ((m.distance !== null) && (!Number.isInteger(m.distance) || ((m.distance as number) < 0))) {
+			return null;
+		}
+		let path: { x: number, y: number }[] | null = null;
+		if (m.mode === 'route') {
+			if (m.path !== null) {
+				if (!Array.isArray(m.path) || (m.path.length === 0) || (m.path.length > MAX_MEASURE_PATH) || !m.path.every(isPoint)) {
+					return null;
+				}
+				path = m.path.map(p => ({ x: p.x, y: p.y }));
+			}
+			// A route either has its squares and its length, or neither
+			if ((path === null) !== (m.distance === null)) {
+				return null;
+			}
+		} else if (m.distance === null) {
+			return null;
+		}
+
+		const square = m.square as { x: number, y: number, z: number };
+		return {
+			mapID: m.mapID,
+			miniID: m.miniID,
+			mode: m.mode,
+			from: { x: m.from.x, y: m.from.y },
+			square: { x: square.x, y: square.y, z: square.z },
+			path: path,
+			distance: m.distance as number | null
+		};
+	};
+
+	/**
+	 * A player changes their colour: only to a colour, and only to one no other player has.
+	 */
+	private static receiveSetColor = (result: HostResult, from: string, color: unknown) => {
+		const state = result.state;
+		const player = state.players[from];
+		if (!player || (typeof color !== 'string') || !EncounterGroupColors.some(c => c.key === color)) {
+			return;
+		}
+		if (Object.values(state.players).some(p => (p.peerID !== from) && (p.color === color))) {
+			return;
+		}
+		result.state = {
+			...state,
+			players: { ...state.players, [from]: { ...player, color: color } },
+			playerColors: { ...state.playerColors, [player.clientID]: color }
+		};
+	};
+
+	/**
+	 * The colour (a CSS colour) someone's pings and measures are shown in: the director's own, or the player's (by client ID).
+	 */
+	static getSenderColor = (state: HostState, senderID: string) => {
+		if (senderID === DIRECTOR_CHAT_ID) {
+			return DIRECTOR_COLOR;
+		}
+		const player = Object.values(state.players).find(p => p.clientID === senderID);
+		return PlayerHostLogic.getColorValue(player?.color ?? state.playerColors[senderID]);
+	};
+
+	static getColorValue = (key: string | undefined) => (EncounterGroupColors.find(c => c.key === key) ?? EncounterGroupColors[0]).value;
+
+	/**
+	 * The colour (an EncounterGroupColors key) for a player joining: the one they had before, if they had one and nobody else has it now;
+	 * otherwise the free colour least like those in use (so everyone's colours stay as easy to tell apart as they can be);
+	 * and once every colour is taken, one of the least used. Players don't choose, so nobody asks for a colour and gets another.
+	 */
+	static chooseColor = (inUse: string[], previous?: string) => {
+		if (previous && EncounterGroupColors.some(c => c.key === previous) && !inUse.includes(previous)) {
+			return previous;
+		}
+
+		const count = (key: string) => inUse.filter(k => k === key).length;
+		const fewest = Math.min(...EncounterGroupColors.map(c => count(c.key)));
+		const candidates = EncounterGroupColors.filter(c => count(c.key) === fewest);
+		const used = EncounterGroupColors.filter(c => inUse.includes(c.key));
+		if (used.length === 0) {
+			return candidates[0].key;
+		}
+
+		// How far round the colour wheel each candidate is from the nearest colour in use; the furthest wins (the earlier, on a tie)
+		const hue = (hex: string) => {
+			const [ r, g, b ] = [ 1, 3, 5 ].map(i => parseInt(hex.slice(i, i + 2), 16) / 255);
+			const max = Math.max(r, g, b);
+			const d = max - Math.min(r, g, b);
+			if (d === 0) {
+				return 0;
+			}
+			const h = (max === r) ? ((g - b) / d) % 6 : (max === g) ? ((b - r) / d) + 2 : ((r - g) / d) + 4;
+			return (h * 60 + 360) % 360;
+		};
+		const gap = (a: number, b: number) => Math.min(Math.abs(a - b), 360 - Math.abs(a - b));
+		const score = (c: { value: string }) => Math.min(...used.map(u => gap(hue(c.value), hue(u.value))));
+		return candidates.reduce((best, c) => (score(c) > score(best) ? c : best)).key;
 	};
 
 	private static receiveChat = (result: HostResult, world: HostWorld, player: ConnectedPlayer, to: string | null, text: string, asHero: boolean | undefined, language: string | null | undefined) => {
@@ -629,6 +786,7 @@ export class PlayerHostLogic {
 	/**
 	 * Someone uses an ability as a hero or monster: it's rolled, paid for (by the hero given, from their heroic resource), and said to everyone,
 	 * with what it does to each target for the director to apply.
+	 * A triggered action (but not a free one) takes the creature's reaction for the round, in the encounter they're in.
 	 */
 	private static applyAbility = (result: HostResult, world: HostWorld, self: ChatParticipant, ability: Ability, actor: Hero | Monster, payer: Hero | null, rollState: unknown, targetIDs: unknown, directorMapID?: string) => {
 		const roll = PlayerRollLogic.rollAbility(ability, actor, PlayerRollLogic.sanitizeRollState(rollState), world.rng);
@@ -636,9 +794,18 @@ export class PlayerHostLogic {
 
 		// Paid for wherever the hero is live (the encounter's copy if it's in one, otherwise the hero list)
 		const payment = payer ? PlayerRollLogic.payForAbility(ability, payer) : null;
+		let session: Session | null = null;
 		if (payment && payment.cost.paid) {
-			const session = HeroLiveLogic.setLiveEncounterHero(payment.hero, world.session, world.selectedElementID);
-			result.saves.push(session ? { kind: 'session', session: session } : { kind: 'hero', hero: payment.hero });
+			session = HeroLiveLogic.setLiveEncounterHero(payment.hero, world.session, world.selectedElementID);
+			if (!session) {
+				result.saves.push({ kind: 'hero', hero: payment.hero });
+			}
+		}
+		if (AbilityLogic.usesReaction(ability)) {
+			session = PlayerHostLogic.setReactionUsed(session ?? world.session, actor.id, world.selectedElementID) ?? session;
+		}
+		if (session) {
+			result.saves.push({ kind: 'session', session: session });
 		}
 
 		const entry = PlayerRollLogic.createAbilityEntry(self, ability, actor, roll, targets.map(t => t.name), payment ? payment.cost : null, world.now);
@@ -648,6 +815,26 @@ export class PlayerHostLogic {
 			entry.ability.outcomes = targets.map(t => AbilityOutcomeLogic.getOutcome(effect, t.creature, t.miniID, t.name));
 		}
 		PlayerHostLogic.deliver(result, world, entry, false);
+	};
+
+	/**
+	 * A copy of the session in which this hero or monster has used their reaction, in the encounter they're live in
+	 * (the selected one, if they're in more than one; otherwise the most recently started);
+	 * null if they aren't in an encounter, or have already used it.
+	 */
+	static setReactionUsed = (session: Session, combatantID: string, selectedElementID: string | null): Session | null => {
+		const encounters = session.encounters.filter(e => !!EncounterLogic.getCombatant(e, combatantID));
+		const encounter = encounters.find(e => e.id === selectedElementID) ?? encounters[encounters.length - 1];
+		if (!encounter || EncounterLogic.getCombatant(encounter, combatantID)!.state.reactionUsed) {
+			return null;
+		}
+
+		const copy = Utils.copy(encounter);
+		EncounterLogic.setReactionUsed(copy, combatantID, true);
+		return {
+			...session,
+			encounters: session.encounters.map(e => e.id === copy.id ? copy : e)
+		};
 	};
 
 	/**
@@ -707,6 +894,22 @@ export class PlayerHostLogic {
 	/**
 	 * A device has gone.
 	 */
+	/**
+	 * A player has gone: as peerLeft, and anything they were measuring is taken down.
+	 */
+	static leave = (state: HostState, peerID: string): HostResult => {
+		const player = state.players[peerID];
+		const result = PlayerHostLogic.result(PlayerHostLogic.peerLeft(state, peerID));
+		if (player) {
+			const peers = Object.keys(result.state.players);
+			if (peers.length > 0) {
+				result.outbox.push({ message: { kind: 'map-measure', senderID: player.clientID, measure: null }, to: peers });
+			}
+			result.measures.push({ senderID: player.clientID, measure: null });
+		}
+		return result;
+	};
+
 	static peerLeft = (state: HostState, peerID: string): HostState => {
 		const players = { ...state.players };
 		delete players[peerID];
@@ -735,6 +938,15 @@ export class PlayerHostLogic {
 			blockedClientIDs: [ ...state.blockedClientIDs, player.clientID ]
 		});
 		result.outbox.push({ message: { kind: 'removed' }, to: peerID });
+		return result;
+	};
+
+	/**
+	 * The director measures from a mini on the shared map (or, with null, stops).
+	 */
+	static sendMeasure = (state: HostState, world: HostWorld, measure: MapMeasure | null): HostResult => {
+		const result = PlayerHostLogic.result(state);
+		PlayerHostLogic.measure(result, world, DIRECTOR_CHAT_ID, 'Director', measure);
 		return result;
 	};
 

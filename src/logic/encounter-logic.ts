@@ -87,9 +87,24 @@ export class EncounterLogic {
 	};
 
 	/**
+	 * Marks whether a hero or monster (a minion included) has taken their triggered action this round;
+	 * returns whether there was anyone to mark.
+	 */
+	static setReactionUsed = (encounter: Encounter, id: string, value: boolean) => {
+		const combatant = EncounterLogic.getCombatant(encounter, id);
+		if (!combatant) {
+			return false;
+		}
+		combatant.state.reactionUsed = value;
+		return true;
+	};
+
+	/**
 	 * Moves the encounter to a round. Going from the start of the encounter (round 0) to its first round starts the fight for the heroes:
 	 * their heroic resource is set to their victories, and all their resource and surge gains are freed up.
-	 * Going on to a later round frees up their once-per-round gains. Going back a round (correcting a mistake) changes nothing else.
+	 * Going on to a later round frees up their once-per-round gains.
+	 * Any new round frees up everyone's triggered action (a creature can take one each round).
+	 * Going back a round (correcting a mistake) changes nothing else.
 	 */
 	static setRound = (encounter: Encounter, round: number) => {
 		const from = encounter.round;
@@ -98,6 +113,12 @@ export class EncounterLogic {
 			encounter.heroes.forEach(h => HeroLogic.startEncounter(h));
 		} else if (round > from) {
 			encounter.heroes.forEach(h => HeroLogic.resetGains(h, ResourceGainFrequency.OncePerRound));
+		}
+		if (round > from) {
+			encounter.heroes.forEach(h => h.state.reactionUsed = false);
+			[ ...encounter.groups.flatMap(g => g.slots), ...encounter.heroes.flatMap(h => h.state.controlledSlots) ]
+				.flatMap(s => s.monsters)
+				.forEach(m => m.state.reactionUsed = false);
 		}
 	};
 

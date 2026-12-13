@@ -33,6 +33,8 @@ export interface Options {
 	party: string;
 	// Encounter: Running
 	showDefeatedCombatants: boolean;
+	// Tactical Maps: what to show between the selected mini and the square under the pointer
+	mapDistance: 'none' | 'distance' | 'route';
 	// Encounter / Montage Difficulty
 	heroParty: string;
 	heroCount: number;

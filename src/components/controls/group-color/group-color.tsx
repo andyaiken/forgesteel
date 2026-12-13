@@ -19,32 +19,43 @@ export const GroupColorDot = (props: DotProps) => {
 interface PickerProps {
 	value: string | undefined;
 	disabled?: boolean;
+	// Whether there's a swatch for no colour (by default, there is)
+	allowNone?: boolean;
+	// Colours that can't be chosen (by key), with why, for their tooltips
+	unavailable?: Record<string, string>;
 	onChange: (value: string | undefined) => void;
 }
 
 export const GroupColorPicker = (props: PickerProps) => {
 	return (
 		<div className='group-color-picker'>
-			<Tooltip title='No colour'>
-				<button
-					type='button'
-					className={props.value ? 'swatch none' : 'swatch none selected'}
-					disabled={props.disabled}
-					onClick={() => props.onChange(undefined)}
-				/>
-			</Tooltip>
 			{
-				EncounterGroupColors.map(c => (
-					<Tooltip key={c.key} title={c.name}>
+				props.allowNone === false ?
+					null :
+					<Tooltip title='No colour'>
 						<button
 							type='button'
-							className={props.value === c.key ? 'swatch selected' : 'swatch'}
-							style={{ background: c.value }}
+							className={props.value ? 'swatch none' : 'swatch none selected'}
 							disabled={props.disabled}
-							onClick={() => props.onChange(c.key)}
+							onClick={() => props.onChange(undefined)}
 						/>
 					</Tooltip>
-				))
+			}
+			{
+				EncounterGroupColors.map(c => {
+					const why = props.unavailable?.[c.key];
+					return (
+						<Tooltip key={c.key} title={why ? `${c.name} (${why})` : c.name}>
+							<button
+								type='button'
+								className={props.value === c.key ? 'swatch selected' : 'swatch'}
+								style={{ background: c.value }}
+								disabled={props.disabled || !!why}
+								onClick={() => props.onChange(c.key)}
+							/>
+						</Tooltip>
+					);
+				})
 			}
 		</div>
 	);

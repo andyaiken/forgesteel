@@ -1,7 +1,8 @@
 import { MapBoundaries, TacticalMap } from '@/models/tactical-map';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { LightFromLevel } from '@/logic/tactical-map-logic';
 import { MapCanvasRenderer } from '@/components/panels/elements/tactical-map-panel/map-canvas/map-canvas-renderer';
+import { Spin } from 'antd';
 import { TacticalMapDisplayType } from '@/enums/tactical-map-display-type';
 
 import './map-canvas.scss';
@@ -20,6 +21,9 @@ const MAX_PIXELS = 16_000_000;
 
 export const MapCanvas = (props: Props) => {
 	const canvasRef = useRef<HTMLCanvasElement>(null);
+	// The first paint of a full-size map waits until the rest of the map is on screen, with a spinner meanwhile; later ones (after an edit) don't
+	const paintedRef = useRef<boolean>(false);
+	const [ painted, setPainted ] = useState<boolean>(false);
 
 	// Only tiles, walls, stickers, furniture and lights are painted here, so moving a mini or editing an overlay shouldn't
 	// trigger a full repaint. Image and video data is left out of the key: it can be huge and isn't painted
@@ -43,7 +47,7 @@ export const MapCanvas = (props: Props) => {
 	const width = (props.boundaries.maxX - props.boundaries.minX + 1) * props.size;
 	const height = (props.boundaries.maxY - props.boundaries.minY + 1) * props.size;
 
-	useEffect(() => {
+	const paint = () => {
 		const canvas = canvasRef.current;
 		if (!canvas) {
 			return;
@@ -79,14 +83,46 @@ export const MapCanvas = (props: Props) => {
 			}
 		}, FRAME_MS);
 		return () => window.clearInterval(timer);
+	};
+
+	useEffect(() => {
+		// Thumbnails are small enough to paint straight away
+		if (paintedRef.current || (props.display === TacticalMapDisplayType.Thumbnail)) {
+			return paint();
+		}
+
+		// A frame to put the rest of the map on screen, then paint once that frame is shown
+		let stop: (() => void) | undefined = undefined;
+		let timer = 0;
+		const frame = window.requestAnimationFrame(() => {
+			timer = window.setTimeout(() => {
+				stop = paint();
+				paintedRef.current = true;
+				setPainted(true);
+			}, 0);
+		});
+		return () => {
+			window.cancelAnimationFrame(frame);
+			window.clearTimeout(timer);
+			stop?.();
+		};
 	// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [ paintKey, props.boundaries.minX, props.boundaries.minY, props.boundaries.maxX, props.boundaries.maxY, props.size, props.display ]);
 
 	return (
-		<canvas
-			ref={canvasRef}
-			className='map-canvas'
-			style={{ width: width + 'px', height: height + 'px' }}
-		/>
+		<>
+			<canvas
+				ref={canvasRef}
+				className='map-canvas'
+				style={{ width: width + 'px', height: height + 'px' }}
+			/>
+			{
+				!painted && (props.display !== TacticalMapDisplayType.Thumbnail) ?
+					<div className='map-canvas-loading' style={{ width: width + 'px', height: height + 'px' }}>
+						<Spin size='large' />
+					</div>
+					: null
+			}
+		</>
 	);
 };

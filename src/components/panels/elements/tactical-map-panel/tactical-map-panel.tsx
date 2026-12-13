@@ -198,6 +198,9 @@ export const TacticalMapPanel = (props: Props) => {
 		});
 	}, [ props.map ]);
 	const [ squareSize, setSquareSize ] = useState<number>(defaultSquareSize);
+	// The map's art isn't painted until the map has been zoomed to fit: painting it at the default size first,
+	// only to throw it away straight after, can take seconds on a big map
+	const [ fitted, setFitted ] = useState<boolean>(props.display === TacticalMapDisplayType.Thumbnail);
 
 	// The level being looked at; new items go on it. A player looks at the level their mini is on
 	const getOwnMiniLevel = (value: TacticalMap) => {
@@ -323,6 +326,7 @@ export const TacticalMapPanel = (props: Props) => {
 	useLayoutEffect(() => {
 		if (props.display !== TacticalMapDisplayType.Thumbnail) {
 			zoomToFit();
+			setFitted(true);
 		}
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, []);
@@ -2647,12 +2651,12 @@ export const TacticalMapPanel = (props: Props) => {
 						{
 							levelBelowMap ?
 								<div ref={levelBelowRef} className='level-below'>
-									<MapCanvas map={levelBelowMap} boundaries={boundaries} size={size} display={TacticalMapDisplayType.Thumbnail} otherLights={TacticalMapLogic.getLightFromOtherLevels(map, levelBelow!)} />
+									{fitted ? <MapCanvas map={levelBelowMap} boundaries={boundaries} size={size} display={TacticalMapDisplayType.Thumbnail} otherLights={TacticalMapLogic.getLightFromOtherLevels(map, levelBelow!)} /> : null}
 									{getMinisBelow(boundaries)}
 								</div>
 								: null
 						}
-						<MapCanvas map={levelMap} boundaries={boundaries} size={size} display={props.display} otherLights={TacticalMapLogic.getLightFromOtherLevels(map, zLevel)} />
+						{fitted ? <MapCanvas map={levelMap} boundaries={boundaries} size={size} display={props.display} otherLights={TacticalMapLogic.getLightFromOtherLevels(map, zLevel)} /> : null}
 						{getTiles(boundaries)}
 						{getWalls(boundaries)}
 						{getZones(boundaries)}

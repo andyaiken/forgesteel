@@ -1,0 +1,40 @@
+.map-art-select-modal {
+	padding: 20px;
+
+	.map-art-grid {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(134px, 1fr));
+		gap: 8px;
+	}
+
+	.map-art-option {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 6px;
+		padding: 7px;
+		border: 1px solid var(--fs-card-outline);
+		background: var(--fs-surface-raised);
+		border-radius: 10px;
+		box-shadow: var(--fs-shadow-raised);
+		cursor: pointer;
+
+		&:hover {
+			background: var(--fs-accent-wash);
+		}
+
+		&.selected {
+			border-color: var(--fs-accent);
+			background: var(--fs-accent-wash);
+		}
+
+		.map-art-preview {
+			display: block;
+			border-radius: 6px;
+		}
+
+		.map-art-label {
+			text-align: center;
+		}
+	}
+}

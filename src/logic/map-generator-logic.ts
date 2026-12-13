@@ -4,7 +4,7 @@ import { FactoryLogic } from '@/logic/factory-logic';
 import { Random } from '@/utils/random';
 import { TacticalMapLogic } from '@/logic/tactical-map-logic';
 
-export type MapGeneratorType = 'dungeon' | 'cavern' | 'building' | 'streets' | 'harbour' | 'sewers' | 'temple' | 'graveyard' | 'war-camp' | 'ship' | 'mine' | 'wilderness' | 'starship';
+export type MapGeneratorType = 'dungeon' | 'cavern' | 'building' | 'streets' | 'harbour' | 'sewers' | 'temple' | 'graveyard' | 'war-camp' | 'ship' | 'mine' | 'fortress' | 'ruins' | 'farmstead' | 'wilderness' | 'starship';
 
 export type WildernessSetting = 'forest' | 'snow' | 'desert' | 'swamp' | 'volcanic';
 
@@ -453,6 +453,27 @@ export class MapGeneratorLogic {
 			description: 'A timbered shaft with rails running in from the entrance, and side tunnels to ore veins, cave-ins, shafts and flooded workings.',
 			sizeLabel: 'Chambers',
 			generate: (size, map) => MapGeneratorLogic.generateMine(size, map)
+		},
+		{
+			type: 'fortress',
+			label: 'Fortress',
+			description: 'A castle: corner towers and a gatehouse in a battlemented wall, a keep with a great hall, and stables and barracks round the courtyard.',
+			sizeLabel: 'Size',
+			generate: (size, map) => MapGeneratorLogic.generateFortress(size, map)
+		},
+		{
+			type: 'ruins',
+			label: 'Ruins',
+			description: 'Overgrown stone ruins with fallen walls, toppled columns and rubble, around a pillared hall.',
+			sizeLabel: 'Size',
+			generate: (size, map) => MapGeneratorLogic.generateRuins(size, map)
+		},
+		{
+			type: 'farmstead',
+			label: 'Farmstead',
+			description: 'A farmhouse and barn around a yard with a well, with a paddock, a pig pen, and fenced fields of crops along the track.',
+			sizeLabel: 'Fields',
+			generate: (size, map) => MapGeneratorLogic.generateFarmstead(size, map)
 		},
 		{
 			type: 'wilderness',
@@ -1864,11 +1885,13 @@ export class MapGeneratorLogic {
 			const y = graveTop + (r * 3);
 			[ ...lefts, ...rights ].forEach(x => {
 				const roll = Random.randomNumber(20);
-				if (roll < 3) {
+				// At least one grave is open: the last plot of the last row, if none has been dug yet
+				const mustOpen = (open === 0) && (r === rows - 1) && (x === rights[rights.length - 1]);
+				if ((roll < 3) && !mustOpen) {
 					// An empty plot
 					return;
 				}
-				if ((roll < 5) || ((open === 0) && (r === rows - 1) && (x === lefts[0]))) {
+				if ((roll < 5) || mustOpen) {
 					// Dug open, with a coffin in it
 					b.addTile({ x: x, y: y, width: 1, height: 2 }, 'dirt', 'square', 'Open grave');
 					b.placeAt('coffin', x, y, 0);
@@ -1986,8 +2009,12 @@ export class MapGeneratorLogic {
 					b.addSticker('bones', r.x + 1.5, r.y + 2.5, 1);
 					break;
 				case 'training':
-					b.placeAt('statue', r.x, r.y + 1, 0, { color: '8A5A2B', notes: 'Training dummy' });
-					b.placeAt('statue', r.x + 2, r.y + 1, 0, { color: '8A5A2B', notes: 'Training dummy' });
+					[ r.x, r.x + 2 ].forEach(x => {
+						const dummy = b.placeAt('statue', x, r.y + 1, 0, { color: '8A5A2B', notes: 'Training dummy' });
+						if (dummy) {
+							dummy.blocksLineOfSight = false;
+						}
+					});
 					b.placeAt('weapon-rack', r.x, r.y + 2, 0);
 					break;
 			}
@@ -2192,6 +2219,411 @@ export class MapGeneratorLogic {
 		}
 
 		b.addWalls(() => 'rock');
+	};
+
+	// #endregion
+
+	// #region Fortress
+
+	/**
+	 * A castle: a battlemented curtain wall with a tower at each corner and a gatehouse with portcullises.
+	 * The keep stands against the back wall (a great hall with a throne, flanked by a kitchen and an armoury);
+	 * stables and a barracks line the sides of the courtyard, which has a well in the middle.
+	 */
+	static generateFortress = (size: number, map: TacticalMap) => {
+		const b = new MapBuilder(map);
+
+		const width = 24 + (size * 2);
+		const height = 22 + (size * 2);
+		const mid = width / 2;
+		const tower = 4;
+		const bailey: Rect = { x: 0, y: 0, width: width, height: height };
+
+		b.addTile({ x: -6, y: -6, width: width + 12, height: height + 14 }, 'grass');
+		b.addTile({ x: mid - 1, y: height, width: 2, height: 8 }, 'dirt', 'square', 'Approach');
+		b.addTile(bailey, 'cobblestone', 'square', 'Courtyard');
+		b.addRegion('bailey', bailey);
+
+		// Corner towers, each with a door into the courtyard and stairs up to the wall walk
+		const towers: { rect: Rect, door: Side }[] = [
+			{ rect: { x: 0, y: 0, width: tower, height: tower }, door: 'bottom' },
+			{ rect: { x: width - tower, y: 0, width: tower, height: tower }, door: 'bottom' },
+			{ rect: { x: 0, y: height - tower, width: tower, height: tower }, door: 'top' },
+			{ rect: { x: width - tower, y: height - tower, width: tower, height: tower }, door: 'top' }
+		];
+		towers.forEach((t, i) => {
+			b.addTile(t.rect, 'flagstone', 'square', 'Tower');
+			b.addRegion(`tower-${i}`, t.rect);
+			b.addOpening(middleEdge(sideEdges(t.rect, t.door)), 'door');
+			b.placeAt('stairs', t.rect.x + 1, t.rect.y + 1, 0, { width: 2, height: 2, occupy: true, notes: 'Spiral stairs up to the wall walk' });
+			b.place(Collections.draw<MapFurnitureKind>([ 'crate', 'barrel', 'weapon-rack' ]), t.rect, { wall: true });
+		});
+
+		// The gatehouse, with a portcullis at each end of the passage
+		const gate: Rect = { x: mid - 2, y: height - 3, width: 4, height: 3 };
+		b.addTile(gate, 'flagstone', 'square', 'Gatehouse');
+		b.addRegion('gatehouse', gate);
+		[ 'top', 'bottom' ].forEach(side => {
+			sideEdges(gate, side as Side).filter(e => (e.x === mid - 1) || (e.x === mid)).forEach(e => b.addOpening(e, 'portcullis'));
+		});
+		b.reserve({ x: mid - 1, y: gate.y - 2, width: 2, height: 5 });
+		b.placeAt('weapon-rack', gate.x, gate.y, 270, { notes: 'Guard post' });
+		b.placeAt('chair', gate.x + gate.width - 1, gate.y + 1, 90, { notes: 'Guard post' });
+		[ gate.x - 1, gate.x + gate.width ].forEach(x => b.addLight(x, height, 5, { color: 'FF9A40', flicker: 0.35 }));
+
+		// The keep, against the back wall between the towers
+		const keepWidth = width - (tower * 2);
+		const keepHeight = 8 + Math.floor(size / 3);
+		const side = keepWidth >= 18 ? 5 : 4;
+		const hall: Rect = { x: tower + side, y: 0, width: keepWidth - (side * 2), height: keepHeight };
+		const kitchen: Rect = { x: tower, y: 0, width: side, height: keepHeight };
+		const armoury: Rect = { x: hall.x + hall.width, y: 0, width: side, height: keepHeight };
+		b.addTile(hall, 'marble', 'square', 'Great hall');
+		b.addRegion('hall', hall);
+		b.addTile(kitchen, 'flagstone', 'square', 'Kitchen');
+		b.addRegion('kitchen', kitchen);
+		b.addTile(armoury, 'flagstone', 'square', 'Armoury');
+		b.addRegion('armoury', armoury);
+		sideEdges(hall, 'bottom').filter(e => (e.x === Math.floor(mid) - 1) || (e.x === Math.floor(mid))).forEach(e => b.addOpening(e, 'door'));
+		b.addOpening(middleEdge(sharedEdges(kitchen, hall)), 'door');
+		b.addOpening(middleEdge(sharedEdges(armoury, hall)), 'door');
+		b.addOpening(middleEdge(sideEdges(kitchen, 'bottom')), 'door');
+
+		// The great hall: the throne on a dais, banners, a long table, and braziers
+		const heraldry = Collections.draw([ [ '8A1F2B', 'D8B050' ], [ '2A3A7A', 'E8E0C8' ], [ '2A5A2A', 'C8A050' ], [ '3A2A4A', 'C0C0C8' ] ]);
+		const throneX = Math.floor(mid) - 1;
+		b.placeAt('rug', throneX - 1, 0, 0, { width: 4, height: 2, occupy: false, color: heraldry[0] });
+		b.placeAt('throne', throneX, 0, 0, { color: heraldry[1] });
+		b.placeAt('throne', throneX + 1, 0, 0, { color: heraldry[1], notes: 'Consort\'s throne' });
+		[ hall.x, hall.x + hall.width - 1 ].forEach(x => b.placeAt('banner', x, 0, 0, { color: heraldry[0] }));
+		b.placeAt('rug', throneX, 2, 0, { width: 2, height: keepHeight - 2, occupy: false, color: heraldry[0] });
+		b.reserve({ x: throneX, y: 2, width: 2, height: keepHeight - 2 });
+		[ hall.x + 1, hall.x + hall.width - 2 ].forEach(x => {
+			b.placeAt('table', x, 3, 0, { width: 1, height: keepHeight - 5, notes: 'Feasting table' });
+		});
+		[ throneX - 2, throneX + 3 ].forEach(x => {
+			if (b.placeAt('brazier', x, 1)) {
+				b.addLight(x, 1, 6, { color: 'FF9A40', flicker: 0.35 });
+			}
+		});
+		MapGeneratorLogic.furnish(b, kitchen, 'kitchen');
+		for (let n = 0; n < 3; ++n) {
+			b.place('weapon-rack', armoury, { wall: true });
+		}
+		b.place('chest', armoury, { wall: true, notes: 'Armour' });
+		b.place('anvil', armoury, { center: true });
+		b.addLight(armoury.x + 1, armoury.y + Math.floor(armoury.height / 2), 4, { color: 'FFB060', flicker: 0.3 });
+
+		// Stables down one side of the courtyard, open to it, and a barracks down the other
+		const wingTop = keepHeight + 1;
+		const wingHeight = height - tower - wingTop - 1;
+		const stables: Rect = { x: 0, y: wingTop, width: 3, height: wingHeight };
+		const barracks: Rect = { x: width - 4, y: wingTop, width: 4, height: wingHeight };
+		b.addTile(stables, 'straw', 'square', 'Stables');
+		b.addRegion('stables', stables);
+		for (let y = stables.y; y < stables.y + stables.height - 1; y += 3) {
+			b.placeAt('trough', 0, y, 270, { width: 1, height: 2 });
+			if (Random.randomBoolean()) {
+				b.placeAt('haystack', 1, y + 1, 0, { width: 1, height: 1 });
+			}
+		}
+		b.addTile(barracks, 'wood', 'square', 'Barracks');
+		b.addRegion('barracks', barracks);
+		b.addOpening(middleEdge(sideEdges(barracks, 'left')), 'door');
+		for (let y = barracks.y; y < barracks.y + barracks.height - 1; y += 2) {
+			b.placeAt('bed', barracks.x + barracks.width - 2, y, 90, { notes: 'Bunk' });
+		}
+		b.place('table', { x: barracks.x, y: barracks.y, width: 2, height: barracks.height });
+		b.place('chest', barracks, { wall: true });
+
+		// The courtyard: a well in the middle, the smithy's anvil, carts, a woodpile and the training ground
+		const yard: Rect = { x: 4, y: wingTop + 1, width: width - 9, height: height - tower - wingTop - 2 };
+		b.placeAt('well', Math.floor(mid) - 1, wingTop + Math.floor(yard.height / 2) - 1, 0, { width: 2, height: 2 });
+		b.place('woodpile', yard, { notes: 'Firewood' });
+		b.place('cart', yard);
+		b.place('campfire', yard, { notes: 'Smithy forge' });
+		b.place('anvil', yard);
+		for (let n = 0; n < 2; ++n) {
+			const dummy = b.place('statue', yard, { color: '8A5A2B', notes: 'Training dummy' });
+			if (dummy) {
+				dummy.blocksLineOfSight = false;
+			}
+		}
+		for (let n = 0; n < 2 + size; ++n) {
+			b.place(Random.randomBoolean() ? 'crate' : 'barrel', yard);
+		}
+		// Lamps on posts across the courtyard
+		for (let x = 6; x < width - 5; x += 7) {
+			[ wingTop + 2, height - tower - 2 ].forEach(y => b.addLight(x, y, 8, { color: 'FFC070', flicker: 0.25 }));
+		}
+
+		b.addWalls((a, c) => {
+			if (!a || !c) {
+				return 'battlement';
+			}
+			if ((a === 'stables') || (c === 'stables')) {
+				return ((a === 'bailey') || (c === 'bailey')) ? null : 'masonry';
+			}
+			if ((a === 'barracks') || (c === 'barracks')) {
+				return 'wood';
+			}
+			return 'masonry';
+		});
+	};
+
+	// #endregion
+
+	// #region Ruins
+
+	/**
+	 * Overgrown ruins: the shells of old stone buildings with their walls fallen in places, among grass and trees.
+	 * Floors are cracked and mossy, rubble lies where walls came down, columns have toppled,
+	 * and the largest ruin is a pillared hall with a broken statue.
+	 */
+	static generateRuins = (size: number, map: TacticalMap) => {
+		const b = new MapBuilder(map);
+
+		const width = 28 + (size * 4);
+		const height = 20 + (size * 3);
+		b.addTile({ x: 0, y: 0, width: width, height: height }, 'grass');
+		for (let n = 0; n < Math.floor((width * height) / 90); ++n) {
+			const s = 3 + Random.randomNumber(4);
+			b.addTile({ x: Random.randomNumber(width - s), y: Random.randomNumber(height - s), width: s, height: s }, 'undergrowth', 'circle');
+		}
+
+		// Lay out the ruins without overlaps, keeping a gap between them
+		const ruins: Rect[] = [];
+		const fits = (r: Rect) => (r.x >= 1) && (r.y >= 1) && (r.x + r.width <= width - 1) && (r.y + r.height <= height - 1)
+			&& ruins.every(o => (r.x + r.width + 2 <= o.x) || (o.x + o.width + 2 <= r.x) || (r.y + r.height + 2 <= o.y) || (o.y + o.height + 2 <= r.y));
+		const hallRect: Rect = { x: 0, y: 0, width: 8 + Random.randomNumber(3), height: 10 + Random.randomNumber(3) };
+		for (let attempt = 0; attempt < 50; ++attempt) {
+			const r = { ...hallRect, x: 1 + Random.randomNumber(width - hallRect.width - 1), y: 1 + Random.randomNumber(height - hallRect.height - 1) };
+			if (fits(r)) {
+				ruins.push(r);
+				break;
+			}
+		}
+		for (let attempt = 0; (attempt < 200) && (ruins.length < 3 + size); ++attempt) {
+			const w = 4 + Random.randomNumber(5);
+			const h = 4 + Random.randomNumber(4);
+			const r = { x: 1 + Random.randomNumber(width - w - 1), y: 1 + Random.randomNumber(height - h - 1), width: w, height: h };
+			if (fits(r)) {
+				ruins.push(r);
+			}
+		}
+
+		const overgrowth: MapStickerKind[] = [ 'moss', 'vines', 'roots', 'grass-tufts', 'cracks', 'rubble', 'moss', 'leaves' ];
+		ruins.forEach((r, i) => {
+			const id = `ruin-${i}`;
+			const isHall = i === 0;
+			b.addTile(r, isHall ? 'marble' : 'flagstone', 'square', isHall ? 'Ruined hall' : 'Ruin');
+			b.addRegion(id, r);
+
+			// Grass and undergrowth breaking through the floor
+			for (let n = 0; n < 1 + Math.floor((r.width * r.height) / 20); ++n) {
+				const s = 1 + Random.randomNumber(2);
+				b.addTile({ x: r.x + Random.randomNumber(r.width - s + 1), y: r.y + Random.randomNumber(r.height - s + 1), width: s, height: s }, Random.randomBoolean() ? 'grass' : 'undergrowth', 'circle');
+			}
+			for (let n = 0; n < Math.ceil((r.width * r.height) / 10); ++n) {
+				b.addSticker(Collections.draw(overgrowth), r.x + 0.5 + Random.randomNumber(r.width), r.y + 0.5 + Random.randomNumber(r.height), 1 + Random.randomNumber(2));
+			}
+
+			// Each wall has a stretch where it has fallen, with the rubble lying beside it; the first side gets a doorway too
+			const sides = Collections.shuffle<Side>([ 'top', 'right', 'bottom', 'left' ]);
+			sides.forEach((side, s) => {
+				const edges = sideEdges(r, side);
+				if (s === 0) {
+					b.addOpening(middleEdge(edges), null);
+				}
+				if ((s < 3) && (edges.length >= 3)) {
+					const len = Math.min(edges.length - 1, 2 + Random.randomNumber(3));
+					const start = Random.randomNumber(edges.length - len + 1);
+					const gap = edges.slice(start, start + len);
+					gap.forEach(e => b.addOpening(e, null));
+					// Rubble just inside the breach
+					const e = gap[Math.floor(gap.length / 2)];
+					const inner = edgeCells(e).find(c => inside(r, c.x, c.y))!;
+					const pile = b.placeAt('rubble-pile', inner.x, inner.y, 0, { width: 1, height: 1, notes: 'Fallen masonry' });
+					if (!pile) {
+						b.addSticker('rubble', inner.x + 0.5, inner.y + 0.5, 2);
+					}
+				}
+			});
+
+			if (isHall) {
+				// Two rows of columns, some still standing and some fallen
+				const statueX = r.x + Math.floor(r.width / 2) - 1;
+				for (let y = r.y + 2; y < r.y + r.height - 2; y += 3) {
+					[ r.x + 1, r.x + r.width - 2 ].forEach(x => {
+						if (Random.randomNumber(3) === 0) {
+							const toward = x === r.x + 1 ? 1 : -2;
+							b.placeAt('fallen-column', x + (toward > 0 ? 1 : toward), y, 0, { width: 2, height: 1 });
+						} else {
+							b.placeAt('pillar', x, y, 0, { color: 'C8C2B4' });
+						}
+					});
+				}
+				b.placeAt('altar', statueX, r.y + 1, 0, { color: '9A968A', notes: 'Cracked altar' });
+				if (Random.randomBoolean()) {
+					b.placeAt('statue', statueX + 2, r.y + 1, 0, { color: '9A968A', notes: 'Headless statue' });
+				} else {
+					b.placeAt('fallen-column', statueX - 1, r.y + 3, 0, { width: 3, height: 1, color: '9A968A', notes: 'Toppled statue' });
+				}
+			} else {
+				// Something left behind in the smaller ruins
+				switch (Random.randomNumber(5)) {
+					case 0:
+						b.place('well', r, { center: true, notes: 'Dry well' });
+						break;
+					case 1:
+						b.place('rubble-pile', r, { center: true, notes: 'Collapsed roof' });
+						break;
+					case 2:
+						b.place('fallen-column', r);
+						break;
+					case 3:
+						b.place('chest', r, { wall: true, notes: 'Rotted chest' });
+						b.addSticker('bones', r.x + 1.5, r.y + r.height - 1.5, 1);
+						break;
+					case 4:
+						// A tree growing up through the floor
+						b.addTree(r.x + Math.floor(r.width / 2), r.y + Math.floor(r.height / 2), { canopy: 'undergrowth' });
+						break;
+				}
+			}
+		});
+
+		// Trees among the ruins, toppled stones out in the open, and vines
+		for (let n = 0; n < Math.floor((width * height) / 80); ++n) {
+			b.addTree(Random.randomNumber(width), Random.randomNumber(height));
+		}
+		for (let n = 0; n < 2 + size; ++n) {
+			const x = Random.randomNumber(width - 2);
+			const y = Random.randomNumber(height - 2);
+			if (!ruins.some(r => inside(r, x, y) || inside(r, x + 1, y) || inside(r, x, y + 1))) {
+				b.placeAt(Random.randomBoolean() ? 'rubble-pile' : 'fallen-column', x, y, 0, Random.randomBoolean() ? {} : { width: 1, height: 1 });
+			}
+		}
+
+		// No lights: one would plunge the rest of this outdoor map into darkness
+		b.addWalls(() => 'masonry');
+	};
+
+	// #endregion
+
+	// #region Farmstead
+
+	/**
+	 * A farm: a farmhouse and a barn around a dirt yard with a well, fenced fields of crops (each with a scarecrow),
+	 * a paddock with a water trough, and a track running in from the edge of the map.
+	 */
+	static generateFarmstead = (fieldCount: number, map: TacticalMap) => {
+		const b = new MapBuilder(map);
+
+		// Fields go either side of the track, one or two columns deep, in as many rows as they need
+		const fieldWidth = 7;
+		const fieldHeight = 6;
+		const colsPerSide = fieldCount > 6 ? 2 : 1;
+		const rows = Math.ceil(fieldCount / (colsPerSide * 2));
+		const yard: Rect = { x: 0, y: 0, width: 18, height: 12 };
+		// Room for the pig pen and paddock beside the yard, and for the fields either side of the track
+		const width = Math.max(yard.width + 16, (colsPerSide * 2 * (fieldWidth + 1)) + 4);
+		const fieldTop = yard.height + 3;
+		const height = fieldTop + (rows * (fieldHeight + 1)) + 1;
+		yard.x = Math.floor((width - yard.width) / 2);
+
+		b.addTile({ x: -2, y: -2, width: width + 4, height: height + 4 }, 'grass');
+		b.addTile({ ...yard, x: yard.x + 1, y: yard.y + 5, width: yard.width - 2, height: 6 }, 'dirt', 'rounded', 'Farmyard');
+
+		// The track in from the edge of the map, between the fields
+		const trackX = Math.floor(width / 2) - 1;
+		b.addTile({ x: trackX, y: yard.y + 10, width: 2, height: height - yard.y - 8 }, 'dirt', 'square', 'Track');
+		for (let y = yard.y + 12; y < height; y += 3) {
+			b.addSticker('wheel-ruts', trackX + 1, y, 2, 90);
+		}
+		b.reserve({ x: trackX, y: yard.y + 10, width: 2, height: height - yard.y - 8 });
+
+		// The farmhouse (two rooms) and the barn, facing the yard
+		const house: Rect = { x: yard.x, y: yard.y, width: 9, height: 5 };
+		MapGeneratorLogic.addStreetBuilding(b, 'house', house, 'bottom', 'home');
+		b.placeAt('woodpile', house.x, house.y + house.height, 0, { notes: 'Firewood' });
+
+		const barn: Rect = { x: yard.x + yard.width - 8, y: yard.y, width: 8, height: 6 };
+		b.addTile(barn, 'straw', 'square', 'Barn');
+		b.addRegion('barn', barn);
+		sideEdges(barn, 'bottom').filter(e => (e.x >= barn.x + 3) && (e.x <= barn.x + 4)).forEach(e => b.addOpening(e, null));
+		b.reserve({ x: barn.x + 3, y: barn.y + 3, width: 2, height: 4 });
+		b.place('haystack', barn, { wall: true });
+		b.place('haystack', barn, { wall: true });
+		b.place('cart', barn);
+		b.place('trough', barn, { wall: true });
+		b.place(Random.randomBoolean() ? 'crate' : 'barrel', barn, { wall: true });
+
+		// The yard: a well, a cart and a chopping block
+		b.placeAt('well', yard.x + Math.floor(yard.width / 2) - 1, yard.y + 7, 0);
+		b.place('tree-stump', { x: yard.x + 1, y: yard.y + 6, width: 4, height: 4 }, { notes: 'Chopping block' });
+		b.place('barrel', { x: yard.x + 1, y: yard.y + 6, width: 4, height: 4 }, { notes: 'Rain barrel' });
+
+		// A paddock beside the yard
+		const paddock: Rect = { x: yard.x + yard.width + 2, y: yard.y + 2, width: Math.min(7, width - (yard.x + yard.width + 3)), height: 7 };
+		if (paddock.width >= 4) {
+			b.addRegion('paddock', paddock);
+			b.addOpening(middleEdge(sideEdges(paddock, 'left')), null);
+			b.place('trough', paddock, { wall: true });
+			b.addSticker('footprints', paddock.x + 1.5, paddock.y + 3.5, 2);
+			b.reserve(paddock);
+		}
+		const coop: Rect = { x: yard.x - 6, y: yard.y + 3, width: 4, height: 5 };
+		if (coop.x >= 0) {
+			b.addRegion('pen', coop);
+			b.addTile(coop, 'mud', 'square', 'Pig pen');
+			b.addOpening(middleEdge(sideEdges(coop, 'right')), null);
+			b.place('trough', coop, { wall: true });
+			b.reserve(coop);
+		}
+
+		// Fenced fields of crops, each with a scarecrow and a gate onto the track
+		let placed = 0;
+		for (let row = 0; row < rows; ++row) {
+			const y = fieldTop + (row * (fieldHeight + 1));
+			for (let i = 0; (i < colsPerSide * 2) && (placed < fieldCount); ++i) {
+				const left = i % 2 === 0;
+				const k = Math.floor(i / 2);
+				const x = left ? trackX - ((k + 1) * (fieldWidth + 1)) : trackX + 3 + (k * (fieldWidth + 1));
+				const field: Rect = { x: x, y: y, width: fieldWidth, height: fieldHeight };
+				const fallow = Random.randomNumber(4) === 0;
+				b.addTile(field, fallow ? 'dirt' : 'crops', 'square', fallow ? 'Fallow field' : 'Field');
+				b.addRegion(`field-${placed}`, field);
+				const gateSide: Side = left ? 'right' : 'left';
+				b.addOpening(middleEdge(sideEdges(field, gateSide)), null);
+				if (!fallow) {
+					b.placeAt('scarecrow', field.x + 2 + Random.randomNumber(field.width - 4), field.y + 2 + Random.randomNumber(field.height - 4), 0, { color: Collections.draw([ '6A5A8A', '8A4A3A', '4A6A8A', '6A6A4A' ]) });
+				} else {
+					b.addSticker('wheel-ruts', field.x + 3.5, field.y + 3, 3, 0);
+				}
+				b.reserve({ x: field.x - 1, y: field.y - 1, width: field.width + 2, height: field.height + 2 });
+				placed += 1;
+			}
+		}
+
+		// Trees round the edges
+		for (let n = 0; n < 3 + fieldCount; ++n) {
+			b.addTree(Random.randomBoolean() ? Random.randomNumber(3) : width - 1 - Random.randomNumber(3), Random.randomNumber(height));
+		}
+
+		b.addWalls((a, c) => {
+			const regions = [ a, c ].filter(r => r !== undefined) as string[];
+			if (regions.some(r => r.startsWith('house'))) {
+				return 'wood';
+			}
+			if (regions.includes('barn')) {
+				return 'wood';
+			}
+			return 'fence';
+		});
+
+		// No lights: a hearth would plunge the rest of this outdoor map into darkness
+		map.items = map.items.filter(i => i.type !== 'light');
 	};
 
 	// #endregion

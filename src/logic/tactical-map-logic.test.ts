@@ -62,7 +62,8 @@ describe('getMatchingWallTexture', () => {
 		[ 'gravel', 'earth' ],
 		[ 'acid', 'masonry' ],
 		[ 'straw', 'wood' ],
-		[ 'chasm', 'rock' ]
+		[ 'chasm', 'rock' ],
+		[ 'crops', 'fence' ]
 	])('a %s floor gets %s walls', (floor, wall) => {
 		expect(TacticalMapLogic.getMatchingWallTexture(texturedTile(floor))).toBe(wall);
 	});
@@ -94,7 +95,9 @@ describe('wall rules', () => {
 		[ 'iron-fence', false ],
 		[ 'portcullis', false ],
 		[ 'stained-glass', false ],
-		[ 'force-field', false ]
+		[ 'force-field', false ],
+		[ 'fence', false ],
+		[ 'battlement', true ]
 	])('%s blocks line of sight: %s', (texture, blocks) => {
 		expect(TacticalMapLogic.wallBlocksLineOfSight(texture)).toBe(blocks);
 	});

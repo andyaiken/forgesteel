@@ -28,6 +28,7 @@ export const furnitureKinds: { kind: MapFurnitureKind, label: string, color: str
 	{ kind: 'crate', label: 'Crate', color: 'A27A45', flat: false },
 	{ kind: 'cryo-pod', label: 'Cryo Pod', color: 'A8E0F0', flat: false },
 	{ kind: 'crystal', label: 'Crystal', color: '60B8FF', flat: false },
+	{ kind: 'fallen-column', label: 'Fallen Column', color: 'C8C2B4', flat: false },
 	{ kind: 'fireplace', label: 'Fireplace', color: '8C8C86', flat: false },
 	{ kind: 'gallows', label: 'Gallows', color: '8A5A2B', flat: false },
 	{ kind: 'grandfather-clock', label: 'Grandfather Clock', color: '5A3A1E', flat: false },
@@ -49,10 +50,11 @@ export const furnitureKinds: { kind: MapFurnitureKind, label: string, color: str
 	{ kind: 'rubble-pile', label: 'Rubble Pile', color: '8C8880', flat: false },
 	{ kind: 'rug', label: 'Rug', color: '9A2B2B', flat: true },
 	{ kind: 'sarcophagus', label: 'Sarcophagus', color: 'A8A49A', flat: false },
+	{ kind: 'scarecrow', label: 'Scarecrow', color: '6A5A8A', flat: false },
+	{ kind: 'ships-wheel', label: 'Ship\'s Wheel', color: '8A5A2B', flat: false },
 	{ kind: 'sofa', label: 'Sofa', color: '6A1F2B', flat: false },
 	{ kind: 'stairs', label: 'Stairs', color: '8C8C86', flat: true },
 	{ kind: 'statue', label: 'Statue', color: '8C8C86', flat: false },
-	{ kind: 'ships-wheel', label: 'Ship\'s Wheel', color: '8A5A2B', flat: false },
 	{ kind: 'support-beam', label: 'Support Beam', color: '7A5030', flat: false },
 	{ kind: 'table', label: 'Table', color: '8A5A2B', flat: false },
 	{ kind: 'teleport-pad', label: 'Teleport Pad', color: 'A070FF', flat: true },
@@ -60,9 +62,11 @@ export const furnitureKinds: { kind: MapFurnitureKind, label: string, color: str
 	{ kind: 'tesla-coil', label: 'Tesla Coil', color: '80C8FF', flat: false },
 	{ kind: 'throne', label: 'Throne', color: '8A1F2B', flat: false },
 	{ kind: 'tree-stump', label: 'Tree Stump', color: '6A4A2A', flat: false },
+	{ kind: 'trough', label: 'Trough', color: '4A7A9A', flat: false },
 	{ kind: 'turret', label: 'Turret', color: '5A6470', flat: false },
 	{ kind: 'weapon-rack', label: 'Weapon Rack', color: '6A4426', flat: false },
 	{ kind: 'well', label: 'Well', color: '8C8C86', flat: false },
+	{ kind: 'woodpile', label: 'Woodpile', color: '6A4A2A', flat: false },
 	{ kind: 'workbench', label: 'Workbench', color: '8A5A2B', flat: false },
 	{ kind: 'wreckage', label: 'Wreckage', color: '7A5A3A', flat: false }
 ];
@@ -2581,6 +2585,198 @@ const drawWreckage = (ctx: Ctx, w: number, h: number, color: string, rnd: () => 
 	ctx.stroke();
 };
 
+// A plank water trough, the colour being the water
+const drawTrough = (ctx: Ctx, w: number, h: number, color: string, rnd: () => number) => {
+	shadowBox(ctx, w, h, 0.04);
+	lengthwise(ctx, w, h, (w, h) => {
+		const x = (-w / 2) + inset;
+		const y = (-h / 2) + inset + 0.08;
+		const bw = w - (inset * 2);
+		const bh = h - (inset * 2) - 0.16;
+		woodBox(ctx, x, y, bw, bh, '7A5A3A', 0.03, true, rnd);
+		const wx = x + 0.07;
+		const wy = y + 0.07;
+		const ww = bw - 0.14;
+		const wh = bh - 0.14;
+		const g = ctx.createLinearGradient(0, wy, 0, wy + wh);
+		g.addColorStop(0, rgba(color, 1, 0.7));
+		g.addColorStop(1, rgba(color, 1, 1.15));
+		ctx.fillStyle = g;
+		ctx.fillRect(wx, wy, ww, wh);
+		ctx.strokeStyle = rgba('FFFFFF', 0.35);
+		ctx.lineWidth = 0.01;
+		for (let n = 0; n < 3; ++n) {
+			const rx = wx + (rnd() * ww * 0.7);
+			const ry = wy + (wh * (0.3 + (rnd() * 0.4)));
+			ctx.beginPath();
+			ctx.moveTo(rx, ry);
+			ctx.quadraticCurveTo(rx + 0.06, ry - 0.02, rx + 0.12, ry);
+			ctx.stroke();
+		}
+		// Iron bands at each end
+		ctx.fillStyle = rgba(IRON, 1);
+		ctx.fillRect(x + 0.04, y, 0.03, bh);
+		ctx.fillRect(x + bw - 0.07, y, 0.03, bh);
+	});
+};
+
+// A scarecrow seen from above: a straw hat on a cross-pole, with ragged sleeves hanging off the arms; the colour is the coat
+const drawScarecrow = (ctx: Ctx, w: number, h: number, color: string, rnd: () => number) => {
+	const s = Math.min(w, h);
+	// Shadow of the whole figure
+	ctx.fillStyle = SHADOW;
+	ctx.fillRect((-s * 0.42) + 0.04, (-s * 0.06) + 0.05, s * 0.84, s * 0.12);
+	ctx.beginPath();
+	ctx.arc(0.04, 0.05, s * 0.22, 0, Math.PI * 2);
+	ctx.fill();
+	// The arm pole
+	ctx.fillStyle = rgba('7A5A3A', 1);
+	ctx.fillRect(-s * 0.44, -s * 0.03, s * 0.88, s * 0.06);
+	// The coat across the shoulders, with tattered sleeves
+	ctx.fillStyle = rgba(color, 1);
+	ctx.beginPath();
+	ctx.moveTo(-s * 0.34, -s * 0.09);
+	ctx.lineTo(s * 0.34, -s * 0.09);
+	for (let i = 0; i <= 6; ++i) {
+		const x = (s * 0.34) - ((i / 6) * s * 0.68);
+		ctx.lineTo(x, (s * 0.1) + (rnd() * s * 0.08));
+	}
+	ctx.closePath();
+	ctx.fill();
+	ctx.strokeStyle = rgba(color, 1, 0.5);
+	ctx.lineWidth = 0.012;
+	ctx.stroke();
+	// A patch
+	ctx.fillStyle = rgba(color, 1, 1.4);
+	ctx.fillRect(s * 0.12, -s * 0.05, s * 0.08, s * 0.07);
+	// Straw poking out of the cuffs
+	ctx.strokeStyle = rgba('D8B860', 1);
+	ctx.lineWidth = 0.012;
+	[ -1, 1 ].forEach(side => {
+		for (let n = 0; n < 5; ++n) {
+			ctx.beginPath();
+			ctx.moveTo(side * s * 0.34, (rnd() - 0.5) * s * 0.1);
+			ctx.lineTo(side * s * (0.4 + (rnd() * 0.07)), (rnd() - 0.5) * s * 0.16);
+			ctx.stroke();
+		}
+	});
+	// The wide straw hat
+	const g = ctx.createRadialGradient(-s * 0.05, -s * 0.05, 0, 0, 0, s * 0.2);
+	g.addColorStop(0, rgba('E0C070', 1));
+	g.addColorStop(1, rgba('A08040', 1));
+	ctx.fillStyle = g;
+	ctx.beginPath();
+	ctx.arc(0, 0, s * 0.2, 0, Math.PI * 2);
+	ctx.fill();
+	ctx.strokeStyle = rgba('6A5020', 1);
+	ctx.stroke();
+	ctx.fillStyle = rgba('C8A050', 1);
+	ctx.beginPath();
+	ctx.arc(0, 0, s * 0.1, 0, Math.PI * 2);
+	ctx.fill();
+	ctx.stroke();
+};
+
+// A stack of split logs, lying along its length with their cut ends showing
+const drawWoodpile = (ctx: Ctx, w: number, h: number, color: string, rnd: () => number) => {
+	shadowBox(ctx, w, h, 0.08);
+	lengthwise(ctx, w, h, (w, h) => {
+		const rows = Math.max(3, Math.round((h - 0.1) / 0.16));
+		const lh = (h - (inset * 2)) / rows;
+		for (let r = 0; r < rows; ++r) {
+			const y = (-h / 2) + inset + (r * lh);
+			const shift = (rnd() - 0.5) * 0.12;
+			const x = (-w / 2) + inset + 0.02 + Math.max(0, shift);
+			const lw = w - (inset * 2) - 0.04 - Math.abs(shift);
+			// Bark
+			const g = ctx.createLinearGradient(0, y, 0, y + lh);
+			g.addColorStop(0, rgba(color, 1, 1.1));
+			g.addColorStop(1, rgba(color, 1, 0.6));
+			ctx.fillStyle = g;
+			ctx.beginPath();
+			ctx.roundRect(x, y + 0.01, lw, lh - 0.02, lh / 2);
+			ctx.fill();
+			ctx.strokeStyle = rgba(color, 1, 0.35);
+			ctx.lineWidth = 0.01;
+			ctx.stroke();
+			// Cut ends: pale wood with rings
+			[ x + (lh / 2), x + lw - (lh / 2) ].forEach(cx => {
+				ctx.fillStyle = rgba('D8B888', 1);
+				ctx.beginPath();
+				ctx.ellipse(cx, y + (lh / 2), lh * 0.32, (lh / 2) - 0.015, 0, 0, Math.PI * 2);
+				ctx.fill();
+				ctx.strokeStyle = rgba('8A6A40', 0.8);
+				ctx.lineWidth = 0.006;
+				ctx.beginPath();
+				ctx.ellipse(cx, y + (lh / 2), lh * 0.16, lh * 0.22, 0, 0, Math.PI * 2);
+				ctx.stroke();
+			});
+		}
+	});
+};
+
+// A toppled stone column, broken into drums along its length, with its capital at one end
+const drawFallenColumn = (ctx: Ctx, w: number, h: number, color: string, rnd: () => number) => {
+	lengthwise(ctx, w, h, (w, h) => {
+		const r = (h / 2) - 0.12;
+		const left = (-w / 2) + 0.12;
+		const right = (w / 2) - 0.12;
+		// The capital, a wider block at the left
+		const capW = Math.min(0.4, w * 0.15);
+		ctx.fillStyle = SHADOW;
+		ctx.fillRect(left + 0.04, (-h / 2) + 0.1, capW, h - 0.12);
+		ctx.fillRect(left + capW + 0.04, -r + 0.05, right - left - capW, r * 2);
+		const capital = ctx.createLinearGradient(0, -h / 2, 0, h / 2);
+		capital.addColorStop(0, rgba(color, 1, 1.2));
+		capital.addColorStop(1, rgba(color, 1, 0.7));
+		ctx.fillStyle = capital;
+		ctx.fillRect(left, (-h / 2) + 0.06, capW, h - 0.12);
+		ctx.strokeStyle = rgba(color, 1, 0.45);
+		ctx.lineWidth = 0.014;
+		ctx.strokeRect(left, (-h / 2) + 0.06, capW, h - 0.12);
+		// The shaft, in drums with gaps where it broke
+		const drums = Math.max(2, Math.round((right - left - capW) / 0.9));
+		const each = (right - left - capW) / drums;
+		for (let d = 0; d < drums; ++d) {
+			const x = left + capW + (d * each) + (d === 0 ? 0 : 0.05);
+			const dw = each - (d === 0 ? 0.03 : 0.08);
+			const tilt = d === 0 ? 0 : (rnd() - 0.5) * 0.08;
+			ctx.save();
+			ctx.translate(x + (dw / 2), tilt);
+			ctx.rotate(tilt * 0.6);
+			const g = ctx.createLinearGradient(0, -r, 0, r);
+			g.addColorStop(0, rgba(color, 1, 0.75));
+			g.addColorStop(0.35, rgba(color, 1, 1.25));
+			g.addColorStop(1, rgba(color, 1, 0.6));
+			ctx.fillStyle = g;
+			ctx.fillRect(-dw / 2, -r, dw, r * 2);
+			// Fluting along the shaft
+			ctx.strokeStyle = rgba(color, 0.6, 0.55);
+			ctx.lineWidth = 0.008;
+			for (let f = 1; f < 5; ++f) {
+				const fy = -r + ((f / 5) * r * 2);
+				ctx.beginPath();
+				ctx.moveTo(-dw / 2, fy);
+				ctx.lineTo(dw / 2, fy);
+				ctx.stroke();
+			}
+			ctx.strokeStyle = rgba(color, 1, 0.4);
+			ctx.lineWidth = 0.014;
+			ctx.strokeRect(-dw / 2, -r, dw, r * 2);
+			ctx.restore();
+		}
+		// Chips of stone where it broke
+		for (let n = 0; n < drums * 3; ++n) {
+			const x = left + capW + (rnd() * (right - left - capW));
+			const y = (rnd() > 0.5 ? 1 : -1) * (r + 0.03 + (rnd() * 0.05));
+			ctx.fillStyle = rgba(color, 1, 0.9);
+			ctx.beginPath();
+			ctx.arc(x, y, 0.015 + (rnd() * 0.02), 0, Math.PI * 2);
+			ctx.fill();
+		}
+	});
+};
+
 // A cannon on its carriage, the muzzle pointing to the front
 const drawCannon = (ctx: Ctx, w: number, h: number, color: string, rnd: () => number) => {
 	lengthwise(ctx, h, w, (h, w) => {
@@ -2848,6 +3044,18 @@ export const drawFurnitureArt = (ctx: Ctx, kind: MapFurnitureKind, w: number, h:
 			break;
 		case 'wreckage':
 			drawWreckage(ctx, w, h, c, rnd);
+			break;
+		case 'trough':
+			drawTrough(ctx, w, h, c, rnd);
+			break;
+		case 'scarecrow':
+			drawScarecrow(ctx, w, h, c, rnd);
+			break;
+		case 'woodpile':
+			drawWoodpile(ctx, w, h, c, rnd);
+			break;
+		case 'fallen-column':
+			drawFallenColumn(ctx, w, h, c, rnd);
 			break;
 	}
 };

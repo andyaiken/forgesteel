@@ -725,7 +725,7 @@ export class TacticalMapLogic {
 
 	// Walls that can be seen through: glass, bars, railings and fences
 	static wallBlocksLineOfSight(texture: MapWallTexture) {
-		const seeThrough: MapWallTexture[] = [ 'window', 'bars', 'railing', 'iron-fence', 'portcullis', 'stained-glass', 'force-field' ];
+		const seeThrough: MapWallTexture[] = [ 'window', 'bars', 'railing', 'iron-fence', 'portcullis', 'stained-glass', 'force-field', 'fence' ];
 		return !seeThrough.includes(texture);
 	}
 
@@ -776,6 +776,8 @@ export class TacticalMapLogic {
 				return 'earth';
 			case 'straw':
 				return 'wood';
+			case 'crops':
+				return 'fence';
 			case 'ice':
 				return 'ice';
 			case 'grating':

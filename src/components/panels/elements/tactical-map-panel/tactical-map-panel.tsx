@@ -2,7 +2,9 @@ import { BarsOutlined, CloseOutlined, DownloadOutlined, DragOutlined, ExpandOutl
 import { Button, ColorPicker, Divider, Drawer, Popover, Segmented, Select, Slider, Space, Upload } from 'antd';
 import { CSSProperties, MouseEvent, PointerEvent, ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { HeroToken, MonsterToken } from '@/components/panels/token/token';
+import { MapArtCategory, MapArtPreview } from '@/components/panels/elements/tactical-map-panel/map-art-preview/map-art-preview';
 import { MapBoundaries, MapFurniture, MapFurnitureKind, MapItem, MapLight, MapMini, MapPosition, MapSticker, MapStickerKind, MapTexture, MapTile, MapWall, MapWallTexture, MapZone, TacticalMap } from '@/models/tactical-map';
+import { floorTextures, wallTextures } from '@/components/panels/elements/tactical-map-panel/map-canvas/map-texture-options';
 import { furnitureKinds, getFurnitureDefaultColor } from '@/components/panels/elements/tactical-map-panel/map-canvas/map-furniture-art';
 import { getStickerDefaultColor, stickerKinds } from '@/components/panels/elements/tactical-map-panel/map-canvas/map-sticker-art';
 import { Collections } from '@/utils/collections';
@@ -19,6 +21,7 @@ import { HeaderText } from '@/components/controls/header-text/header-text';
 import { Hero } from '@/models/hero';
 import { HeroLogic } from '@/logic/hero-logic';
 import { HeroVitalsModal } from '@/components/modals/hero-vitals/hero-vitals-modal';
+import { MapArtSelectModal } from '@/components/modals/select/map-art-select/map-art-select-modal';
 import { MapCanvas } from '@/components/panels/elements/tactical-map-panel/map-canvas/map-canvas';
 import { MapFurniturePanel } from '@/components/panels/elements/tactical-map-panel/map-furniture/map-furniture';
 import { MapLightPanel } from '@/components/panels/elements/tactical-map-panel/map-light/map-light';
@@ -141,6 +144,21 @@ export const TacticalMapPanel = (props: Props) => {
 	const [ selectedMini, setSelectedMini ] = useState<{ type: 'hero' | 'monster', encounterID: string, id: string } | null>(null);
 	const [ selectedHero, setSelectedHero ] = useState<Hero | null>(null);
 	const [ selectedMonster, setSelectedMonster ] = useState<SelectedMonsterInfo | null>(null);
+	const [ artPicker, setArtPicker ] = useState<{ category: MapArtCategory, options: { value: string, label: string }[], selected: string, onSelect: (value: string) => void } | null>(null);
+
+	// A button showing the current floor, wall, furniture piece or sticker, which opens a picker with a preview of each option
+	const getArtButton = (category: MapArtCategory, options: { value: string, label: string }[], selected: string, onSelect: (value: string) => void, width: number) => {
+		const label = options.find(o => o.value === selected)?.label ?? selected;
+		return (
+			<Button
+				style={{ width: `${width}px`, flexShrink: 0, justifyContent: 'flex-start', paddingLeft: '4px' }}
+				onClick={() => setArtPicker({ category: category, options: options, selected: selected, onSelect: onSelect })}
+			>
+				<MapArtPreview category={category} value={selected} width={36} />
+				<span className='ds-text'>{label}</span>
+			</Button>
+		);
+	};
 
 	const panelRef = useRef<HTMLDivElement>(null);
 	const longPressRef = useRef<{ timer: number, x: number, y: number } | null>(null);
@@ -910,13 +928,7 @@ export const TacticalMapPanel = (props: Props) => {
 		if ((editMode === TacticalMapEditMode.Furniture) && editAdding) {
 			return (
 				<div className='tactical-map-toolbar bottom-toolbar'>
-					<Select
-						style={{ width: '150px', flexShrink: 0 }}
-						options={furnitureKinds.map(k => ({ value: k.kind, label: k.label }))}
-						optionRender={option => <div className='ds-text'>{option.data.label}</div>}
-						value={furnitureKind}
-						onChange={setFurnitureKind}
-					/>
+					{getArtButton('furniture', furnitureKinds.map(k => ({ value: k.kind, label: k.label })), furnitureKind, value => setFurnitureKind(value as MapFurnitureKind), 190)}
 					<div>
 						Click a square to place this item, or drag to set its size
 					</div>
@@ -927,13 +939,7 @@ export const TacticalMapPanel = (props: Props) => {
 		if ((editMode === TacticalMapEditMode.Stickers) && editAdding) {
 			return (
 				<div className='tactical-map-toolbar bottom-toolbar'>
-					<Select
-						style={{ width: '180px', flexShrink: 0 }}
-						options={stickerKinds.map(k => ({ value: k.kind, label: k.label }))}
-						optionRender={option => <div className='ds-text'>{option.data.label}</div>}
-						value={stickerKind}
-						onChange={setStickerKind}
-					/>
+					{getArtButton('sticker', stickerKinds.map(k => ({ value: k.kind, label: k.label })), stickerKind, value => setStickerKind(value as MapStickerKind), 190)}
 					<div>
 						Click anywhere on the map to place this sticker
 					</div>
@@ -1294,35 +1300,7 @@ export const TacticalMapPanel = (props: Props) => {
 								/>
 								{
 									item.content.type === 'texture' ?
-										<Select
-											style={{ width: '150px', flexShrink: 0 }}
-											options={[
-												{ value: 'acid', label: 'Acid' },
-												{ value: 'brick', label: 'Brickwork' },
-												{ value: 'cave', label: 'Cave floor' },
-												{ value: 'chasm', label: 'Chasm' },
-												{ value: 'cobblestone', label: 'Cobblestones' },
-												{ value: 'dirt', label: 'Dirt' },
-												{ value: 'flagstone', label: 'Flagstones' },
-												{ value: 'wood', label: 'Floorboards' },
-												{ value: 'grass', label: 'Grass' },
-												{ value: 'grating', label: 'Grating' },
-												{ value: 'gravel', label: 'Gravel' },
-												{ value: 'ice', label: 'Ice' },
-												{ value: 'lava', label: 'Lava' },
-												{ value: 'marble', label: 'Marble' },
-												{ value: 'metal', label: 'Metal deck' },
-												{ value: 'mud', label: 'Mud' },
-												{ value: 'sand', label: 'Sand' },
-												{ value: 'snow', label: 'Snow' },
-												{ value: 'straw', label: 'Straw' },
-												{ value: 'undergrowth', label: 'Undergrowth' },
-												{ value: 'water', label: 'Water' }
-											]}
-											optionRender={option => <div className='ds-text'>{option.data.label}</div>}
-											value={item.content.texture}
-											onChange={setContentTexture}
-										/>
+										getArtButton('floor', floorTextures, item.content.texture, value => setContentTexture(value as MapTexture), 170)
 										: null
 								}
 								{
@@ -1432,33 +1410,7 @@ export const TacticalMapPanel = (props: Props) => {
 											<Field label='Length' value={item.pointB.x - item.pointA.x} />
 										</NumberSpin>
 								}
-								<Select
-									style={{ width: '160px', flexShrink: 0 }}
-									options={[
-										{ value: 'bars', label: 'Bars' },
-										{ value: 'brick', label: 'Brickwork' },
-										{ value: 'curtain', label: 'Curtain' },
-										{ value: 'metal-door', label: 'Door (metal)' },
-										{ value: 'door', label: 'Door (wood)' },
-										{ value: 'earth', label: 'Earth bank' },
-										{ value: 'force-field', label: 'Force field' },
-										{ value: 'hedge', label: 'Hedge' },
-										{ value: 'ice', label: 'Ice' },
-										{ value: 'iron-fence', label: 'Iron fence' },
-										{ value: 'masonry', label: 'Masonry' },
-										{ value: 'metal', label: 'Metal bulkhead' },
-										{ value: 'palisade', label: 'Palisade' },
-										{ value: 'portcullis', label: 'Portcullis' },
-										{ value: 'railing', label: 'Railing' },
-										{ value: 'rock', label: 'Rock' },
-										{ value: 'stained-glass', label: 'Stained glass' },
-										{ value: 'wood', label: 'Timber' },
-										{ value: 'window', label: 'Window' }
-									]}
-									optionRender={option => <div className='ds-text'>{option.data.label}</div>}
-									value={item.texture}
-									onChange={setWallTexture}
-								/>
+								{getArtButton('wall', wallTextures, item.texture, value => setWallTexture(value as MapWallTexture), 170)}
 								<Popover
 									content={
 										<>
@@ -2342,6 +2294,22 @@ export const TacticalMapPanel = (props: Props) => {
 				</div>
 				{getBottomToolbar()}
 			</div>
+			<Drawer open={!!artPicker} onClose={() => setArtPicker(null)} closeIcon={null} size={500}>
+				{
+					artPicker ?
+						<MapArtSelectModal
+							category={artPicker.category}
+							options={artPicker.options}
+							selected={artPicker.selected}
+							onSelect={value => {
+								artPicker.onSelect(value);
+								setArtPicker(null);
+							}}
+							onClose={() => setArtPicker(null)}
+						/>
+						: null
+				}
+			</Drawer>
 			<Drawer open={!!selectedMonster} onClose={() => setSelectedMonster(null)} closeIcon={null} size={500}>
 				{
 					selectedMonster ?

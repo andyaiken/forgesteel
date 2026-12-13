@@ -270,6 +270,9 @@ export class MapCanvasRenderer {
 			case 'straw':
 				this.drawStraw(tile, path, base);
 				break;
+			case 'crops':
+				this.drawCrops(tile, path, base);
+				break;
 			case 'chasm':
 				this.drawChasm(tile, path, base);
 				break;
@@ -305,6 +308,7 @@ export class MapCanvasRenderer {
 		gravel: { r: 132, g: 124, b: 112 },
 		acid: { r: 104, g: 176, b: 40 },
 		straw: { r: 198, g: 168, b: 94 },
+		crops: { r: 96, g: 72, b: 46 },
 		chasm: { r: 92, g: 84, b: 76 }
 	};
 
@@ -556,6 +560,41 @@ export class MapCanvasRenderer {
 			}
 		});
 		ctx.lineCap = 'butt';
+	};
+
+	// A ploughed field: dark furrows running across the map, with a row of leafy plants along each ridge
+	private drawCrops = (tile: MapTile, path: Path2D, base: RGB) => {
+		const ctx = this.ctx;
+		const s = this.size;
+		ctx.fillStyle = shade(base, 0.85);
+		ctx.fill(path);
+		this.mottle(tile, base, { count: 3, radius: 0.5, spread: 0.6, light: 0.7, range: 0.4, alpha: 0.35, seed: 1600 });
+		const rows = 3;
+		this.forEachCellWithMargin(tile, (cx, cy) => {
+			for (let r = 0; r < rows; ++r) {
+				const y = this.py(cy) + (((r + 0.5) / rows) * s);
+				// The furrow beside the ridge
+				ctx.fillStyle = rgbaShade(base, 0.55, 0.6);
+				ctx.fillRect(this.px(cx), y + (s * 0.07), s, s * 0.09);
+				// Plants along the ridge
+				const plants = this.detailed ? 4 : 2;
+				for (let i = 0; i < plants; ++i) {
+					const x = this.px(cx) + (((i + 0.5) / plants) * s) + ((hash(cx, cy, 1610 + (r * 10) + i) - 0.5) * s * 0.08);
+					const size = s * (0.07 + (hash(cx, cy, 1650 + (r * 10) + i) * 0.04));
+					const green = 0.85 + (hash(cx, cy, 1690 + (r * 10) + i) * 0.4);
+					ctx.fillStyle = `rgb(${Math.round(70 * green)}, ${Math.round(118 * green)}, ${Math.round(40 * green)})`;
+					ctx.beginPath();
+					ctx.arc(x, y, size, 0, Math.PI * 2);
+					ctx.fill();
+					if (this.detailed) {
+						ctx.fillStyle = 'rgba(150, 200, 90, 0.5)';
+						ctx.beginPath();
+						ctx.arc(x - (size * 0.3), y - (size * 0.3), size * 0.45, 0, Math.PI * 2);
+						ctx.fill();
+					}
+				}
+			}
+		});
 	};
 
 	// A drop into darkness, with a broken rocky lip around its edge
@@ -1561,6 +1600,12 @@ export class MapCanvasRenderer {
 			case 'force-field':
 				this.drawForceField(seg, t, horizontal);
 				return;
+			case 'fence':
+				this.drawFence(seg, t, horizontal);
+				return;
+			case 'battlement':
+				this.drawBattlement(seg, t, horizontal);
+				return;
 		}
 
 		// Drop shadow cast "south" by the wall's height
@@ -2211,6 +2256,78 @@ export class MapCanvasRenderer {
 			ctx.arc(x, y, post / 2, 0, Math.PI * 2);
 			ctx.fill();
 		});
+	};
+
+	// A split-rail farm fence: two weathered rails between rough posts; it stops movement but not sight
+	private drawFence = (seg: Segment, t: number, horizontal: boolean) => {
+		const ctx = this.ctx;
+		const s = this.size;
+		const railDepth = Math.max(1.5, t * 0.22);
+		ctx.save();
+		ctx.shadowColor = 'rgba(0, 0, 0, 0.6)';
+		ctx.shadowBlur = s * 0.08;
+		ctx.shadowOffsetY = s * 0.04;
+		[ -0.22, 0.22 ].forEach(offset => {
+			const rail = this.spanRect(seg, railDepth, 0, horizontal);
+			const dx = horizontal ? 0 : offset * t;
+			const dy = horizontal ? offset * t : 0;
+			ctx.fillStyle = '#9a8468';
+			ctx.fillRect(rail.x + dx, rail.y + dy, rail.w, rail.h);
+		});
+		ctx.restore();
+		const post = t * 0.75;
+		this.drawPosts(seg, horizontal, (x, y) => {
+			ctx.fillStyle = '#6e5a42';
+			ctx.beginPath();
+			ctx.arc(x, y, post / 2, 0, Math.PI * 2);
+			ctx.fill();
+			ctx.strokeStyle = '#2a2016';
+			ctx.lineWidth = Math.max(0.75, s * 0.012);
+			ctx.stroke();
+		});
+	};
+
+	// A thick defensive wall with a crenellated parapet: a walkway along it, and merlons standing up along one edge
+	private drawBattlement = (seg: Segment, t: number, horizontal: boolean) => {
+		const ctx = this.ctx;
+		const s = this.size;
+		const wide = t * 2.2;
+		const body = this.spanRect(seg, wide, -wide / 2, horizontal);
+		ctx.save();
+		ctx.shadowColor = 'rgba(0, 0, 0, 0.8)';
+		ctx.shadowBlur = s * 0.3;
+		ctx.shadowOffsetY = s * 0.1;
+		ctx.fillStyle = '#4a443e';
+		ctx.fillRect(body.x, body.y, body.w, body.h);
+		ctx.restore();
+		// The wall walk
+		const walk = this.spanRect(seg, wide * 0.5, -wide / 2, horizontal);
+		ctx.fillStyle = '#6a625a';
+		ctx.fillRect(walk.x + (horizontal ? 0 : wide * 0.2), walk.y + (horizontal ? wide * 0.2 : 0), walk.w, walk.h);
+		// Merlons along the outer edge, with gaps (crenels) between them
+		const length = horizontal ? body.w : body.h;
+		const count = Math.max(1, Math.round(length / (s * 0.5)));
+		const step = length / count;
+		const depth = wide * 0.38;
+		for (let i = 0; i < count; ++i) {
+			const d = (i * step) + (step * 0.12);
+			const len = step * 0.6;
+			const x = horizontal ? body.x + d : body.x;
+			const y = horizontal ? body.y : body.y + d;
+			const w = horizontal ? len : depth;
+			const h = horizontal ? depth : len;
+			const g = horizontal ? ctx.createLinearGradient(0, y, 0, y + h) : ctx.createLinearGradient(x, 0, x + w, 0);
+			g.addColorStop(0, '#8a8178');
+			g.addColorStop(1, '#5a534c');
+			ctx.fillStyle = g;
+			ctx.fillRect(x, y, w, h);
+			ctx.strokeStyle = 'rgba(0, 0, 0, 0.6)';
+			ctx.lineWidth = Math.max(0.75, s * 0.015);
+			ctx.strokeRect(x, y, w, h);
+		}
+		ctx.strokeStyle = '#1e1a17';
+		ctx.lineWidth = Math.max(1, s * 0.02);
+		ctx.strokeRect(body.x, body.y, body.w, body.h);
 	};
 
 	// A row of sharpened logs, seen end-on from above

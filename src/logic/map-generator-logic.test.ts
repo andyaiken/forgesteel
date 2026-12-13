@@ -20,7 +20,7 @@ const footprint = (f: MapFurniture) => {
 	return cells;
 };
 
-const newTypes: MapGeneratorType[] = [ 'building', 'streets', 'harbour', 'sewers', 'temple', 'graveyard', 'war-camp', 'ship', 'mine', 'wilderness', 'starship' ];
+const newTypes: MapGeneratorType[] = [ 'building', 'streets', 'harbour', 'sewers', 'temple', 'graveyard', 'war-camp', 'ship', 'mine', 'fortress', 'ruins', 'farmstead', 'wilderness', 'starship' ];
 
 describe('MapGeneratorLogic', () => {
 	test('every generator is listed once', () => {
@@ -48,7 +48,7 @@ describe('MapGeneratorLogic', () => {
 		});
 	});
 
-	test.each([ 'building', 'streets', 'harbour', 'temple', 'graveyard', 'war-camp', 'starship' ] as MapGeneratorType[])('%s has doors, and no furniture in a doorway', type => {
+	test.each([ 'building', 'streets', 'harbour', 'temple', 'graveyard', 'war-camp', 'fortress', 'farmstead', 'starship' ] as MapGeneratorType[])('%s has doors, and no furniture in a doorway', type => {
 		for (let run = 0; run < 10; ++run) {
 			const map = generate(type, 5);
 			const doors = map.items.filter(i => i.type === 'wall').filter(w => TacticalMapLogic.isDoor(w.texture));
@@ -135,6 +135,33 @@ describe('MapGeneratorLogic', () => {
 			const tiles = map.items.filter(i => i.type === 'tile');
 			expect(tiles.filter(t => t.notes === 'Tunnel')).toHaveLength(size);
 			expect(map.items.filter(i => i.type === 'furniture').some(f => (f as MapFurniture).kind === 'rails')).toBe(true);
+		}
+	});
+
+	test('a fortress has a battlemented wall, a portcullis gate and a throne', () => {
+		const map = generate('fortress', 3);
+		const walls = map.items.filter(i => i.type === 'wall');
+		expect(walls.some(w => w.texture === 'battlement')).toBe(true);
+		expect(walls.filter(w => w.texture === 'portcullis').length).toBeGreaterThanOrEqual(2);
+		expect(map.items.filter(i => i.type === 'furniture').some(f => (f as MapFurniture).kind === 'throne')).toBe(true);
+	});
+
+	test('ruins have breached walls with fallen masonry', () => {
+		for (let i = 0; i < 10; ++i) {
+			const map = generate('ruins', 3);
+			expect(map.items.some(i => (i.type === 'wall') && (i.texture === 'masonry'))).toBe(true);
+			expect(map.items.filter(i => i.type === 'furniture').some(f => [ 'rubble-pile', 'fallen-column' ].includes((f as MapFurniture).kind))).toBe(true);
+			expect(map.items.some(i => i.type === 'light')).toBe(false);
+		}
+	});
+
+	test('a farmstead has one fenced field per size, and no lights', () => {
+		for (let size = 1; size <= 10; ++size) {
+			const map = generate('farmstead', size);
+			const fields = map.items.filter(i => i.type === 'tile').filter(t => (t.notes === 'Field') || (t.notes === 'Fallow field'));
+			expect(fields).toHaveLength(size);
+			expect(map.items.some(i => (i.type === 'wall') && (i.texture === 'fence'))).toBe(true);
+			expect(map.items.some(i => i.type === 'light')).toBe(false);
 		}
 	});
 

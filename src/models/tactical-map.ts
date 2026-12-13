@@ -28,7 +28,7 @@ export interface MapDimensions {
 export type MapItem = MapTile | MapWall | MapZone | MapMini | MapFog | MapLight | MapSticker | MapFurniture;
 
 export type MapTexture = 'flagstone' | 'brick' | 'wood' | 'cave' | 'dirt' | 'mud' | 'sand' | 'grass' | 'undergrowth' | 'snow' | 'water' | 'lava' | 'metal'
-	| 'cobblestone' | 'marble' | 'ice' | 'grating' | 'gravel' | 'acid' | 'straw' | 'chasm';
+	| 'cobblestone' | 'marble' | 'ice' | 'grating' | 'gravel' | 'acid' | 'straw' | 'chasm' | 'crops';
 
 export interface MapTile {
 	id: string;
@@ -46,7 +46,7 @@ export interface MapTile {
 }
 
 export type MapWallTexture = 'masonry' | 'brick' | 'rock' | 'wood' | 'earth' | 'hedge' | 'ice' | 'metal' | 'door' | 'metal-door' | 'window' | 'bars'
-	| 'railing' | 'iron-fence' | 'palisade' | 'portcullis' | 'stained-glass' | 'curtain' | 'force-field';
+	| 'railing' | 'iron-fence' | 'palisade' | 'portcullis' | 'stained-glass' | 'curtain' | 'force-field' | 'fence' | 'battlement';
 
 export interface MapWall {
 	id: string;
@@ -126,7 +126,7 @@ export type MapFurnitureKind = 'altar' | 'barrel' | 'bed' | 'bookshelf' | 'brazi
 	| 'alchemy-table' | 'boiler' | 'clockwork' | 'crystal' | 'orrery' | 'pipe' | 'tesla-coil' | 'workbench'
 	| 'fireplace' | 'grandfather-clock' | 'piano' | 'sofa'
 	| 'stairs' | 'ladder' | 'tent' | 'campfire' | 'cart' | 'market-stall' | 'gravestone' | 'coffin' | 'sarcophagus' | 'cage' | 'gallows' | 'throne' | 'banner'
-	| 'weapon-rack' | 'bar-counter' | 'well' | 'anvil' | 'cauldron' | 'haystack' | 'mine-cart' | 'tree-stump' | 'mast' | 'cannon' | 'rails' | 'support-beam' | 'ships-wheel' | 'rubble-pile' | 'wreckage';
+	| 'weapon-rack' | 'bar-counter' | 'well' | 'anvil' | 'cauldron' | 'haystack' | 'mine-cart' | 'tree-stump' | 'mast' | 'cannon' | 'rails' | 'support-beam' | 'ships-wheel' | 'rubble-pile' | 'wreckage' | 'trough' | 'scarecrow' | 'woodpile' | 'fallen-column';
 
 export interface MapFurniture {
 	id: string;

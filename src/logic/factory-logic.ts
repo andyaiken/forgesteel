@@ -1143,7 +1143,11 @@ export class FactoryLogic {
 			'support-beam': { width: 1, height: 1, blocksMovement: true, blocksLineOfSight: false },
 			'ships-wheel': { width: 1, height: 1, blocksMovement: true, blocksLineOfSight: false },
 			'rubble-pile': { width: 2, height: 2, blocksMovement: true, blocksLineOfSight: false },
-			'wreckage': { width: 2, height: 2, blocksMovement: true, blocksLineOfSight: false }
+			'wreckage': { width: 2, height: 2, blocksMovement: true, blocksLineOfSight: false },
+			'trough': { width: 2, height: 1, blocksMovement: true, blocksLineOfSight: false },
+			'scarecrow': { width: 1, height: 1, blocksMovement: true, blocksLineOfSight: false },
+			'woodpile': { width: 2, height: 1, blocksMovement: true, blocksLineOfSight: false },
+			'fallen-column': { width: 3, height: 1, blocksMovement: true, blocksLineOfSight: false }
 		};
 		const d = defaults[kind];
 

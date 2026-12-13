@@ -12,13 +12,17 @@ interface Props {
 	sourcebooks: Sourcebook[];
 	// For a connected player: the hero they're playing, whose minis they can move
 	heroID?: string | null;
-	onMoveMini?: (mapID: string, miniID: string, x: number, y: number, z?: number) => void;
+	onMoveMini?: (mapID: string, miniID: string, x: number, y: number, z?: number, path?: { x: number, y: number }[], free?: boolean) => void;
 	// Pings showing on the map, and (for a connected player) how to send one
 	pings?: MapPing[];
 	onPing?: (mapID: string, x: number, y: number, z: number) => void;
 	// For a connected player choosing an ability's targets: the minis chosen, and what to do when they click one
 	targetIDs?: string[];
 	onToggleTarget?: (miniID: string) => void;
+	// For a connected player: they clicked a mini (given by the hero or monster it stands for)
+	onSelectMini?: (contentID: string) => void;
+	// For a connected player: they double-clicked a mini (given by the hero or monster it stands for)
+	onOpenMini?: (contentID: string) => void;
 }
 
 /**
@@ -39,11 +43,13 @@ export const PlayerViewContent = (props: Props) => {
 				sourcebooks={props.sourcebooks}
 				mode={PanelMode.Full}
 				movableMiniIDs={TacticalMapLogic.getMovableMiniIDs(map, props.heroID, session.encounters)}
-				onMoveMini={props.onMoveMini ? (miniID, x, y, z) => props.onMoveMini!(map.id, miniID, x, y, z) : undefined}
+				onMoveMini={props.onMoveMini ? (miniID, x, y, z, path, free) => props.onMoveMini!(map.id, miniID, x, y, z, path, free) : undefined}
 				pings={props.pings}
 				onPing={props.onPing ? (x, y, z) => props.onPing!(map.id, x, y, z) : undefined}
 				targetIDs={props.targetIDs}
 				onToggleTarget={props.onToggleTarget}
+				onSelectMini={props.onSelectMini ? mini => mini.content && props.onSelectMini!(mini.content.id) : undefined}
+				onOpenMini={props.onOpenMini ? mini => mini.content && props.onOpenMini!(mini.content.id) : undefined}
 			/>
 		);
 	}

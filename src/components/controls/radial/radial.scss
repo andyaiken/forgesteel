@@ -1,6 +1,13 @@
 .radial {
 	display: flex;
-	flex-direction: column;
+	flex-direction: row;
+	align-items: center;
+	gap: 8px;
+
+	.pad {
+		display: flex;
+		flex-direction: column;
+	}
 
 	.row {
 		display: flex;
@@ -16,12 +23,47 @@
 			padding: 5px;
 			font-size: 20px;
 
+			&:not(.empty) {
+				cursor: pointer;
+			}
+
 			&:not(.empty):hover {
 				background-color: var(--fs-accent-wash);
 			}
 
 			&.diagonal {
 				transform: scale(0.8);
+			}
+		}
+	}
+
+	.levels {
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+		padding-left: 8px;
+		border-left: 1px solid var(--fs-border);
+
+		.level {
+			width: 32px;
+			height: 30px;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			border-radius: 4px;
+			font-size: 13px;
+			font-variant-numeric: tabular-nums;
+			cursor: pointer;
+
+			&:hover {
+				background-color: var(--fs-accent-wash);
+			}
+
+			&.selected {
+				background-color: var(--fs-accent-wash);
+				box-shadow: inset 0 0 0 1px var(--fs-accent);
+				color: var(--fs-accent);
+				font-weight: 600;
 			}
 		}
 	}

@@ -1,8 +1,7 @@
 import { ErrorBoundary } from '@/components/controls/error-boundary/error-boundary';
 import { MapFurniture } from '@/models/tactical-map';
 import { MapItemStyle } from '@/components/panels/elements/tactical-map-panel/tactical-map-panel';
-import { Markdown } from '@/components/controls/markdown/markdown';
-import { Popover } from 'antd';
+import { NotesPopover } from '@/components/panels/elements/tactical-map-panel/notes-popover/notes-popover';
 import { TacticalMapDisplayType } from '@/enums/tactical-map-display-type';
 import { useGridDrag } from '@/hooks/use-grid-drag';
 
@@ -33,7 +32,7 @@ export const MapFurniturePanel = (props: Props) => {
 
 	return (
 		<ErrorBoundary>
-			<Popover content={props.furniture.notes ? <Markdown text={props.furniture.notes} /> : null}>
+			<NotesPopover notes={props.furniture.notes}>
 				<div
 					className={className}
 					style={{ ...props.style, ...drag.style }}
@@ -45,7 +44,7 @@ export const MapFurniturePanel = (props: Props) => {
 						}
 					}}
 				/>
-			</Popover>
+			</NotesPopover>
 		</ErrorBoundary>
 	);
 };

@@ -87,18 +87,21 @@ export const MapCanvas = (props: Props) => {
 
 	useEffect(() => {
 		// Thumbnails are small enough to paint straight away
-		if (paintedRef.current || (props.display === TacticalMapDisplayType.Thumbnail)) {
+		if (props.display === TacticalMapDisplayType.Thumbnail) {
 			return paint();
 		}
 
-		// A frame to put the rest of the map on screen, then paint once that frame is shown
+		// A frame to put the rest of the map on screen, then paint once that frame is shown.
+		// The first time, a spinner shows meanwhile; after that (zooming, or an edit), the last picture is shown, stretched to the new size, for that frame
 		let stop: (() => void) | undefined = undefined;
 		let timer = 0;
 		const frame = window.requestAnimationFrame(() => {
 			timer = window.setTimeout(() => {
 				stop = paint();
-				paintedRef.current = true;
-				setPainted(true);
+				if (!paintedRef.current) {
+					paintedRef.current = true;
+					setPainted(true);
+				}
 			}, 0);
 		});
 		return () => {

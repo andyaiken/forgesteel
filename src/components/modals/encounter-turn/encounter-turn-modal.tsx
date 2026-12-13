@@ -106,9 +106,13 @@ export const EncounterTurnModal = (props: Props) => {
 			const copy = Utils.copy(encounter);
 
 			copy.malice += EncounterLogic.getMaliceGained(copy);
-			copy.round += 1;
-			copy.groups.forEach(g => g.encounterState = (g.id === combatantID) ? 'current' : 'ready');
-			copy.heroes.forEach(h => h.state.encounterState = (h.id === combatantID) ? 'current' : 'ready');
+			// Which also starts the heroes' fight (in round 1), or frees up their per-round gains
+			EncounterLogic.setRound(copy, copy.round + 1);
+			copy.groups.forEach(g => g.encounterState = 'ready');
+			copy.heroes.forEach(h => h.state.encounterState = 'ready');
+			if (combatantID) {
+				EncounterLogic.startTurn(copy, combatantID);
+			}
 			copy.additionalTurnsTaken = [];
 
 			setEncounter(copy);
@@ -151,12 +155,7 @@ export const EncounterTurnModal = (props: Props) => {
 			copy.heroes
 				.filter(h => h.id === currentID)
 				.forEach(h => h.state.encounterState = 'finished');
-			copy.groups
-				.filter(g => g.id === nextID)
-				.forEach(g => g.encounterState = 'current');
-			copy.heroes
-				.filter(h => h.id === nextID)
-				.forEach(h => h.state.encounterState = 'current');
+			EncounterLogic.startTurn(copy, nextID);
 
 			setEncounter(copy);
 			props.updateEncounter(copy);
@@ -335,7 +334,7 @@ export const EncounterTurnModal = (props: Props) => {
 						const copy = Utils.copy(encounter);
 						const group = copy.groups.find(g => g.id === groupID);
 						if (group) {
-							group.encounterState = 'current';
+							EncounterLogic.startTurn(copy, groupID);
 							setEncounter(copy);
 							props.updateEncounter(copy);
 							props.onClose();
@@ -346,7 +345,7 @@ export const EncounterTurnModal = (props: Props) => {
 						const copy = Utils.copy(encounter);
 						const hero = copy.heroes.find(h => h.id === heroID);
 						if (hero) {
-							hero.state.encounterState = 'current';
+							EncounterLogic.startTurn(copy, heroID);
 							setEncounter(copy);
 							props.updateEncounter(copy);
 							props.onClose();

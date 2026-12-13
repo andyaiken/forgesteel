@@ -109,6 +109,8 @@ You see the map your director is sharing, if any, and the chat: this is the **Ta
 
 At the table you can use your hero's abilities, with **Abilities** at the top (see [Using abilities](#/help/connected-abilities)), and when it's your hero's turn you're told, and can end it (see [Taking turns](#/help/connected-turns)).
 
+**Your hero in play**: double-click your hero's mini on the map to open their panel. **Vitals** has their stamina, recoveries and conditions, and **Resources** their heroic resource, surges and hero tokens - change them here as you play (spend a recovery, gain a surge), and the changes reach your director. **Abilities** lists their abilities. Double-click the mini of a creature your hero controls - a companion or retainer, say - for its vitals and abilities.
+
 **Choosing a hero**: click **Choose a hero** at the top of the page (once you're playing one, this button shows its name).
 
 * Under **From the Director** are the heroes in your director's party. Click **Play** to play one, or **Give up** to stop playing it. A hero someone else is playing says who.
@@ -164,13 +166,15 @@ The request appears in the chat as a single card, with a line for each player yo
 const connectedAbilities: HelpTopic = {
 	id: 'connected-abilities',
 	title: 'Using abilities',
-	summary: 'Players use their hero\'s abilities, and everyone sees the result.',
+	summary: 'Players use their hero\'s abilities (or their creatures\'), and everyone sees the result.',
 	image: connectedAbilitiesImage,
 	featureFlag: FeatureFlags.connectedPlayers.code,
 	content: `
 *Connected players is still being developed.*
 
-A player uses their hero's abilities from the **Table** screen. Click **Abilities** at the top to see the hero's abilities, grouped as on their sheet, with their heroic resource and surges. Click one to use it.
+A player uses their hero's abilities from the **Table** screen. Click **Abilities** at the top to see the hero's abilities, grouped and coloured as on their sheet, with their heroic resource and surges. Click one to use it.
+
+**Creatures the hero controls**: a hero's companion, retainers and summons can act too. When the hero controls any, the top of the abilities list lets the player choose who's acting; clicking one of their minis on the map does the same. The **Abilities** button then shows who's acting (*Abilities · Wolf*). A creature's abilities cost nothing, and its power rolls use its own characteristics.
 
 A bar appears under the map, showing the ability and who it can target. If you're sharing a map, the player clicks minis on it to choose the ability's targets - each one gets a red ring; click it again to take it off. (While they're choosing, they can't drag their own minis, so a click can't move one by mistake.) They choose any edges or banes, then click **Use and roll** - or **Cancel**. With no map shared, there are no targets to choose, but they can still use the ability.
 
@@ -181,6 +185,8 @@ Everyone sees it in the chat: who used which ability, its targets, how it rolled
 If the ability costs heroic resource, the director's app takes it from the hero (with any changes from the hero's features or their customization of it, as their sheet shows), and the chat says what was spent. If the hero doesn't have enough, nothing is spent, and the chat says that instead (the ability is still used, so the director can decide what happens).
 
 If the ability had targets, the director decides what happens to them; see [Applying ability results](#/help/connected-outcomes).
+
+The director can use abilities in the same way, for any monster or hero with a mini on the map - so they can stand in for a player who isn't there. See [Using a map in play](#/help/run-map).
 `
 };
 
@@ -257,6 +263,8 @@ const connectedMap: HelpTopic = {
 To show players a map, start it on the Session screen, click **Sharing**, and switch the map on. Only maps can be shared. Players see it as the [second screen](#/help/second-screen) does: everything under the fog of war is hidden, and so are hidden minis and reinforcements that haven't arrived yet. As you change the map, their view changes with it.
 
 **Moving minis**: a player can drag the mini of the hero they're playing, and the minis of anything their hero controls in the encounter - their companion, retainers and summons. These have an outline on their map. Their device asks your app to move one; your app checks it's theirs and moves it, and everyone sees it move. Players can't move anything else.
+
+The squares a mini is dragged over count towards its movement for the turn, and show on a badge on the mini; the count starts again at the start of its turn. If the move shouldn't count - they've been pushed, say - the player holds **Shift** as they let go. Hovering over a mini shows its stamina, conditions, speed and how far it's moved; double-clicking one of their own opens its vitals, resources and abilities.
 
 A player's mini has to stay on the map's floor, and can't go through a wall that blocks movement - a closed door, or a window or bars, included - but it can go through one that doesn't, such as a curtain. You can change whether any wall blocks movement in the map builder. You aren't limited: you can put any mini anywhere, through walls or off the map.
 

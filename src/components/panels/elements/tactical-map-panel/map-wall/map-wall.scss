@@ -22,4 +22,13 @@
 	&.selected {
 		outline: 3px solid var(--fs-accent-light);
 	}
+
+	// While destroying walls
+	&.destroyable {
+		cursor: crosshair;
+
+		&:hover {
+			outline: 2px solid rgb(217, 54, 62);
+		}
+	}
 }

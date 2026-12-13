@@ -1,0 +1,92 @@
+@use '../../../style/ability-colors';
+
+.ability-pick-list {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+
+	.ability-pick-group {
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+	}
+
+	// Each ability is a button
+	.ability-pick-row {
+		width: 100%;
+		padding: 8px 10px;
+		border-radius: 8px;
+		border: 1px solid var(--fs-card-outline);
+		background-color: var(--fs-surface-raised);
+		text-align: left;
+		font: inherit;
+		// A button doesn't take on the drawer's text colour, which is dark-on-dark in the dark theme
+		color: var(--fs-text);
+		cursor: pointer;
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+
+		// Coloured as ability cards are: a glow along the top in the colour of its action type,
+		// a gold frame if it's a signature ability, and an outline in its action colour if it costs a heroic resource
+		position: relative;
+		overflow: hidden;
+
+		&::before {
+			content: '';
+			position: absolute;
+			inset: 0;
+			border-radius: inherit;
+			pointer-events: none;
+			background:
+				linear-gradient(90deg, transparent, var(--ability-glow-edge, transparent) 50%, transparent) top / 100% 2px no-repeat,
+				radial-gradient(130% 60px at 50% 0, var(--ability-glow, transparent), transparent);
+		}
+
+		@each $name, $color in ability-colors.$usage-colors {
+			&[data-usage='#{$name}'] {
+				--ability-glow: #{rgba($color, 0.12)};
+				--ability-glow-edge: #{rgba($color, 0.7)};
+				--ability-outline: #{rgba($color, 0.45)};
+			}
+		}
+
+		&[data-cost='signature'] {
+			border-color: ability-colors.$signature-gold;
+			box-shadow: inset 0 0 0 1px #{rgba(ability-colors.$signature-gold, 0.35)};
+		}
+
+		&[data-cost='resource'][data-usage] {
+			border-color: var(--ability-outline);
+		}
+
+		&:hover {
+			border-color: var(--fs-border-strong);
+		}
+
+		> * {
+			position: relative;
+		}
+
+		.ability-pick-row-header {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 8px;
+		}
+
+		.ability-pick-row-details {
+			font-size: 13px;
+			color: var(--fs-text-muted);
+		}
+	}
+}
+
+html[data-theme='dark'] .ability-pick-list .ability-pick-row {
+	@each $name, $color in ability-colors.$usage-colors {
+		&[data-usage='#{$name}'] {
+			--ability-glow: #{rgba($color, 0.26)};
+			--ability-glow-edge: #{rgba($color, 0.9)};
+		}
+	}
+}

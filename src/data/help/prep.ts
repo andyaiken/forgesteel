@@ -137,7 +137,7 @@ Maps are drawn in an illustrated style, with textured floors, walls and lighting
 In the map builder, the toolbar has a mode for each kind of thing you can add:
 
 * **Map** - the map as a whole: rotate it, or clear it.
-* **Tiles** - floors of different kinds: flagstones, grass, water, ice, and so on.
+* **Tiles** - floors of different kinds: flagstones, grass, water, ice, and so on. Choose **Destroy**, then click a square of floor (or drag across several), to knock a hole in it, leaving rubble behind. Pictures and round floors can't be broken up.
 * **Walls** - walls, doors, windows, bars and hedges. Select a wall and click its options button to set:
     * **Blocks movement** - whether connected players can move their minis through it. A curtain can be walked through; most other walls can't.
     * **Blocks line-of-sight** - whether light passes through it. Windows, bars and fences let light through; most other walls don't.
@@ -146,6 +146,8 @@ In the map builder, the toolbar has a mode for each kind of thing you can add:
     * **Draw as broken** - for windows and stained glass: the glass is drawn smashed, with shards on the floor.
 
     Choosing a wall's type sets whether it blocks movement and line of sight to suit it, so change these after choosing the type. **Draw as open** and **Draw as broken** only change how the wall looks: to let players through an open door, or light through it, turn off **Blocks movement** or **Blocks line-of-sight** as well.
+
+    To smash through a wall, choose **Destroy**, then click it: a square's length of it is knocked out, leaving a gap strewn with rubble (or broken glass, for a window). Only straight walls can be cut.
 * **Overlays** - zones such as difficult terrain, hazards and areas of effect.
 * **Lights** - light sources. Choose a preset such as a torch, candle or magical light, then adjust its radius, color and flicker.
 * **Furniture** - objects such as tables, chairs, barrels, rugs and pools. Click a square to place one, or drag to set its size. You can set whether it blocks movement or line of sight.

@@ -1,5 +1,6 @@
 import { Button, Divider, Flex, Segmented, Space } from 'antd';
 import { CopyOutlined, EditFilled, EditOutlined, UploadOutlined } from '@ant-design/icons';
+import { Ability } from '@/models/ability';
 import { ControlledMonsterCustomizePanel } from '@/components/panels/controlled-monster-customize/controlled-monster-customize-panel';
 import { Element } from '@/models/element';
 import { Encounter } from '@/models/encounter';
@@ -40,6 +41,8 @@ interface Props {
 	updateEncounter?: (encounter: Encounter) => void;
 	exportElementData?: (category: string, element: Element) => void;
 	copyElementCode?: (kind: SharedElementKind, element: Element) => void;
+	// Use one of its abilities at the table (the director, for a monster on the map)
+	onUseAbility?: (ability: Ability) => void;
 }
 
 export const MonsterModal = (props: Props) => {
@@ -181,6 +184,7 @@ export const MonsterModal = (props: Props) => {
 							summon={props.summon}
 							sourcebooks={props.sourcebooks}
 							mode={PanelMode.Full}
+							onUseAbility={props.onUseAbility}
 						/>
 						{
 							props.controller && props.onChange ?

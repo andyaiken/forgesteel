@@ -1,10 +1,12 @@
-import { Alert, Button, Drawer, Input, Segmented, Space } from 'antd';
+import { Alert, Button, Drawer, Input, Space } from 'antd';
 import { AppFooter, FooterParams } from '@/components/panels/app-footer/app-footer';
 import { LogoutOutlined, ThunderboltOutlined, UserOutlined } from '@ant-design/icons';
+import { PlayerAbilitiesModal, PlayerCreaturePage } from '@/components/modals/player-abilities/player-abilities-modal';
 import { PlayerConnection, getClientID, getPlayerJoinStatusText, usePlayerJoinContext } from '@/hooks/use-player-join';
 import { ReactNode, useEffect, useMemo, useState } from 'react';
 import { useHeroes, useOptions, useSourcebooks } from '@/contexts/data-context';
 import { Ability } from '@/models/ability';
+import { AbilityUseBar } from '@/components/panels/ability-use-bar/ability-use-bar';
 import { AppHeader } from '@/components/panels/app-header/app-header';
 import { ButtonGroup } from '@/components/controls/button-group/button-group';
 import { Characteristic } from '@/enums/characteristic';
@@ -14,15 +16,16 @@ import { Empty } from '@/components/controls/empty/empty';
 import { ErrorBoundary } from '@/components/controls/error-boundary/error-boundary';
 import { FeatureFlags } from '@/utils/feature-flags';
 import { HeaderText } from '@/components/controls/header-text/header-text';
+import { Hero } from '@/models/hero';
 import { HeroLogic } from '@/logic/hero-logic';
-import { PlayerAbilitiesModal } from '@/components/modals/player-abilities/player-abilities-modal';
+import { Monster } from '@/models/monster';
 import { PlayerChatLogic } from '@/logic/player-chat-logic';
 import { PlayerChatPanel } from '@/components/panels/player-chat/player-chat-panel';
 import { PlayerRollLogic } from '@/logic/player-roll-logic';
 import { PlayerViewContent } from '@/components/panels/player-view-content/player-view-content';
-import { ROLL_STATES } from '@/components/modals/player-roll/player-roll-modal';
 import { RollState } from '@/enums/roll-state';
 import { Sourcebook } from '@/models/sourcebook';
+import { Utils } from '@/utils/utils';
 import { useIsSmall } from '@/hooks/use-is-small';
 import { useParams } from 'react-router';
 
@@ -37,6 +40,8 @@ interface UsingPick {
 	/** The session it's in, so it isn't carried into another */
 	code: string;
 	abilityID: string;
+	/** Who's using it, when it isn't the hero: a creature the hero controls */
+	actorID?: string;
 	rollState: RollState;
 	/** The minis chosen as its targets */
 	targetIDs: string[];
@@ -119,18 +124,27 @@ const Joined = (props: JoinedProps) => {
 	const options = useOptions();
 	// The hero's abilities: the list open to pick one, and the one picked (with its edges or banes, and the minis chosen as its targets)
 	const [ choosingAbility, setChoosingAbility ] = useState(false);
+	// The list's tabs: the Abilities button opens it on their abilities, double-clicking their mini on their vitals
+	const [ drawerPage, setDrawerPage ] = useState<PlayerCreaturePage>('Abilities');
 	// Waiting for the director to end the hero's turn, after the player said so
 	const [ endingTurn, setEndingTurn ] = useState(false);
 	// (Kept for this tab, with the session's code, so that if the page reloads mid-pick the player carries on where they were)
 	const code = props.connection.joined?.code ?? '';
 	const [ usingPick, setUsingPick ] = useState<UsingPick | null>(() => getStoredPick(code));
 	useEffect(() => storePick(usingPick), [ usingPick ]);
+	// Who the player is acting as: their hero, or a creature their hero controls (picked in the abilities list, or by clicking its mini); null for the hero
+	const [ actorID, setActorID ] = useState<string | null>(null);
+	const actors = useMemo(() => hero ? PlayerRollLogic.getActors(hero) : [], [ hero ]);
+	const actor = actors.find(a => a.id === actorID) ?? hero;
+	const getAbilities = (creature: Hero | Monster | null) => creature ? PlayerRollLogic.getUsableAbilities(creature, [ ...props.sourcebooks, ...ownSourcebooks ], options.shownStandardAbilities) : [];
 	const abilities = useMemo(
-		() => hero ? PlayerRollLogic.getUsableAbilities(hero, [ ...props.sourcebooks, ...ownSourcebooks ], options.shownStandardAbilities) : [],
-		[ hero, props.sourcebooks, ownSourcebooks, options.shownStandardAbilities ]
+		() => getAbilities(actor),
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+		[ actor, props.sourcebooks, ownSourcebooks, options.shownStandardAbilities ]
 	);
-	// The ability being used, once the hero (with it) is here
-	const usingAbility = usingPick ? (abilities.find(a => a.ability.id === usingPick.abilityID)?.ability ?? null) : null;
+	// The ability being used, once whoever's using it (with it) is here
+	const pickActor = usingPick ? (actors.find(a => a.id === (usingPick.actorID ?? hero?.id)) ?? null) : null;
+	const usingAbility = usingPick && pickActor ? (getAbilities(pickActor).find(a => a.ability.id === usingPick.abilityID)?.ability ?? null) : null;
 	const using = usingPick && usingAbility ? { ability: usingAbility, rollState: usingPick.rollState, targetIDs: usingPick.targetIDs } : null;
 	const finished = [ 'removed', 'stopped', 'outdated', 'director-outdated' ].includes(status);
 	const clientID = getClientID();
@@ -163,8 +177,52 @@ const Joined = (props: JoinedProps) => {
 	};
 
 	const pickAbility = (ability: Ability) => {
-		setUsingPick({ code: code, abilityID: ability.id, rollState: RollState.Standard, targetIDs: [] });
+		const pick: UsingPick = { code: code, abilityID: ability.id, rollState: RollState.Standard, targetIDs: [] };
+		if (actor && hero && (actor.id !== hero.id)) {
+			pick.actorID = actor.id;
+		}
+		setUsingPick(pick);
 		setChoosingAbility(false);
+	};
+
+	// Clicking one of their own minis makes that creature the one they act as
+	const selectMini = (contentID: string) => {
+		if (actors.some(a => a.id === contentID)) {
+			setActorID(contentID === hero?.id ? null : contentID);
+		}
+	};
+
+	const openAbilities = () => {
+		setDrawerPage('Abilities');
+		setChoosingAbility(true);
+	};
+
+	// Double-clicking one of their own minis opens that creature's vitals
+	const openMini = (contentID: string) => {
+		if (actors.some(a => a.id === contentID)) {
+			setActorID(contentID === hero?.id ? null : contentID);
+			setDrawerPage('Vitals');
+			setChoosingAbility(true);
+		}
+	};
+
+	// The player changes the vitals of their hero, or of a creature their hero controls (which lives in the hero)
+	const changeCreature = (creature: Hero | Monster) => {
+		if (!hero) {
+			return;
+		}
+		if (CreatureLogic.isHero(creature)) {
+			props.connection.updateHero(creature);
+			return;
+		}
+		const copy = Utils.copy(hero);
+		copy.state.controlledSlots.forEach(slot => {
+			const index = slot.monsters.findIndex(m => m.id === creature.id);
+			if (index !== -1) {
+				slot.monsters[index] = creature;
+			}
+		});
+		props.connection.updateHero(copy);
 	};
 
 	const toggleTarget = (miniID: string) => {
@@ -173,14 +231,16 @@ const Joined = (props: JoinedProps) => {
 
 	const submitAbility = () => {
 		if (usingNow) {
-			props.connection.sendAbility(usingNow.ability.id, usingNow.rollState, mapShared ? usingNow.targetIDs : []);
+			props.connection.sendAbility(usingNow.ability.id, usingNow.rollState, mapShared ? usingNow.targetIDs : [], usingPick?.actorID);
 			setUsingPick(null);
 		}
 	};
+	// The Abilities button says whose abilities it shows, when it isn't the hero's
+	const abilitiesLabel = actor && hero && (actor.id !== hero.id) ? `Abilities · ${PlayerRollLogic.getActorName(actor)}` : 'Abilities';
 	const header = (
 		<ButtonGroup
 			buttons={[
-				canUseAbilities && !finished ? { type: 'button', label: isSmall ? undefined : 'Abilities', tooltip: 'Abilities', icon: <ThunderboltOutlined />, onClick: () => setChoosingAbility(true) } : null,
+				canUseAbilities && !finished ? { type: 'button', label: isSmall ? undefined : abilitiesLabel, tooltip: abilitiesLabel, icon: <ThunderboltOutlined />, onClick: openAbilities } : null,
 				showHeroMenu && !finished ? { type: 'button', label: isSmall ? undefined : heroLabel, tooltip: heroLabel, icon: <UserOutlined />, primary: !yourHero, onClick: () => setChoosingHero(true) } : null,
 				{ type: 'button', label: isSmall ? undefined : leaveLabel, tooltip: leaveLabel, icon: <LogoutOutlined />, onClick: leaveSession }
 			]}
@@ -250,6 +310,8 @@ const Joined = (props: JoinedProps) => {
 										onPing={props.connection.sendPing}
 										targetIDs={usingNow ? usingNow.targetIDs : undefined}
 										onToggleTarget={usingNow ? toggleTarget : undefined}
+										onSelectMini={selectMini}
+										onOpenMini={openMini}
 									/>
 									:
 									<Empty text={finished ? getPlayerJoinStatusText(status) : 'Waiting for your director...'} />
@@ -268,32 +330,15 @@ const Joined = (props: JoinedProps) => {
 						}
 						{
 							usingNow ?
-								<div className='session-join-ability-bar'>
-									<div className='session-join-ability-bar-text'>
-										<div><b>{usingNow.ability.name || 'Unnamed Ability'}</b>{usingNow.ability.target ? <span className='ds-text dimmed-text'> · {usingNow.ability.target}</span> : null}</div>
-										<div className='ds-text dimmed-text'>
-											{
-												mapShared ?
-													(usingNow.targetIDs.length > 0 ? `${usingNow.targetIDs.length} target${usingNow.targetIDs.length === 1 ? '' : 's'} chosen; click a mini to add or remove one` : 'Click minis on the map to choose its targets')
-													: 'There\'s no map shared, so there are no targets to choose'
-											}
-										</div>
-									</div>
-									{
-										usingNow.ability.sections.some(s => s.type === 'roll') ?
-											<Segmented
-												size='small'
-												options={ROLL_STATES}
-												value={usingNow.rollState}
-												onChange={rollState => setUsingPick(u => u ? { ...u, rollState: rollState } : u)}
-											/>
-											: null
-									}
-									<div className='session-join-ability-bar-buttons'>
-										<Button onClick={() => setUsingPick(null)}>Cancel</Button>
-										<Button type='primary' onClick={submitAbility}>{usingNow.ability.sections.some(s => s.type === 'roll') ? 'Use and roll' : 'Use'}</Button>
-									</div>
-								</div>
+								<AbilityUseBar
+									ability={usingNow.ability}
+									actorName={pickActor && (pickActor.id !== hero?.id) ? PlayerRollLogic.getActorName(pickActor) : undefined}
+									rollState={usingNow.rollState}
+									onChangeRollState={rollState => setUsingPick(u => u ? { ...u, rollState: rollState } : u)}
+									targetCount={mapShared ? usingNow.targetIDs.length : null}
+									onCancel={() => setUsingPick(null)}
+									onUse={submitAbility}
+								/>
 								: null
 						}
 					</div>
@@ -315,11 +360,17 @@ const Joined = (props: JoinedProps) => {
 			</div>
 			<Drawer open={choosingAbility && canUseAbilities && !finished} onClose={() => setChoosingAbility(false)} closeIcon={null} size={500} destroyOnHidden={true}>
 				{
-					hero ?
+					actor ?
 						<PlayerAbilitiesModal
-							hero={hero}
+							creature={actor}
+							actors={actors}
+							onChangeActor={id => setActorID(id === hero?.id ? null : id)}
 							abilities={abilities}
 							onPick={pickAbility}
+							page={drawerPage}
+							sourcebooks={[ ...props.sourcebooks, ...ownSourcebooks ]}
+							onChangePage={setDrawerPage}
+							onChange={changeCreature}
 							onClose={() => setChoosingAbility(false)}
 						/>
 						: null

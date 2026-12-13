@@ -85,20 +85,109 @@
 		box-shadow: 0 0 0 3px var(--group-color), 0 8px 10px rgba(0, 0, 0, 0.6);
 	}
 
+	// A square the mini has been dragged over (numbered by step), left behind it as it moves
+	.mini-path-step {
+		position: absolute;
+		width: 100%;
+		height: 100%;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		border-radius: 20%;
+		background-color: color-mix(in srgb, var(--fs-accent-light) 35%, transparent);
+		box-shadow: inset 0 0 0 2px var(--fs-accent-light);
+		color: white;
+		font-size: calc(var(--badge-size, 18px) * 0.6);
+		font-weight: 600;
+		text-shadow: 0 0 3px black;
+		pointer-events: none;
+
+		// Shift is held: a free move, which won't count
+		&.free {
+			background-color: transparent;
+			box-shadow: none;
+			outline: 2px dashed var(--fs-accent-light);
+			outline-offset: -2px;
+		}
+	}
+
+	// The squares moved this turn, against speed: amber once they've used it all, red once they've gone past it
+	// Both badges are sized from --badge-size, which the mini sets from the square size, so they shrink as the map does
+	.mini-moved {
+		position: absolute;
+		// Top left, so it stays clear of the height badge (bottom right) on small minis
+		left: calc(var(--badge-size, 18px) * -0.22);
+		top: calc(var(--badge-size, 18px) * -0.22);
+		min-width: var(--badge-size, 18px);
+		padding: 0 calc(var(--badge-size, 18px) * 0.22);
+		border-radius: calc(var(--badge-size, 18px) / 2);
+		background-color: var(--fs-surface-raised);
+		box-shadow: inset 0 0 0 1px var(--fs-border-strong);
+		color: var(--fs-text-strong);
+		font-size: calc(var(--badge-size, 18px) * 0.6);
+		font-weight: 600;
+		font-variant-numeric: tabular-nums;
+		line-height: var(--badge-size, 18px);
+		text-align: center;
+		white-space: nowrap;
+		pointer-events: none;
+
+		&.full {
+			background-color: #faad14; // antd's warning colour (its variables aren't defined outside its own components)
+			box-shadow: none;
+			color: black;
+		}
+
+		&.over {
+			background-color: #ff4d4f; // antd's error colour
+			box-shadow: none;
+			color: white;
+		}
+	}
+
 	.mini-elevation {
 		position: absolute;
-		right: -4px;
-		bottom: -4px;
-		min-width: 18px;
-		padding: 0 4px;
-		border-radius: 9px;
+		right: calc(var(--badge-size, 18px) * -0.22);
+		bottom: calc(var(--badge-size, 18px) * -0.22);
+		min-width: var(--badge-size, 18px);
+		padding: 0 calc(var(--badge-size, 18px) * 0.22);
+		border-radius: calc(var(--badge-size, 18px) / 2);
 		background-color: var(--fs-accent-light);
 		color: black;
-		font-size: 11px;
+		font-size: calc(var(--badge-size, 18px) * 0.6);
 		font-weight: 600;
-		line-height: 18px;
+		line-height: var(--badge-size, 18px);
+		white-space: nowrap;
 		text-align: center;
 		pointer-events: none;
+	}
+
+	// Its conditions, by first letter (top right)
+	.mini-conditions {
+		position: absolute;
+		right: calc(var(--badge-size, 18px) * -0.22);
+		top: calc(var(--badge-size, 18px) * -0.22);
+		min-width: var(--badge-size, 18px);
+		padding: 0 calc(var(--badge-size, 18px) * 0.22);
+		border-radius: calc(var(--badge-size, 18px) / 2);
+		background-color: #9254de; // antd's purple
+		color: white;
+		font-size: calc(var(--badge-size, 18px) * 0.6);
+		font-weight: 700;
+		letter-spacing: 0.04em;
+		line-height: var(--badge-size, 18px);
+		text-align: center;
+		white-space: nowrap;
+		pointer-events: none;
+	}
+
+	// On a map zoomed out too far to read them, the badges are just dots of their colour
+	.mini-moved.dot,
+	.mini-conditions.dot,
+	.mini-elevation.dot {
+		height: var(--badge-size, 18px);
+		padding: 0;
+		box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5);
 	}
 
 	.mini-content {
@@ -107,5 +196,193 @@
 		height: 100%;
 		border-radius: 50%;
 		background-color: rgb(50, 50, 50);
+	}
+}
+
+// What a mini's popover shows: who it is, their stamina, how they're moving, their conditions, and any notes
+.mini-info {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	width: 250px;
+
+	.mini-info-label {
+		color: var(--fs-text-muted);
+		font-size: 10px;
+		font-weight: 600;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+	}
+
+	.mini-info-stamina {
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+
+		.mini-info-stamina-row {
+			display: flex;
+			align-items: baseline;
+			justify-content: space-between;
+		}
+
+		.mini-info-stamina-value {
+			color: var(--fs-text-strong);
+			font-size: 15px;
+			font-weight: 700;
+			font-variant-numeric: tabular-nums;
+		}
+
+		.mini-info-stamina-max {
+			color: var(--fs-text-muted);
+			font-size: 12px;
+			font-weight: 500;
+		}
+
+		.mini-info-stamina-temp {
+			color: #0958d9;
+			font-size: 12px;
+			font-weight: 600;
+		}
+	}
+
+	.mini-info-bar {
+		height: 6px;
+		border-radius: 3px;
+		background-color: var(--fs-surface-sunken);
+		overflow: hidden;
+
+		div {
+			height: 100%;
+			border-radius: 3px;
+			background-color: #52c41a;
+			transition: width ease-in-out 0.2s;
+		}
+
+		&.winded div {
+			background-color: #faad14;
+		}
+
+		&.dying div,
+		&.dead div {
+			background-color: #ff4d4f;
+		}
+	}
+
+	.mini-info-statuses {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 4px;
+	}
+
+	.mini-info-status {
+		padding: 0 6px;
+		border-radius: 4px;
+		background-color: var(--fs-surface-sunken);
+		color: var(--fs-text);
+		font-size: 11px;
+		font-weight: 600;
+		line-height: 18px;
+		text-transform: capitalize;
+
+		&.winded {
+			background-color: rgba(250, 173, 20, 0.2);
+		}
+
+		&.dying,
+		&.dead,
+		&.defeated {
+			background-color: rgba(255, 77, 79, 0.2);
+		}
+	}
+
+	.mini-info-stats {
+		display: flex;
+		border-radius: 6px;
+		background-color: var(--fs-surface-sunken);
+
+		.mini-info-stat {
+			flex: 1 1 0;
+			padding: 4px 0;
+			text-align: center;
+
+			& + .mini-info-stat {
+				border-left: 1px solid var(--fs-border);
+			}
+
+			.mini-info-stat-value {
+				color: var(--fs-text-strong);
+				font-size: 15px;
+				font-weight: 700;
+				font-variant-numeric: tabular-nums;
+				line-height: 20px;
+			}
+
+			&.full .mini-info-stat-value {
+				color: #874d00;
+			}
+
+			&.over .mini-info-stat-value {
+				color: #cf1322;
+			}
+		}
+	}
+
+	.mini-info-conditions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 4px;
+	}
+
+	.mini-info-condition {
+		display: inline-flex;
+		align-items: baseline;
+		gap: 4px;
+		padding: 0 7px;
+		border-radius: 10px;
+		background-color: rgba(146, 84, 222, 0.16);
+		box-shadow: inset 0 0 0 1px rgba(146, 84, 222, 0.5);
+		color: var(--fs-text-strong);
+		font-size: 12px;
+		font-weight: 600;
+		line-height: 20px;
+
+		.mini-info-condition-ends {
+			color: var(--fs-text-muted);
+			font-size: 10px;
+			font-weight: 500;
+		}
+	}
+
+	.mini-info-notes {
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+		padding-top: 8px;
+		border-top: 1px solid var(--fs-border);
+		font-size: 12px;
+
+		.mini-info-note.dimmed {
+			color: var(--fs-text-muted);
+			font-size: 11px;
+		}
+
+		.mini-info-markdown p {
+			margin: 0;
+		}
+	}
+}
+
+// The popover is dark in the dark theme: these colours need to be lighter to read on it
+html[data-theme='dark'] .mini-info {
+	.mini-info-stamina .mini-info-stamina-temp {
+		color: #69b1ff;
+	}
+
+	.mini-info-stats .mini-info-stat.full .mini-info-stat-value {
+		color: #ffc53d;
+	}
+
+	.mini-info-stats .mini-info-stat.over .mini-info-stat-value {
+		color: #ff7875;
 	}
 }

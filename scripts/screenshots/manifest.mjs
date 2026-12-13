@@ -40,14 +40,19 @@ const heroPanelViewport = { width: 1200, height: 720 };
 const selectSessionItem = name => async page => page.locator('.session-page-content-selector').getByText(name, { exact: true }).click();
 
 // Maps open zoomed to fit, which in a screenshot-sized window is too small for the floor
-// textures to be drawn (they need 16px squares), so zoom in with the + button in Map mode
+// textures to be drawn (they need 16px squares), so zoom in with the + button in Map mode's Zoom popover
 const zoomMapIn = steps => async (page, settle) => {
 	await page.locator('.top-toolbar .ant-segmented-item', { hasText: /^Map$/ }).first().click();
 	await settle();
-	const zoomIn = page.locator('.top-toolbar .number-spin .spin-buttons').last().locator('.spin-button');
+	const zoomButton = page.locator('.top-toolbar').getByRole('button', { name: 'Zoom' });
+	await zoomButton.click();
+	await settle();
+	const zoomIn = page.locator('.ant-popover:not(.ant-popover-hidden) .number-spin .spin-buttons').last().locator('.spin-button');
 	for (let n = 0; n < steps; n++) {
 		await zoomIn.click();
 	}
+	// Close the popover, so it isn't in the shot
+	await zoomButton.click();
 	await settle();
 };
 

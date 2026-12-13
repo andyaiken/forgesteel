@@ -610,3 +610,112 @@ describe('TacticalMapLogic.scatterCombatants', () => {
 		expect(minis(map).map(m => m.position.x).sort()).toEqual([ 0, 5 ]);
 	});
 });
+
+describe('TacticalMapLogic.destroyTileSquares', () => {
+	const squaresOf = (map: TacticalMap) => {
+		const squares: string[] = [];
+		map.items.forEach(i => {
+			if (i.type === 'tile') {
+				for (let x = i.position.x; x < i.position.x + i.dimensions.width; ++x) {
+					for (let y = i.position.y; y < i.position.y + i.dimensions.height; ++y) {
+						squares.push(`${x},${y}`);
+					}
+				}
+			}
+		});
+		return squares.sort();
+	};
+
+	test('a square knocked out of the middle leaves four pieces covering everything else', () => {
+		const map = FactoryLogic.createTacticalMap();
+		const tile = texturedTile('flagstone', 0, 0, 3, 3);
+		map.items.push(tile);
+
+		expect(TacticalMapLogic.destroyTileSquares(map, 0, 1, 1, 1, 1)).toBe(true);
+		const tiles = map.items.filter(i => i.type === 'tile');
+		expect(tiles).toHaveLength(4);
+		expect(squaresOf(map)).toHaveLength(8);
+		expect(squaresOf(map)).not.toContain('1,1');
+		// The first piece keeps the tile's ID, and every piece keeps its floor
+		expect(tiles[0].id).toBe(tile.id);
+		expect(new Set(tiles.map(i => i.id)).size).toBe(4);
+		expect(tiles.every(i => (i.content.type === 'texture') && (i.content.texture === 'flagstone'))).toBe(true);
+		// The hole is left with rubble in it
+		expect(map.items.filter(i => i.type === 'sticker').map(i => [ i.kind, i.position ])).toEqual([ [ 'rubble', { x: 1.5, y: 1.5, z: 0 } ] ]);
+	});
+
+	test('a dragged area can take a whole tile, or bite a corner off one', () => {
+		const map = FactoryLogic.createTacticalMap();
+		map.items.push(texturedTile('wood', 0, 0, 2, 2), texturedTile('dirt', 5, 0, 3, 3));
+
+		expect(TacticalMapLogic.destroyTileSquares(map, 0, -1, -1, 5, 0)).toBe(true);
+		// The wooden floor's top row is gone, and the dirt floor's top-left square
+		expect(squaresOf(map)).toEqual([ '0,1', '1,1', '5,1', '5,2', '6,0', '6,1', '6,2', '7,0', '7,1', '7,2' ]);
+
+		expect(TacticalMapLogic.destroyTileSquares(map, 0, 0, 0, 10, 10)).toBe(true);
+		expect(map.items.filter(i => i.type === 'tile')).toEqual([]);
+		// Rubble in every square that had floor: three from the first go, and ten from this one
+		expect(map.items.filter(i => (i.type === 'sticker') && (i.kind === 'rubble'))).toHaveLength(13);
+	});
+
+	test('floors on other levels, pictures and round floors are left alone', () => {
+		const map = FactoryLogic.createTacticalMap();
+		const upstairs = { ...texturedTile('flagstone'), position: { x: 0, y: 0, z: 1 } };
+		const picture: MapTile = { ...texturedTile('flagstone'), content: { type: 'image', imageData: '' } };
+		const round: MapTile = { ...texturedTile('flagstone'), corners: 'circle' };
+		map.items.push(upstairs, picture, round);
+
+		expect(TacticalMapLogic.destroyTileSquares(map, 0, 0, 0, 2, 2)).toBe(false);
+		expect(map.items).toEqual([ upstairs, picture, round ]);
+	});
+});
+
+describe('TacticalMapLogic.destroyWallSegment', () => {
+	const createWall = (x1: number, y1: number, x2: number, y2: number) => ({ ...FactoryLogic.createMapWall(), pointA: { x: x1, y: y1, z: 0 }, pointB: { x: x2, y: y2, z: 0 } });
+
+	test('a square\'s length out of the middle leaves a wall either side of the gap', () => {
+		const map = FactoryLogic.createTacticalMap();
+		const wall = { ...createWall(2, 0, 2, 5), texture: 'brick' as MapWallTexture };
+		map.items.push(wall);
+
+		expect(TacticalMapLogic.destroyWallSegment(map, wall.id, 2)).toBe(true);
+		const walls = map.items.filter(i => i.type === 'wall');
+		expect(walls.map(w => [ w.pointA.y, w.pointB.y ])).toEqual([ [ 0, 2 ], [ 3, 5 ] ]);
+		expect(walls[0].id).toBe(wall.id);
+		expect(walls.every(w => (w.pointA.x === 2) && (w.pointB.x === 2) && (w.texture === 'brick'))).toBe(true);
+		// Rubble in the gap
+		expect(map.items.filter(i => i.type === 'sticker').map(i => [ i.kind, i.position ])).toEqual([ [ 'rubble', { x: 2, y: 2.5, z: 0 } ] ]);
+	});
+
+	test('a broken window leaves broken glass rather than rubble', () => {
+		const map = FactoryLogic.createTacticalMap();
+		const wall = { ...createWall(0, 3, 4, 3), texture: 'window' as MapWallTexture };
+		map.items.push(wall);
+
+		expect(TacticalMapLogic.destroyWallSegment(map, wall.id, 1)).toBe(true);
+		expect(map.items.filter(i => i.type === 'sticker').map(i => [ i.kind, i.position ])).toEqual([ [ 'broken-glass', { x: 1.5, y: 3, z: 0 } ] ]);
+	});
+
+	test('the end of a wall leaves one piece, and a one-square wall goes completely', () => {
+		const map = FactoryLogic.createTacticalMap();
+		const long = createWall(0, 0, 3, 0);
+		const short = createWall(0, 4, 1, 4);
+		map.items.push(long, short);
+
+		expect(TacticalMapLogic.destroyWallSegment(map, long.id, 0)).toBe(true);
+		expect(TacticalMapLogic.destroyWallSegment(map, short.id, 0)).toBe(true);
+		const walls = map.items.filter(i => i.type === 'wall');
+		expect(walls.map(w => [ w.pointA.x, w.pointB.x ])).toEqual([ [ 1, 3 ] ]);
+	});
+
+	test('nothing happens off the end of a wall, or for a wall that isn\'t there', () => {
+		const map = FactoryLogic.createTacticalMap();
+		const wall = createWall(0, 0, 3, 0);
+		map.items.push(wall);
+
+		expect(TacticalMapLogic.destroyWallSegment(map, wall.id, 3)).toBe(false);
+		expect(TacticalMapLogic.destroyWallSegment(map, wall.id, -1)).toBe(false);
+		expect(TacticalMapLogic.destroyWallSegment(map, 'nothing', 0)).toBe(false);
+		expect(map.items).toEqual([ wall ]);
+	});
+});

@@ -66,7 +66,7 @@ export interface ChatInitiative {
 export interface ChatAbility {
 	/** The ability, as the hero has it */
 	ability: Ability;
-	/** The hero who used it */
+	/** The hero who used it (or the creature they control that used it, such as their companion) */
 	heroID: string;
 	/** Its power roll, as the director's app made it; null if it doesn't have one */
 	roll: ChatRoll | null;

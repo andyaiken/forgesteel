@@ -110,12 +110,20 @@ export const useSessionActions = (props: Props) => {
 		persistSession(copy);
 	};
 
-	const updateMap = (map: TacticalMap) => {
+	// A mini's move can also change its encounter (the squares its hero or monster has moved), so both are saved together
+	const updateMap = (map: TacticalMap, encounter?: Encounter) => {
 		const copy = Utils.copy(session);
 
 		const index = copy.tacticalMaps.findIndex(tm => tm.id === map.id);
 		if (index !== -1) {
 			copy.tacticalMaps[index] = map;
+		}
+
+		if (encounter) {
+			const encounterIndex = copy.encounters.findIndex(e => e.id === encounter.id);
+			if (encounterIndex !== -1) {
+				copy.encounters[encounterIndex] = encounter;
+			}
 		}
 
 		persistSession(copy);

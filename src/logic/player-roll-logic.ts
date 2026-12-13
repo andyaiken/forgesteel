@@ -10,6 +10,8 @@ import { FeatureHeroicResource } from '@/models/feature';
 import { FeatureType } from '@/enums/feature-type';
 import { Hero } from '@/models/hero';
 import { HeroLogic } from '@/logic/hero-logic';
+import { Monster } from '@/models/monster';
+import { MonsterLogic } from '@/logic/monster-logic';
 import { Random } from '@/utils/random';
 import { RollLogic } from '@/logic/roll-logic';
 import { RollState } from '@/enums/roll-state';
@@ -147,9 +149,9 @@ export class PlayerRollLogic {
 	 * Make a roll.
 	 *
 	 * @param characteristic for a power roll, the characteristic the roller chose (it must be one the roll allows)
-	 * @param hero the roller's hero, if they're playing one; its characteristic or save bonus is added
+	 * @param hero the roller's hero, if they're playing one (or the creature they control that's rolling); its characteristic or save bonus is added
 	 */
-	static roll = (spec: RollSpec, characteristic: Characteristic | null, rollState: RollState, modifier: number, hero: Hero | null, rng: () => number = Math.random): ChatRoll => {
+	static roll = (spec: RollSpec, characteristic: Characteristic | null, rollState: RollState, modifier: number, hero: Hero | Monster | null, rng: () => number = Math.random): ChatRoll => {
 		const bonuses: { label: string, value: number }[] = [];
 		let dice: number[] = [];
 		let tier: number | null = null;
@@ -230,9 +232,30 @@ export class PlayerRollLogic {
 	};
 
 	/**
-	 * The abilities a hero can use at the table: their own, the standard ones (those given), and their free strikes.
+	 * The creatures a player can act as: their hero, then the creatures their hero controls (companions, retainers, summons).
 	 */
-	static getUsableAbilities = (hero: Hero, sourcebooks: Sourcebook[], standardAbilityIDs: string[]) => {
+	static getActors = (hero: Hero): (Hero | Monster)[] => {
+		return [ hero, ...hero.state.controlledSlots.flatMap(slot => slot.monsters) ];
+	};
+
+	/**
+	 * The name of a creature a player acts as, for showing them and for the chat.
+	 */
+	static getActorName = (creature: Hero | Monster) => {
+		return CreatureLogic.isHero(creature) ? (creature.name || 'Unnamed Hero') : MonsterLogic.getMonsterName(creature);
+	};
+
+	/**
+	 * The abilities a creature can use at the table.
+	 * A hero: their own, the standard ones (those given), and their free strikes. A creature they control: its own abilities.
+	 */
+	static getUsableAbilities = (creature: Hero | Monster, sourcebooks: Sourcebook[], standardAbilityIDs: string[]): { ability: Ability, source: string }[] => {
+		if (!CreatureLogic.isHero(creature)) {
+			return MonsterLogic.getFeatures(creature)
+				.filter(f => f.type === FeatureType.Ability)
+				.map(f => ({ ability: f.data.ability, source: '' }));
+		}
+		const hero = creature;
 		return [
 			...HeroLogic.getAbilities(hero, sourcebooks, standardAbilityIDs).map(a => ({ ability: a.ability, source: a.source })),
 			{ ability: AbilityData.freeStrikeMelee, source: 'Standard' },
@@ -244,7 +267,12 @@ export class PlayerRollLogic {
 	 * What an ability costs a hero in heroic resource, as their sheet works it out: its cost, changed by the hero's own
 	 * customization of it and by any of their features that change the cost of abilities like it (though never below 1); 0 for none.
 	 */
-	static getAbilityCost = (ability: Ability, hero: Hero) => {
+	static getAbilityCost = (ability: Ability, creature: Hero | Monster) => {
+		// A creature a hero controls has no heroic resource to pay with
+		if (!CreatureLogic.isHero(creature)) {
+			return 0;
+		}
+		const hero = creature;
 		const customized = HeroLogic.applyAbilityCustomization(hero, ability);
 		if ((customized.cost === 'signature') || (customized.cost <= 0)) {
 			return 0;
@@ -282,14 +310,14 @@ export class PlayerRollLogic {
 	/**
 	 * The power roll for a hero's ability, if it has one: with the characteristics it allows (the one the hero has chosen for it, if any).
 	 */
-	static getAbilitySpec = (ability: Ability, hero: Hero): RollSpec | null => {
+	static getAbilitySpec = (ability: Ability, creature: Hero | Monster): RollSpec | null => {
 		if (!ability.sections.some(s => s.type === 'roll')) {
 			return null;
 		}
-		const chosen = hero.abilityCustomizations.find(ac => ac.abilityID === ability.id)?.characteristic;
+		const chosen = CreatureLogic.isHero(creature) ? creature.abilityCustomizations.find(ac => ac.abilityID === ability.id)?.characteristic : undefined;
 		return {
 			kind: 'power',
-			characteristics: chosen ? [ chosen ] : AbilityLogic.getPowerRollCharacteristics(ability, hero),
+			characteristics: chosen ? [ chosen ] : AbilityLogic.getPowerRollCharacteristics(ability, creature),
 			count: 2,
 			sides: 10
 		};
@@ -298,7 +326,7 @@ export class PlayerRollLogic {
 	/**
 	 * Make the power roll for a hero's ability, adding the best characteristic it allows; null if it doesn't have one.
 	 */
-	static rollAbility = (ability: Ability, hero: Hero, rollState: RollState, rng: () => number = Math.random): ChatRoll | null => {
+	static rollAbility = (ability: Ability, hero: Hero | Monster, rollState: RollState, rng: () => number = Math.random): ChatRoll | null => {
 		const spec = PlayerRollLogic.getAbilitySpec(ability, hero);
 		if (!spec) {
 			return null;
@@ -311,18 +339,18 @@ export class PlayerRollLogic {
 	};
 
 	/**
-	 * A chat entry for a hero using an ability, said to everyone.
+	 * A chat entry for a hero (or a creature they control) using an ability, said to everyone.
 	 */
-	static createAbilityEntry = (from: ChatParticipant, ability: Ability, hero: Hero, roll: ChatRoll | null, targets: string[], cost: ChatAbilityCost | null, now = Date.now()): ChatEntry => {
+	static createAbilityEntry = (from: ChatParticipant, ability: Ability, hero: Hero | Monster, roll: ChatRoll | null, targets: string[], cost: ChatAbilityCost | null, now = Date.now()): ChatEntry => {
 		return {
 			id: Utils.guid(),
 			sentAt: now,
 			from: { ...from },
 			to: null,
 			text: '',
-			hero: hero.name || 'Unnamed Hero',
+			hero: PlayerRollLogic.getActorName(hero),
 			language: null,
-			ability: { ability: PlayerRollLogic.getCustomizedAbility(ability, hero), heroID: hero.id, roll: roll, effect: PlayerRollLogic.getTierEffect(ability, roll, hero), targets: targets, cost: cost }
+			ability: { ability: CreatureLogic.isHero(hero) ? PlayerRollLogic.getCustomizedAbility(ability, hero) : Utils.copy(ability), heroID: hero.id, roll: roll, effect: PlayerRollLogic.getTierEffect(ability, roll, hero), targets: targets, cost: cost }
 		};
 	};
 
@@ -344,7 +372,7 @@ export class PlayerRollLogic {
 	 * @param hero the hero who used it, to work out their numbers as their sheet does ("3 + M damage" becomes "5 damage");
 	 * an ability that can be used at more than one distance (such as melee or ranged) is taken at its first
 	 */
-	static getTierEffect = (ability: Ability, roll: ChatRoll | null, hero?: Hero) => {
+	static getTierEffect = (ability: Ability, roll: ChatRoll | null, hero?: Hero | Monster) => {
 		const section = ability.sections.find(s => s.type === 'roll');
 		if (!section || !roll || (roll.tier === null)) {
 			return '';

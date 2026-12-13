@@ -362,8 +362,8 @@ export const useAbility = async (page, abilityName, targetMiniIDs = []) => {
 	await page.locator('.app-header').getByRole('button', { name: 'Abilities' }).click();
 	const list = page.locator('.ant-drawer-open .player-abilities-modal');
 	await list.waitFor();
-	await list.locator('.player-ability-row', { hasText: abilityName }).first().click();
-	const bar = page.locator('.session-join-ability-bar');
+	await list.locator('.ability-pick-row', { hasText: abilityName }).first().click();
+	const bar = page.locator('.ability-use-bar');
 	await bar.waitFor();
 	// Wait for the list to close, so it doesn't catch the clicks meant for the map
 	await page.locator('.ant-drawer-mask').waitFor({ state: 'detached' }).catch(() => {});

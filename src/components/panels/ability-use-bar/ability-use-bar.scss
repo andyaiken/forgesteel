@@ -1,0 +1,20 @@
+.ability-use-bar {
+	flex: 0 0 auto;
+	padding: 8px 12px;
+	border-top: 1px solid var(--fs-border);
+	background-color: var(--fs-surface);
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 16px;
+
+	.ability-use-bar-text {
+		flex: 1 1 200px;
+		min-width: 0;
+	}
+
+	.ability-use-bar-buttons {
+		display: flex;
+		gap: 8px;
+	}
+}

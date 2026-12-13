@@ -78,6 +78,9 @@ export interface PlayerHost {
 	sendChat: (to: string | null, text: string) => void;
 	/** Make a roll as the director, and tell everyone how it came out */
 	sendRoll: (spec: RollSpec, rollState: RollState, modifier: number) => void;
+	// The director uses an ability as one of the session's heroes or monsters (by ID), on these minis
+	// (Works without hosting too, when the result goes nowhere but the director's own screen: returns the chat entry it made, if it made one)
+	sendAbility: (actorID: string, abilityID: string, rollState: RollState, mapID: string, targetIDs: string[]) => ChatEntry | null;
 	/** Ask some players (by client ID) for a roll, which has these edges or banes */
 	requestRoll: (spec: RollSpec, rollState: RollState, playerIDs: string[]) => void;
 	/** Deal with what an ability did: one part of one target's (by its mini), all of one target's, or all of them; accepting, or skipping */
@@ -412,6 +415,14 @@ export const usePlayerHost = (active: boolean, onPing?: (ping: MapPing) => void)
 		}
 	};
 
+	// The director can use abilities without hosting: it's rolled and paid for all the same, and its card shown to them alone
+	const sendAbility = (actorID: string, abilityID: string, rollState: RollState, mapID: string, targetIDs: string[]) => {
+		const before = getState().chatLog;
+		const result = PlayerHostLogic.directorUseAbility(getState(), getWorld(), actorID, abilityID, rollState, mapID, targetIDs);
+		apply(result);
+		return result.state.chatLog.find(e => !before.includes(e)) ?? null;
+	};
+
 	// Pings work without hosting too, for the second screen
 	const sendPing = (mapID: string, x: number, y: number, z?: number) => apply(PlayerHostLogic.sendPing(getState(), getWorld(), mapID, x, y, z));
 
@@ -421,11 +432,9 @@ export const usePlayerHost = (active: boolean, onPing?: (ping: MapPing) => void)
 		}
 	};
 
-	// The director applies (or dismisses) what an ability did to one of its targets
+	// The director applies (or dismisses) what an ability did to one of its targets (an ability they used themselves can be dealt with without hosting)
 	const resolveOutcome = (entryID: string, miniID: string | null, part: number | null, accept: boolean) => {
-		if (transportRef.current) {
-			apply(PlayerHostLogic.resolveOutcome(getState(), getWorld(), entryID, miniID, part, accept));
-		}
+		apply(PlayerHostLogic.resolveOutcome(getState(), getWorld(), entryID, miniID, part, accept));
 	};
 
 	const requestInitiative = (encounterID: string) => {
@@ -456,6 +465,7 @@ export const usePlayerHost = (active: boolean, onPing?: (ping: MapPing) => void)
 		chatRecipients: PlayerChatLogic.getRecipients(PlayerHostLogic.getParticipants(players, claims, campaignHeroes), DIRECTOR_CHAT_ID),
 		sendChat: sendChat,
 		sendRoll: sendRoll,
+		sendAbility: sendAbility,
 		requestRoll: requestRoll,
 		resolveOutcome: resolveOutcome,
 		requestInitiative: requestInitiative,

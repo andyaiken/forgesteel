@@ -13,6 +13,7 @@ import { Monster } from '@/models/monster';
 import { MonsterData } from '@/data/monster-data';
 import { MonsterLogic } from '@/logic/monster-logic';
 import { MonsterOrganizationType } from '@/enums/monster-organization-type';
+import { ResourceGainFrequency } from '@/enums/resource-gain-frequency';
 import { Sourcebook } from '@/models/sourcebook';
 import { SourcebookLogic } from '@/logic/sourcebook-logic';
 import { Utils } from '@/utils/utils';
@@ -49,6 +50,75 @@ export class EncounterLogic {
 	 */
 	static getController = (encounter: Encounter, monsterID: string): Hero | null => {
 		return encounter.heroes.find(h => h.state.controlledSlots.some(slot => slot.monsters.some(m => m.id === monsterID))) ?? null;
+	};
+
+	/**
+	 * Whether the fighting has started: the first round begins when someone takes the first turn.
+	 * Until then, minis being set out on the map isn't movement.
+	 */
+	static isUnderway = (encounter: Encounter) => {
+		return encounter.round > 0;
+	};
+
+	/**
+	 * The hero or monster in an encounter with this ID: a hero, a monster in one of the groups,
+	 * or a monster a hero controls (their companion, retainer or summon).
+	 */
+	static getCombatant = (encounter: Encounter, id: string): Hero | Monster | null => {
+		const hero = encounter.heroes.find(h => h.id === id);
+		if (hero) {
+			return hero;
+		}
+		return [ ...encounter.groups.flatMap(g => g.slots), ...encounter.heroes.flatMap(h => h.state.controlledSlots) ]
+			.flatMap(s => s.monsters)
+			.find(m => m.id === id) ?? null;
+	};
+
+	/**
+	 * Adds to the squares a hero or monster has moved this turn; returns whether there was anyone to add them to.
+	 */
+	static addSquaresMoved = (encounter: Encounter, id: string, squares: number) => {
+		const combatant = EncounterLogic.getCombatant(encounter, id);
+		if (!combatant || (squares <= 0)) {
+			return false;
+		}
+		combatant.state.squaresMoved = (combatant.state.squaresMoved ?? 0) + squares;
+		return true;
+	};
+
+	/**
+	 * Moves the encounter to a round. Going from the start of the encounter (round 0) to its first round starts the fight for the heroes:
+	 * their heroic resource is set to their victories, and all their resource and surge gains are freed up.
+	 * Going on to a later round frees up their once-per-round gains. Going back a round (correcting a mistake) changes nothing else.
+	 */
+	static setRound = (encounter: Encounter, round: number) => {
+		const from = encounter.round;
+		encounter.round = round;
+		if ((from === 0) && (round > 0)) {
+			encounter.heroes.forEach(h => HeroLogic.startEncounter(h));
+		} else if (round > from) {
+			encounter.heroes.forEach(h => HeroLogic.resetGains(h, ResourceGainFrequency.OncePerRound));
+		}
+	};
+
+	/**
+	 * Starts a hero's or a group's turn. Whoever's turn it is has moved no squares yet:
+	 * for a hero, that goes for the companions, retainers and summons who act with them too.
+	 */
+	static startTurn = (encounter: Encounter, combatantID: string) => {
+		encounter.groups
+			.filter(g => g.id === combatantID)
+			.forEach(g => {
+				g.encounterState = 'current';
+				g.slots.flatMap(s => s.monsters).forEach(m => delete m.state.squaresMoved);
+			});
+		encounter.heroes
+			.filter(h => h.id === combatantID)
+			.forEach(h => {
+				h.state.encounterState = 'current';
+				delete h.state.squaresMoved;
+				h.state.controlledSlots.flatMap(s => s.monsters).forEach(m => delete m.state.squaresMoved);
+			});
 	};
 
 	static getMonsterCount = (encounter: Encounter, sourcebooks: Sourcebook[]) => {

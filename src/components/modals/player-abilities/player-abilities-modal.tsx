@@ -1,84 +1,108 @@
-import { Pill, ResourcePill } from '@/components/controls/pill/pill';
+import { HeroHealthPanel, MonsterHealthPanel } from '@/components/panels/health/health-panel';
+import { HeroToken, MonsterToken } from '@/components/panels/token/token';
 import { Ability } from '@/models/ability';
-import { AbilityLogic } from '@/logic/ability-logic';
-import { AbilityUsage } from '@/enums/ability-usage';
-import { Empty } from '@/components/controls/empty/empty';
+import { AbilityPickList } from '@/components/panels/ability-pick-list/ability-pick-list';
+import { CreatureLogic } from '@/logic/creature-logic';
 import { HeaderText } from '@/components/controls/header-text/header-text';
 import { Hero } from '@/models/hero';
 import { HeroLogic } from '@/logic/hero-logic';
+import { HeroResourcesPanel } from '@/components/panels/hero-resources/hero-resources-panel';
 import { Modal } from '@/components/modals/modal/modal';
+import { Monster } from '@/models/monster';
+import { MonsterLogic } from '@/logic/monster-logic';
 import { PlayerRollLogic } from '@/logic/player-roll-logic';
+import { Segmented } from 'antd';
+import { Sourcebook } from '@/models/sourcebook';
 
 import './player-abilities-modal.scss';
 
+export type PlayerCreaturePage = 'Vitals' | 'Resources' | 'Abilities';
+
 interface Props {
-	hero: Hero;
+	// Who's acting: the player's hero, or a creature their hero controls
+	creature: Hero | Monster;
+	// Everyone the player can act as (their hero first); with more than one, they can switch between them here
+	actors: (Hero | Monster)[];
+	onChangeActor: (id: string) => void;
 	abilities: { ability: Ability, source: string }[];
 	onPick: (ability: Ability) => void;
+	// Which tab is showing: their vitals or (for a hero) resources, which the player can change, or their abilities
+	page: PlayerCreaturePage;
+	onChangePage: (page: PlayerCreaturePage) => void;
+	sourcebooks: Sourcebook[];
+	onChange: (creature: Hero | Monster) => void;
 	onClose: () => void;
 }
 
-// The groups the hero sheet uses, in its order
-const GROUPS: { title: string, usages: AbilityUsage[] }[] = [
-	{ title: 'Main Actions', usages: [ AbilityUsage.MainAction ] },
-	{ title: 'Maneuvers', usages: [ AbilityUsage.Maneuver ] },
-	{ title: 'Move Actions', usages: [ AbilityUsage.Move ] },
-	{ title: 'Triggered Actions', usages: [ AbilityUsage.Trigger ] },
-	{ title: 'Free Strikes', usages: [ AbilityUsage.FreeStrike ] },
-	{ title: 'Other Abilities', usages: [ AbilityUsage.Other, AbilityUsage.NoAction ] }
-];
-
 /**
- * A connected player's hero's abilities, to pick one to use at the table; with the hero's resources, to see what they can afford.
+ * A connected player's hero (or a creature their hero controls): their vitals, to keep up to date in play,
+ * and their abilities, to pick one to use at the table (with the hero's resources, to see what they can afford).
  */
 export const PlayerAbilitiesModal = (props: Props) => {
-	const resources = HeroLogic.getHeroicResources(props.hero).filter(r => r.type === 'heroic');
+	const hero = CreatureLogic.isHero(props.creature) ? props.creature : null;
+	const resources = hero ? HeroLogic.getHeroicResources(hero).filter(r => r.type === 'heroic') : [];
 
-	const getRow = (ability: Ability, source: string) => {
-		// What it costs this hero, as the director will charge it
-		const cost = PlayerRollLogic.getAbilityCost(ability, props.hero);
-		return (
-			<button key={ability.id} type='button' className='player-ability-row' data-cost={cost || undefined} onClick={() => props.onPick(ability)}>
-				<div className='player-ability-row-header'>
-					<b>{ability.name || 'Unnamed Ability'}</b>
-					{
-						ability.cost === 'signature' ?
-							<Pill>Signature</Pill>
-							:
-							(cost > 0) ? <ResourcePill value={cost} repeatable={ability.repeatable} /> : null
-					}
-				</div>
-				<div className='player-ability-row-details'>
-					{[ ability.distance.map(d => AbilityLogic.getDistance(d, ability, props.hero)).join(' or '), ability.target, (source !== 'Standard') ? source : null ].filter(s => !!s).join(' · ')}
-				</div>
-				{ability.type.trigger ? <div className='player-ability-row-details'>{ability.type.trigger}</div> : null}
-			</button>
-		);
-	};
+	// A creature their hero controls has no resources of its own
+	const page = (props.page === 'Resources') && !hero ? 'Vitals' : props.page;
+
+	const getToken = (creature: Hero | Monster, size: number) => CreatureLogic.isHero(creature) ? <HeroToken hero={creature} size={size} /> : <MonsterToken monster={creature} size={size} />;
 
 	return (
 		<Modal
+			toolbar={
+				<div style={{ width: '100%', textAlign: 'center' }}>
+					<Segmented<PlayerCreaturePage>
+						name='tabs'
+						options={hero ? [ 'Vitals', 'Resources', 'Abilities' ] : [ 'Vitals', 'Abilities' ]}
+						value={page}
+						onChange={props.onChangePage}
+					/>
+				</div>
+			}
 			content={
 				<div className='player-abilities-modal'>
-					<HeaderText level={1}>{props.hero.name || 'Your Hero'}</HeaderText>
-					<div className='player-abilities-resources'>
-						{resources.map(r => <div key={r.id}><span className='ds-text dimmed-text'>{r.name}</span> <b>{r.value}</b></div>)}
-						<div><span className='ds-text dimmed-text'>Surges</span> <b>{props.hero.state.surges}</b></div>
-					</div>
-					{props.abilities.length === 0 ? <Empty /> : null}
 					{
-						GROUPS.map(group => {
-							const abilities = props.abilities.filter(a => group.usages.includes(a.ability.type.usage));
-							if (abilities.length === 0) {
-								return null;
-							}
-							return (
-								<div key={group.title} className='player-abilities-group'>
-									<HeaderText>{group.title}</HeaderText>
-									{abilities.map(a => getRow(a.ability, a.source))}
-								</div>
-							);
-						})
+						props.actors.length > 1 ?
+							<Segmented
+								className='player-abilities-actors'
+								block={true}
+								options={props.actors.map(a => ({ value: a.id, label: <div className='player-abilities-actor'>{getToken(a, 20)}<span>{PlayerRollLogic.getActorName(a)}</span></div> }))}
+								value={props.creature.id}
+								onChange={props.onChangeActor}
+							/>
+							: null
+					}
+					<HeaderText level={1}>{PlayerRollLogic.getActorName(props.creature)}</HeaderText>
+					{
+						page === 'Vitals' ?
+							(
+								hero ?
+									<HeroHealthPanel key={hero.id} hero={hero} showEncounterControls={false} onChange={props.onChange} />
+									:
+									<MonsterHealthPanel key={props.creature.id} monster={props.creature as Monster} onChange={props.onChange} />
+							)
+							: null
+					}
+					{
+						(page === 'Resources') && hero ?
+							<HeroResourcesPanel key={hero.id} hero={hero} sourcebooks={props.sourcebooks} inPlay={true} onChange={props.onChange} />
+							: null
+					}
+					{
+						page === 'Abilities' ?
+							<>
+								{
+									hero ?
+										<div className='player-abilities-resources'>
+											{resources.map(r => <div key={r.id}><span className='ds-text dimmed-text'>{r.name}</span> <b>{r.value}</b></div>)}
+											<div><span className='ds-text dimmed-text'>Surges</span> <b>{hero.state.surges}</b></div>
+										</div>
+										:
+										<div className='ds-text dimmed-text'>{MonsterLogic.getMonsterDescription(props.creature as Monster)}</div>
+								}
+								<AbilityPickList creature={props.creature} abilities={props.abilities} onPick={props.onPick} />
+							</>
+							: null
 					}
 				</div>
 			}

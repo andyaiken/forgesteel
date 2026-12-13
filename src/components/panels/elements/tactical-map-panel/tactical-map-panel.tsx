@@ -8,6 +8,7 @@ import { ScatterToken, TacticalMapLogic } from '@/logic/tactical-map-logic';
 import { floorTextures, wallTextures } from '@/components/panels/elements/tactical-map-panel/map-canvas/map-texture-options';
 import { furnitureKinds, getFurnitureDefaultColor } from '@/components/panels/elements/tactical-map-panel/map-canvas/map-furniture-art';
 import { getStickerDefaultColor, stickerKinds } from '@/components/panels/elements/tactical-map-panel/map-canvas/map-sticker-art';
+import { Ability } from '@/models/ability';
 import { Collections } from '@/utils/collections';
 import { ConditionExtractionLogic } from '@/logic/condition-extraction-logic';
 import { DangerButton } from '@/components/controls/danger-button/danger-button';
@@ -83,16 +84,26 @@ interface Props {
 	encounters?: Encounter[];
 	sourcebooks: Sourcebook[];
 	mode?: PanelMode;
-	updateMap?: (map: TacticalMap) => void;
+	// When a mini's move changes its encounter (the squares its hero or monster has moved), that comes too, to be saved with the map
+	updateMap?: (map: TacticalMap, encounter?: Encounter) => void;
 	updateHero?: (hero: Hero) => void;
 	updateEncounter?: (encounter: Encounter) => void;
 	// For a connected player: the minis they may drag, and what to do when they drop one on a square
 	movableMiniIDs?: string[];
-	// z is only given when taking stairs or a ladder to another level
-	onMoveMini?: (miniID: string, x: number, y: number, z?: number) => void;
+	// z is only given when taking stairs or a ladder to another level; path only when the mini was dragged (every square it went through, start and end included);
+	// free when Shift was held, so the move doesn't count towards the hero's movement
+	onMoveMini?: (miniID: string, x: number, y: number, z?: number, path?: { x: number, y: number }[], free?: boolean) => void;
 	// For a connected player choosing an ability's targets: the minis chosen, and what to do when they click one (while this is set, no minis can be dragged)
 	targetIDs?: string[];
 	onToggleTarget?: (miniID: string) => void;
+	// Clicking a mini (where that shows what it can see): for a connected player, clicking their own makes it the one they act as
+	onSelectMini?: (mini: MapMini) => void;
+	// Double-clicking a mini, where that doesn't open its details here: for a connected player, double-clicking their own opens its vitals and abilities
+	onOpenMini?: (mini: MapMini) => void;
+	// For the director: use one of a hero's or monster's abilities, picked from their details (a hero's Abilities tab, or a monster's stat block)
+	onUseAbility?: (creature: Hero | Monster, ability: Ability) => void;
+	// Shown in place of the bottom toolbar (such as the bar for an ability being used, while its targets are chosen)
+	footer?: ReactNode;
 	// Pings showing on this map, and what to do when someone long-presses a square to ping it
 	pings?: MapPing[];
 	onPing?: (x: number, y: number, z: number) => void;
@@ -108,11 +119,38 @@ const LONG_PRESS_SLOP = 8;
 export const TacticalMapPanel = (props: Props) => {
 	const history = useUndoHistory<TacticalMap>(Utils.copy(props.map), value => props.updateMap?.(value), { keyboard: !!props.updateMap });
 	const map = history.value;
-	const updateMap = (value: TacticalMap) => {
+	const updateMap = (value: TacticalMap, encounter?: Encounter) => {
 		history.set(value);
 		if (props.updateMap) {
-			props.updateMap(value);
+			props.updateMap(value, encounter);
 		}
+	};
+	// Moving a mini during an encounter counts towards the squares its hero or monster has moved this turn.
+	// Saving is asynchronous, so moves made in quick succession would each start from an encounter that doesn't have the last one yet;
+	// the encounters sent with a move are kept until the saved ones catch up (or for a couple of seconds, in case something else changed them meanwhile)
+	const sentEncounters = useRef<Record<string, { encounter: Encounter, sentAt: number }>>({});
+	useEffect(() => {
+		(props.encounters || []).forEach(e => {
+			const sent = sentEncounters.current[e.id];
+			if (sent && (JSON.stringify(sent.encounter) === JSON.stringify(e))) {
+				delete sentEncounters.current[e.id];
+			}
+		});
+	}, [ props.encounters ]);
+	const countMiniMove = (mini: MapMini, to: MapPosition, squares?: number) => {
+		if (!props.encounters) {
+			return undefined;
+		}
+		const now = Date.now();
+		const encounters = props.encounters.map(e => {
+			const sent = sentEncounters.current[e.id];
+			return sent && (now - sent.sentAt < 2000) ? sent.encounter : e;
+		});
+		const encounter = TacticalMapLogic.countMiniMove(encounters, mini, mini.position, to, squares);
+		if (encounter) {
+			sentEncounters.current[encounter.id] = { encounter: encounter, sentAt: now };
+		}
+		return encounter ?? undefined;
 	};
 	// The map can also change from outside this panel (a connected player moving their mini, or a new version reaching a player); take those changes in
 	const historyRef = useRef(history);
@@ -127,6 +165,9 @@ export const TacticalMapPanel = (props: Props) => {
 	const [ furnitureKind, setFurnitureKind ] = useState<MapFurnitureKind>('table');
 	const [ stickerKind, setStickerKind ] = useState<MapStickerKind>('blood-splatter');
 	const [ editAdding, setEditAdding ] = useState<boolean>(false);
+	// Knocking squares out of floors, or lengths out of walls (only those two have it)
+	const [ editDestroying, setEditDestroying ] = useState<boolean>(false);
+	const destroying = editDestroying && ((editMode === TacticalMapEditMode.Tiles) || (editMode === TacticalMapEditMode.Walls));
 	const [ selectionStartSquare, setSelectionStartSquare ] = useState<MapPosition | null>(null);
 	const [ selectionEndSquare, setSelectionEndSquare ] = useState<MapPosition | null>(null);
 	const [ wallStartVertex, setWallStartVertex ] = useState<MapPosition | null>(null);
@@ -169,9 +210,9 @@ export const TacticalMapPanel = (props: Props) => {
 	const sightCacheRef = useRef<{ map: TacticalMap, key: string, squares: Set<string> } | null>(null);
 	// A player's moves that the director's app hasn't confirmed yet: each mini is shown at its new square meanwhile
 	const [ pendingMoves, setPendingMoves ] = useState<Record<string, { x: number, y: number }>>({});
-	const requestMove = (miniID: string, x: number, y: number) => {
+	const requestMove = (miniID: string, x: number, y: number, path?: { x: number, y: number }[], free?: boolean) => {
 		setPendingMoves(moves => ({ ...moves, [miniID]: { x: x, y: y } }));
-		props.onMoveMini!(miniID, x, y);
+		props.onMoveMini!(miniID, x, y, undefined, path, free);
 		// If it's refused (or lost), the mini goes back to where the director's map has it
 		window.setTimeout(() => setPendingMoves(moves => {
 			if ((moves[miniID]?.x !== x) || (moves[miniID]?.y !== y)) {
@@ -210,6 +251,8 @@ export const TacticalMapPanel = (props: Props) => {
 	// The levels someone can look at: a player can't see levels the director has hidden, unless one of their minis is on it
 	const isPlayer = props.display === TacticalMapDisplayType.Player;
 	const getViewableLevels = (value: TacticalMap) => isPlayer ? TacticalMapLogic.getPlayerLevels(value, props.movableMiniIDs || []) : TacticalMapLogic.getLevels(value);
+	// The pad's level adjuster: left where it's set, so an item can be moved up or down several times in a row
+	const [ moveDZ, setMoveDZ ] = useState<number>(0);
 	const [ zLevel, setZLevel ] = useState<number>(() => getOwnMiniLevel(props.map) ?? getViewableLevels(props.map)[0] ?? TacticalMapLogic.getLevels(props.map)[0]);
 	const ownMiniLevel = getOwnMiniLevel(map);
 	useEffect(() => {
@@ -331,16 +374,17 @@ export const TacticalMapPanel = (props: Props) => {
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, []);
 
-	const updateMapItem = (item: MapItem) => {
+	const updateMapItem = (item: MapItem, encounter?: Encounter) => {
 		const copy = Utils.copy(map);
 		const index = copy.items.findIndex(i => i.id === item.id);
 		if (index !== -1) {
 			copy.items[index] = item;
 		}
-		updateMap(copy);
+		updateMap(copy, encounter);
 	};
 
-	const moveMapItemBy = (id: string, dx: number, dy: number) => {
+	// For a mini that's been dragged, squares is how many it went through on the way (none, for a free move)
+	const moveMapItemBy = (id: string, dx: number, dy: number, squares?: number) => {
 		const copy = Utils.copy(map);
 		const item = copy.items.find(i => i.id === id);
 		if (!item) {
@@ -351,7 +395,13 @@ export const TacticalMapPanel = (props: Props) => {
 			item.pointA.y += dy;
 			item.pointB.x += dx;
 			item.pointB.y += dy;
-		} else if ((item.type === 'tile') || (item.type === 'zone') || (item.type === 'mini') || (item.type === 'light') || (item.type === 'furniture')) {
+		} else if (item.type === 'mini') {
+			const to = { ...item.position, x: item.position.x + dx, y: item.position.y + dy };
+			const encounter = countMiniMove(item, to, squares);
+			item.position = to;
+			updateMap(copy, encounter);
+			return;
+		} else if ((item.type === 'tile') || (item.type === 'zone') || (item.type === 'light') || (item.type === 'furniture')) {
 			item.position.x += dx;
 			item.position.y += dy;
 		}
@@ -513,6 +563,16 @@ export const TacticalMapPanel = (props: Props) => {
 		if (selectionStartSquare) {
 			if ((editMode === TacticalMapEditMode.Tiles) && editAdding) {
 				addTile([ selectionStartSquare, pos ]);
+			}
+			if ((editMode === TacticalMapEditMode.Tiles) && destroying) {
+				const copy = Utils.copy(map) as TacticalMap;
+				const minX = Math.min(selectionStartSquare.x, pos.x);
+				const minY = Math.min(selectionStartSquare.y, pos.y);
+				const maxX = Math.max(selectionStartSquare.x, pos.x);
+				const maxY = Math.max(selectionStartSquare.y, pos.y);
+				if (TacticalMapLogic.destroyTileSquares(copy, zLevel, minX, minY, maxX, maxY)) {
+					updateMap(copy);
+				}
 			}
 			if ((editMode === TacticalMapEditMode.Zones) && editAdding) {
 				addZone([ selectionStartSquare, pos ]);
@@ -965,11 +1025,18 @@ export const TacticalMapPanel = (props: Props) => {
 					(editMode === TacticalMapEditMode.Tiles) || (editMode === TacticalMapEditMode.Walls) || (editMode === TacticalMapEditMode.Zones) || (editMode === TacticalMapEditMode.Minis) || (editMode === TacticalMapEditMode.Lights) || (editMode === TacticalMapEditMode.Furniture) || (editMode === TacticalMapEditMode.Stickers) ?
 						<Segmented
 							options={[
-								{ value: false, label: 'Select' },
-								{ value: true, label: 'Add' }
+								{ value: 'select', label: 'Select' },
+								{ value: 'add', label: 'Add' },
+								...((editMode === TacticalMapEditMode.Tiles) || (editMode === TacticalMapEditMode.Walls) ? [ { value: 'destroy', label: 'Destroy' } ] : [])
 							]}
-							value={editAdding}
-							onChange={setEditAdding}
+							value={destroying ? 'destroy' : (editAdding ? 'add' : 'select')}
+							onChange={value => {
+								setEditAdding(value === 'add');
+								setEditDestroying(value === 'destroy');
+								if (value === 'destroy') {
+									setSelectedMapItemID(null);
+								}
+							}}
 						/>
 						: null
 				}
@@ -1110,18 +1177,38 @@ export const TacticalMapPanel = (props: Props) => {
 
 		const item = map.items.find(i => i.id === selectedMapItemID);
 		if (item) {
-			const move = (dx: number, dy: number) => {
-				const copy = Utils.copy(item) as MapTile | MapZone | MapMini | MapLight;
-				copy.position.x += dx;
-				copy.position.y += dy;
-				updateMapItem(copy);
-			};
+			// Moving an item up or down a level takes the view with it, so it stays selected
+			// Holding Shift makes a mini's move free, so it doesn't count towards its movement
+			const moveItem = (dx: number, dy: number, dz: number, free: boolean) => {
+				const copy = Utils.copy(item);
+				if (copy.type === 'wall') {
+					copy.pointA.x += dx;
+					copy.pointB.x += dx;
+					copy.pointA.y += dy;
+					copy.pointB.y += dy;
+					copy.pointA.z += dz;
+					copy.pointB.z += dz;
+				} else if (copy.type === 'sticker') {
+					// Stickers nudge by a quarter of a square, but still go up and down by whole levels
+					copy.position.x += dx * 0.25;
+					copy.position.y += dy * 0.25;
+					copy.position.z += dz;
+				} else {
+					copy.position.x += dx;
+					copy.position.y += dy;
+					// A mini can't go below the lowest level, or there'd be nothing to show it on
+					copy.position.z = (copy.type === 'mini') ? Math.max(levels[0], copy.position.z + dz) : copy.position.z + dz;
+				}
+				updateMapItem(copy, (item.type === 'mini') && (copy.type === 'mini') && !free ? countMiniMove(item, copy.position) : undefined);
 
-			const moveFurniture = (dx: number, dy: number) => {
-				const copy = Utils.copy(item) as MapFurniture;
-				copy.position.x += dx;
-				copy.position.y += dy;
-				updateMapItem(copy);
+				const after = { ...map, items: map.items.map(i => i.id === copy.id ? copy : i) };
+				if (!TacticalMapLogic.isOnLevel(after, copy, zLevel)) {
+					const z = TacticalMapLogic.getItemZ(copy);
+					const level = copy.type === 'mini' ? TacticalMapLogic.getFloorLevel(after, z) : z;
+					if (level !== null) {
+						setZLevel(level);
+					}
+				}
 			};
 
 			const rotateFurniture = () => {
@@ -1180,13 +1267,6 @@ export const TacticalMapPanel = (props: Props) => {
 				updateMapItem(copy);
 			};
 
-			const moveSticker = (dx: number, dy: number) => {
-				const copy = Utils.copy(item) as MapSticker;
-				copy.position.x += dx * 0.25;
-				copy.position.y += dy * 0.25;
-				updateMapItem(copy);
-			};
-
 			const setStickerRotation = (value: number) => {
 				const copy = Utils.copy(item) as MapSticker;
 				copy.rotation = ((Math.round(value) % 360) + 360) % 360;
@@ -1209,15 +1289,6 @@ export const TacticalMapPanel = (props: Props) => {
 			const setStickerColor = (value: string) => {
 				const copy = Utils.copy(item) as MapSticker;
 				copy.color = value;
-				updateMapItem(copy);
-			};
-
-			const moveWall = (dx: number, dy: number) => {
-				const copy = Utils.copy(item) as MapWall;
-				copy.pointA.x += dx;
-				copy.pointB.x += dx;
-				copy.pointA.y += dy;
-				copy.pointB.y += dy;
 				updateMapItem(copy);
 			};
 
@@ -1386,10 +1457,30 @@ export const TacticalMapPanel = (props: Props) => {
 			const setMiniZ = (value: number) => {
 				const copy = Utils.copy(item) as MapMini;
 				copy.position.z = value;
-				updateMapItem(copy);
+				updateMapItem(copy, countMiniMove(item as MapMini, copy.position));
 				const level = TacticalMapLogic.getFloorLevel(map, value);
 				if ((level !== null) && (level !== zLevel) && !TacticalMapLogic.isOnLevel(map, copy, zLevel)) {
 					setZLevel(level);
+				}
+			};
+
+			// The squares the mini's hero or monster has moved this turn; the director can put them right, since moving a mini by hand counts too
+			const miniEncounter = (item.type === 'mini') && item.content ? props.encounters?.find(e => e.id === item.content!.encounterID) : undefined;
+			const miniCombatant = (item.type === 'mini') && item.content && miniEncounter && EncounterLogic.isUnderway(miniEncounter) ? EncounterLogic.getCombatant(miniEncounter, item.content.id) : null;
+			const setSquaresMoved = (value: number) => {
+				if (!miniEncounter || !props.updateEncounter || (item.type !== 'mini') || !item.content) {
+					return;
+				}
+				const copy = Utils.copy(miniEncounter);
+				const combatant = EncounterLogic.getCombatant(copy, item.content.id);
+				if (combatant) {
+					if (value > 0) {
+						combatant.state.squaresMoved = value;
+					} else {
+						delete combatant.state.squaresMoved;
+					}
+					sentEncounters.current[copy.id] = { encounter: copy, sentAt: Date.now() };
+					props.updateEncounter(copy);
 				}
 			};
 
@@ -1464,7 +1555,7 @@ export const TacticalMapPanel = (props: Props) => {
 					{
 						item.type === 'tile' ?
 							<>
-								<Popover content={<Radial onChange={move} />}>
+								<Popover content={<Radial onChange={moveItem} dz={moveDZ} onChangeDZ={setMoveDZ} />}>
 									<Button>
 										<DragOutlined />
 									</Button>
@@ -1594,7 +1685,7 @@ export const TacticalMapPanel = (props: Props) => {
 					{
 						item.type === 'wall' ?
 							<>
-								<Popover content={<Radial onChange={moveWall} />}>
+								<Popover content={<Radial onChange={moveItem} dz={moveDZ} onChangeDZ={setMoveDZ} />}>
 									<Button>
 										<DragOutlined />
 									</Button>
@@ -1654,7 +1745,7 @@ export const TacticalMapPanel = (props: Props) => {
 					{
 						item.type === 'zone' ?
 							<>
-								<Popover content={<Radial onChange={move} />}>
+								<Popover content={<Radial onChange={moveItem} dz={moveDZ} onChangeDZ={setMoveDZ} />}>
 									<Button>
 										<DragOutlined />
 									</Button>
@@ -1687,7 +1778,7 @@ export const TacticalMapPanel = (props: Props) => {
 					{
 						item.type === 'mini' ?
 							<>
-								<Popover content={<Radial onChange={move} />}>
+								<Popover content={<Radial onChange={moveItem} dz={moveDZ} onChangeDZ={setMoveDZ} />}>
 									<Button>
 										<DragOutlined />
 									</Button>
@@ -1698,6 +1789,13 @@ export const TacticalMapPanel = (props: Props) => {
 								<NumberSpin min={levels[0]} value={item.position.z} onChange={setMiniZ}>
 									<Field label='Height' value={item.position.z} />
 								</NumberSpin>
+								{
+									miniCombatant && props.updateEncounter ?
+										<NumberSpin min={0} value={miniCombatant.state.squaresMoved ?? 0} onChange={setSquaresMoved}>
+											<Field label='Moved' value={miniCombatant.state.squaresMoved ?? 0} />
+										</NumberSpin>
+										: null
+								}
 								{
 									stairsDestination !== null ?
 										<Button onClick={() => setMiniZ(stairsDestination)}>
@@ -1714,7 +1812,7 @@ export const TacticalMapPanel = (props: Props) => {
 					{
 						item.type === 'light' ?
 							<>
-								<Popover content={<Radial onChange={move} />}>
+								<Popover content={<Radial onChange={moveItem} dz={moveDZ} onChangeDZ={setMoveDZ} />}>
 									<Button>
 										<DragOutlined />
 									</Button>
@@ -1768,7 +1866,7 @@ export const TacticalMapPanel = (props: Props) => {
 					{
 						item.type === 'furniture' ?
 							<>
-								<Popover content={<Radial onChange={moveFurniture} />}>
+								<Popover content={<Radial onChange={moveItem} dz={moveDZ} onChangeDZ={setMoveDZ} />}>
 									<Button>
 										<DragOutlined />
 									</Button>
@@ -1839,7 +1937,7 @@ export const TacticalMapPanel = (props: Props) => {
 					{
 						item.type === 'sticker' ?
 							<>
-								<Popover content={<Radial onChange={moveSticker} />}>
+								<Popover content={<Radial onChange={moveItem} dz={moveDZ} onChangeDZ={setMoveDZ} />}>
 									<Button>
 										<DragOutlined />
 									</Button>
@@ -2070,16 +2168,16 @@ export const TacticalMapPanel = (props: Props) => {
 		let message: string | null = null;
 		switch (editMode) {
 			case TacticalMapEditMode.Tiles:
-				message = editAdding ? 'Click on a square and drag to create a tile.' : 'Click on a tile to select it.';
+				message = editAdding ? 'Click on a square and drag to create a tile.' : (destroying ? 'Click on a square of floor (or drag across several) to destroy it. Pictures and round floors can\'t be broken up.' : 'Click on a tile to select it.');
 				break;
 			case TacticalMapEditMode.Walls:
-				message = editAdding ? 'Click on a corner and drag to create a wall.' : 'Click on a wall to select it.';
+				message = editAdding ? 'Click on a corner and drag to create a wall.' : (destroying ? 'Click on a wall to destroy that square\'s length of it.' : 'Click on a wall to select it.');
 				break;
 			case TacticalMapEditMode.Zones:
 				message = editAdding ? 'Click on a square and drag to create an overlay.' : 'Click on an overlay to select it.';
 				break;
 			case TacticalMapEditMode.Minis:
-				message = editAdding ? 'Click on a square to create a mini token.' : 'Double-click on a hero or monster mini to edit it.';
+				message = editAdding ? 'Click on a square to create a mini token.' : 'Double-click on a hero or monster mini to edit it. Hold Shift while moving a mini if the move shouldn\'t count towards its movement.';
 				break;
 			case TacticalMapEditMode.Lights:
 				message = editAdding ? 'Click on a square to place a light.' : 'Click on a light to select it.';
@@ -2108,7 +2206,7 @@ export const TacticalMapPanel = (props: Props) => {
 					key={tile.id}
 					tile={tile}
 					display={props.display}
-					selectable={(editMode === TacticalMapEditMode.Tiles) && !editAdding}
+					selectable={(editMode === TacticalMapEditMode.Tiles) && !editAdding && !destroying}
 					selected={selectedMapItemID === tile.id}
 					style={getMapItemStyle(tile.position.x, tile.position.y, tile.dimensions.width, tile.dimensions.height, tile.corners, boundaries)}
 					selectTile={tile => setSelectedMapItemID(tile.id)}
@@ -2117,6 +2215,13 @@ export const TacticalMapPanel = (props: Props) => {
 					updateTile={updateMapItem}
 				/>
 			));
+	};
+
+	const destroyWall = (wall: MapWall, index: number) => {
+		const copy = Utils.copy(map) as TacticalMap;
+		if (TacticalMapLogic.destroyWallSegment(copy, wall.id, index)) {
+			updateMap(copy);
+		}
 	};
 
 	const getWalls = (boundaries: MapBoundaries) => {
@@ -2133,7 +2238,8 @@ export const TacticalMapPanel = (props: Props) => {
 						key={wall.id}
 						wall={wall}
 						display={props.display}
-						selectable={(editMode === TacticalMapEditMode.Walls) && !editAdding}
+						selectable={(editMode === TacticalMapEditMode.Walls) && !editAdding && !destroying}
+						onDestroy={(editMode === TacticalMapEditMode.Walls) && destroying ? index => destroyWall(wall, index) : undefined}
 						selected={selectedMapItemID === wall.id}
 						style={getMapItemStyle(x, y, width, height, 'wall', boundaries)}
 						selectWall={wall => setSelectedMapItemID(wall.id)}
@@ -2227,7 +2333,8 @@ export const TacticalMapPanel = (props: Props) => {
 			.map(mini => {
 				const content = getMiniContent(mini);
 				const groupInfo = getMiniGroupInfo(mini);
-				const targeting = (props.display === TacticalMapDisplayType.Player) && !!props.onToggleTarget;
+				// Choosing an ability's targets (a connected player, or the director): clicking a mini marks or unmarks it, rather than selecting it
+				const targeting = !!props.onToggleTarget;
 				const movable = (props.display === TacticalMapDisplayType.Player) && !targeting && !!props.onMoveMini && !!props.movableMiniIDs?.includes(mini.id);
 				return (
 					<MapMiniPanel
@@ -2238,25 +2345,34 @@ export const TacticalMapPanel = (props: Props) => {
 						arrivesInRound={groupInfo?.pending ? groupInfo.arrivesInRound : undefined}
 						elevation={mini.position.z - zLevel}
 						display={props.display}
-						selectable={(props.display === TacticalMapDisplayType.DirectorEdit) && (editMode === TacticalMapEditMode.Minis) && !editAdding}
+						selectable={(props.display === TacticalMapDisplayType.DirectorEdit) && (editMode === TacticalMapEditMode.Minis) && !editAdding && !targeting}
 						selected={selectedMapItemID === mini.id}
 						movable={movable}
 						targeted={targeting && !!props.targetIDs?.includes(mini.id)}
 						onTarget={targeting ? m => props.onToggleTarget!(m.id) : undefined}
 						style={getMapItemStyle(pendingMoves[mini.id]?.x ?? mini.position.x, pendingMoves[mini.id]?.y ?? mini.position.y, mini.dimensions.width, mini.dimensions.height, 'circle', boundaries)}
 						selectMini={mini => setSelectedMapItemID(mini.id)}
-						onShowSight={(props.display === TacticalMapDisplayType.DirectorView) || (props.display === TacticalMapDisplayType.Player) ? mini => setSelectedMapItemID(mini.id) : undefined}
+						onShowSight={
+							(props.display === TacticalMapDisplayType.DirectorView) || (props.display === TacticalMapDisplayType.Player) ?
+								mini => {
+									setSelectedMapItemID(mini.id);
+									props.onSelectMini?.(mini);
+								}
+								: undefined
+						}
+						onOpen={(props.display === TacticalMapDisplayType.Player) ? props.onOpenMini : undefined}
 						squareSize={size}
-						moveMini={(dx, dy) => {
+						moveMini={(dx, dy, path, free) => {
 							if (movable) {
 								const from = pendingMoves[mini.id] ?? mini.position;
-								const to = { x: from.x + dx, y: from.y + dy };
+								const squares = path.map(p => ({ x: from.x + p.x, y: from.y + p.y }));
+								const to = squares[squares.length - 1];
 								// The director's app would refuse it anyway; this way the mini goes straight back
-								if (TacticalMapLogic.canPlayerMoveMini(map, mini, from, to)) {
-									requestMove(mini.id, to.x, to.y);
+								if (TacticalMapLogic.canPlayerMoveMiniAlong(map, mini, squares)) {
+									requestMove(mini.id, to.x, to.y, squares, free);
 								}
 							} else {
-								moveMapItemBy(mini.id, dx, dy);
+								moveMapItemBy(mini.id, dx, dy, free ? 0 : path.length - 1);
 							}
 						}}
 						selectHero={setSelectedHero}
@@ -2482,6 +2598,8 @@ export const TacticalMapPanel = (props: Props) => {
 		let showGrid = false;
 		switch (editMode) {
 			case TacticalMapEditMode.Tiles:
+				showGrid = editAdding || destroying;
+				break;
 			case TacticalMapEditMode.Zones:
 				showGrid = editAdding;
 				break;
@@ -2692,7 +2810,7 @@ export const TacticalMapPanel = (props: Props) => {
 						{getWallVertices(boundaries)}
 					</div>
 				</div>
-				{getBottomToolbar()}
+				{props.footer ? <div className='tactical-map-toolbar bottom-toolbar footer'>{props.footer}</div> : getBottomToolbar()}
 			</div>
 			<Drawer open={showLevels} onClose={() => setShowLevels(false)} closeIcon={null} size={500}>
 				{
@@ -2739,6 +2857,14 @@ export const TacticalMapPanel = (props: Props) => {
 							encounterConditions={selectedMonster.encounter ? ConditionExtractionLogic.getConditionsForEncounter(selectedMonster.encounter, props.sourcebooks) : []}
 							sourcebooks={props.sourcebooks}
 							onClose={() => setSelectedMonster(null)}
+							onUseAbility={
+								props.onUseAbility ?
+									ability => {
+										props.onUseAbility!(selectedMonster.monster, ability);
+										setSelectedMonster(null);
+									}
+									: undefined
+							}
 							updateMonster={monster => {
 								const mini = map.items.filter(item => item.type === 'mini').find(mini => mini.id === selectedMapItemID);
 								if (mini && mini.content) {
@@ -2786,6 +2912,15 @@ export const TacticalMapPanel = (props: Props) => {
 							hero={selectedHero}
 							showEncounterControls={true}
 							encounterConditions={getSelectedHeroEncounterConditions()}
+							sourcebooks={props.sourcebooks}
+							onUseAbility={
+								props.onUseAbility ?
+									ability => {
+										props.onUseAbility!(selectedHero, ability);
+										setSelectedHero(null);
+									}
+									: undefined
+							}
 							onClose={() => setSelectedHero(null)}
 							onChange={hero => {
 								const mini = map.items.filter(item => item.type === 'mini').find(mini => mini.id === selectedMapItemID);

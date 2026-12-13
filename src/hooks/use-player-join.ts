@@ -1,3 +1,4 @@
+import { AbilityUseMessage, MiniMoveMessage, PlayerMessage } from '@/models/player-message';
 import { ChatVoice, RollSpec } from '@/models/player-chat';
 import { JoinResult, JoinState, PlayerJoinLogic, PlayerJoinStatus } from '@/logic/player-join-logic';
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
@@ -5,7 +6,6 @@ import { useDataManager, useHeroes } from '@/contexts/data-context';
 import { Characteristic } from '@/enums/characteristic';
 import { Hero } from '@/models/hero';
 import { HeroSyncLogic } from '@/logic/hero-sync-logic';
-import { PlayerMessage } from '@/models/player-message';
 import { PlayerProtocolLogic } from '@/logic/player-protocol-logic';
 import { PlayerSyncLogic } from '@/logic/player-sync-logic';
 import { ReconnectLogic } from '@/logic/reconnect-logic';
@@ -322,7 +322,14 @@ export const usePlayerJoin = (code: string | null, name: string) => {
 	};
 
 	// Use one of their hero's abilities, on these targets (minis on the shared map); the director's app makes its power roll and tells everyone
-	const sendAbility = (abilityID: string, rollState: RollState, targetIDs: string[]) => sendRef.current?.({ kind: 'ability-use', abilityID: abilityID, rollState: rollState, targetIDs: targetIDs });
+	// actorID: who's using it, when it isn't the player's hero (a creature their hero controls)
+	const sendAbility = (abilityID: string, rollState: RollState, targetIDs: string[], actorID?: string) => {
+		const message: AbilityUseMessage = { kind: 'ability-use', abilityID: abilityID, rollState: rollState, targetIDs: targetIDs };
+		if (actorID) {
+			message.actorID = actorID;
+		}
+		sendRef.current?.(message);
+	};
 
 	// Roll the initiative the director asked for (by its chat entry)
 	const sendInitiativeRoll = (entryID: string) => sendRef.current?.({ kind: 'initiative-roll', entryID: entryID });
@@ -331,7 +338,19 @@ export const usePlayerJoin = (code: string | null, name: string) => {
 	const sendEndTurn = () => sendRef.current?.({ kind: 'end-turn' });
 
 	// Ask the director to move one of this player's minis on the shared map
-	const moveMini = (mapID: string, miniID: string, x: number, y: number, z?: number) => sendRef.current?.(z === undefined ? { kind: 'mini-move', mapID: mapID, miniID: miniID, x: x, y: y } : { kind: 'mini-move', mapID: mapID, miniID: miniID, x: x, y: y, z: z });
+	const moveMini = (mapID: string, miniID: string, x: number, y: number, z?: number, path?: { x: number, y: number }[], free?: boolean) => {
+		const message: MiniMoveMessage = { kind: 'mini-move', mapID: mapID, miniID: miniID, x: x, y: y };
+		if (z !== undefined) {
+			message.z = z;
+		}
+		if (path) {
+			message.path = path;
+		}
+		if (free) {
+			message.free = true;
+		}
+		sendRef.current?.(message);
+	};
 
 	// Ping a square on the shared map
 	const sendPing = (mapID: string, x: number, y: number, z?: number) => sendRef.current?.(z === undefined ? { kind: 'map-ping-send', mapID: mapID, x: x, y: y } : { kind: 'map-ping-send', mapID: mapID, x: x, y: y, z: z });
@@ -382,6 +401,16 @@ export const usePlayerJoin = (code: string | null, name: string) => {
 		}
 	}, [ hero, ownHero, heroComplete, state.status, dataManager ]);
 
+	// The player changes their hero in play (their vitals, or a creature they control): their own copy is saved, and the sync above sends it on.
+	// If they have no copy of their own, it goes straight to the director
+	const updateHero = (value: Hero) => {
+		if (ownHero && (ownHero.id === value.id)) {
+			dataManager.saveHero({ ...value, folder: ownHero.folder, isActive: ownHero.isActive }).catch(err => console.error(err));
+		} else {
+			sendRef.current?.({ kind: 'submit-hero', hero: value, update: true });
+		}
+	};
+
 	// The hero may be edited in another window; look again when this one comes back into view
 	const ownHeroRef = useRef(ownHero);
 	ownHeroRef.current = ownHero;
@@ -418,6 +447,7 @@ export const usePlayerJoin = (code: string | null, name: string) => {
 		hero: hero,
 		rules: state.rules,
 		submitHero: submitHero,
+		updateHero: updateHero,
 		submitResult: state.submitResult,
 		syncNotice: syncNotice,
 		clearSyncNotice: () => setSyncNotice(null)

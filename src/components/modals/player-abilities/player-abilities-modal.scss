@@ -4,47 +4,29 @@
 	flex-direction: column;
 	gap: 12px;
 
+	// Who to act as: the hero, or a creature they control
+	.player-abilities-actors {
+		margin-top: 4px;
+
+		.player-abilities-actor {
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			gap: 6px;
+			padding: 4px 0;
+			overflow: hidden;
+
+			span {
+				overflow: hidden;
+				text-overflow: ellipsis;
+				white-space: nowrap;
+			}
+		}
+	}
+
 	.player-abilities-resources {
 		display: flex;
 		flex-wrap: wrap;
 		gap: 4px 16px;
-	}
-
-	.player-abilities-group {
-		display: flex;
-		flex-direction: column;
-		gap: 6px;
-	}
-
-	// Each ability is a button: picking it closes the list, ready to choose targets
-	.player-ability-row {
-		width: 100%;
-		padding: 8px 10px;
-		border-radius: 8px;
-		border: 1px solid var(--fs-border);
-		background-color: var(--fs-surface-sunken);
-		text-align: left;
-		font: inherit;
-		color: inherit;
-		cursor: pointer;
-		display: flex;
-		flex-direction: column;
-		gap: 2px;
-
-		&:hover {
-			border-color: var(--fs-border-strong);
-		}
-
-		.player-ability-row-header {
-			display: flex;
-			align-items: center;
-			justify-content: space-between;
-			gap: 8px;
-		}
-
-		.player-ability-row-details {
-			font-size: 13px;
-			color: var(--fs-text-muted);
-		}
 	}
 }

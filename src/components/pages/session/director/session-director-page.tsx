@@ -1,9 +1,11 @@
-import { Alert, Button, Checkbox, Drawer, Flex, Segmented, Space } from 'antd';
+import { Alert, Modal as AntModal, Button, Checkbox, Drawer, Flex, Segmented, Space } from 'antd';
 import { AppFooter, FooterParams } from '@/components/panels/app-footer/app-footer';
 import { PlayCircleOutlined, ReadOutlined } from '@ant-design/icons';
 import { useEffect, useState } from 'react';
 import { useHeroes, useOptions, useSession } from '@/contexts/data-context';
+import { AbilityCard } from '@/components/panels/session-cards/ability-card/ability-card';
 import { AbilityOutcomeLogic } from '@/logic/ability-outcome-logic';
+import { AbilityUseBar } from '@/components/panels/ability-use-bar/ability-use-bar';
 import { AdventureLogic } from '@/logic/adventure-logic';
 import { AppHeader } from '@/components/panels/app-header/app-header';
 import { ButtonGroup } from '@/components/controls/button-group/button-group';
@@ -22,6 +24,7 @@ import { Format } from '@/utils/format';
 import { HeaderText } from '@/components/controls/header-text/header-text';
 import { Hero } from '@/models/hero';
 import { Modal } from '@/components/modals/modal/modal';
+import { Monster } from '@/models/monster';
 import { Montage } from '@/models/montage';
 import { MontageData } from '@/data/montage-data';
 import { MontageRunPanel } from '@/components/panels/run/montage-run/montage-run-panel';
@@ -32,6 +35,8 @@ import { NumberSpin } from '@/components/controls/number-spin/number-spin';
 import { OptionsLogic } from '@/logic/options-logic';
 import { PanelMode } from '@/enums/panel-mode';
 import { PlayerChatPanel } from '@/components/panels/player-chat/player-chat-panel';
+import { PlayerRollLogic } from '@/logic/player-roll-logic';
+import { RollState } from '@/enums/roll-state';
 import { SessionLogic } from '@/logic/session-logic';
 import { Sourcebook } from '@/models/sourcebook';
 import { SourcebookLogic } from '@/logic/sourcebook-logic';
@@ -63,7 +68,7 @@ interface Props {
 	updateEncounter: (encounter: Encounter) => void;
 	updateMontage: (montage: Montage) => void;
 	updateNegotiation: (negotiation: Negotiation) => void;
-	updateMap: (map: TacticalMap) => void;
+	updateMap: (map: TacticalMap, encounter?: Encounter) => void;
 	updateCounter: (counter: Counter) => void;
 	finishSessionElement: (id: string) => string | null;
 	showEncounterTools: (encounter: Encounter, tool: string) => void;
@@ -109,7 +114,15 @@ export const SessionDirectorPage = (props: Props) => {
 	const [ encounterRewards, setEncounterRewards ] = useState<EncounterRewards>(Utils.copy(emptyRewards));
 	// The objective's bonus conditions the Director says were met, which can raise the victories awarded
 	const [ bonusIDs, setBonusIDs ] = useState<string[]>([]);
+	// The ability the director is using, as someone: the map its targets are chosen on, and the minis chosen
+	const [ directorPick, setDirectorPick ] = useState<{ mapID: string, actorID: string, abilityID: string, rollState: RollState, targetIDs: string[] } | null>(null);
+	// Not hosting, there's no chat: the card for the ability just used is shown instead (by its chat entry)
+	const [ usedEntryID, setUsedEntryID ] = useState<string | null>(null);
 	useTitle('Session');
+
+	// A hero or monster in the session's encounters (or a hero in the hero list), by ID
+	const findCreature = (id: string): Hero | Monster | null => session.encounters.map(e => EncounterLogic.getCombatant(e, id)).find(c => !!c) ?? heroes.find(h => h.id === id) ?? null;
+	const getAbilities = (creature: Hero | Monster) => PlayerRollLogic.getUsableAbilities(creature, props.sourcebooks, settings.shownStandardAbilities);
 
 	const getSelector = () => {
 		const options = AdventureLogic.getContentOptions(session).map(o => {
@@ -147,6 +160,17 @@ export const SessionDirectorPage = (props: Props) => {
 							onChange={props.updateEncounter}
 							showTools={tool => props.showEncounterTools(encounter, tool)}
 							onFinish={finish}
+							getAbilityUse={creature => {
+								// The map this creature's mini is on (the one the players see, if it's on more than one)
+								const maps = session.tacticalMaps.filter(tm => tm.items.some(i => (i.type === 'mini') && i.content && (i.content.id === creature.id) && (i.content.encounterID === encounter.id)));
+								const map = maps.find(tm => tm.id === session.playerViewID) ?? maps[0];
+								return map ?
+									ability => {
+										setSelectedElementID(map.id);
+										setDirectorPick({ mapID: map.id, actorID: creature.id, abilityID: ability.id, rollState: RollState.Standard, targetIDs: [] });
+									}
+									: undefined;
+							}}
 						/>
 					</div>
 				);
@@ -180,6 +204,10 @@ export const SessionDirectorPage = (props: Props) => {
 
 			const map = session.tacticalMaps.find(tm => tm.id === selectedElementID);
 			if (map) {
+				// The ability being used, as whoever, on this map
+				const pick = directorPick && (directorPick.mapID === map.id) ? directorPick : null;
+				const pickActor = pick ? findCreature(pick.actorID) : null;
+				const pickAbility = pick && pickActor ? (getAbilities(pickActor).find(a => a.ability.id === pick.abilityID)?.ability ?? null) : null;
 				return (
 					<div className='session-page-content-container'>
 						<TacticalMapPanel
@@ -194,6 +222,28 @@ export const SessionDirectorPage = (props: Props) => {
 							updateEncounter={props.updateEncounter}
 							pings={playerHost.pings}
 							onPing={(session.playerViewID === map.id) && (!!playerHost.code || secondScreen.open) ? (x, y, z) => playerHost.sendPing(map.id, x, y, z) : undefined}
+							onUseAbility={(creature, ability) => setDirectorPick({ mapID: map.id, actorID: creature.id, abilityID: ability.id, rollState: RollState.Standard, targetIDs: [] })}
+							targetIDs={pick ? pick.targetIDs : undefined}
+							footer={
+								pick && pickActor && pickAbility ?
+									<AbilityUseBar
+										ability={pickAbility}
+										actorName={PlayerRollLogic.getActorName(pickActor)}
+										rollState={pick.rollState}
+										onChangeRollState={rollState => setDirectorPick(p => p ? { ...p, rollState: rollState } : p)}
+										targetCount={pick.targetIDs.length}
+										onCancel={() => setDirectorPick(null)}
+										onUse={() => {
+											const entry = playerHost.sendAbility(pick.actorID, pick.abilityID, pick.rollState, pick.mapID, pick.targetIDs);
+											if (entry && !playerHost.code) {
+												setUsedEntryID(entry.id);
+											}
+											setDirectorPick(null);
+										}}
+									/>
+									: null
+							}
+							onToggleTarget={pick ? id => setDirectorPick(p => p ? { ...p, targetIDs: p.targetIDs.includes(id) ? p.targetIDs.filter(t => t !== id) : [ ...p.targetIDs, id ] } : p) : undefined}
 						/>
 					</div>
 				);
@@ -606,6 +656,33 @@ export const SessionDirectorPage = (props: Props) => {
 		);
 	};
 
+	// The card for an ability the director used while not hosting: what it did, and what it did to each target, to apply or skip
+	const getUsedAbilityModal = () => {
+		const entry = usedEntryID ? playerHost.chat.find(e => e.id === usedEntryID) : undefined;
+		return (
+			<AntModal
+				open={!!entry && !!entry.ability}
+				title={entry?.hero ?? undefined}
+				footer={null}
+				width={420}
+				onCancel={() => setUsedEntryID(null)}
+				destroyOnHidden={true}
+			>
+				{
+					entry && entry.ability ?
+						<AbilityCard
+							entry={entry}
+							ability={entry.ability}
+							selfID={DIRECTOR_CHAT_ID}
+							heroes={[ ...(session.encounters.flatMap(e => e.heroes)), ...heroes ]}
+							onResolveOutcome={(miniID, part, accept) => playerHost.resolveOutcome(entry.id, miniID, part, accept)}
+						/>
+						: null
+				}
+			</AntModal>
+		);
+	};
+
 	// While hosting, show how many players are connected
 	const hostingLabel = playerHost.code ? `Hosting (${playerHost.players.length})` : 'Hosting';
 
@@ -691,6 +768,7 @@ export const SessionDirectorPage = (props: Props) => {
 					params={props.params}
 				/>
 				{getEncounterRewards()}
+				{getUsedAbilityModal()}
 			</div>
 		</ErrorBoundary>
 	);

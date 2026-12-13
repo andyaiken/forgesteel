@@ -353,8 +353,8 @@ export const checks = [
 				const list = Ann.locator('.ant-drawer-open .player-abilities-modal');
 				await list.waitFor();
 				const value = Number(await list.locator('.player-abilities-resources b').first().textContent());
-				const row = list.locator('.player-ability-row[data-cost]').first();
-				const ability = { name: await row.locator('b').first().textContent(), cost: Number(await row.getAttribute('data-cost')) };
+				const row = list.locator('.ability-pick-row[data-resource-cost]').first();
+				const ability = { name: await row.locator('b').first().textContent(), cost: Number(await row.getAttribute('data-resource-cost')) };
 				await closeDialog(Ann);
 				return { value, ability };
 			};
@@ -489,14 +489,14 @@ export const checks = [
 
 			// Pick the ability and a target, but don't use it yet
 			await Ann.locator('.app-header').getByRole('button', { name: 'Abilities' }).click();
-			await Ann.locator('.ant-drawer-open .player-abilities-modal .player-ability-row', { hasText: 'Brutal Slam' }).first().click();
+			await Ann.locator('.ant-drawer-open .player-abilities-modal .ability-pick-row', { hasText: 'Brutal Slam' }).first().click();
 			await Ann.locator('.ant-drawer-mask').waitFor({ state: 'detached' }).catch(() => {});
 			await mini.click();
 			await Ann.locator(`.session-join-content [data-mini-id="${COMPANION_MINI}"].targeted`).waitFor();
 
 			await Ann.reload({ waitUntil: 'networkidle' });
 			await waitForStatus(Ann, 'Connected', 90000);
-			const bar = Ann.locator('.session-join-ability-bar', { hasText: 'Brutal Slam' });
+			const bar = Ann.locator('.ability-use-bar', { hasText: 'Brutal Slam' });
 			await bar.waitFor({ timeout: 30000 });
 			await bar.getByText('1 target chosen').waitFor();
 			await Ann.locator(`.session-join-content [data-mini-id="${COMPANION_MINI}"].targeted`).waitFor({ timeout: 15000 });

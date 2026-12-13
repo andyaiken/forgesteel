@@ -11,9 +11,11 @@ import { MonsterData } from '@/data/monster-data';
 import { MonsterGroup } from '@/models/monster-group';
 import { MonsterLogic } from '@/logic/monster-logic';
 import { MonsterOrganizationType } from '@/enums/monster-organization-type';
+import { ResourceGainFrequency } from '@/enums/resource-gain-frequency';
 import { SourcebookLogic } from '@/logic/sourcebook-logic';
 import { Utils } from '@/utils/utils';
 import { core } from '@/data/sourcebooks/official/core';
+import { fury } from '@/data/classes/fury/fury';
 
 describe('EncounterLogic.addHero', () => {
 	afterEach(() => vi.restoreAllMocks());
@@ -34,6 +36,57 @@ describe('EncounterLogic.addHero', () => {
 		expect(EncounterLogic.getController(encounter, wolves[0].id)?.id).toBe('keth');
 		expect(bob.state.controlledSlots).toEqual([]);
 		expect(EncounterLogic.getController(encounter, 'companion')).toBeNull();
+	});
+});
+
+describe('EncounterLogic.setRound', () => {
+	const createEncounter = () => {
+		const hero = FactoryLogic.createHero();
+		hero.class = Utils.copy(fury);
+		hero.class.level = 4;
+		const encounter = FactoryLogic.createEncounter();
+		encounter.heroes.push(hero);
+		HeroLogic.getAllResourceGains(encounter.heroes[0]).forEach(g => g.used = true);
+		return encounter;
+	};
+	const used = (encounter: Encounter) => HeroLogic.getAllResourceGains(encounter.heroes[0]).filter(g => g.used).map(g => g.frequency);
+
+	test('a new round frees up the heroes\' per-round gains, but not their per-encounter ones', () => {
+		const encounter = createEncounter();
+		encounter.round = 1;
+		expect(used(encounter)).toContain(ResourceGainFrequency.OncePerRound);
+		expect(used(encounter)).toContain(ResourceGainFrequency.OncePerEncounter);
+
+		EncounterLogic.setRound(encounter, 2);
+		expect(encounter.round).toBe(2);
+		expect(used(encounter)).not.toContain(ResourceGainFrequency.OncePerRound);
+		expect(used(encounter)).toContain(ResourceGainFrequency.OncePerEncounter);
+	});
+
+	test('going back a round changes nothing but the round', () => {
+		const encounter = createEncounter();
+		encounter.round = 3;
+		const before = used(encounter);
+		EncounterLogic.setRound(encounter, 2);
+		expect(encounter.round).toBe(2);
+		expect(used(encounter)).toEqual(before);
+	});
+
+	test('the first round starts the fight: heroic resource is set to victories, and every gain is freed up', () => {
+		const encounter = createEncounter();
+		const hero = encounter.heroes[0];
+		hero.state.victories = 3;
+		const ferocity = () => HeroLogic.getHeroicResources(hero).find(hr => hr.type === 'heroic')?.value;
+		expect(ferocity()).toBe(0);
+
+		EncounterLogic.setRound(encounter, 1);
+		expect(ferocity()).toBe(3);
+		expect(used(encounter)).toEqual([]);
+
+		// Later rounds leave it alone
+		hero.state.victories = 5;
+		EncounterLogic.setRound(encounter, 2);
+		expect(ferocity()).toBe(3);
 	});
 });
 
@@ -347,5 +400,50 @@ describe('rescaleEncounter into a narrow band', () => {
 
 		const strength = EncounterDifficultyLogic.getStrength(encounter, sourcebooks, 5);
 		expect(EncounterDifficultyLogic.getDifficultyForParty(strength, 5, 3, 0)).toBe(EncounterDifficulty.Easy);
+	});
+});
+
+describe('EncounterLogic squares moved', () => {
+	const createEncounter = () => {
+		const encounter = FactoryLogic.createEncounter();
+		const keth = { ...FactoryLogic.createHero(), id: 'keth' };
+		keth.state.controlledSlots = [ { ...FactoryLogic.createEncounterSlot('w'), monsters: [ Utils.copy({ ...MonsterData.angulotl.monsters[0], id: 'wolf' }) ] } ];
+		const bob = { ...FactoryLogic.createHero(), id: 'bob' };
+		encounter.heroes.push(keth, bob);
+		const group = { ...FactoryLogic.createEncounterGroup(), id: 'goblins' };
+		group.slots = [ { ...FactoryLogic.createEncounterSlot('g'), monsters: [ Utils.copy({ ...MonsterData.angulotl.monsters[0], id: 'goblin' }) ] } ];
+		encounter.groups.push(group);
+		return encounter;
+	};
+
+	test('squares add up for heroes, their companions and monsters, and not for anyone else', () => {
+		const encounter = createEncounter();
+		expect(EncounterLogic.addSquaresMoved(encounter, 'keth', 3)).toBe(true);
+		expect(EncounterLogic.addSquaresMoved(encounter, 'keth', 2)).toBe(true);
+		expect(EncounterLogic.addSquaresMoved(encounter, 'wolf', 4)).toBe(true);
+		expect(EncounterLogic.addSquaresMoved(encounter, 'goblin', 1)).toBe(true);
+		expect(EncounterLogic.addSquaresMoved(encounter, 'nobody', 1)).toBe(false);
+		expect(EncounterLogic.getCombatant(encounter, 'keth')?.state.squaresMoved).toBe(5);
+		expect(EncounterLogic.getCombatant(encounter, 'wolf')?.state.squaresMoved).toBe(4);
+		expect(EncounterLogic.getCombatant(encounter, 'goblin')?.state.squaresMoved).toBe(1);
+		expect(EncounterLogic.getCombatant(encounter, 'bob')?.state.squaresMoved).toBeUndefined();
+	});
+
+	test('starting a turn clears the squares moved by whoever\'s turn it is, and only them', () => {
+		const encounter = createEncounter();
+		[ 'keth', 'wolf', 'bob', 'goblin' ].forEach(id => EncounterLogic.addSquaresMoved(encounter, id, 2));
+
+		// A hero's companions act with them
+		EncounterLogic.startTurn(encounter, 'keth');
+		expect(encounter.heroes[0].state.encounterState).toBe('current');
+		expect(EncounterLogic.getCombatant(encounter, 'keth')?.state.squaresMoved).toBeUndefined();
+		expect(EncounterLogic.getCombatant(encounter, 'wolf')?.state.squaresMoved).toBeUndefined();
+		expect(EncounterLogic.getCombatant(encounter, 'bob')?.state.squaresMoved).toBe(2);
+		expect(EncounterLogic.getCombatant(encounter, 'goblin')?.state.squaresMoved).toBe(2);
+
+		EncounterLogic.startTurn(encounter, 'goblins');
+		expect(encounter.groups[0].encounterState).toBe('current');
+		expect(EncounterLogic.getCombatant(encounter, 'goblin')?.state.squaresMoved).toBeUndefined();
+		expect(EncounterLogic.getCombatant(encounter, 'bob')?.state.squaresMoved).toBe(2);
 	});
 });

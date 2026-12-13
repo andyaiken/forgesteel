@@ -41,7 +41,7 @@ const runEncounter: HelpTopic = {
 	content: `
 When you start an encounter, the heroes in your party are added to it automatically, along with the monsters and terrain from the encounter. If your party isn't the size or level the encounter was built for, a notice tells you how that changes the difficulty, and offers to **rescale** the encounter to keep it as intended.
 
-**Turns and rounds**: the big button at the top leads you through the encounter. First you set who has **initiative**; then you go back and forth, starting and ending turns for heroes and monster groups. The **Round** counter goes up as each round begins, and your **Malice** goes up automatically with it. Combatants are listed under **Acting now**, **Ready to act** and so on, so you can see who's still to go.
+**Turns and rounds**: the big button at the top leads you through the encounter. First you set who has **initiative**; then you go back and forth, starting and ending turns for heroes and monster groups. The **Round** counter goes up as each round begins, and your **Malice** goes up automatically with it. So do the heroes' resources: when the first round begins, each hero's heroic resource is set to their victories, and as each round begins, the gains they can claim once a round are freed up again. Combatants are listed under **Acting now**, **Ready to act** and so on, so you can see who's still to go.
 
 **Combatants**: each group of monsters, and each hero, has a row showing stamina, characteristics and key statistics. Click a combatant to see its full stat block, and to change its stamina and conditions, or mark it as defeated. Minions are grouped into squads, with shared stamina, and you can give a squad a captain. Use **Add hero(es)** and **Add a monster** to bring in anyone else.
 
@@ -130,9 +130,9 @@ The big button at the top of a running encounter always tells you what to do nex
 1. **Initiative** - when the encounter begins, choose **which side will act first each round**: the **Heroes** or the **Monsters**. If you'd like the app to decide, click **Initiative: Roll 1d10**.
 2. **Start a turn** - choose who acts next. (After you set initiative, the panel goes straight on to this step.) On the heroes' side, pick a hero (or an ally); on the monsters' side, pick a monster group. In **DRAW STEEL** the sides take turns, so the app offers you whichever side is due.
 3. **End the turn** - when they've finished, click the button again. The panel lists any **conditions** on the creatures that have just acted, so you can remove the ones that end at the end of the turn - and roll a **save** for any that are "save ends".
-4. **End Round** - once everyone has acted, a new round starts. Everyone is ready to act again, reinforcements due this round arrive, and you gain **malice**. If you want to move on before everyone has acted, choose **Skip the remaining turns this round**.
+4. **End Round** - once everyone has acted, a new round starts. Everyone is ready to act again, reinforcements due this round arrive, you gain **malice**, and the heroes can claim their once-a-round heroic resource and surge gains again. (When the first round starts, each hero's heroic resource is also set to their victories, and every gain is freed up.) If you want to move on before everyone has acted, choose **Skip the remaining turns this round**.
 
-The **Round** counter in the header shows which round you're in. Under **Combatants**, everyone is sorted into **Acting Now**, **Ready To Act**, **Finished** and **Defeated**, so you can see at a glance who's still to go.
+The **Round** counter in the header shows which round you're in. Changing it yourself works the same way: moving on a round frees up the heroes' once-a-round gains, and going from the start of the encounter to round 1 sets their heroic resource to their victories. Going back a round only changes the number. Under **Combatants**, everyone is sorted into **Acting Now**, **Ready To Act**, **Finished** and **Defeated**, so you can see at a glance who's still to go.
 
 You don't have to use the turn button at all - if you'd rather track turns yourself, you can set each combatant's state from their own panel.
 `
@@ -147,14 +147,18 @@ const runCombatant: HelpTopic = {
 Each monster in a running encounter has its own row under **Combatants**, showing its stamina, its conditions, and its key statistics. Click the monster to open its panel, which has three tabs:
 
 * **Vitals** - **Take Damage** and **Regain Stamina**, **Add Temporary Stamina**, and the monster's **conditions**. Its state can be set to **Active** or **Defeated**, and it can be **Hidden** - useful for a monster the heroes haven't spotted yet. You can also rename it ("Goblin with the eyepatch").
-* **Stat Block** - the monster's full stat block, so you can see its abilities while it acts. Abilities that need a power roll can be rolled from here.
+* **Stat Block** - the monster's full stat block, so you can see its abilities while it acts. Click an ability to see it, and roll its power roll there. If the monster has a mini on a map in the session, the ability also has **Use on the map**: you're taken to the map to choose its targets, as a player would - see [Using a map in play](#/help/run-map).
 * **Malice** - the malice features available to the monster; see [Malice](#/help/run-malice).
 
 The monster's damage **immunities** and **weaknesses** are shown beside its stamina, so you remember to apply them.
 
 Defeated monsters drop to the bottom of the list. If you'd rather not see them at all, switch off **Show defeated combatants** under **Encounter Runner** in [Settings](#/help/settings).
 
-Heroes have their own rows, too. Click a hero to see their sheet: you can manage their stamina and conditions from there, just as the player would on their own hero sheet.
+Heroes have their own rows, too. Click a hero to open their panel, which has three tabs:
+
+* **Vitals** - their stamina, temporary stamina, recoveries and conditions, and whether they're hidden or defeated.
+* **Resources** - their heroic resource (with the gains they can claim), surges and hero tokens. Their heroic resource is set when the encounter's first round starts, and their once-a-round gains are freed up each round, so you don't need to do these yourself.
+* **Abilities** - their abilities, grouped and coloured as on their sheet. Click one to see it; if the hero has a mini on a map in the session, it also has **Use on the map**, so you can play a hero whose player isn't there.
 `
 };
 
@@ -253,7 +257,13 @@ When you **Start** a tactical map, it's added to the Session screen alongside yo
 
 **Fog**: hide the parts of the map the heroes haven't seen. Click **Fill Fog** to cover the whole map, then click and drag across an area to reveal it as the heroes explore; drag across a clear area to cover it again. **Clear Fog** removes it all. You can always see through the fog; your players can't.
 
-The usual editing modes - **Map**, **Tiles**, **Walls**, **Overlays** and **Lights** - are still there, so you can change the map on the fly: knock down a wall, open a door, flood a room, or put out the lights. See [Tactical maps](#/help/maps).
+The usual editing modes - **Map**, **Tiles**, **Walls**, **Overlays** and **Lights** - are still there, so you can change the map on the fly: smash a wall or a floor with **Destroy**, open a door, flood a room, or put out the lights. See [Tactical maps](#/help/maps).
+
+**Minis in play**: hover over a mini to see the creature's stamina, conditions, speed and how far it's moved. Small badges on its corners show the squares it's moved this turn (top left), its conditions (top right) and its height above the floor (bottom right). Select a mini, and its toolbar has buttons to move it a square at a time, and to change its **Height** and the squares it has **Moved**.
+
+**Movement**: as you drag a mini, the squares it passes over are drawn, and counted towards its movement for the turn - the count starts again at the start of its turn. Hold **Shift** as you let go (or as you click a move button) for a move that doesn't count, such as a push.
+
+**Using abilities**: double-click a mini (or select it and click its ⓘ button) to open its panel. For a monster, click an ability on its **Stat Block**; for a hero, on their **Abilities** tab. Then click **Use on the map**. A bar appears under the map: click minis to choose the targets, choose any edges or banes, and click **Use and roll**. If you're hosting connected players, the result goes into the chat; if not, it opens in a window, where you can apply its damage and conditions to the targets. See [Applying ability results](#/help/connected-outcomes).
 
 To show the map to your players, use the [second screen](#/help/second-screen). Each square's size on screen can be set separately for your view and theirs, under **Tactical Maps** in [Settings](#/help/settings).
 `

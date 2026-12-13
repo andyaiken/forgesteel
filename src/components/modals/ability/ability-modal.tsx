@@ -1,5 +1,5 @@
 import { AbilityCustomization, Hero } from '@/models/hero';
-import { Segmented, Select, Space, Tag } from 'antd';
+import { Button, Segmented, Select, Space, Tag } from 'antd';
 import { Ability } from '@/models/ability';
 import { AbilityDistanceType } from '@/enums/ability-distance-type';
 import { AbilityLogic } from '@/logic/ability-logic';
@@ -22,6 +22,7 @@ import { RollLogic } from '@/logic/roll-logic';
 import { RollState } from '@/enums/roll-state';
 import { SelectablePanel } from '@/components/controls/selectable-panel/selectable-panel';
 import { TextInput } from '@/components/controls/text-input/text-input';
+import { ThunderboltOutlined } from '@ant-design/icons';
 import { Utils } from '@/utils/utils';
 import { useState } from 'react';
 
@@ -35,6 +36,8 @@ interface Props {
 	updateHero?: (hero: Hero) => void;
 	/** When it was used at the table: how its power roll came out (shown, in place of rolling it here) */
 	roll?: ChatRoll | null;
+	/** Use it at the table (the director, for a creature on the map): choose its targets there, then roll it */
+	onUse?: () => void;
 }
 
 export const AbilityModal = (props: Props) => {
@@ -307,14 +310,19 @@ export const AbilityModal = (props: Props) => {
 	return (
 		<Modal
 			toolbar={
-				props.updateHero ?
-					<div style={{ width: '100%', textAlign: 'center' }}>
-						<Segmented
-							name='tabs'
-							options={[ 'Ability Card', 'Customize' ]}
-							value={page}
-							onChange={setPage}
-						/>
+				props.updateHero || props.onUse ?
+					<div style={{ width: '100%', display: 'flex', justifyContent: 'center', gap: '10px' }}>
+						{
+							props.updateHero ?
+								<Segmented
+									name='tabs'
+									options={[ 'Ability Card', 'Customize' ]}
+									value={page}
+									onChange={setPage}
+								/>
+								: null
+						}
+						{props.onUse ? <Button type='primary' icon={<ThunderboltOutlined />} onClick={props.onUse}>Use on the map</Button> : null}
 					</div>
 					: null
 			}

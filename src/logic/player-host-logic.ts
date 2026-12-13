@@ -1,11 +1,13 @@
 import { ChatEntry, ChatParticipant, DIRECTOR_CHAT_ID, RollSpec } from '@/models/player-chat';
 import { HeroClaimLogic, HeroClaims } from '@/logic/hero-claim-logic';
+import { Ability } from '@/models/ability';
 import { AbilityData } from '@/data/ability-data';
 import { AbilityOutcomeLogic } from '@/logic/ability-outcome-logic';
 import { Campaign } from '@/models/campaign';
 import { Collections } from '@/utils/collections';
 import { CreatureLogic } from '@/logic/creature-logic';
 import { EncounterGroupColors } from '@/data/encounter-group-colors';
+import { EncounterLogic } from '@/logic/encounter-logic';
 import { Hero } from '@/models/hero';
 import { HeroLiveLogic } from '@/logic/hero-live-logic';
 import { HeroLogic } from '@/logic/hero-logic';
@@ -302,7 +304,7 @@ export class PlayerHostLogic {
 				PlayerHostLogic.receiveRoll(result, world, player, message.spec, message.characteristic, message.rollState, message.modifier, message.requestID);
 				break;
 			case 'ability-use':
-				PlayerHostLogic.receiveAbilityUse(result, world, player, message.abilityID, message.rollState, message.targetIDs);
+				PlayerHostLogic.receiveAbilityUse(result, world, player, message.abilityID, message.rollState, message.targetIDs, message.actorID);
 				break;
 			case 'end-turn':
 				PlayerHostLogic.receiveEndTurn(result, world, player);
@@ -314,7 +316,7 @@ export class PlayerHostLogic {
 				break;
 			}
 			case 'mini-move':
-				PlayerHostLogic.receiveMiniMove(result, world, player, message.mapID, message.miniID, message.x, message.y, message.z);
+				PlayerHostLogic.receiveMiniMove(result, world, player, message.mapID, message.miniID, message.x, message.y, message.z, message.path, message.free === true);
 				break;
 			case 'map-ping-send':
 				PlayerHostLogic.receiveMapPing(result, world, player, message.mapID, message.x, message.y, message.z);
@@ -419,7 +421,7 @@ export class PlayerHostLogic {
 	 * A player wants to move a mini: allowed only on the map being shared, only for a mini showing the hero they're playing,
 	 * and only onto tiles, without going through a wall that blocks movement.
 	 */
-	private static receiveMiniMove = (result: HostResult, world: HostWorld, player: ConnectedPlayer, mapID: unknown, miniID: unknown, x: unknown, y: unknown, z?: unknown) => {
+	private static receiveMiniMove = (result: HostResult, world: HostWorld, player: ConnectedPlayer, mapID: unknown, miniID: unknown, x: unknown, y: unknown, z?: unknown, path?: unknown, free = false) => {
 		if ((typeof mapID !== 'string') || (typeof miniID !== 'string') || !Number.isInteger(x) || !Number.isInteger(y)) {
 			return;
 		}
@@ -440,12 +442,21 @@ export class PlayerHostLogic {
 			return;
 		}
 		let position = { ...mini.position, x: x as number, y: y as number };
+		// A dragged mini says every square it went through; that has to start where the mini is and end where it's going
+		// (if it doesn't start there, the player dragged it again before seeing their last move land, so it's taken as the shortest way)
+		const route = PlayerHostLogic.getMiniPath(path, mini.position, position);
+		let squares: number | undefined = undefined;
 		if ((z !== undefined) && (z !== mini.position.z)) {
 			// Changing level: only by taking the stairs or ladder the mini is on, without moving across the map
 			if (!Number.isInteger(z) || (x !== mini.position.x) || (y !== mini.position.y) || (TacticalMapLogic.getStairsDestination(map, mini) !== z)) {
 				return;
 			}
 			position = { ...mini.position, z: z as number };
+		} else if (route) {
+			if (!TacticalMapLogic.canPlayerMoveMiniAlong(map, mini, route)) {
+				return;
+			}
+			squares = route.length - 1;
 		} else if (!TacticalMapLogic.canPlayerMoveMini(map, mini, mini.position, { x: x as number, y: y as number })) {
 			return;
 		}
@@ -455,7 +466,34 @@ export class PlayerHostLogic {
 		}
 		const tacticalMaps = [ ...world.session.tacticalMaps ];
 		tacticalMaps[mapIndex] = { ...map, items: items };
-		result.saves.push({ kind: 'session', session: { ...world.session, tacticalMaps: tacticalMaps } });
+		// The move counts towards the squares the hero (or their companion) has moved this turn
+		// A free move (Shift was held) doesn't count at all
+		const encounter = free ? null : TacticalMapLogic.countMiniMove(world.session.encounters, mini, mini.position, position, squares);
+		const encounters = encounter ? world.session.encounters.map(e => e.id === encounter.id ? encounter : e) : world.session.encounters;
+		result.saves.push({ kind: 'session', session: { ...world.session, tacticalMaps: tacticalMaps, encounters: encounters } });
+	};
+
+	/**
+	 * The squares a player says their mini was dragged through, if they make sense: whole squares, not too many of them,
+	 * from where the mini is to where it's going. Null otherwise.
+	 */
+	private static getMiniPath = (path: unknown, from: { x: number, y: number }, to: { x: number, y: number }): { x: number, y: number }[] | null => {
+		if (!Array.isArray(path) || (path.length < 2) || (path.length > 200)) {
+			return null;
+		}
+		const squares: { x: number, y: number }[] = [];
+		for (const square of path) {
+			if (!square || !Number.isInteger(square.x) || !Number.isInteger(square.y)) {
+				return null;
+			}
+			squares.push({ x: square.x, y: square.y });
+		}
+		const first = squares[0];
+		const last = squares[squares.length - 1];
+		if ((first.x !== from.x) || (first.y !== from.y) || (last.x !== to.x) || (last.y !== to.y)) {
+			return null;
+		}
+		return squares;
 	};
 
 	/**
@@ -540,16 +578,17 @@ export class PlayerHostLogic {
 
 	/**
 	 * The creatures a player chose as targets: minis on the shared map that players can see, each once; with their names.
+	 * The director can instead choose them on any map (by ID), hidden ones included.
 	 */
-	static getTargets = (world: HostWorld, targetIDs: unknown) => {
-		const map = world.session.tacticalMaps.find(m => m.id === world.session.playerViewID);
+	static getTargets = (world: HostWorld, targetIDs: unknown, directorMapID?: string) => {
+		const map = world.session.tacticalMaps.find(m => m.id === (directorMapID ?? world.session.playerViewID));
 		if (!map || !Array.isArray(targetIDs)) {
 			return [];
 		}
 		return Collections.distinct(targetIDs.filter(id => typeof id === 'string'), id => id)
 			.slice(0, PlayerHostLogic.MAX_TARGETS)
 			.map(id => map.items.find(i => (i.id === id) && (i.type === 'mini')) as MapMini | undefined)
-			.filter(mini => !!mini && TacticalMapLogic.isMiniVisibleToPlayers(mini, world.session.encounters, world.heroes))
+			.filter(mini => !!mini && (!!directorMapID || TacticalMapLogic.isMiniVisibleToPlayers(mini, world.session.encounters, world.heroes)))
 			.map(mini => ({ miniID: mini!.id, creature: TacticalMapLogic.getMiniCreature(mini!, world.session.encounters, world.heroes) }))
 			.filter(target => !!target.creature)
 			.map(target => {
@@ -563,14 +602,19 @@ export class PlayerHostLogic {
 	 */
 	static getTargetNames = (world: HostWorld, targetIDs: unknown) => PlayerHostLogic.getTargets(world, targetIDs).map(t => t.name);
 
-	private static receiveAbilityUse = (result: HostResult, world: HostWorld, player: ConnectedPlayer, abilityID: unknown, rollState: unknown, targetIDs: unknown) => {
+	private static receiveAbilityUse = (result: HostResult, world: HostWorld, player: ConnectedPlayer, abilityID: unknown, rollState: unknown, targetIDs: unknown, actorID?: unknown) => {
 		const state = result.state;
 		const hero = PlayerHostLogic.getPlayerHero(state, world, player.clientID);
 		if (!hero) {
 			return;
 		}
-		// Only an ability the hero has (or any of the standard ones, whichever their player shows, or a free strike)
-		const ability = PlayerRollLogic.getUsableAbilities(hero, world.sourcebooks, AbilityData.standardAbilities.map(a => a.id))
+		// Who's using it: the hero, or a creature the hero controls (no one else)
+		const actor = (actorID === undefined) || (actorID === hero.id) ? hero : PlayerRollLogic.getActors(hero).find(a => a.id === actorID);
+		if (!actor) {
+			return;
+		}
+		// Only an ability they have (for a hero, any of the standard ones too, whichever their player shows, or a free strike)
+		const ability = PlayerRollLogic.getUsableAbilities(actor, world.sourcebooks, AbilityData.standardAbilities.map(a => a.id))
 			.map(a => a.ability)
 			.find(a => a.id === abilityID);
 		if (!ability) {
@@ -578,17 +622,26 @@ export class PlayerHostLogic {
 		}
 		const participants = PlayerHostLogic.getParticipants(state.players, state.claims, world.campaignHeroes);
 		const self = participants.find(p => p.id === player.clientID) ?? { id: player.clientID, name: player.name };
-		const roll = PlayerRollLogic.rollAbility(ability, hero, PlayerRollLogic.sanitizeRollState(rollState), world.rng);
-		const targets = PlayerHostLogic.getTargets(world, targetIDs);
+		// A hero's ability is paid for from their heroic resource; a creature they control doesn't pay for its abilities
+		PlayerHostLogic.applyAbility(result, world, self, ability, actor, actor === hero ? hero : null, rollState, targetIDs);
+	};
 
-		// It's paid for from the hero's heroic resource, wherever the hero is live (the encounter's copy if it's in one, otherwise the hero list)
-		const payment = PlayerRollLogic.payForAbility(ability, hero);
+	/**
+	 * Someone uses an ability as a hero or monster: it's rolled, paid for (by the hero given, from their heroic resource), and said to everyone,
+	 * with what it does to each target for the director to apply.
+	 */
+	private static applyAbility = (result: HostResult, world: HostWorld, self: ChatParticipant, ability: Ability, actor: Hero | Monster, payer: Hero | null, rollState: unknown, targetIDs: unknown, directorMapID?: string) => {
+		const roll = PlayerRollLogic.rollAbility(ability, actor, PlayerRollLogic.sanitizeRollState(rollState), world.rng);
+		const targets = PlayerHostLogic.getTargets(world, targetIDs, directorMapID);
+
+		// Paid for wherever the hero is live (the encounter's copy if it's in one, otherwise the hero list)
+		const payment = payer ? PlayerRollLogic.payForAbility(ability, payer) : null;
 		if (payment && payment.cost.paid) {
 			const session = HeroLiveLogic.setLiveEncounterHero(payment.hero, world.session, world.selectedElementID);
 			result.saves.push(session ? { kind: 'session', session: session } : { kind: 'hero', hero: payment.hero });
 		}
 
-		const entry = PlayerRollLogic.createAbilityEntry(self, ability, hero, roll, targets.map(t => t.name), payment ? payment.cost : null, world.now);
+		const entry = PlayerRollLogic.createAbilityEntry(self, ability, actor, roll, targets.map(t => t.name), payment ? payment.cost : null, world.now);
 		// What it does to each target, for the director to apply
 		if (entry.ability && entry.ability.effect) {
 			const effect = entry.ability.effect;
@@ -716,6 +769,28 @@ export class PlayerHostLogic {
 		if (checked) {
 			const roll = PlayerRollLogic.roll(checked, null, PlayerRollLogic.sanitizeRollState(rollState), PlayerRollLogic.sanitizeModifier(modifier), null, world.rng);
 			PlayerHostLogic.deliver(result, world, PlayerRollLogic.createRollEntry(DIRECTOR_PARTICIPANT, roll, null, world.now), false);
+		}
+		return result;
+	};
+
+	/**
+	 * The director uses an ability as any hero or monster in the session's encounters (their monsters, or a hero they're playing for a missing player):
+	 * it's rolled with that creature's numbers, a hero pays for it from their heroic resource, and it's said to everyone.
+	 * Its targets are minis on the map the director chose them on.
+	 */
+	static directorUseAbility = (state: HostState, world: HostWorld, actorID: string, abilityID: string, rollState: RollState, mapID: string, targetIDs: string[]): HostResult => {
+		const result = PlayerHostLogic.result(state);
+		const combatant = world.session.encounters.map(e => EncounterLogic.getCombatant(e, actorID)).find(c => !!c) ?? world.heroes.find(h => h.id === actorID) ?? null;
+		// A hero is played from wherever they're live
+		const actor = combatant && CreatureLogic.isHero(combatant) ? (HeroLiveLogic.getLiveHero(combatant.id, world.heroes, world.session, world.selectedElementID) ?? combatant) : combatant;
+		if (!actor) {
+			return result;
+		}
+		const ability = PlayerRollLogic.getUsableAbilities(actor, world.sourcebooks, AbilityData.standardAbilities.map(a => a.id))
+			.map(a => a.ability)
+			.find(a => a.id === abilityID);
+		if (ability) {
+			PlayerHostLogic.applyAbility(result, world, DIRECTOR_PARTICIPANT, ability, actor, CreatureLogic.isHero(actor) ? actor : null, rollState, targetIDs, mapID);
 		}
 		return result;
 	};

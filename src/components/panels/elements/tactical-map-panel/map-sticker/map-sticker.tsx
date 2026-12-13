@@ -1,8 +1,7 @@
 import { MapBoundaries, MapSticker } from '@/models/tactical-map';
 import { PointerEvent, useEffect, useRef, useState } from 'react';
 import { ErrorBoundary } from '@/components/controls/error-boundary/error-boundary';
-import { Markdown } from '@/components/controls/markdown/markdown';
-import { Popover } from 'antd';
+import { NotesPopover } from '@/components/panels/elements/tactical-map-panel/notes-popover/notes-popover';
 import { Utils } from '@/utils/utils';
 import { drawStickerArt } from '@/components/panels/elements/tactical-map-panel/map-canvas/map-sticker-art';
 
@@ -126,7 +125,7 @@ export const MapStickerPanel = (props: Props) => {
 
 	return (
 		<ErrorBoundary>
-			<Popover content={sticker.notes ? <Markdown text={sticker.notes} /> : null}>
+			<NotesPopover notes={sticker.notes}>
 				<div
 					ref={ref}
 					className={className}
@@ -171,7 +170,7 @@ export const MapStickerPanel = (props: Props) => {
 							: null
 					}
 				</div>
-			</Popover>
+			</NotesPopover>
 		</ErrorBoundary>
 	);
 };

@@ -1,4 +1,4 @@
-import { MapBoundaries, MapFurniture, MapFurnitureKind, MapItem, MapLight, MapMini, MapPosition, MapTile, MapWall, MapWallTexture, TacticalMap } from '@/models/tactical-map';
+import { MapBoundaries, MapFurniture, MapFurnitureKind, MapItem, MapLight, MapMini, MapPosition, MapSticker, MapStickerKind, MapTile, MapWall, MapWallTexture, TacticalMap } from '@/models/tactical-map';
 import { Collections } from '@/utils/collections';
 import { Encounter } from '@/models/encounter';
 import { EncounterLogic } from '@/logic/encounter-logic';
@@ -6,6 +6,7 @@ import { FactoryLogic } from '@/logic/factory-logic';
 import { Hero } from '@/models/hero';
 import { Monster } from '@/models/monster';
 import { Random } from '@/utils/random';
+import { Utils } from '@/utils/utils';
 
 // A light on another level, as it reaches the level being shown: only through gaps in the floors in between
 export interface LightFromLevel {
@@ -95,6 +96,48 @@ export class TacticalMapLogic {
 				return !!encounter && (EncounterLogic.getController(encounter, content.id)?.id === heroID);
 			})
 			.map(mini => mini.id);
+	};
+
+	/**
+	 * Whether a connected player may move a mini along a path, square by square (each next to the last, diagonals included);
+	 * it can go round a corner that a straight line from start to end would cut through.
+	 */
+	static canPlayerMoveMiniAlong = (map: TacticalMap, mini: MapMini, path: { x: number, y: number }[]) => {
+		if (path.length < 2) {
+			return false;
+		}
+		return path.every((square, n) => {
+			if (n === 0) {
+				return true;
+			}
+			const previous = path[n - 1];
+			const adjacent = (Math.max(Math.abs(square.x - previous.x), Math.abs(square.y - previous.y)) === 1);
+			return adjacent && TacticalMapLogic.canPlayerMoveMini(map, mini, previous, square);
+		});
+	};
+
+	/**
+	 * How many squares a move takes, going diagonally where it can: up and down count the same as across.
+	 */
+	static getMoveDistance = (from: MapPosition, to: MapPosition) => {
+		return Math.max(Math.abs(to.x - from.x), Math.abs(to.y - from.y), Math.abs(to.z - from.z));
+	};
+
+	/**
+	 * Counts a mini's move towards the squares its hero or monster has moved this turn.
+	 * A dragged move gives the squares it actually went through; otherwise it's the shortest way there.
+	 * Returns a changed copy of their encounter, or null if there's nothing to count (the encounter hasn't started, or the mini isn't anyone's).
+	 */
+	static countMiniMove = (encounters: Encounter[], mini: MapMini, from: MapPosition, to: MapPosition, squares?: number): Encounter | null => {
+		if (!mini.content) {
+			return null;
+		}
+		const encounter = encounters.find(e => e.id === mini.content!.encounterID);
+		if (!encounter || !EncounterLogic.isUnderway(encounter)) {
+			return null;
+		}
+		const copy = Utils.copy(encounter);
+		return EncounterLogic.addSquaresMoved(copy, mini.content.id, squares ?? TacticalMapLogic.getMoveDistance(from, to)) ? copy : null;
 	};
 
 	/**
@@ -1078,6 +1121,128 @@ export class TacticalMapLogic {
 
 		return 0;
 	}
+
+	/**
+	 * Whether a tile can have squares knocked out of it: only floors the map paints (textured or coloured) with square corners,
+	 * since cutting up a picture, a video or a round floor would spoil it.
+	 */
+	static canDestroyTile = (tile: MapTile) => {
+		return ((tile.content.type === 'texture') || (tile.content.type === 'color')) && (tile.corners === 'square');
+	};
+
+	/**
+	 * Knocks the squares from (minX, minY) to (maxX, maxY) out of the floor on a level. A tile that loses some of its squares
+	 * is cut into the pieces that are left (up to four: above, below, left and right of the hole), so everything that treats
+	 * floors as rectangles - movement, sight, light through floors, levels - goes on working. The first piece keeps the tile's ID.
+	 * Each square knocked out leaves a rubble sticker.
+	 * Changes the map in place; returns whether anything was destroyed.
+	 */
+	static destroyTileSquares = (map: TacticalMap, level: number, minX: number, minY: number, maxX: number, maxY: number) => {
+		let changed = false;
+		const items: MapItem[] = [];
+		const destroyed = new Set<string>();
+		map.items.forEach(item => {
+			if ((item.type !== 'tile') || (item.position.z !== level) || !TacticalMapLogic.canDestroyTile(item)) {
+				items.push(item);
+				return;
+			}
+
+			const left = item.position.x;
+			const top = item.position.y;
+			const right = left + item.dimensions.width - 1;
+			const bottom = top + item.dimensions.height - 1;
+			// The part of the tile that's destroyed
+			const holeLeft = Math.max(left, minX);
+			const holeTop = Math.max(top, minY);
+			const holeRight = Math.min(right, maxX);
+			const holeBottom = Math.min(bottom, maxY);
+			if ((holeLeft > holeRight) || (holeTop > holeBottom)) {
+				items.push(item);
+				return;
+			}
+
+			changed = true;
+			for (let x = holeLeft; x <= holeRight; ++x) {
+				for (let y = holeTop; y <= holeBottom; ++y) {
+					destroyed.add(`${x},${y}`);
+				}
+			}
+			const pieces: { x: number, y: number, width: number, height: number }[] = [
+				{ x: left, y: top, width: item.dimensions.width, height: holeTop - top },
+				{ x: left, y: holeBottom + 1, width: item.dimensions.width, height: bottom - holeBottom },
+				{ x: left, y: holeTop, width: holeLeft - left, height: holeBottom - holeTop + 1 },
+				{ x: holeRight + 1, y: holeTop, width: right - holeRight, height: holeBottom - holeTop + 1 }
+			].filter(p => (p.width > 0) && (p.height > 0));
+			pieces.forEach((p, n) => {
+				items.push({
+					...item,
+					id: (n === 0) ? item.id : Utils.guid(),
+					position: { ...item.position, x: p.x, y: p.y },
+					dimensions: { ...item.dimensions, width: p.width, height: p.height },
+					content: Utils.copy(item.content)
+				});
+			});
+		});
+		map.items = items;
+		destroyed.forEach(square => {
+			const [ x, y ] = square.split(',').map(Number);
+			map.items.push(TacticalMapLogic.createDebris('rubble', x + 0.5, y + 0.5, level, 1));
+		});
+		return changed;
+	};
+
+	/**
+	 * A sticker of what's left of something destroyed, scattered at random.
+	 */
+	static createDebris = (kind: MapStickerKind, x: number, y: number, z: number, size: number): MapSticker => {
+		const sticker = FactoryLogic.createMapSticker(kind);
+		sticker.position = { x: x, y: y, z: z };
+		sticker.size = size;
+		sticker.rotation = Math.floor(Math.random() * 360);
+		return sticker;
+	};
+
+	/**
+	 * Knocks one square's length out of a wall: the one starting `index` squares along it from its top or left end.
+	 * What's left either side stays (as the original wall, and a new one after the gap). Only straight walls can be cut.
+	 * The gap is left strewn with rubble (or broken glass, for a window).
+	 * Changes the map in place; returns whether anything was destroyed.
+	 */
+	static destroyWallSegment = (map: TacticalMap, wallID: string, index: number) => {
+		const wall = map.items.find(i => (i.id === wallID) && (i.type === 'wall'));
+		if (!wall || (wall.type !== 'wall')) {
+			return false;
+		}
+		const orientation = TacticalMapLogic.getWallOrientation(wall);
+		const length = TacticalMapLogic.getWallLength(wall);
+		if (!orientation || !Number.isInteger(index) || (index < 0) || (index >= length)) {
+			return false;
+		}
+
+		const axis = orientation === 'vertical' ? 'y' : 'x';
+		const start = Math.min(wall.pointA[axis], wall.pointB[axis]);
+		const end = Math.max(wall.pointA[axis], wall.pointB[axis]);
+		const pieces = [
+			{ from: start, to: start + index },
+			{ from: start + index + 1, to: end }
+		].filter(p => p.to > p.from);
+
+		const replacements: MapWall[] = pieces.map((p, n) => ({
+			...wall,
+			id: (n === 0) ? wall.id : Utils.guid(),
+			pointA: { ...wall.pointA, [axis]: p.from },
+			pointB: { ...wall.pointB, [axis]: p.to }
+		}));
+		const position = map.items.indexOf(wall);
+		map.items.splice(position, 1, ...replacements);
+
+		const glass = (wall.texture === 'window') || (wall.texture === 'stained-glass');
+		const gap = start + index + 0.5;
+		const x = orientation === 'vertical' ? wall.pointA.x : gap;
+		const y = orientation === 'vertical' ? gap : wall.pointA.y;
+		map.items.push(TacticalMapLogic.createDebris(glass ? 'broken-glass' : 'rubble', x, y, wall.pointA.z, 1));
+		return true;
+	};
 
 	// The wall that suits a tile's floor, so 'Add Surrounding Walls' gives a wooden room timber walls, and so on
 	static getMatchingWallTexture(tile: MapTile): MapWallTexture {

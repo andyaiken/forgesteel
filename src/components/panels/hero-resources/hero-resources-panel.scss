@@ -1,0 +1,54 @@
+.hero-resources-panel {
+	padding-bottom: 20px;
+
+	.gain {
+		padding: 5px 10px;
+		border-radius: 5px;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 10px;
+
+		&.used {
+			opacity: 0.3;
+		}
+
+		&:hover {
+			background-color: var(--fs-hover-fill);
+		}
+
+		.gain-btn {
+			min-width: 100px;
+		}
+
+		.gain-condition,
+		.gain-description {
+			color: var(--fs-text-muted);
+			font-size: 12px;
+		}
+
+		.gain-condition {
+			font-style: italic;
+		}
+	}
+}
+
+.expression {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	margin: 50px 0;
+
+	.expression-result {
+		color: rgba(0, 0, 0, 0.88) !important;
+		font-size: 36px;
+		font-weight: 600;
+		letter-spacing: 3px;
+		text-align: center;
+		text-transform: uppercase;
+		border: 2px solid var(--fs-accent-light);
+		border-radius: 10px;
+		background-color: rgb(230, 244, 255);
+		padding: 20px;
+	}
+}

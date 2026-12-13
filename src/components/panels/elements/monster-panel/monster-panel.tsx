@@ -44,6 +44,8 @@ interface Props {
 	style?: CSSProperties;
 	extra?: ReactNode;
 	onRoll?: (ch: Characteristic) => void;
+	// Use one of its abilities at the table (the director, for a monster on the map)
+	onUseAbility?: (ability: Ability) => void;
 }
 
 export const MonsterPanel = (props: Props) => {
@@ -299,6 +301,14 @@ export const MonsterPanel = (props: Props) => {
 								ability={selectedAbility}
 								monster={props.monster}
 								onClose={() => setSelectedAbility(null)}
+								onUse={
+									props.onUseAbility ?
+										() => {
+											props.onUseAbility!(selectedAbility);
+											setSelectedAbility(null);
+										}
+										: undefined
+								}
 							/>
 							: null
 					}

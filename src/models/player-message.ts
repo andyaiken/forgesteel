@@ -208,6 +208,11 @@ export interface MiniMoveMessage {
 	y: number;
 	// Only when taking stairs or a ladder to another level: the level (missing, for older apps, is the mini's own level)
 	z?: number;
+	// Only when the mini was dragged: every square it went through, from where it was to (x, y), so it can go round corners
+	// and the squares count towards how far the hero has moved (missing, for older apps, is the shortest way there)
+	path?: { x: number, y: number }[];
+	// When Shift was held: the move doesn't count towards how far the hero has moved (missing, for older apps, is not free)
+	free?: boolean;
 }
 
 /**
@@ -259,6 +264,8 @@ export interface AbilityUseMessage {
 	rollState: RollState;
 	/** The minis the player chose as its targets, on the shared map */
 	targetIDs: string[];
+	/** Who's using it, when it isn't the player's hero: the ID of a creature their hero controls (a companion, retainer or summon) */
+	actorID?: string;
 }
 
 /**

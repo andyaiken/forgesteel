@@ -4,6 +4,7 @@ import { Encounter, EncounterGroup } from '@/models/encounter';
 import { EncounterGroupHero, EncounterGroupMonster, EncounterGroupTerrain } from '@/components/panels/encounter-group/encounter-group-panel';
 import { ReactNode, useEffect, useRef, useState } from 'react';
 import { useHeroes, useOptions } from '@/contexts/data-context';
+import { Ability } from '@/models/ability';
 import { AbilityPanel } from '@/components/panels/elements/ability-panel/ability-panel';
 import { AbilityUsage } from '@/enums/ability-usage';
 import { ButtonGroup } from '@/components/controls/button-group/button-group';
@@ -66,6 +67,8 @@ interface Props {
 	onChange: (encounter: Encounter) => void;
 	showTools?: (tool: string) => void;
 	onFinish?: () => void;
+	// For the director: how to use one of a hero's or monster's abilities on the map, if they have a mini on one (undefined if not)
+	getAbilityUse?: (creature: Hero | Monster) => ((ability: Ability) => void) | undefined;
 }
 
 export const EncounterRunPanel = (props: Props) => {
@@ -86,6 +89,16 @@ export const EncounterRunPanel = (props: Props) => {
 		}
 	}, [ props.encounter ]);
 	const heroes = useHeroes();
+	// Using an ability on the map closes the drawer it was picked from
+	const getAbilityUse = (creature: Hero | Monster, close: () => void) => {
+		const use = props.getAbilityUse ? props.getAbilityUse(creature) : undefined;
+		return use ?
+			(ability: Ability) => {
+				close();
+				use(ability);
+			}
+			: undefined;
+	};
 	const [ tab, setTab ] = useState<string>('combatants');
 	// The sidebar takes a fixed 400px, which squeezes the combatant list on a tablet, so it starts
 	// hidden on narrower screens - until the director picks for themselves, which then sticks
@@ -106,7 +119,7 @@ export const EncounterRunPanel = (props: Props) => {
 
 	const setRound = (value: number) => {
 		const copy = Utils.copy(encounter);
-		copy.round = value;
+		EncounterLogic.setRound(copy, value);
 		updateEncounter(copy);
 	};
 
@@ -330,9 +343,14 @@ export const EncounterRunPanel = (props: Props) => {
 
 			const setGroupEncounterState = (value: 'ready' | 'current' | 'finished') => {
 				const copy = Utils.copy(encounter);
-				copy.groups
-					.filter(g => g.id === group.id)
-					.forEach(g => g.encounterState = value);
+				if ((value === 'current') && (group.encounterState !== 'current')) {
+					// Starting the group's turn by hand
+					EncounterLogic.startTurn(copy, group.id);
+				} else {
+					copy.groups
+						.filter(g => g.id === group.id)
+						.forEach(g => g.encounterState = value);
+				}
 				updateEncounter(copy);
 			};
 
@@ -454,9 +472,14 @@ export const EncounterRunPanel = (props: Props) => {
 
 			const setEncounterState = (hero: Hero, value: 'ready' | 'current' | 'finished') => {
 				const copy = Utils.copy(encounter);
-				copy.heroes
-					.filter(h => h.id === hero.id)
-					.forEach(h => h.state.encounterState = value);
+				if ((value === 'current') && (hero.state.encounterState !== 'current')) {
+					// Starting the hero's turn by hand
+					EncounterLogic.startTurn(copy, hero.id);
+				} else {
+					copy.heroes
+						.filter(h => h.id === hero.id)
+						.forEach(h => h.state.encounterState = value);
+				}
 				updateEncounter(copy);
 			};
 
@@ -1098,6 +1121,7 @@ export const EncounterRunPanel = (props: Props) => {
 							encounterConditions={getEncounterConditions()}
 							sourcebooks={props.sourcebooks}
 							onClose={() => setSelectedMonster(null)}
+							onUseAbility={getAbilityUse(selectedMonster.monster, () => setSelectedMonster(null))}
 							updateMonster={monster => {
 								const copy = Utils.copy(encounter);
 
@@ -1143,6 +1167,8 @@ export const EncounterRunPanel = (props: Props) => {
 							hero={selectedHero}
 							showEncounterControls={true}
 							encounterConditions={getEncounterConditions()}
+							sourcebooks={props.sourcebooks}
+							onUseAbility={getAbilityUse(selectedHero, () => setSelectedHero(null))}
 							onClose={() => setSelectedHero(null)}
 							onChange={hero => {
 								const copy = Utils.copy(encounter);

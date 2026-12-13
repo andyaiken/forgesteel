@@ -22,6 +22,14 @@
 		bottom: 10px;
 	}
 
+	// Something shown in place of the bottom toolbar fills it
+	&.footer > * {
+		flex: 1 1 auto;
+		padding: 0;
+		border: none;
+		background: none;
+	}
+
 	.picker-token {
 		display: inline-flex;
 		margin: 0 2px;

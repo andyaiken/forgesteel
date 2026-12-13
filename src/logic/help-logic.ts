@@ -57,7 +57,7 @@ export class HelpLogic {
 					case 'second-screen':
 						return 'second-screen';
 					case 'join':
-						return 'faq-connected-players';
+						return 'connected-joining';
 				}
 				return 'session';
 			case 'clocktower':

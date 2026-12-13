@@ -1,0 +1,54 @@
+// A game item in the session chat (a roll, a request for one, an ability, initiative): across the whole width, not a speech bubble
+.player-chat-card {
+	padding: 8px 10px;
+	border-radius: 8px;
+	border: 1px solid var(--fs-border);
+	background-color: var(--fs-surface-sunken);
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+
+	.player-chat-card-header {
+		display: flex;
+		justify-content: space-between;
+		gap: 8px;
+		font-size: 12px;
+		color: var(--fs-text-muted);
+
+		// Such as whether an ability's results are done, or how many are still to do; then the time
+		.player-chat-card-header-tags {
+			display: flex;
+			align-items: center;
+			gap: 6px;
+
+			.ant-tag {
+				margin: 0;
+			}
+		}
+	}
+
+	.player-chat-card-title {
+		font-weight: 600;
+	}
+
+	// A line for one person (such as each player asked for a roll), with what they did on the right
+	.player-chat-card-row {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 10px;
+		padding-top: 4px;
+		border-top: 1px solid var(--fs-border);
+
+		.player-chat-card-roller {
+			flex: 0 0 auto;
+			font-weight: 600;
+			white-space: nowrap;
+		}
+
+		.player-chat-roll-result {
+			justify-content: flex-end;
+			text-align: right;
+		}
+	}
+}

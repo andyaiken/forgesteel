@@ -11,6 +11,7 @@ export interface Session {
 	montages: Montage[];
 	negotiations: Negotiation[];
 	tacticalMaps: TacticalMap[];
+	/** The tactical map being shown to players (on the second screen, and to connected players), if any */
 	playerViewID: string | null;
 	campaigns: Campaign[];
 }

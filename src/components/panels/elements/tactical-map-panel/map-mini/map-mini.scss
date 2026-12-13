@@ -23,6 +23,25 @@
 		outline: 6px solid var(--fs-accent-light);
 	}
 
+	// A connected player's own mini, which they can drag
+	// While choosing an ability's targets: any mini can be clicked, and those chosen have a ring
+	&.targetable {
+		cursor: crosshair;
+	}
+
+	&.targeted {
+		outline: 4px solid rgb(217, 54, 62);
+		outline-offset: 2px;
+	}
+
+	&.movable {
+		outline: 3px solid var(--fs-accent-light);
+
+		&:hover {
+			outline-width: 5px;
+		}
+	}
+
 	&.hidden {
 		opacity: 0.3;
 	}

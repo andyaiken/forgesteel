@@ -1,6 +1,7 @@
-import { ChatEntry, ChatParticipant, DIRECTOR_CHAT_ID } from '@/models/player-chat';
+import { ChatEntry, ChatParticipant, ChatRoll, DIRECTOR_CHAT_ID } from '@/models/player-chat';
 import { describe, expect, test } from 'vitest';
 import { PlayerChatLogic } from '@/logic/player-chat-logic';
+import { RollState } from '@/enums/roll-state';
 
 const director: ChatParticipant = { id: DIRECTOR_CHAT_ID, name: 'Director' };
 const ann: ChatParticipant = { id: 'ann', name: 'Ann' };
@@ -56,6 +57,36 @@ describe('PlayerChatLogic', () => {
 		expect(log[0].id).toBe('e5');
 	});
 
+	test('trimming never drops a request someone hasn\'t answered, however old', () => {
+		const spec = { kind: 'power' as const, characteristics: [], count: 2, sides: 10 };
+		const request = (id: string, answered: boolean): ChatEntry => ({
+			...entry(id, 0, director, null),
+			request: {
+				id: id,
+				spec: spec,
+				rollState: RollState.Standard,
+				players: [ ann ],
+				results: answered ? [ { player: ann, hero: null, roll: {} as ChatRoll } ] : []
+			}
+		});
+		let log = [ request('open', false), request('done', true) ];
+		for (let n = 1; n <= PlayerChatLogic.MAX_ENTRIES; n++) {
+			log = PlayerChatLogic.addEntry(log, entry(`e${n}`, n, ann, null));
+		}
+		// The finished request has gone; the open one stays, at the start
+		expect(log).toHaveLength(PlayerChatLogic.MAX_ENTRIES + 1);
+		expect(log[0].id).toBe('open');
+		expect(log.some(e => e.id === 'done')).toBe(false);
+
+		// Once answered, it counts like anything else, and as the oldest, it goes
+		const answered = PlayerChatLogic.replaceEntry(log, request('open', true));
+		expect(answered).toHaveLength(PlayerChatLogic.MAX_ENTRIES);
+		expect(answered.some(e => e.id === 'open')).toBe(false);
+
+		// The same goes for history sent on reconnecting
+		expect(PlayerChatLogic.mergeEntries([], log)[0].id).toBe('open');
+	});
+
 	test('mergeEntries removes duplicates and sorts by time', () => {
 		const merged = PlayerChatLogic.mergeEntries([ entry('b', 2, ann, null) ], [ entry('a', 1, bob, null), entry('b', 2, ann, null) ]);
 		expect(merged.map(e => e.id)).toEqual([ 'a', 'b' ]);
@@ -94,5 +125,13 @@ describe('PlayerChatLogic languages', () => {
 	test('a message in no particular language can be read by anyone', () => {
 		const plain = PlayerChatLogic.createEntry(ann, null, 'Hi', [ ann, bob ])!;
 		expect(PlayerChatLogic.canRead(plain, 'bob', () => false)).toBe(true);
+	});
+
+	test('replaceEntry puts a changed entry in its place, or adds it', () => {
+		const first: ChatEntry = { id: 'a', sentAt: 1, from: ann, to: null, text: 'a' };
+		const second: ChatEntry = { id: 'b', sentAt: 2, from: bob, to: null, text: 'b' };
+		const changed = { ...first, text: 'changed' };
+		expect(PlayerChatLogic.replaceEntry([ first, second ], changed).map(e => e.text)).toEqual([ 'changed', 'b' ]);
+		expect(PlayerChatLogic.replaceEntry([ first ], second).map(e => e.id)).toEqual([ 'a', 'b' ]);
 	});
 });

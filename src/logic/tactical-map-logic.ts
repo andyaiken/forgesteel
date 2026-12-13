@@ -1,9 +1,80 @@
-import { MapBoundaries, MapItem, MapPosition, MapTile, MapWall, MapWallTexture, TacticalMap } from '@/models/tactical-map';
+import { MapBoundaries, MapItem, MapMini, MapPosition, MapTile, MapWall, MapWallTexture, TacticalMap } from '@/models/tactical-map';
 import { Collections } from '@/utils/collections';
+import { Encounter } from '@/models/encounter';
+import { EncounterLogic } from '@/logic/encounter-logic';
 import { FactoryLogic } from '@/logic/factory-logic';
+import { Hero } from '@/models/hero';
+import { Monster } from '@/models/monster';
 import { Random } from '@/utils/random';
 
 export class TacticalMapLogic {
+	/**
+	 * The creature a mini shows: a hero or monster in its encounter (including those a hero controls), or a hero from the list.
+	 */
+	static getMiniCreature = (mini: MapMini, encounters: Encounter[], heroes: Hero[]): Hero | Monster | null => {
+		const content = mini.content;
+		if (!content) {
+			return null;
+		}
+		const encounter = encounters.find(e => e.id === content.encounterID);
+		if (encounter) {
+			const hero = encounter.heroes.find(h => h.id === content.id);
+			if (hero) {
+				return hero;
+			}
+			const monster = [ ...encounter.groups.flatMap(g => g.slots), ...encounter.heroes.flatMap(h => h.state.controlledSlots) ]
+				.flatMap(s => s.monsters)
+				.find(m => m.id === content.id);
+			if (monster) {
+				return monster;
+			}
+		}
+		return heroes.find(h => h.id === content.id) ?? null;
+	};
+
+	/**
+	 * Whether players can see a mini on a shared map: not if its creature is hidden, or is a reinforcement that hasn't arrived yet.
+	 */
+	static isMiniVisibleToPlayers = (mini: MapMini, encounters: Encounter[], heroes: Hero[]) => {
+		const creature = TacticalMapLogic.getMiniCreature(mini, encounters, heroes);
+		if (creature && creature.state.hidden) {
+			return false;
+		}
+		const content = mini.content;
+		if (content && (content.type === 'monster')) {
+			const encounter = encounters.find(e => e.id === content.encounterID);
+			const group = encounter?.groups.find(g => g.slots.some(s => s.monsters.some(m => m.id === content.id)));
+			if (encounter && group && EncounterLogic.isGroupPending(group, encounter)) {
+				return false;
+			}
+		}
+		return true;
+	};
+
+	/**
+	 * The minis on a map that a connected player may move: those showing the hero they're playing,
+	 * and those showing a monster their hero controls in that mini's encounter (their companion, retainer or summon).
+	 */
+	static getMovableMiniIDs = (map: TacticalMap, heroID: string | null | undefined, encounters: Encounter[]): string[] => {
+		if (!heroID) {
+			return [];
+		}
+		return map.items
+			.filter(item => item.type === 'mini')
+			.filter(mini => {
+				const content = mini.content;
+				if (!content) {
+					return false;
+				}
+				if (content.type === 'hero') {
+					return content.id === heroID;
+				}
+				const encounter = encounters.find(e => e.id === content.encounterID);
+				return !!encounter && (EncounterLogic.getController(encounter, content.id)?.id === heroID);
+			})
+			.map(mini => mini.id);
+	};
+
 	static getMapSize = (map: TacticalMap) => {
 		const tiles = map.items.filter(item => item.type === 'tile');
 		return Collections.sum(tiles, tile => tile.dimensions.width * tile.dimensions.height);

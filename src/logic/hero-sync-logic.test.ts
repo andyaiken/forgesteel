@@ -8,17 +8,25 @@ const original = createHero(0);
 const base = HeroSyncLogic.getKey(original);
 
 describe('HeroSyncLogic.getKey', () => {
-	test('ignores the folder, but not anything else', () => {
+	test('ignores the folder and whether it\'s active, but not anything else', () => {
 		expect(HeroSyncLogic.getKey(createHero(0, 'Party'))).toBe(base);
+		// Otherwise the director's hero list (active when claimed) and an encounter's copy would keep overwriting each other
+		expect(HeroSyncLogic.getKey({ ...original, isActive: true })).toBe(base);
+		expect(HeroSyncLogic.getKey({ ...original, isActive: false })).toBe(base);
 		expect(HeroSyncLogic.getKey(createHero(1))).not.toBe(base);
 	});
 });
 
 describe('HeroSyncLogic.getAction', () => {
-	test('does nothing when they match, or a copy is missing', () => {
+	test('does nothing when they match, or the director has no copy', () => {
 		expect(HeroSyncLogic.getAction(original, createHero(0, 'Party'), base)).toBe('none');
-		expect(HeroSyncLogic.getAction(null, original, base)).toBe('none');
 		expect(HeroSyncLogic.getAction(original, null, base)).toBe('none');
+		expect(HeroSyncLogic.getAction(null, null, base)).toBe('none');
+	});
+
+	test('takes the director\'s copy when the player has none', () => {
+		expect(HeroSyncLogic.getAction(null, original, base)).toBe('take');
+		expect(HeroSyncLogic.getAction(null, original, null)).toBe('take');
 	});
 
 	test('takes the director\'s copy when only the director changed it, or nothing is known', () => {
@@ -38,6 +46,10 @@ describe('HeroSyncLogic.getAction', () => {
 describe('HeroSyncLogic.toOwnCopy', () => {
 	test('keeps the player\'s folder', () => {
 		expect(HeroSyncLogic.toOwnCopy(createHero(2, 'Party'), original)).toMatchObject({ folder: 'Mine', state: { staminaDamage: 2 } });
+	});
+
+	test('keeps the director\'s folder when the player has no copy yet', () => {
+		expect(HeroSyncLogic.toOwnCopy(createHero(2, 'Party'), null)).toMatchObject({ folder: 'Party', state: { staminaDamage: 2 } });
 	});
 });
 

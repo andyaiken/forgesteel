@@ -16,7 +16,8 @@ interface Props {
 export const SessionSecondScreenPage = (props: Props) => {
 	// Start from the saved session, then follow what the director's app sends
 	const savedSession = useSession();
-	const session = useSecondScreenClient() ?? savedSession;
+	const client = useSecondScreenClient();
+	const session = client.session ?? savedSession;
 
 	return (
 		<ErrorBoundary>
@@ -24,7 +25,7 @@ export const SessionSecondScreenPage = (props: Props) => {
 				<AppHeader subheader='Forge Steel' />
 				<ErrorBoundary>
 					<div className='session-second-screen-page-content'>
-						<PlayerViewContent session={session} sourcebooks={props.sourcebooks} />
+						<PlayerViewContent session={session} sourcebooks={props.sourcebooks} pings={client.pings} />
 					</div>
 				</ErrorBoundary>
 				<AppFooter

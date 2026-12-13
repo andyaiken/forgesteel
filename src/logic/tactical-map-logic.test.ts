@@ -1,6 +1,7 @@
 import { MapTexture, MapTile, MapWallTexture } from '@/models/tactical-map';
 import { describe, expect, test } from 'vitest';
 import { FactoryLogic } from '@/logic/factory-logic';
+import { MonsterData } from '@/data/monster-data';
 import { TacticalMapLogic } from '@/logic/tactical-map-logic';
 
 const texturedTile = (texture: MapTexture, x = 0, y = 0, width = 3, height = 3): MapTile => {
@@ -10,6 +11,34 @@ const texturedTile = (texture: MapTexture, x = 0, y = 0, width = 3, height = 3):
 	tile.content = { type: 'texture', texture: texture };
 	return tile;
 };
+
+describe('TacticalMapLogic.getMovableMiniIDs', () => {
+	test('a player can move the minis showing their hero, and the monsters their hero controls, and nothing else', () => {
+		// Keth controls a wolf in this encounter; the goblin is the director's
+		const encounter = FactoryLogic.createEncounter();
+		const keth = FactoryLogic.createHero();
+		keth.id = 'keth';
+		const wolf = { ...MonsterData.angulotl.monsters[0], id: 'wolf' };
+		const goblin = { ...MonsterData.angulotl.monsters[0], id: 'goblin' };
+		keth.state.controlledSlots = [ { ...FactoryLogic.createEncounterSlot('w'), monsters: [ wolf ] } ];
+		encounter.heroes.push(keth);
+		encounter.groups.push({ ...FactoryLogic.createEncounterGroup(), slots: [ { ...FactoryLogic.createEncounterSlot('g'), monsters: [ goblin ] } ] });
+
+		const map = FactoryLogic.createTacticalMap();
+		const mini = (id: string, type: 'hero' | 'monster', contentID: string, encounterID = encounter.id) => ({ ...FactoryLogic.createMapMini(), id: id, content: { type: type, encounterID: encounterID, id: contentID } });
+		map.items.push(
+			mini('a', 'hero', 'keth'),
+			mini('b', 'hero', 'lliarion'),
+			mini('c', 'monster', 'wolf'),
+			mini('d', 'monster', 'goblin'),
+			// The wolf's ID, but in an encounter Keth isn't in
+			mini('e', 'monster', 'wolf', 'elsewhere'),
+			FactoryLogic.createMapMini()
+		);
+		expect(TacticalMapLogic.getMovableMiniIDs(map, 'keth', [ encounter ])).toEqual([ 'a', 'c' ]);
+		expect(TacticalMapLogic.getMovableMiniIDs(map, null, [ encounter ])).toEqual([]);
+	});
+});
 
 describe('getMatchingWallTexture', () => {
 	test.each<[ MapTexture, MapWallTexture ]>([

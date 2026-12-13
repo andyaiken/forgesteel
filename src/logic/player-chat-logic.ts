@@ -2,9 +2,34 @@ import { ChatEntry, ChatParticipant, DIRECTOR_CHAT_ID } from '@/models/player-ch
 import { Utils } from '@/utils/utils';
 
 export class PlayerChatLogic {
+	/**
+	 * When a message was sent, as the chat shows it.
+	 */
+	static formatTime = (time: number) => new Date(time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+	/**
+	 * Someone in the chat, as the user (by participant ID) sees them: "You", or their hero with them in brackets.
+	 */
+	static getName = (participant: ChatParticipant, selfID: string) => {
+		if (participant.id === selfID) {
+			return 'You';
+		}
+		return participant.heroName ? `${participant.heroName} (${participant.name})` : participant.name;
+	};
+
+	/**
+	 * Who said or did something, as the user (by participant ID) sees them: the hero, if it was said in character; otherwise just the player.
+	 */
+	static getSpeaker = (entry: ChatEntry, selfID: string) => {
+		if (entry.hero) {
+			return entry.from.id === selfID ? `${entry.hero} (you)` : `${entry.hero} (${entry.from.name})`;
+		}
+		return entry.from.id === selfID ? 'You' : entry.from.name;
+	};
+
 	/** The longest chat message accepted, in characters */
 	static readonly MAX_LENGTH = 1000;
-	/** How many chat messages are kept */
+	/** How many finished chat messages are kept (anything still open, such as an unanswered request for a roll, is kept as well) */
 	static readonly MAX_ENTRIES = 200;
 
 	/**
@@ -13,6 +38,13 @@ export class PlayerChatLogic {
 	 */
 	static isVisibleTo = (entry: ChatEntry, participantID: string) => {
 		return (entry.to === null) || (entry.to.id === participantID) || (entry.from.id === participantID);
+	};
+
+	/**
+	 * A chat entry saying something happened in the game (such as a hero ending their turn), for everyone.
+	 */
+	static createNotice = (from: ChatParticipant, notice: string, now = Date.now()): ChatEntry => {
+		return { id: Utils.guid(), sentAt: now, from: { ...from }, to: null, text: '', notice: notice };
 	};
 
 	/**
@@ -98,14 +130,48 @@ export class PlayerChatLogic {
 	};
 
 	/**
-	 * Add an entry to the log, keeping only the most recent ones.
+	 * Whether an entry is still in play: a request for a roll that someone it asked hasn't answered.
+	 */
+	static isOpen = (entry: ChatEntry) => {
+		if (entry.initiative) {
+			return !entry.initiative.roll;
+		}
+		const request = entry.request;
+		return !!request && request.players.some(p => !(request.results ?? []).some(r => r.player.id === p.id));
+	};
+
+	/**
+	 * Keep the most recent finished entries, and everything still open however old, in the order they were.
+	 */
+	static trim = (entries: ChatEntry[]) => {
+		const finished = entries.filter(e => !PlayerChatLogic.isOpen(e));
+		if (finished.length <= PlayerChatLogic.MAX_ENTRIES) {
+			return entries;
+		}
+		const kept = new Set(finished.slice(-PlayerChatLogic.MAX_ENTRIES).map(e => e.id));
+		return entries.filter(e => kept.has(e.id) || PlayerChatLogic.isOpen(e));
+	};
+
+	/**
+	 * Add an entry to the log, keeping only the most recent ones (and anything still open).
 	 * An entry already in the log (by ID) isn't added again.
 	 */
 	static addEntry = (entries: ChatEntry[], entry: ChatEntry) => {
 		if (entries.some(e => e.id === entry.id)) {
 			return entries;
 		}
-		return [ ...entries, entry ].slice(-PlayerChatLogic.MAX_ENTRIES);
+		return PlayerChatLogic.trim([ ...entries, entry ]);
+	};
+
+	/**
+	 * Put a changed entry (such as a request for a roll with another result) in place of the one with its ID; add it if it isn't in the log.
+	 */
+	static replaceEntry = (entries: ChatEntry[], entry: ChatEntry) => {
+		if (!entries.some(e => e.id === entry.id)) {
+			return PlayerChatLogic.addEntry(entries, entry);
+		}
+		// Once a request is finished, it counts towards the limit like anything else
+		return PlayerChatLogic.trim(entries.map(e => e.id === entry.id ? entry : e));
 	};
 
 	/**
@@ -114,7 +180,7 @@ export class PlayerChatLogic {
 	static mergeEntries = (entries: ChatEntry[], incoming: ChatEntry[]) => {
 		const byID = new Map<string, ChatEntry>();
 		[ ...entries, ...incoming ].forEach(e => byID.set(e.id, e));
-		return [ ...byID.values() ].sort((a, b) => a.sentAt - b.sentAt).slice(-PlayerChatLogic.MAX_ENTRIES);
+		return PlayerChatLogic.trim([ ...byID.values() ].sort((a, b) => a.sentAt - b.sentAt));
 	};
 
 	/**

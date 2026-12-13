@@ -7,6 +7,8 @@ import { FactionType } from '@/enums/faction-type';
 import { FactoryLogic } from '@/logic/factory-logic';
 import { Feature } from '@/models/feature';
 import { FeatureType } from '@/enums/feature-type';
+import { Hero } from '@/models/hero';
+import { HeroLogic } from '@/logic/hero-logic';
 import { Monster } from '@/models/monster';
 import { MonsterData } from '@/data/monster-data';
 import { MonsterLogic } from '@/logic/monster-logic';
@@ -28,6 +30,27 @@ export interface EncounterGenerationParams {
 }
 
 export class EncounterLogic {
+	/**
+	 * Adds a hero to an encounter. They bring their companions with them, each in a squad the hero controls,
+	 * so a companion is linked to its hero from the start. (Retainers and summons join the hero's squads when the director adds them.)
+	 */
+	static addHero = (encounter: Encounter, hero: Hero) => {
+		hero.state.controlledSlots = [];
+		HeroLogic.getCompanions(hero).forEach(monster => {
+			if (!hero.state.controlledSlots.some(slot => slot.monsters.some(m => m.name === monster.name))) {
+				hero.state.controlledSlots.push(FactoryLogic.createEncounterSlotFromMonster(monster));
+			}
+		});
+		encounter.heroes.push(hero);
+	};
+
+	/**
+	 * The hero in an encounter who controls a monster (their companion, retainer or summon), if any.
+	 */
+	static getController = (encounter: Encounter, monsterID: string): Hero | null => {
+		return encounter.heroes.find(h => h.state.controlledSlots.some(slot => slot.monsters.some(m => m.id === monsterID))) ?? null;
+	};
+
 	static getMonsterCount = (encounter: Encounter, sourcebooks: Sourcebook[]) => {
 		let total = 0;
 

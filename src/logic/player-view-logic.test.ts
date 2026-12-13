@@ -37,12 +37,15 @@ describe('PlayerViewLogic.getSharedSession', () => {
 		expect([ ...shared.encounters, ...shared.montages, ...shared.negotiations, ...shared.tacticalMaps, ...shared.counters ]).toEqual([]);
 	});
 
-	test('shares only the shared encounter', () => {
+	test('only maps can be shared: anything else counts as sharing nothing', () => {
 		const { session, sharedEncounter } = createSession();
 		session.playerViewID = sharedEncounter.id;
 		const shared = PlayerViewLogic.getSharedSession(session);
-		expect(shared.encounters.map(e => e.id)).toEqual([ sharedEncounter.id ]);
-		expect([ ...shared.montages, ...shared.negotiations, ...shared.tacticalMaps, ...shared.counters ]).toEqual([]);
+		expect(shared.playerViewID).toBeNull();
+		expect([ ...shared.encounters, ...shared.montages, ...shared.negotiations, ...shared.tacticalMaps, ...shared.counters ]).toEqual([]);
+
+		session.playerViewID = session.montages[0].id;
+		expect(PlayerViewLogic.getSharedSession(session).montages).toEqual([]);
 	});
 
 	test('shares a map with the encounters its minis belong to', () => {

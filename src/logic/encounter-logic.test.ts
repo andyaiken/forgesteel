@@ -5,6 +5,7 @@ import { EncounterDifficulty } from '@/enums/encounter-difficulty';
 import { EncounterDifficultyLogic } from '@/logic/encounter-difficulty-logic';
 import { EncounterLogic } from '@/logic/encounter-logic';
 import { FactoryLogic } from '@/logic/factory-logic';
+import { HeroLogic } from '@/logic/hero-logic';
 import { Monster } from '@/models/monster';
 import { MonsterData } from '@/data/monster-data';
 import { MonsterGroup } from '@/models/monster-group';
@@ -13,6 +14,28 @@ import { MonsterOrganizationType } from '@/enums/monster-organization-type';
 import { SourcebookLogic } from '@/logic/sourcebook-logic';
 import { Utils } from '@/utils/utils';
 import { core } from '@/data/sourcebooks/official/core';
+
+describe('EncounterLogic.addHero', () => {
+	afterEach(() => vi.restoreAllMocks());
+
+	test('a hero brings their companions, controlled by them, and nobody else controls them', () => {
+		const companion = { ...MonsterData.angulotl.monsters[0], id: 'companion', name: 'Wolf' };
+		vi.spyOn(HeroLogic, 'getCompanions').mockImplementation(hero => hero.id === 'keth' ? [ companion ] : []);
+		const encounter = FactoryLogic.createEncounter();
+		const keth = { ...FactoryLogic.createHero(), id: 'keth' };
+		const bob = { ...FactoryLogic.createHero(), id: 'bob' };
+		EncounterLogic.addHero(encounter, keth);
+		EncounterLogic.addHero(encounter, bob);
+
+		const wolves = keth.state.controlledSlots.flatMap(s => s.monsters);
+		expect(wolves.map(m => m.name)).toEqual([ 'Wolf' ]);
+		// The encounter's copy is a new monster, linked to the hero who controls it
+		expect(wolves[0].id).not.toBe('companion');
+		expect(EncounterLogic.getController(encounter, wolves[0].id)?.id).toBe('keth');
+		expect(bob.state.controlledSlots).toEqual([]);
+		expect(EncounterLogic.getController(encounter, 'companion')).toBeNull();
+	});
+});
 
 describe('getAllMaliceFeatures', () => {
 	afterEach(() => {

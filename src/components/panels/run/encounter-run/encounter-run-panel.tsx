@@ -122,10 +122,7 @@ export const EncounterRunPanel = (props: Props) => {
 
 	const addHeroes = (heroes: Hero[]) => {
 		const copy = Utils.copy(encounter);
-		heroes.forEach(h => {
-			h.state.controlledSlots = [];
-			copy.heroes.push(h);
-		});
+		heroes.forEach(h => EncounterLogic.addHero(copy, h));
 		updateEncounter(copy);
 	};
 

@@ -70,10 +70,12 @@ describe('HeroSubmitLogic.getConflict', () => {
 });
 
 describe('HeroSubmitLogic.prepare', () => {
-	test('puts a copy in the campaign\'s party', () => {
-		const hero = createHero(1, []);
+	test('puts a copy in the campaign\'s party, as active (it\'s being played)', () => {
+		const hero = { ...createHero(1, []), isActive: false };
 		const prepared = HeroSubmitLogic.prepare(hero, campaign);
 		expect(prepared.folder).toBe('Party');
+		expect(prepared.isActive).toBe(true);
 		expect(hero.folder).toBe('My Heroes');
+		expect(hero.isActive).toBe(false);
 	});
 });

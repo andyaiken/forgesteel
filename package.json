@@ -1,7 +1,7 @@
 {
 	"name": "forgesteel",
 	"private": true,
-	"version": "15.2.0",
+	"version": "15.3.0",
 	"type": "module",
 	"engines": {
 		"node": ">=24"
@@ -17,6 +17,7 @@
 		"check": "npm run lint && tsc -p tsconfig.json && vitest run && npm audit",
 		"screenshots": "node scripts/screenshots/capture.mjs",
 		"screenshots:setup": "playwright install chromium",
+		"live": "node scripts/live-session/run.mjs",
 		"build": "vite build"
 	},
 	"overrides": {
@@ -26,7 +27,7 @@
 	"dependencies": {
 		"@ant-design/icons": "^6.3.4",
 		"@dnd-kit/core": "^6.3.1",
-		"@mdxeditor/editor": "^4.6.0",
+		"@mdxeditor/editor": "^4.6.1",
 		"antd": "^6.7.2",
 		"axios": "^1.22.0",
 		"cannon-es": "^0.20.0",

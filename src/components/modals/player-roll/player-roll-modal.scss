@@ -11,6 +11,13 @@
 		gap: 10px;
 	}
 
+	.player-roll-characteristics {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px 12px;
+		margin-top: 6px;
+	}
+
 	.player-roll-players {
 		display: flex;
 		flex-direction: column;

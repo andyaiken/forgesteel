@@ -18,7 +18,7 @@ interface Props {
 }
 
 /**
- * Director side: choose what players see, on the second screen and on joined devices.
+ * Director side: choose which tactical map players see, on the second screen and on joined devices.
  */
 export const SharingModal = (props: Props) => {
 	const [ session, setSession ] = useState<Session>(useSession());
@@ -44,14 +44,12 @@ export const SharingModal = (props: Props) => {
 		return places.join(' and ');
 	};
 
-	const isEmpty = (session.encounters.length === 0) && (session.montages.length === 0) && (session.negotiations.length === 0) && (session.tacticalMaps.length === 0) && (session.counters.length === 0);
-
 	return (
 		<Modal
 			content={
 				<div className='sharing-modal'>
 					<Space orientation='vertical' style={{ width: '100%' }}>
-						<div className='ds-text'>Whatever you share here is shown {getShownOn() || 'to your players'}.</div>
+						<div className='ds-text'>The map you share here is shown {getShownOn() || 'to your players'}.</div>
 						{
 							secondScreen.open ?
 								<Alert
@@ -62,16 +60,12 @@ export const SharingModal = (props: Props) => {
 								: null
 						}
 						{
-							isEmpty ?
-								<Empty text='Nothing to share' />
+							session.tacticalMaps.length === 0 ?
+								<Empty text='There are no maps in this session to share. Start one from the Session screen.' />
 								:
-								<HeaderText>What do you want to share?</HeaderText>
+								<HeaderText>Which map do you want to share?</HeaderText>
 						}
-						{session.encounters.map(e => <Toggle key={e.id} label={e.name} value={session.playerViewID === e.id} onChange={value => setPlayerViewID(value ? e.id : null)} />)}
-						{session.montages.map(m => <Toggle key={m.id} label={m.name} value={session.playerViewID === m.id} onChange={value => setPlayerViewID(value ? m.id : null)} />)}
-						{session.negotiations.map(n => <Toggle key={n.id} label={n.name} value={session.playerViewID === n.id} onChange={value => setPlayerViewID(value ? n.id : null)} />)}
 						{session.tacticalMaps.map(tm => <Toggle key={tm.id} label={tm.name} value={session.playerViewID === tm.id} onChange={value => setPlayerViewID(value ? tm.id : null)} />)}
-						{session.counters.map(c => <Toggle key={c.id} label={c.name} value={session.playerViewID === c.id} onChange={value => setPlayerViewID(value ? c.id : null)} />)}
 					</Space>
 				</div>
 			}

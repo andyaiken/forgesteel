@@ -34,11 +34,6 @@
 					display: flex;
 					flex-direction: column;
 
-					.session-join-view-selector {
-						flex: 0 0 auto;
-						padding: 10px;
-					}
-
 					.session-join-content {
 						flex: 1 1 0;
 						min-height: 0;
@@ -46,6 +41,41 @@
 
 						.tactical-map-container {
 							overflow: hidden;
+						}
+					}
+
+					// It's the player's hero's turn: say so, with a button to end it
+					.session-join-turn-bar {
+						flex: 0 0 auto;
+						padding: 8px 12px;
+						border-top: 1px solid var(--fs-border);
+						background-color: var(--fs-surface-sunken);
+						display: flex;
+						flex-wrap: wrap;
+						align-items: center;
+						justify-content: space-between;
+						gap: 8px 16px;
+					}
+
+					// The ability being used: choose its targets, then use it
+					.session-join-ability-bar {
+						flex: 0 0 auto;
+						padding: 8px 12px;
+						border-top: 1px solid var(--fs-border);
+						background-color: var(--fs-surface);
+						display: flex;
+						flex-wrap: wrap;
+						align-items: center;
+						gap: 8px 16px;
+
+						.session-join-ability-bar-text {
+							flex: 1 1 200px;
+							min-width: 0;
+						}
+
+						.session-join-ability-bar-buttons {
+							display: flex;
+							gap: 8px;
 						}
 					}
 				}
@@ -71,17 +101,6 @@
 					}
 				}
 			}
-		}
-	}
-
-	// In the footer, where the navigation would be
-	.app-footer .session-join-status {
-		font-size: 12px;
-
-		&.reconnecting,
-		&.removed,
-		&.stopped {
-			font-weight: 600;
 		}
 	}
 }

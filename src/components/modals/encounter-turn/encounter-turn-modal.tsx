@@ -2,6 +2,7 @@ import { Alert, Button, Divider, Flex, Space } from 'antd';
 import { ConditionEndType, ConditionType } from '@/enums/condition-type';
 import { Encounter, EncounterGroup } from '@/models/encounter';
 import { HeroInfo, MonsterInfo } from '@/components/panels/token/token';
+import { useContext, useEffect, useState } from 'react';
 import { Condition } from '@/models/condition';
 import { ConditionLogic } from '@/logic/condition-logic';
 import { DiceTray } from '@/components/panels/dice-tray/dice-tray';
@@ -17,11 +18,11 @@ import { Hero } from '@/models/hero';
 import { Markdown } from '@/components/controls/markdown/markdown';
 import { Modal } from '@/components/modals/modal/modal';
 import { MonsterOrganizationType } from '@/enums/monster-organization-type';
+import { PlayerHostContext } from '@/hooks/use-player-host';
 import { Random } from '@/utils/random';
 import { SelectablePanel } from '@/components/controls/selectable-panel/selectable-panel';
 import { Utils } from '@/utils/utils';
 import { useOptions } from '@/contexts/data-context';
-import { useState } from 'react';
 
 import './encounter-turn-modal.scss';
 
@@ -33,6 +34,18 @@ interface Props {
 
 export const EncounterTurnModal = (props: Props) => {
 	const [ encounter, setEncounter ] = useState<Encounter>(Utils.copy(props.encounter));
+	// Hosting players: the director can ask them to roll initiative
+	const host = useContext(PlayerHostContext);
+	const canAskForInitiative = !!host && !!host.code && (host.players.length > 0);
+	const [ askedForInitiative, setAskedForInitiative ] = useState(false);
+
+	// The encounter can change while this is open (such as when a player rolls initiative)
+	useEffect(() => {
+		if (JSON.stringify(props.encounter) !== JSON.stringify(encounter)) {
+			setEncounter(Utils.copy(props.encounter));
+		}
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [ props.encounter ]);
 
 	const getConditions = (id: string, name: string, conditions: Condition[]) => {
 		const removeCondition = (conditionID: string) => {
@@ -244,6 +257,24 @@ export const EncounterTurnModal = (props: Props) => {
 						text1to5='With this roll, typically the **monsters** would go first.'
 						text6to0='With this roll, typically the **heroes** would go first.'
 					/>
+					{
+						canAskForInitiative ?
+							(
+								askedForInitiative ?
+									<div className='ds-text dimmed-text'>Asked: anyone at the table can roll it in the chat, and it'll be set here.</div>
+									:
+									<Button
+										block={true}
+										onClick={() => {
+											host!.requestInitiative(encounter.id);
+											setAskedForInitiative(true);
+										}}
+									>
+										Ask the players to roll
+									</Button>
+							)
+							: null
+					}
 				</div>
 			);
 		} else {

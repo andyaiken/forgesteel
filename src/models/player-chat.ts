@@ -1,3 +1,5 @@
+import { ConditionEndType, ConditionType } from '@/enums/condition-type';
+import { Ability } from '@/models/ability';
 import { Characteristic } from '@/enums/characteristic';
 import { RollState } from '@/enums/roll-state';
 
@@ -36,6 +38,101 @@ export interface ChatEntry {
 	roll?: ChatRoll | null;
 	/** If this is the director asking for a roll: what, and from whom */
 	request?: ChatRollRequest | null;
+	/** If this is a hero using an ability: which, and how its power roll came out */
+	ability?: ChatAbility | null;
+	/** If this is something that happened in the game (such as a hero ending their turn), rather than something someone said: what */
+	notice?: string | null;
+	/** If this is the director asking for initiative to be rolled: for which encounter, and (once someone has) how it came out */
+	initiative?: ChatInitiative | null;
+}
+
+/**
+ * The director asking for initiative to be rolled for an encounter: anyone can roll it, once.
+ */
+export interface ChatInitiative {
+	encounterID: string;
+	encounterName: string;
+	/** The d10, once someone has rolled it */
+	roll: ChatRoll | null;
+	/** Who rolled it (with the hero they're playing, if any) */
+	roller: ChatParticipant | null;
+	/** Which side acts first: the heroes, on 6 or more */
+	side: 'heroes' | 'monsters' | null;
+}
+
+/**
+ * A hero using one of their abilities.
+ */
+export interface ChatAbility {
+	/** The ability, as the hero has it */
+	ability: Ability;
+	/** The hero who used it */
+	heroID: string;
+	/** Its power roll, as the director's app made it; null if it doesn't have one */
+	roll: ChatRoll | null;
+	/** What it does at the tier its power roll reached, with the hero's numbers worked out; empty if it has no power roll */
+	effect: string;
+	/** The names of the creatures the player chose as its targets, if any */
+	targets: string[];
+	/** If it costs heroic resource: what it cost, and whether the hero had enough to pay it */
+	cost?: ChatAbilityCost | null;
+	/** What it does to each of its targets, worked out by the director's app, for the director to apply */
+	outcomes?: ChatOutcome[];
+}
+
+/**
+ * What an ability does to one of its targets, as far as the director's app can work it out: a part for each part of its effect.
+ */
+export interface ChatOutcome {
+	/** The target's mini, on the map that was shared when the ability was used */
+	miniID: string;
+	name: string;
+	parts: ChatOutcomePart[];
+}
+
+/**
+ * One part of what an ability does to a target, such as '5 fire damage', 'slowed (save ends)' or 'push 2'.
+ */
+export interface ChatOutcomePart {
+	/** What it does, as shown */
+	text: string;
+	/**
+	 * auto: the app applies it, when the director says so (damage and conditions)
+	 * manual: the director does it themselves, and says when it's done (such as forced movement)
+	 * resisted: nothing to do; the target beat the potency, or is immune
+	 */
+	kind: 'auto' | 'manual' | 'resisted';
+	damage: ChatOutcomeDamage[];
+	conditions: ChatOutcomeCondition[];
+	/** Pending until the director applies it (or says it's done), or skips it; 'none' for one that's resisted */
+	status: 'pending' | 'done' | 'dismissed' | 'none';
+}
+
+export interface ChatOutcomeDamage {
+	/** After the target's immunity and weakness */
+	amount: number;
+	/** Its damage type, if it has one (or the types the hero chooses from) */
+	type: string | null;
+	/** How the target's immunity or weakness changed it, if it did */
+	modifier: string | null;
+}
+
+export interface ChatOutcomeCondition {
+	type: ConditionType;
+	ends: ConditionEndType;
+}
+
+/**
+ * What using an ability cost the hero.
+ */
+export interface ChatAbilityCost {
+	/** The heroic resource it's paid in, such as Ferocity */
+	resource: string;
+	amount: number;
+	/** How much the hero had before */
+	before: number;
+	/** True if it was paid; false if the hero didn't have enough (and the resource can't go below zero), so nothing was spent */
+	paid: boolean;
 }
 
 /**
@@ -48,8 +145,8 @@ export type RollKind = 'power' | 'save' | 'dice';
  */
 export interface RollSpec {
 	kind: RollKind;
-	/** For a power roll: the characteristic to add (from the roller's hero), or null for none */
-	characteristic: Characteristic | null;
+	/** For a power roll: the characteristics the roller may add one of (from their hero); empty for none */
+	characteristics: Characteristic[];
 	/** For plain dice: how many to roll */
 	count: number;
 	/** For plain dice: how many sides each has */
@@ -61,6 +158,8 @@ export interface RollSpec {
  */
 export interface ChatRoll {
 	spec: RollSpec;
+	/** For a power roll: the characteristic the roller chose to add, if any */
+	characteristic: Characteristic | null;
 	/** For a power roll: edges and banes */
 	rollState: RollState;
 	/** What the dice showed */
@@ -74,18 +173,31 @@ export interface ChatRoll {
 	critical: boolean;
 	/** For a saving throw: whether it succeeded */
 	success: boolean | null;
-	/** The director's request this answers, if any */
-	requestID: string | null;
 }
 
 /**
- * The director asking some players for a roll.
+ * One player's answer to a request for a roll.
+ */
+export interface ChatRollResult {
+	/** The player who rolled */
+	player: ChatParticipant;
+	/** The hero they rolled for, if they're playing one */
+	hero: string | null;
+	roll: ChatRoll;
+}
+
+/**
+ * The director asking some players for a roll; their results are added to it as they roll.
  */
 export interface ChatRollRequest {
 	id: string;
 	spec: RollSpec;
+	/** The edges or banes the director said the roll has (each player can change this) */
+	rollState: RollState;
 	/** The players asked */
 	players: ChatParticipant[];
+	/** The rolls made so far, in the order they were made */
+	results: ChatRollResult[];
 }
 
 /**

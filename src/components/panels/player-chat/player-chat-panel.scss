@@ -13,56 +13,105 @@
 		flex-direction: column;
 		gap: 8px;
 
+		// Something someone said: a speech bubble, like a phone's messages - theirs grey on the left, yours in the accent on the right.
+		// (Game items - rolls, abilities, initiative - are boxy cards instead; see panels/session-cards.)
 		.player-chat-entry {
-			max-width: 85%;
-			align-self: flex-start;
-			padding: 6px 10px;
-			border-radius: 8px;
-			background-color: var(--fs-surface-sunken);
+			--bubble: rgb(233, 233, 235);
+			--bubble-text: var(--fs-text);
 
-			&.mine {
-				align-self: flex-end;
-				background-color: var(--fs-accent-wash);
+			max-width: 80%;
+			// Room for the tail, which the list would otherwise clip
+			margin: 0 8px;
+			align-self: flex-start;
+			display: flex;
+			flex-direction: column;
+			align-items: flex-start;
+
+			// A run of messages from the same speaker sits close together
+			&:not([data-first]) {
+				margin-top: -6px;
 			}
 
-			&.private {
-				border: 1px dashed var(--fs-border-strong);
+			&.mine {
+				--bubble: var(--fs-accent);
+				--bubble-text: rgb(255, 255, 255);
+
+				align-self: flex-end;
+				align-items: flex-end;
 			}
 
 			.player-chat-entry-header {
-				font-size: 12px;
+				padding: 0 12px 2px;
+				font-size: 11px;
 				color: var(--fs-text-muted);
+
+				.player-chat-entry-private {
+					margin-right: 4px;
+				}
 
 				.player-chat-entry-from {
 					font-weight: 600;
 				}
 
 				.player-chat-entry-time {
-					margin-left: 8px;
+					margin-left: 6px;
 				}
 			}
 
 			.player-chat-entry-text {
+				position: relative;
+				padding: 7px 12px;
+				border-radius: 18px;
+				background-color: var(--bubble);
+				color: var(--bubble-text);
+				line-height: 1.35;
 				white-space: pre-wrap;
 				overflow-wrap: anywhere;
 
 				&.garbled {
 					font-style: italic;
-					color: var(--fs-text-muted);
+					opacity: 0.75;
 				}
 			}
 
-			.player-chat-roll {
-				.player-chat-roll-title {
-					font-weight: 600;
-				}
+			// The last bubble in a run has a tail, curling out from its bottom corner
+			&[data-last] .player-chat-entry-text {
+				border-bottom-left-radius: 6px;
 
-				.player-chat-roll-result {
-					display: flex;
-					flex-wrap: wrap;
-					align-items: center;
-					gap: 6px;
+				&::before {
+					content: '';
+					position: absolute;
+					bottom: 0;
+					left: -7px;
+					width: 15px;
+					height: 16px;
+					background-color: var(--bubble);
+					mask-image: radial-gradient(circle 20px at -13px 0, transparent 19.5px, #000 20px);
 				}
+			}
+
+			&.mine[data-last] .player-chat-entry-text {
+				border-bottom-left-radius: 18px;
+				border-bottom-right-radius: 6px;
+
+				&::before {
+					left: auto;
+					right: -7px;
+					mask-image: radial-gradient(circle 20px at calc(100% + 13px) 0, transparent 19.5px, #000 20px);
+				}
+			}
+		}
+
+		// Something that happened in the game, such as a hero ending their turn
+		.player-chat-notice {
+			align-self: center;
+			text-align: center;
+			font-size: 12px;
+			color: var(--fs-text-muted);
+
+			.player-chat-entry-time {
+				margin-left: 4px;
+				font-size: 11px;
 			}
 		}
 	}
@@ -89,4 +138,8 @@
 			gap: 6px;
 		}
 	}
+}
+
+html[data-theme='dark'] .player-chat-panel .player-chat-entries .player-chat-entry:not(.mine) {
+	--bubble: rgb(44, 44, 48);
 }

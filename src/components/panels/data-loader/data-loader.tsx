@@ -216,6 +216,15 @@ export const DataLoader = (props: Props) => {
 
 					const session = results[3] as Session;
 					UpdateLogic.updateSession(session);
+					// Heroes in encounters are copies of heroes in the hero list, so they're brought up to date the same way;
+					// otherwise the two copies differ, and keeping them in step (while hosting) writes each over the other
+					session.encounters.flatMap(encounter => encounter.heroes).forEach(hero => {
+						try {
+							HeroUpdateLogic.updateHero(hero, allSourcebooks);
+						} catch (error) {
+							console.error(`Error while updating hero [${hero.name} - ${hero.id}] in an encounter`, error);
+						}
+					});
 
 					const options = results[4] as Options;
 					UpdateLogic.updateOptions(options);

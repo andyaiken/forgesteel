@@ -97,7 +97,7 @@ A **counter** is a simple number you can count up or down. Use one to track time
 
 To create a counter, click **Start** on the Session screen, choose **Counter**, set its starting value, and click **Create counter**. Then use the **-** and **+** buttons to change its value as the session goes on.
 
-Like everything else in the session, counters can be shared with your players through the [second screen](#/help/second-screen).
+Counters are for you: they aren't shown to your players.
 `
 };
 
@@ -109,16 +109,13 @@ const secondScreen: HelpTopic = {
 	content: `
 The **second screen** is a separate window that shows your players only what you want them to see. It's ideal for a monitor or TV at the table, or for sharing over Discord or another video call.
 
-On the Session screen, click **Open Second Screen**; it opens in a new window. Then click **Sharing** and choose what to share: an encounter, a montage, a negotiation, a map or a counter. (The **Sharing** button appears once a second screen is open.)
+On the Session screen, click **Open Second Screen**; it opens in a new window. Then click **Sharing** and choose which tactical map to share. (The **Sharing** button appears once a second screen is open.) Maps are the only thing that can be shared; encounters, montages, negotiations and counters stay on your screen.
 
 To share it with players who aren't in the room, don't send them the link - it only works on your device. Share the window itself, on another monitor or using screen sharing in Discord or your video call.
 
-What your players see:
+What your players see is the map, with everything under the fog of war hidden. Clear the fog as the heroes explore.
 
-* **Maps** - the map, with everything under the fog of war hidden. Clear the fog as the heroes explore.
-* **Encounters**, **montages**, **negotiations** and **counters** - a read-only view of their progress.
-
-The second screen updates as you make changes, and you can switch what it's showing at any time.
+The second screen updates as you make changes, and you can switch to another map at any time.
 `
 };
 
@@ -252,7 +249,7 @@ const runMap: HelpTopic = {
 	content: `
 When you **Start** a tactical map, it's added to the Session screen alongside your encounters, with two extra modes in its toolbar.
 
-**Minis**: put tokens on the map. The panel lists the heroes and monsters from the encounters in your session that aren't on the map yet, ringed in their group's colour. Click a token, then click the map to place it - or click **Scatter** to drop them all on the map at once. Then switch to **Select** to drag them where you want them. Monsters that are still waiting as reinforcements are shown faded, and your players can't see them until they arrive.
+**Minis**: put tokens on the map. The panel lists the heroes and monsters from the encounters in your session that aren't on the map yet, ringed in their group's colour - including the companions, retainers and summons the heroes control. Click a token, then click the map to place it - or click **Scatter** to drop them all on the map at once. Then switch to **Select** to drag them where you want them. Monsters that are still waiting as reinforcements are shown faded, and your players can't see them until they arrive.
 
 **Fog**: hide the parts of the map the heroes haven't seen. Click **Fill Fog** to cover the whole map, then click and drag across an area to reveal it as the heroes explore; drag across a clear area to cover it again. **Clear Fog** removes it all. You can always see through the fog; your players can't.
 

@@ -88,6 +88,8 @@ export class HeroSubmitLogic {
 	static prepare = (hero: Hero, campaign: Campaign): Hero => {
 		const copy = Utils.copy(hero);
 		copy.folder = campaign.party;
+		// It's being played, so it's in the party (see PlayerHostLogic.getActiveChanges)
+		copy.isActive = true;
 		return copy;
 	};
 }

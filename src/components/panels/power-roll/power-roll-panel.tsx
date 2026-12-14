@@ -6,6 +6,7 @@ import { AbilityLogic } from '@/logic/ability-logic';
 import { BarChartOutlined } from '@ant-design/icons';
 import { Collections } from '@/utils/collections';
 import { CreatureLogic } from '@/logic/creature-logic';
+import { DamageType } from '@/enums/damage-type';
 import { Field } from '@/components/controls/field/field';
 import { Hero } from '@/models/hero';
 import { HeroLogic } from '@/logic/hero-logic';
@@ -117,7 +118,9 @@ export const PowerRollPanel = (props: Props) => {
 				HeroLogic
 					.getFeatureDamageBonuses(props.creature, props.ability, distance)
 					.forEach((bonus, n) => {
-						const value = `${bonus.value} ${bonus.type}`;
+						const sign = bonus.value >= 0 ? '+' : '';
+						const type = (bonus.type && (bonus.type !== DamageType.Damage)) ? `${bonus.type.toLowerCase()} ` : '';
+						const value = `${sign}${bonus.value} ${type}damage`;
 						sections.push(<Field key={`feature-${n}`} label={bonus.feature} value={value} />);
 					});
 			}

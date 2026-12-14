@@ -6,6 +6,7 @@ import { AbilityKeyword } from '@/enums/ability-keyword';
 import { AbilityLogic } from '@/logic/ability-logic';
 import { Characteristic } from '@/enums/characteristic';
 import { CreatureLogic } from '@/logic/creature-logic';
+import { DamageType } from '@/enums/damage-type';
 import { FactoryLogic } from '@/logic/factory-logic';
 import { Hero } from '@/models/hero';
 import { HeroLogic } from '@/logic/hero-logic';
@@ -307,6 +308,21 @@ describe('getTierEffect', () => {
 	it('should only apply damage bonuses to the first of several damage amounts', () => {
 		HeroLogic.getRolledDamageBonus = vi.fn().mockReturnValue(2);
 		expect(AbilityLogic.getTierEffect('3 acid damage, 3 lightning damage', 1, ability, undefined, hero)).toBe('5 acid damage, 3 lightning damage');
+	});
+
+	it('should list a typed feature damage bonus separately from untyped damage', () => {
+		HeroLogic.getFeatureDamageBonuses = vi.fn().mockReturnValue([ { feature: 'Displacer', value: 1, type: DamageType.Psychic } ]);
+		expect(AbilityLogic.getTierEffect('5 damage', 1, ability, undefined, hero)).toBe('5 damage, 1 psychic damage');
+	});
+
+	it('should add a typed feature damage bonus to damage of the same type', () => {
+		HeroLogic.getFeatureDamageBonuses = vi.fn().mockReturnValue([ { feature: 'Displacer', value: 1, type: DamageType.Psychic } ]);
+		expect(AbilityLogic.getTierEffect('5 psychic damage', 1, ability, undefined, hero)).toBe('6 psychic damage');
+	});
+
+	it('should add an untyped feature damage bonus to the primary damage', () => {
+		HeroLogic.getFeatureDamageBonuses = vi.fn().mockReturnValue([ { feature: 'Weapon', value: 1, type: DamageType.Damage } ]);
+		expect(AbilityLogic.getTierEffect('5 fire damage', 1, ability, undefined, hero)).toBe('6 fire damage');
 	});
 
 	it('should combine a later damage section into the damage amount with the same type', () => {

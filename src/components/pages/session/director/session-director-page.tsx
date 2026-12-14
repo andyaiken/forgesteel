@@ -207,6 +207,9 @@ export const SessionDirectorPage = (props: Props) => {
 
 			const map = session.tacticalMaps.find(tm => tm.id === selectedElementID);
 			if (map) {
+				// The party can be put on the map without an encounter (to explore, say): the heroes being played while hosting,
+				// otherwise the party encounters start with, otherwise every active hero
+				const mapHeroes = SessionLogic.getStartingHeroes(heroes, settings, playerHost.claimedHeroes) ?? heroes.filter(h => h.isActive);
 				// The ability being used, as whoever, on this map
 				const pick = directorPick && (directorPick.mapID === map.id) ? directorPick : null;
 				const pickActor = pick ? findCreature(pick.actorID) : null;
@@ -218,6 +221,7 @@ export const SessionDirectorPage = (props: Props) => {
 							map={map}
 							display={TacticalMapDisplayType.DirectorEdit}
 							encounters={session.encounters}
+							heroes={mapHeroes}
 							sourcebooks={props.sourcebooks}
 							mode={PanelMode.Full}
 							updateMap={props.updateMap}

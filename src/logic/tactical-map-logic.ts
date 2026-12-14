@@ -4,7 +4,9 @@ import { Encounter } from '@/models/encounter';
 import { EncounterLogic } from '@/logic/encounter-logic';
 import { FactoryLogic } from '@/logic/factory-logic';
 import { Hero } from '@/models/hero';
+import { HeroLogic } from '@/logic/hero-logic';
 import { Monster } from '@/models/monster';
+import { MonsterOrganizationType } from '@/enums/monster-organization-type';
 import { Random } from '@/utils/random';
 import { Utils } from '@/utils/utils';
 
@@ -31,6 +33,12 @@ export interface ScatterToken {
 }
 
 export class TacticalMapLogic {
+	/**
+	 * The scatter group for the heroes and the monsters they control (companions, retainers and summons):
+	 * one group, so the party is put down together, near any of them already on the map.
+	 */
+	static readonly PARTY_GROUP = 'party';
+
 	/**
 	 * The creature a mini shows: a hero or monster in its encounter (including those a hero controls), or a hero from the list.
 	 */
@@ -1587,4 +1595,104 @@ export class TacticalMapLogic {
 			})
 			.forEach(wall => map.items.push(wall));
 	}
+
+	/**
+	 * Hero minis that were put on the map outside any encounter (or for an encounter that has since finished) stand for that
+	 * encounter's copy of the hero, if it's in it: so they stay where they are, and their moves count once the fighting starts.
+	 * Returns the changed map, or null if no mini changed.
+	 */
+	static linkHeroMinis = (map: TacticalMap, encounter: Encounter, encounters: Encounter[]): TacticalMap | null => {
+		const heroIDs = encounter.heroes.map(h => h.id);
+		const isLoose = (mini: MapMini) => !!mini.content
+			&& (mini.content.type === 'hero')
+			&& heroIDs.includes(mini.content.id)
+			&& (mini.content.encounterID !== encounter.id)
+			&& !encounters.some(e => (e.id === mini.content!.encounterID) && e.heroes.some(h => h.id === mini.content!.id));
+		if (!map.items.some(i => (i.type === 'mini') && isLoose(i))) {
+			return null;
+		}
+
+		const copy = Utils.copy(map);
+		copy.items.forEach(item => {
+			if ((item.type === 'mini') && isLoose(item)) {
+				item.content!.encounterID = encounter.id;
+			}
+		});
+		return copy;
+	};
+
+	/**
+	 * The minis for an encounter's heroes and monsters (and those the heroes control) that aren't on the map yet, ready to scatter;
+	 * and the groups that should be kept together (the heroes with the monsters they control, and the minions in a squad with their captain),
+	 * which take in minis that are already on the map, so the rest of a group can be put near them.
+	 */
+	static getEncounterScatter = (map: TacticalMap, encounter: Encounter) => {
+		const onMap = map.items
+			.filter(i => i.type === 'mini')
+			.map(mini => mini.content)
+			.filter(c => !!c)
+			.map(c => c.id);
+
+		const tokens: ScatterToken[] = [];
+		const groups: Record<string, string> = {};
+
+		encounter.heroes.forEach(h => {
+			groups[h.id] = TacticalMapLogic.PARTY_GROUP;
+			h.state.controlledSlots.flatMap(s => s.monsters).forEach(m => groups[m.id] = TacticalMapLogic.PARTY_GROUP);
+		});
+		encounter.groups.forEach(g => {
+			g.slots.forEach(s => {
+				if (s.monsters.some(m => m.role.organization === MonsterOrganizationType.Minion)) {
+					s.monsters
+						.filter(m => m.role.organization === MonsterOrganizationType.Minion)
+						.forEach(m => groups[m.id] = 'squad ' + s.id);
+					// The squad's captain goes with it
+					if (s.state.captainID) {
+						groups[s.state.captainID] = 'squad ' + s.id;
+					}
+				}
+			});
+		});
+
+		encounter.heroes
+			.filter(h => !onMap.includes(h.id))
+			.forEach(h => tokens.push({ type: 'hero', encounterID: encounter.id, id: h.id, size: HeroLogic.getSize(h).value, group: groups[h.id] }));
+		[ ...encounter.heroes.flatMap(h => h.state.controlledSlots), ...encounter.groups.flatMap(g => g.slots) ]
+			.flatMap(s => s.monsters)
+			.filter(m => !onMap.includes(m.id))
+			.forEach(m => tokens.push({ type: 'monster', encounterID: encounter.id, id: m.id, size: m.size.value, group: groups[m.id] }));
+
+		return { tokens: tokens, groups: groups };
+	};
+
+	/**
+	 * Puts an encounter's combatants on the map: hero minis already there for its heroes are linked to it and stay where they are,
+	 * and everyone not yet on the map is scattered across it.
+	 * Returns the changed map, or null if there was nothing to do.
+	 */
+	static placeEncounter = (map: TacticalMap, encounter: Encounter, encounters: Encounter[]): TacticalMap | null => {
+		const linked = TacticalMapLogic.linkHeroMinis(map, encounter, encounters);
+		const copy = linked ?? Utils.copy(map);
+		const scatter = TacticalMapLogic.getEncounterScatter(copy, encounter);
+		if (scatter.tokens.length === 0) {
+			return linked;
+		}
+
+		TacticalMapLogic.scatterCombatants(copy, scatter.tokens, scatter.groups);
+		return copy;
+	};
+
+	/**
+	 * The heroes from the hero list that minis on a map stand for: those put on it outside any encounter.
+	 * Players aren't sent the hero list, so these go to them with the map.
+	 */
+	static getListHeroes = (map: TacticalMap, encounters: Encounter[], heroes: Hero[]): Hero[] => {
+		const ids = map.items
+			.filter(i => i.type === 'mini')
+			.map(mini => mini.content)
+			.filter(c => !!c && (c.type === 'hero'))
+			.filter(c => !encounters.some(e => (e.id === c!.encounterID) && e.heroes.some(h => h.id === c!.id)))
+			.map(c => c!.id);
+		return heroes.filter(h => ids.includes(h.id));
+	};
 }

@@ -799,3 +799,91 @@ describe('TacticalMapLogic.getRoutes', () => {
 		expect(route(5, 9)!.path.slice(-1)[0].y).toBe(8);
 	});
 });
+
+describe('putting encounters on maps', () => {
+	const createEncounterWithHero = (heroID: string) => {
+		const encounter = FactoryLogic.createEncounter();
+		const hero = FactoryLogic.createHero();
+		hero.id = heroID;
+		encounter.heroes.push(hero);
+		return encounter;
+	};
+	const heroMini = (heroID: string, encounterID: string, x = 0): MapMini => ({ ...FactoryLogic.createMapMini(), position: { x: x, y: 0, z: 0 }, content: { type: 'hero', encounterID: encounterID, id: heroID } });
+
+	test('linkHeroMinis links minis put down outside any encounter, or for one that has gone, and no others', () => {
+		const encounter = createEncounterWithHero('keth');
+		encounter.heroes.push({ ...FactoryLogic.createHero(), id: 'bob' });
+		encounter.heroes.push({ ...FactoryLogic.createHero(), id: 'ana' });
+		const earlier = createEncounterWithHero('ana');
+		const map = FactoryLogic.createTacticalMap();
+		map.items.push(heroMini('keth', ''), heroMini('bob', 'finished'), heroMini('ana', earlier.id), heroMini('zed', ''));
+
+		const linked = TacticalMapLogic.linkHeroMinis(map, encounter, [ earlier ])!;
+
+		expect((linked.items as MapMini[]).map(m => m.content!.encounterID)).toEqual([ encounter.id, encounter.id, earlier.id, '' ]);
+		expect((map.items as MapMini[])[0].content!.encounterID).toBe('');
+	});
+
+	test('linkHeroMinis returns null when there is nothing to link', () => {
+		const encounter = createEncounterWithHero('keth');
+		const map = FactoryLogic.createTacticalMap();
+		map.items.push(heroMini('keth', encounter.id));
+
+		expect(TacticalMapLogic.linkHeroMinis(map, encounter, [ encounter ])).toBeNull();
+	});
+
+	test('placeEncounter keeps heroes already on the map where they are, and scatters everyone else', () => {
+		const encounter = createEncounterWithHero('keth');
+		encounter.heroes.push({ ...FactoryLogic.createHero(), id: 'bob' });
+		const goblin = { ...MonsterData.angulotl.monsters[0], id: 'goblin' };
+		encounter.groups.push({ ...FactoryLogic.createEncounterGroup(), slots: [ { ...FactoryLogic.createEncounterSlot('g'), monsters: [ goblin ] } ] });
+		const map = FactoryLogic.createTacticalMap();
+		map.items.push(texturedTile('grass', 0, 0, 10, 10), heroMini('keth', '', 3));
+
+		const placed = TacticalMapLogic.placeEncounter(map, encounter, [])!;
+		const minis = placed.items.filter(i => i.type === 'mini');
+
+		expect(minis.map(m => m.content!.id).sort()).toEqual([ 'bob', 'goblin', 'keth' ]);
+		expect(minis.every(m => m.content!.encounterID === encounter.id)).toBe(true);
+		expect(minis.find(m => m.content!.id === 'keth')!.position.x).toBe(3);
+	});
+
+	test('placeEncounter keeps the heroes together, next to any already on the map', () => {
+		for (let run = 0; run < 20; ++run) {
+			const encounter = createEncounterWithHero('a');
+			[ 'b', 'c', 'd' ].forEach(id => encounter.heroes.push({ ...FactoryLogic.createHero(), id: id }));
+			const map = FactoryLogic.createTacticalMap();
+			map.items.push(texturedTile('grass', 0, 0, 30, 30), heroMini('a', '', 15));
+
+			const placed = TacticalMapLogic.placeEncounter(map, encounter, [])!;
+			const heroes = placed.items.filter(i => i.type === 'mini').map(m => m.position);
+
+			expect(heroes).toHaveLength(4);
+			// Each hero is within a square of another
+			heroes.forEach(p => {
+				expect(heroes.some(q => (q !== p) && (Math.abs(q.x - p.x) <= 2) && (Math.abs(q.y - p.y) <= 2))).toBe(true);
+			});
+			// And they're all close to the one already there
+			heroes.forEach(p => expect(Math.max(Math.abs(p.x - 15), Math.abs(p.y))).toBeLessThanOrEqual(6));
+		}
+	});
+
+	test('placeEncounter returns null when everyone is already on the map', () => {
+		const encounter = createEncounterWithHero('keth');
+		const map = FactoryLogic.createTacticalMap();
+		map.items.push(texturedTile('grass', 0, 0, 10, 10), heroMini('keth', encounter.id));
+
+		expect(TacticalMapLogic.placeEncounter(map, encounter, [ encounter ])).toBeNull();
+	});
+
+	test('getListHeroes gives the list heroes that minis outside any encounter stand for', () => {
+		const encounter = createEncounterWithHero('keth');
+		const keth = { ...FactoryLogic.createHero(), id: 'keth' };
+		const bob = { ...FactoryLogic.createHero(), id: 'bob' };
+		const ana = { ...FactoryLogic.createHero(), id: 'ana' };
+		const map = FactoryLogic.createTacticalMap();
+		map.items.push(heroMini('keth', encounter.id), heroMini('bob', ''));
+
+		expect(TacticalMapLogic.getListHeroes(map, [ encounter ], [ keth, bob, ana ]).map(h => h.id)).toEqual([ 'bob' ]);
+	});
+});

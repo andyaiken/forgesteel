@@ -216,3 +216,99 @@ describe('rescaling a started encounter', () => {
 		expect(SessionLogic.getRescaleSuggestion(started, sourcebooks, options, heroes)).toBeNull();
 	});
 });
+
+describe('SessionLogic.startEncounter with claimed heroes', () => {
+	test('starts with the claimed heroes, ahead of the party in the options', () => {
+		const claimed = createPartyHero('campaign');
+		const other = createPartyHero('party');
+		const options = { party: 'party' } as Options;
+
+		const started = SessionLogic.startEncounter(FactoryLogic.createEncounter(), [], [ claimed, other ], options, [ claimed ]);
+
+		expect(started.heroes.map(h => h.id)).toEqual([ claimed.id ]);
+	});
+
+	test('uses the party in the options when nobody has claimed a hero', () => {
+		const hero = createPartyHero('party');
+		const options = { party: 'party' } as Options;
+
+		const started = SessionLogic.startEncounter(FactoryLogic.createEncounter(), [], [ hero ], options, []);
+
+		expect(started.heroes.map(h => h.id)).toEqual([ hero.id ]);
+	});
+
+	test('starts with no heroes with neither', () => {
+		const hero = createPartyHero('party');
+		const options = { party: '' } as Options;
+
+		const started = SessionLogic.startEncounter(FactoryLogic.createEncounter(), [], [ hero ], options, []);
+
+		expect(started.heroes).toHaveLength(0);
+	});
+
+	test('doesn\'t change the heroes passed in', () => {
+		const hero = createPartyHero('campaign');
+		hero.state.controlledSlots = [ FactoryLogic.createEncounterSlot('x') ];
+
+		SessionLogic.startEncounter(FactoryLogic.createEncounter(), [], [ hero ], { party: '' } as Options, [ hero ]);
+
+		expect(hero.state.controlledSlots).toHaveLength(1);
+	});
+});
+
+describe('SessionLogic.applyClaimChanges', () => {
+	const createSession = (...encounters: ReturnType<typeof FactoryLogic.createEncounter>[]) => ({ ...FactoryLogic.createSession(), encounters: encounters });
+
+	test('a newly claimed hero joins a party encounter that hasn\'t begun', () => {
+		const a = createPartyHero('campaign');
+		const b = createPartyHero('campaign');
+		const encounter = FactoryLogic.createEncounter();
+		EncounterLogic.addHero(encounter, Utils.copy(a));
+
+		const next = SessionLogic.applyClaimChanges(createSession(encounter), [ a.id ], [ a, b ]);
+
+		expect(next!.encounters[0].heroes.map(h => h.id)).toEqual([ a.id, b.id ]);
+	});
+
+	test('a newly claimed hero joins an encounter with no heroes', () => {
+		const a = createPartyHero('campaign');
+
+		const next = SessionLogic.applyClaimChanges(createSession(FactoryLogic.createEncounter()), [], [ a ]);
+
+		expect(next!.encounters[0].heroes.map(h => h.id)).toEqual([ a.id ]);
+	});
+
+	test('a hero given up leaves a party encounter that hasn\'t begun', () => {
+		const a = createPartyHero('campaign');
+		const b = createPartyHero('campaign');
+		const encounter = FactoryLogic.createEncounter();
+		EncounterLogic.addHero(encounter, Utils.copy(a));
+		EncounterLogic.addHero(encounter, Utils.copy(b));
+
+		const next = SessionLogic.applyClaimChanges(createSession(encounter), [ a.id, b.id ], [ a ]);
+
+		expect(next!.encounters[0].heroes.map(h => h.id)).toEqual([ a.id ]);
+	});
+
+	test('encounters that have begun, or are for other heroes, are left alone', () => {
+		const a = createPartyHero('campaign');
+		const b = createPartyHero('campaign');
+		const stranger = createPartyHero('elsewhere');
+		const underway = FactoryLogic.createEncounter();
+		EncounterLogic.addHero(underway, Utils.copy(a));
+		underway.round = 1;
+		const rolled = FactoryLogic.createEncounter();
+		EncounterLogic.addHero(rolled, Utils.copy(a));
+		rolled.initiative = 'heroes';
+		const others = FactoryLogic.createEncounter();
+		EncounterLogic.addHero(others, Utils.copy(stranger));
+
+		expect(SessionLogic.applyClaimChanges(createSession(underway, rolled, others), [ a.id ], [ a, b ])).toBeNull();
+	});
+
+	test('nothing changes when the claims haven\'t', () => {
+		const a = createPartyHero('campaign');
+
+		expect(SessionLogic.applyClaimChanges(createSession(FactoryLogic.createEncounter()), [ a.id ], [ a ])).toBeNull();
+	});
+});

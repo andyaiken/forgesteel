@@ -99,3 +99,21 @@ describe('PlayerViewLogic.getSharedSession', () => {
 		expect(JSON.stringify(session)).toBe(before);
 	});
 });
+
+describe('PlayerViewLogic map heroes', () => {
+	test('sends the list heroes that minis on the shown map stand for, and only while a map is shown', () => {
+		const { session, map } = createSession();
+		const keth = { ...FactoryLogic.createHero(), id: 'keth' };
+		const bob = { ...FactoryLogic.createHero(), id: 'bob' };
+		const mini = FactoryLogic.createMapMini();
+		mini.content = { type: 'hero', encounterID: '', id: 'keth' };
+		map.items.push(mini);
+
+		session.playerViewID = map.id;
+		expect(PlayerViewLogic.getSharedSession(session, [], [ keth, bob ]).mapHeroes!.map(h => h.id)).toEqual([ 'keth' ]);
+		expect(PlayerViewLogic.withShownFile(session, [], [ keth, bob ]).mapHeroes!.map(h => h.id)).toEqual([ 'keth' ]);
+
+		session.playerViewID = null;
+		expect(PlayerViewLogic.getSharedSession(session, [], [ keth, bob ]).mapHeroes).toEqual([]);
+	});
+});

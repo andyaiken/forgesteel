@@ -1,35 +1,89 @@
+import { Button, notification } from 'antd';
 import { useDirectorSourcebooks, useHeroes, useOptions, useSession } from '@/contexts/data-context';
 import { AdventureLogic } from '@/logic/adventure-logic';
 import { Counter } from '@/models/counter';
 import { Encounter } from '@/models/encounter';
+import { Hero } from '@/models/hero';
 import { Montage } from '@/models/montage';
 import { Negotiation } from '@/models/negotiation';
 import { Session } from '@/models/session';
 import { SessionLogic } from '@/logic/session-logic';
 import { TacticalMap } from '@/models/tactical-map';
+import { TacticalMapLogic } from '@/logic/tactical-map-logic';
 import { Utils } from '@/utils/utils';
 import { useNavigation } from '@/hooks/use-navigation';
+import { useRef } from 'react';
 
 interface Props {
+	notify: ReturnType<typeof notification.useNotification>[0];
 	persistSession: (session: Session) => Promise<void>;
+	/** While a campaign is hosted, the heroes players have claimed: new encounters start with them */
+	claimedHeroes: Hero[];
 }
 
 export const useSessionActions = (props: Props) => {
-	const { persistSession } = props;
+	const { notify, persistSession, claimedHeroes } = props;
 	const navigation = useNavigation();
 	const options = useOptions();
 	const session = useSession();
 	const heroes = useHeroes();
 	const sourcebooks = useDirectorSourcebooks();
+	// The offer to put an encounter on the map is taken up later, by which time the session will have moved on
+	const sessionRef = useRef(session);
+	sessionRef.current = session;
+
+	// Put an encounter's combatants on a map (both by ID, from the session as it is now)
+	const placeEncounterOnMap = (encounterID: string, mapID: string) => {
+		const current = sessionRef.current;
+		const encounter = current.encounters.find(e => e.id === encounterID);
+		const map = current.tacticalMaps.find(tm => tm.id === mapID);
+		if (!encounter || !map) {
+			return;
+		}
+
+		const placed = TacticalMapLogic.placeEncounter(map, encounter, current.encounters);
+		if (placed) {
+			const sessionCopy = Utils.copy(current);
+			sessionCopy.tacticalMaps = sessionCopy.tacticalMaps.map(tm => tm.id === mapID ? placed : tm);
+			persistSession(sessionCopy);
+		}
+	};
 
 	const startEncounter = async (encounter: Encounter) => {
-		const copy = SessionLogic.startEncounter(encounter, sourcebooks, heroes, options);
+		const copy = SessionLogic.startEncounter(encounter, sourcebooks, heroes, options, claimedHeroes);
 
 		const sessionCopy = Utils.copy(session);
 		sessionCopy.encounters.push(copy);
+		// Hero minis already on a map, put there outside any encounter, now stand for this encounter's heroes
+		sessionCopy.tacticalMaps = sessionCopy.tacticalMaps.map(tm => TacticalMapLogic.linkHeroMinis(tm, copy, session.encounters) ?? tm);
 
 		await persistSession(sessionCopy);
 		await navigation.goToSession();
+
+		// If players are being shown a map, offer to put the encounter's combatants on it
+		const shownMap = sessionCopy.tacticalMaps.find(tm => tm.id === sessionCopy.playerViewID);
+		if (shownMap && (TacticalMapLogic.getEncounterScatter(shownMap, copy).tokens.length > 0)) {
+			const key = 'place-encounter-' + copy.id;
+			notify.info({
+				key: key,
+				title: 'Put this encounter on the map?',
+				description: `Players are being shown ${shownMap.name || 'a map'}. Its heroes and monsters can be scattered across it, ready to be moved into place.`,
+				placement: 'top',
+				duration: 15,
+				actions: (
+					<Button
+						type='primary'
+						onClick={() => {
+							notify.destroy(key);
+							placeEncounterOnMap(copy.id, shownMap.id);
+						}}
+					>
+						Place on map
+					</Button>
+				)
+			});
+		}
+
 		return copy.id;
 	};
 

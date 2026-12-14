@@ -1,4 +1,6 @@
 import { Session, SharedFile } from '@/models/session';
+import { Hero } from '@/models/hero';
+import { TacticalMapLogic } from '@/logic/tactical-map-logic';
 
 export class PlayerViewLogic {
 	/**
@@ -10,7 +12,7 @@ export class PlayerViewLogic {
 	 *
 	 * @param files the files the director has loaded (which aren't part of the saved session)
 	 */
-	static getSharedSession = (session: Session, files: SharedFile[] = []): Session => {
+	static getSharedSession = (session: Session, files: SharedFile[] = [], heroes: Hero[] = []): Session => {
 		const maps = session.tacticalMaps.filter(tm => tm.id === session.playerViewID);
 		const file = PlayerViewLogic.getShownFile(session, files);
 		const id = (maps.length > 0) || file ? session.playerViewID : null;
@@ -31,6 +33,7 @@ export class PlayerViewLogic {
 			tacticalMaps: maps,
 			playerViewID: id,
 			file: file,
+			mapHeroes: PlayerViewLogic.getMapHeroes(session, heroes),
 			// Campaigns are the director's own; players never get them
 			campaigns: []
 		};
@@ -42,11 +45,20 @@ export class PlayerViewLogic {
 	 *
 	 * @param files the files the director has loaded (which aren't part of the saved session)
 	 */
-	static withShownFile = (session: Session, files: SharedFile[]): Session => {
+	static withShownFile = (session: Session, files: SharedFile[], heroes: Hero[] = []): Session => {
 		return {
 			...session,
-			file: PlayerViewLogic.getShownFile(session, files)
+			file: PlayerViewLogic.getShownFile(session, files),
+			mapHeroes: PlayerViewLogic.getMapHeroes(session, heroes)
 		};
+	};
+
+	/**
+	 * The heroes from the hero list that minis on the map being shown stand for, if a map is being shown.
+	 */
+	static getMapHeroes = (session: Session, heroes: Hero[]): Hero[] => {
+		const map = session.tacticalMaps.find(tm => tm.id === session.playerViewID);
+		return map ? TacticalMapLogic.getListHeroes(map, session.encounters, heroes) : [];
 	};
 
 	/**

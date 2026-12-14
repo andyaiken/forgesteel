@@ -183,8 +183,9 @@ export const TacticalMapPanel = (props: Props) => {
 	const [ wallEndVertex, setWallEndVertex ] = useState<MapPosition | null>(null);
 	const [ selectedMapItemID, setSelectedMapItemID ] = useState<string | null>(null);
 	const [ miniSource, setMiniSource ] = useState<string | null>(() => {
+		// The newest encounter: the one most likely to be about to be fought here
 		if (props.encounters && props.encounters.length > 0) {
-			return props.encounters[0].id;
+			return props.encounters[props.encounters.length - 1].id;
 		}
 
 		if (props.heroes && props.heroes.length > 0) {
@@ -2069,6 +2070,8 @@ export const TacticalMapPanel = (props: Props) => {
 				props.encounters.forEach(enc => sources.push({ value: enc.id, label: enc.name || 'Unnamed Encounter' }));
 			}
 			const distinctSources = Collections.distinct(sources, s => s.value);
+			// If the source picked has gone (its encounter has finished, say), the newest one is used instead
+			const source = distinctSources.some(s => s.value === miniSource) ? miniSource : (distinctSources.length > 0 ? distinctSources[distinctSources.length - 1].value : null);
 
 			const onMap = map.items
 				.filter(i => i.type === 'mini')
@@ -2080,20 +2083,23 @@ export const TacticalMapPanel = (props: Props) => {
 			const monsters: Monster[] = [];
 			const encounterHeroes: { hero: Hero, encounter: Encounter }[] = [];
 			const encounterMonsters: { monster: Monster, encounter: Encounter }[] = [];
-			// Scatter keeps groups together: a hero and the monsters they control, and the minions in a squad
+			// Scatter keeps groups together: the heroes and the monsters they control, and the minions in a squad
 			// (this includes minis already on the map, so the rest of a group can be put near them)
 			const groups: Record<string, string> = {};
 
 			if (props.heroes) {
+				// A hero who is in an encounter is put on the map from it, so their mini is that encounter's
+				const inEncounter = (props.encounters || []).flatMap(e => e.heroes).map(h => h.id);
 				props.heroes
-					.filter(h => h.folder === miniSource)
+					.filter(h => h.folder === source)
+					.filter(h => !inEncounter.includes(h.id))
 					.forEach(h => {
-						groups[h.id] = 'hero ' + h.id;
+						groups[h.id] = TacticalMapLogic.PARTY_GROUP;
 						if (!onMap.includes(h.id)) {
 							heroes.push(h);
 						}
 						HeroLogic.getCompanions(h).forEach(m => {
-							groups[m.id] = 'hero ' + h.id;
+							groups[m.id] = TacticalMapLogic.PARTY_GROUP;
 							if (!onMap.includes(m.id)) {
 								monsters.push(m);
 							}
@@ -2102,7 +2108,7 @@ export const TacticalMapPanel = (props: Props) => {
 			}
 			if (props.encounters) {
 				props.encounters
-					.filter(enc => enc.id === miniSource)
+					.filter(enc => enc.id === source)
 					.forEach(enc => {
 						enc.heroes
 							.filter(h => !onMap.includes(h.id))
@@ -2113,11 +2119,11 @@ export const TacticalMapPanel = (props: Props) => {
 							});
 						// The companions, retainers and summons the heroes control
 						enc.heroes.forEach(h => {
-							groups[h.id] = 'hero ' + h.id;
+							groups[h.id] = TacticalMapLogic.PARTY_GROUP;
 							h.state.controlledSlots
 								.flatMap(s => s.monsters)
 								.forEach(m => {
-									groups[m.id] = 'hero ' + h.id;
+									groups[m.id] = TacticalMapLogic.PARTY_GROUP;
 									if (!onMap.includes(m.id)) {
 										encounterMonsters.push({ monster: m, encounter: enc });
 									}
@@ -2210,7 +2216,7 @@ export const TacticalMapPanel = (props: Props) => {
 								{menu}
 							</>
 						)}
-						value={miniSource}
+						value={source}
 						onChange={setMiniSource}
 					/>
 					<Divider orientation='vertical' />

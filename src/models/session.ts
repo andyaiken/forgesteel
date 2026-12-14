@@ -1,6 +1,7 @@
 import { Campaign } from '@/models/campaign';
 import { Counter } from '@/models/counter';
 import { Encounter } from '@/models/encounter';
+import { Hero } from '@/models/hero';
 import { Montage } from '@/models/montage';
 import { Negotiation } from '@/models/negotiation';
 import { TacticalMap } from '@/models/tactical-map';
@@ -31,5 +32,10 @@ export interface Session {
 	 * (Files aren't saved, so after the director's app reloads, playerViewID matches no file, and nothing is shown.)
 	 */
 	file?: SharedFile | null;
+	/**
+	 * Only in what players are sent, never in a saved session: the heroes from the director's hero list that minis on the
+	 * map being shown stand for (those put on it outside any encounter), since players aren't sent the hero list.
+	 */
+	mapHeroes?: Hero[];
 	campaigns: Campaign[];
 }

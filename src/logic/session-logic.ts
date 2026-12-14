@@ -15,13 +15,29 @@ import { Montage } from '@/models/montage';
 import { Negotiation } from '@/models/negotiation';
 import { Options } from '@/models/options';
 import { OptionsLogic } from '@/logic/options-logic';
+import { Session } from '@/models/session';
 import { Sourcebook } from '@/models/sourcebook';
 import { SourcebookLogic } from '@/logic/sourcebook-logic';
 import { TacticalMap } from '@/models/tactical-map';
 import { Utils } from '@/utils/utils';
 
 export class SessionLogic {
-	static startEncounter = (encounter: Encounter, sourcebooks: Sourcebook[], heroes: Hero[], options: Options) => {
+	/**
+	 * The heroes a new encounter starts with: the heroes players have claimed while a campaign is hosted,
+	 * otherwise the party chosen in the options (its active heroes); null if neither, when it starts with none.
+	 */
+	static getStartingHeroes = (heroes: Hero[], options: Options, claimedHeroes: Hero[] = []): Hero[] | null => {
+		if (claimedHeroes.length > 0) {
+			return claimedHeroes;
+		}
+
+		return options.party !== '' ? HeroLogic.getPartyHeroes(heroes, options.party) : null;
+	};
+
+	/**
+	 * @param claimedHeroes while a campaign is hosted, the heroes players have claimed: the encounter starts with them
+	 */
+	static startEncounter = (encounter: Encounter, sourcebooks: Sourcebook[], heroes: Hero[], options: Options, claimedHeroes: Hero[] = []) => {
 		const copy = Utils.copy(encounter);
 		copy.id = Utils.guid();
 		copy.round = 0;
@@ -29,15 +45,14 @@ export class SessionLogic {
 			copy.objective.progress = EncounterObjectiveLogic.createProgress();
 		}
 
-		const activeEncounterHeroes = options.party !== ''
-			? HeroLogic.getPartyHeroes(heroes, options.party)
-			: heroes.filter(h => h.isActive);
-		const activeHeroCount = activeEncounterHeroes.length;
+		const startingHeroes = SessionLogic.getStartingHeroes(heroes, options, claimedHeroes);
+		const activeHeroCount = startingHeroes ? startingHeroes.length : heroes.filter(h => h.isActive).length;
 
 		SessionLogic.populateMonsters(copy, sourcebooks, activeHeroCount);
 
-		if (options.party !== '') {
-			activeEncounterHeroes.forEach(h => EncounterLogic.addHero(copy, h));
+		if (startingHeroes) {
+			// Copies, so the heroes passed in aren't changed
+			startingHeroes.forEach(h => EncounterLogic.addHero(copy, Utils.copy(h)));
 		}
 
 		copy.terrain.forEach(slot => {
@@ -145,6 +160,50 @@ export class SessionLogic {
 	 * The party actually in a running encounter, counted the way the builder counts a folder of
 	 * heroes (a hero with retainers counts as two). Null if no heroes have joined yet.
 	 */
+	/**
+	 * While a campaign is hosted, keeps the encounters that haven't begun in step with who is playing:
+	 * a hero a player has just claimed joins them, and one a player has just given up leaves them.
+	 * Only encounters for the party are changed: those with one of these heroes in them, or with no heroes at all.
+	 * Returns the changed session, or null if nothing changed.
+	 *
+	 * @param previousIDs the heroes that were claimed before
+	 * @param claimedHeroes the heroes that are claimed now
+	 */
+	static applyClaimChanges = (session: Session, previousIDs: string[], claimedHeroes: Hero[]): Session | null => {
+		const claimedIDs = claimedHeroes.map(h => h.id);
+		const joined = claimedHeroes.filter(h => !previousIDs.includes(h.id));
+		const left = previousIDs.filter(id => !claimedIDs.includes(id));
+		if ((joined.length === 0) && (left.length === 0)) {
+			return null;
+		}
+
+		const partyIDs = [ ...previousIDs, ...claimedIDs ];
+		let changed = false;
+		const encounters = session.encounters.map(encounter => {
+			if (EncounterLogic.isUnderway(encounter) || encounter.initiative) {
+				return encounter;
+			}
+			const forParty = (encounter.heroes.length === 0) || encounter.heroes.some(h => partyIDs.includes(h.id));
+			if (!forParty) {
+				return encounter;
+			}
+
+			const toAdd = joined.filter(h => !encounter.heroes.some(eh => eh.id === h.id));
+			const toRemove = encounter.heroes.filter(h => left.includes(h.id));
+			if ((toAdd.length === 0) && (toRemove.length === 0)) {
+				return encounter;
+			}
+
+			changed = true;
+			const copy = Utils.copy(encounter);
+			copy.heroes = copy.heroes.filter(h => !left.includes(h.id));
+			toAdd.forEach(h => EncounterLogic.addHero(copy, Utils.copy(h)));
+			return copy;
+		});
+
+		return changed ? { ...session, encounters: encounters } : null;
+	};
+
 	static getPlayingParty = (encounter: Encounter): EncounterParty | null => {
 		const playing = encounter.heroes;
 		if (playing.length === 0) {

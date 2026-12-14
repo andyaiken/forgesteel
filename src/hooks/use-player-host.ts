@@ -17,6 +17,7 @@ import { PlayerTransport } from '@/services/player-link/player-transport';
 import { PlayerViewLogic } from '@/logic/player-view-logic';
 import { ReconnectLogic } from '@/logic/reconnect-logic';
 import { RollState } from '@/enums/roll-state';
+import { SessionLogic } from '@/logic/session-logic';
 import { TrysteroTransport } from '@/services/player-link/trystero-transport';
 import { Utils } from '@/utils/utils';
 import { useMapMeasures } from '@/hooks/use-map-measures';
@@ -69,6 +70,8 @@ export interface PlayerHost {
 	campaignHeroes: Hero[];
 	/** Which player (by client ID) has claimed which hero */
 	claims: HeroClaims;
+	/** The campaign's heroes that players have claimed (none when not hosting a campaign) */
+	claimedHeroes: Hero[];
 	startHosting: (campaignID: string | null) => void;
 	stopHosting: () => void;
 	removePlayer: (peerID: string) => void;
@@ -161,7 +164,7 @@ export const usePlayerHost = (active: boolean, files: SharedFile[], onPing?: (pi
 	selectedElementIDRef.current = selectedElementID;
 
 	// What's shared, with large files (such as map images) taken out, to be sent separately
-	const prepared = useMemo(() => PlayerSyncLogic.extractAssets(PlayerViewLogic.getSharedSession(session, files)), [ session, files ]);
+	const prepared = useMemo(() => PlayerSyncLogic.extractAssets(PlayerViewLogic.getSharedSession(session, files, heroes)), [ session, files, heroes ]);
 
 	// Everything about hosting is worked out by PlayerHostLogic; this is its state, and copies of the parts the page shows
 	const resuming = available && !!localStorage.getItem(HOSTING_CODE_KEY);
@@ -313,6 +316,30 @@ export const usePlayerHost = (active: boolean, files: SharedFile[], onPing?: (pi
 				.forEach(hero => dataManagerRef.current.saveHero(hero).catch(err => console.error(err)));
 		}
 	}, [ code, campaign, campaignHeroes, claims ]);
+
+	// While hosting a campaign, the encounters that haven't begun follow who is playing: a hero a player claims joins them,
+	// and one given up leaves them (so a player who joins late, or swaps heroes, is in the next fight without the director doing anything)
+	const claimedHeroes = useMemo(() => (code && campaign) ? HeroClaimLogic.getClaimedHeroes(campaignHeroes, claims) : [], [ code, campaign, campaignHeroes, claims ]);
+	const claimedIDsKey = claimedHeroes.map(h => h.id).sort().join(',');
+	const previousClaimedIDsRef = useRef<string[] | null>(null);
+	useEffect(() => {
+		const previous = previousClaimedIDsRef.current;
+		const current = claimedHeroes.map(h => h.id);
+		previousClaimedIDsRef.current = current;
+		// Not when hosting starts or resumes: only when a claim changes while hosting
+		if (!code || !campaign || (previous === null)) {
+			if (!code || !campaign) {
+				previousClaimedIDsRef.current = null;
+			}
+			return;
+		}
+
+		const next = SessionLogic.applyClaimChanges(sessionRef.current, previous, claimedHeroes);
+		if (next) {
+			dataManagerRef.current.saveSession(next).catch(err => console.error(err));
+		}
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [ claimedIDsKey ]);
 
 	// Whenever the claims, the campaign (its heroes or rules) or the players change, tell each player what they can claim
 	const heroesKey = PlayerHostLogic.getHeroesKey(claims, players, campaignHeroes, campaign);
@@ -489,6 +516,7 @@ export const usePlayerHost = (active: boolean, files: SharedFile[], onPing?: (pi
 		campaign: campaign,
 		campaignHeroes: campaignHeroes,
 		claims: claims,
+		claimedHeroes: claimedHeroes,
 		startHosting: startHosting,
 		stopHosting: stopHosting,
 		removePlayer: removePlayer,

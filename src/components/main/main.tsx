@@ -97,7 +97,7 @@ export const Main = (props: Props) => {
 	const { exportLibraryElementData, copyLibraryElementCode } = libraryActions;
 
 	const heroActions = useHeroActions({ notify, setDrawer, setSpinning, persistHero, exportLibraryElementData, copyLibraryElementCode });
-	const sessionActions = useSessionActions({ persistSession });
+	const sessionActions = useSessionActions({ notify, persistSession, claimedHeroes: playerHost.claimedHeroes });
 
 	const modals = useModals({
 		notify,

@@ -48,6 +48,7 @@ export const PlayerViewContent = (props: Props) => {
 				map={map}
 				display={TacticalMapDisplayType.Player}
 				encounters={session.encounters}
+				heroes={session.mapHeroes}
 				sourcebooks={props.sourcebooks}
 				mode={PanelMode.Full}
 				movableMiniIDs={TacticalMapLogic.getMovableMiniIDs(map, props.heroID, session.encounters)}

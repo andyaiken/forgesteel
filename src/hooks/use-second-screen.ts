@@ -1,5 +1,6 @@
 import { Session, SharedFile } from '@/models/session';
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { useHeroes, useSession } from '@/contexts/data-context';
 import { BroadcastChannelTransport } from '@/services/player-link/broadcast-channel-transport';
 import { MapPing } from '@/models/map-ping';
 import { PlayerTransport } from '@/services/player-link/player-transport';
@@ -8,7 +9,6 @@ import { SharedMapMeasure } from '@/models/map-measure';
 import { Utils } from '@/utils/utils';
 import { useMapMeasures } from '@/hooks/use-map-measures';
 import { useMapPings } from '@/hooks/use-map-pings';
-import { useSession } from '@/contexts/data-context';
 
 const createTransport = (): PlayerTransport => new BroadcastChannelTransport();
 
@@ -39,7 +39,8 @@ export interface SecondScreenHost {
  */
 export const useSecondScreenHost = (enabled: boolean, files: SharedFile[]): SecondScreenHost => {
 	const savedSession = useSession();
-	const session = useMemo(() => PlayerViewLogic.withShownFile(savedSession, files), [ savedSession, files ]);
+	const heroes = useHeroes();
+	const session = useMemo(() => PlayerViewLogic.withShownFile(savedSession, files, heroes), [ savedSession, files, heroes ]);
 	const [ open, setOpen ] = useState(false);
 
 	const transportRef = useRef<PlayerTransport | null>(null);

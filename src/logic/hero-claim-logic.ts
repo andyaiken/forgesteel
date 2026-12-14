@@ -19,6 +19,14 @@ export class HeroClaimLogic {
 	};
 
 	/**
+	 * The campaign's heroes that players have claimed: the heroes being played.
+	 */
+	static getClaimedHeroes = (campaignHeroes: Hero[], claims: HeroClaims) => {
+		const claimed = new Set(Object.values(claims).map(c => c.heroID));
+		return campaignHeroes.filter(h => claimed.has(h.id));
+	};
+
+	/**
 	 * A player claims a hero, or gives theirs up (heroID = null).
 	 * Returns the new claims, or null if the claim isn't allowed: the hero isn't in the campaign, or someone else has it.
 	 * A player can only have one hero, so claiming another gives up the first.

@@ -66,6 +66,8 @@
 		.plot-link {
 			stroke: rgb(200, 200, 200);
 			stroke-width: 3px;
+			// A link that goes round a box is drawn in pieces; round ends make them meet cleanly
+			stroke-linecap: round;
 		}
 
 		.link-label-container {
@@ -75,6 +77,7 @@
 				display: flex;
 				align-items: center;
 				justify-content: center;
+				text-align: center;
 				font-weight: 600;
 				color: var(--fs-text);
 			}

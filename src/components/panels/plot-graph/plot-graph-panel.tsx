@@ -5,6 +5,7 @@ import { Adventure } from '@/models/adventure';
 import { AdventureLogic } from '@/logic/adventure-logic';
 import { Empty } from '@/components/controls/empty/empty';
 import { Plot } from '@/models/plot';
+import { PlotGraphLogic } from '@/logic/plot-graph-logic';
 import { ReactNode } from 'react';
 
 import './plot-graph-panel.scss';
@@ -33,66 +34,16 @@ export const PlotGraphPanel = (props: Props) => {
 		}
 	};
 
-	const getRows = () => {
-		const rows: Plot[][] = [];
-
-		let unplaced = [ ...props.plot.plots ];
-		const placed: Plot[] = [];
-
-		while (unplaced.length > 0) {
-			// Find any plot points that only have placed points in their immediate upstream
-			const plots = unplaced.filter(plot => {
-				// Return true only if each upstream plot point is placed
-				return props.plot.plots
-					.filter(p => p.links.map(l => l.plotID).includes(plot.id))
-					.every(p => placed.includes(p));
-			});
-
-			// Add a row of placed plots
-			rows.push(plots);
-
-			// Update our working lists
-			plots.forEach(p => placed.push(p));
-			unplaced = unplaced.filter(p => !placed.includes(p));
-		}
-
-		return rows;
-	};
-
 	const parentPlot = AdventureLogic.getPlotPointParent(props.adventure.plot, props.plot.id);
 
-	const rowHeight = 80;
-
-	const rows = getRows();
-	const rowCount = rows.length === 0 ? 1 : (rows.length * 2) - 1;
-	const totalHeight = (rowHeight * rowCount) + 'px';
-
-	const plotPositions: { [plotID: string]: { x: number, y: number, width: number, height: number } } = {};
-	rows.forEach((row, rowIndex) => {
-		const y = rowHeight * rowIndex * 2;
-
-		const boxes = row.length;
-		const gaps = row.length + 1;
-		const boxWidth = 1;
-		const gapWidth = 0.2;
-		const sectionWidth = 100 / ((boxes * boxWidth) + (gaps * gapWidth));
-
-		row.forEach((plot, plotIndex) => {
-			const x = sectionWidth * (gapWidth + (plotIndex * (boxWidth + gapWidth)));
-			plotPositions[plot.id] = {
-				x: x,
-				y: y,
-				width: sectionWidth,
-				height: rowHeight
-			};
-		});
-	});
+	const layout = PlotGraphLogic.getLayout(props.plot);
+	const totalHeight = layout.height + 'px';
 
 	const plots: ReactNode[] = [];
 	const links: ReactNode[] = [];
 	const linkLabels: ReactNode[] = [];
 	props.plot.plots.forEach(plot => {
-		const position = plotPositions[plot.id];
+		const position = layout.boxes[plot.id];
 		let className = 'plot-box';
 		if (plot === props.selectedPlot) {
 			className += ' selected';
@@ -119,47 +70,46 @@ export const PlotGraphPanel = (props: Props) => {
 				</div>
 			</foreignObject>
 		);
+	});
 
-		plot.links.filter(l => !!l.plotID).forEach(link => {
-			const fromPosition = plotPositions[plot.id];
-			const toPosition = plotPositions[link.plotID];
-
-			const fromX = fromPosition.x + (fromPosition.width / 2);
-			const fromY = fromPosition.y + (fromPosition.height / 2);
-			const toX = toPosition.x + (toPosition.width / 2);
-			const toY = toPosition.y + (toPosition.height / 2);
-
+	layout.links.forEach(link => {
+		// The line is drawn a piece at a time, as a <line> is the only shape that can be placed by percentage
+		link.points.slice(1).forEach((point, n) => {
+			const previous = link.points[n];
 			links.push(
 				<line
-					key={`from ${plot.id} to ${link.plotID} link`}
+					key={`from ${link.fromID} to ${link.toID} link ${n}`}
 					className='plot-link'
-					x1={fromX + '%'}
-					y1={fromY}
-					x2={toX + '%'}
-					y2={toY}
+					x1={previous.x + '%'}
+					y1={previous.y}
+					x2={point.x + '%'}
+					y2={point.y}
 				/>
 			);
-
-			if (link.label) {
-				const minX = Math.min(fromPosition.x, toPosition.x);
-				const maxX = Math.max(fromPosition.x + fromPosition.width, toPosition.x + toPosition.width);
-
-				linkLabels.push(
-					<foreignObject
-						key={`from ${plot.id} to ${link.plotID} label`}
-						className='link-label-container'
-						x={minX + '%'}
-						y={fromY}
-						width={(maxX - minX) + '%'}
-						height={toY - fromY}
-					>
-						<div className='link-label'>
-							{link.label}
-						</div>
-					</foreignObject>
-				);
-			}
 		});
+
+		if (link.label) {
+			// The label sits halfway along the first piece of the line, in the space below the box the link leaves,
+			// and gets as much width as there is on the narrower side of it
+			const [ start, end ] = link.points;
+			const x = (start.x + end.x) / 2;
+			const halfWidth = Math.min(x, 100 - x);
+
+			linkLabels.push(
+				<foreignObject
+					key={`from ${link.fromID} to ${link.toID} label`}
+					className='link-label-container'
+					x={(x - halfWidth) + '%'}
+					y={start.y}
+					width={(halfWidth * 2) + '%'}
+					height={end.y - start.y}
+				>
+					<div className='link-label'>
+						{link.label}
+					</div>
+				</foreignObject>
+			);
+		}
 	});
 
 	const canGoOut = props.onOpen && parentPlot;

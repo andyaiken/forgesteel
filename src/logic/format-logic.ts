@@ -76,7 +76,9 @@ export class FormatLogic {
 		return sections.join(' ') || '+0';
 	};
 
-	static getPlotLinkTitle = (link: PlotLink, parentPlot: Plot) => {
+	// parentPlot is the plot holding both ends of the link: the adventure's plot for its top-level points,
+	// or the plot point they're inside
+	static getPlotLinkTitle = (link: PlotLink, parentPlot: Plot | undefined) => {
 		let plotPointName = 'Link';
 
 		if (parentPlot) {

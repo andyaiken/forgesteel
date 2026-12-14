@@ -244,6 +244,24 @@ export const LibraryListPage = (props: Props) => {
 		return Collections.distinct(list, x => x.id);
 	};
 
+	// Runs one of the things an adventure's plot points hold, straight from the adventure
+	const startAdventureElement = (kind: SourcebookElementKind, element: Element) => {
+		switch (kind) {
+			case 'encounter':
+				props.startEncounter(element as Encounter);
+				break;
+			case 'montage':
+				props.startMontage(element as Montage);
+				break;
+			case 'negotiation':
+				props.startNegotiation(element as Negotiation);
+				break;
+			case 'tactical-map':
+				props.startMap(element as TacticalMap);
+				break;
+		}
+	};
+
 	const getElementPanel = () => {
 		let getPanel: (element: Element) => ReactNode = () => null;
 		const cat = ((category === 'monster-group') && showMonsters) ? 'monster' : category;
@@ -294,7 +312,7 @@ export const LibraryListPage = (props: Props) => {
 		} else {
 			switch (category) {
 				case 'adventure':
-					getPanel = (element: Element) => <AdventurePanel key={element.id} adventure={element as Adventure} sourcebooks={directorSourcebooks} mode={PanelMode.Full} />;
+					getPanel = (element: Element) => <AdventurePanel key={element.id} adventure={element as Adventure} sourcebooks={directorSourcebooks} mode={PanelMode.Full} onStart={startAdventureElement} />;
 					break;
 				case 'ancestry':
 					getPanel = (element: Element) => <AncestryPanel key={element.id} ancestry={element as Ancestry} sourcebooks={props.sourcebooks} mode={PanelMode.Full} />;

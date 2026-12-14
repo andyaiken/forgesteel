@@ -578,8 +578,8 @@ export const PlotEditPanel = (props: Props) => {
 				adventure={props.adventure}
 				sourcebooks={props.sourcebooks}
 				mode={PanelMode.Full}
+				preview={true}
 				onSelect={() => null}
-				onStart={() => null}
 			/>
 		);
 	};

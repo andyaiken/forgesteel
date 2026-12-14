@@ -21,12 +21,24 @@ interface Props {
 	adventure: Adventure;
 	sourcebooks: Sourcebook[];
 	mode?: PanelMode;
+	// Set when this is shown inside a preview, where nothing may lead away from the page (see PlotPanel)
+	preview?: boolean;
 	onStart?: (kind: SourcebookElementKind, element: Element, party: string) => void;
 }
 
 export const AdventurePanel = (props: Props) => {
 	const [ currentPlot, setCurrentPlot ] = useState<Plot>(props.adventure.plot);
 	const [ selectedPlot, setSelectedPlot ] = useState<Plot | null>(null);
+
+	// Following a link can lead out of the plot on show: the links of the plot itself go to the points alongside it,
+	// one level up. So show whichever plot holds the point that was picked
+	const followLink = (plot: Plot) => {
+		const parentPlot = AdventureLogic.getPlotPointParent(props.adventure.plot, plot.id);
+		if (parentPlot) {
+			setCurrentPlot(parentPlot);
+		}
+		setSelectedPlot(plot);
+	};
 
 	const getPreview = () => {
 		if (selectedPlot) {
@@ -36,8 +48,9 @@ export const AdventurePanel = (props: Props) => {
 					adventure={props.adventure}
 					sourcebooks={props.sourcebooks}
 					mode={PanelMode.Full}
-					onSelect={setSelectedPlot}
-					onStart={props.onStart!}
+					preview={props.preview}
+					onSelect={followLink}
+					onStart={props.onStart}
 				/>
 			);
 		}
@@ -49,8 +62,9 @@ export const AdventurePanel = (props: Props) => {
 					adventure={props.adventure}
 					sourcebooks={props.sourcebooks}
 					mode={PanelMode.Full}
-					onSelect={setSelectedPlot}
-					onStart={props.onStart!}
+					preview={props.preview}
+					onSelect={followLink}
+					onStart={props.onStart}
 				/>
 			);
 		}

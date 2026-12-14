@@ -1,3 +1,5 @@
+import { Adventure } from '@/models/adventure';
+import { AdventurePanel } from '@/components/panels/elements/adventure-panel/adventure-panel';
 import { Ancestry } from '@/models/ancestry';
 import { AncestryPanel } from '@/components/panels/elements/ancestry-panel/ancestry-panel';
 import { Career } from '@/models/career';
@@ -10,6 +12,8 @@ import { CulturePanel } from '@/components/panels/elements/culture-panel/culture
 import { Domain } from '@/models/domain';
 import { DomainPanel } from '@/components/panels/elements/domain-panel/domain-panel';
 import { Element } from '@/models/element';
+import { Encounter } from '@/models/encounter';
+import { EncounterPanel } from '@/components/panels/elements/encounter-panel/encounter-panel';
 import { Extension } from '@/models/extension';
 import { ExtensionPanel } from '@/components/panels/elements/extension-panel/extension-panel';
 import { HeroClass } from '@/models/class';
@@ -22,9 +26,15 @@ import { KitPanel } from '@/components/panels/elements/kit-panel/kit-panel';
 import { Modal } from '@/components/modals/modal/modal';
 import { MonsterGroup } from '@/models/monster-group';
 import { MonsterGroupPanel } from '@/components/panels/elements/monster-group-panel/monster-group-panel';
+import { Montage } from '@/models/montage';
+import { MontagePanel } from '@/components/panels/elements/montage-panel/montage-panel';
+import { Negotiation } from '@/models/negotiation';
+import { NegotiationPanel } from '@/components/panels/elements/negotiation-panel/negotiation-panel';
 import { PanelMode } from '@/enums/panel-mode';
 import { Perk } from '@/models/perk';
 import { PerkPanel } from '@/components/panels/elements/perk-panel/perk-panel';
+import { Project } from '@/models/project';
+import { ProjectPanel } from '@/components/panels/elements/project-panel/project-panel';
 import { Sourcebook } from '@/models/sourcebook';
 import { SubClass } from '@/models/subclass';
 import { SubclassPanel } from '@/components/panels/elements/subclass-panel/subclass-panel';
@@ -39,12 +49,23 @@ interface Props {
 	category: string;
 	element: Element;
 	sourcebooks: Sourcebook[];
+	// Set when this is opened from a preview, where nothing may lead away from the page (see PlotPanel)
+	preview?: boolean;
 	onClose: () => void;
 }
 
 export const ElementModal = (props: Props) => {
 	const getPanel = () => {
 		switch (props.category) {
+			case 'adventure':
+				return (
+					<AdventurePanel
+						adventure={props.element as Adventure}
+						sourcebooks={props.sourcebooks}
+						mode={PanelMode.Full}
+						preview={props.preview}
+					/>
+				);
 			case 'ancestry':
 				return (
 					<AncestryPanel
@@ -93,6 +114,14 @@ export const ElementModal = (props: Props) => {
 						mode={PanelMode.Full}
 					/>
 				);
+			case 'encounter':
+				return (
+					<EncounterPanel
+						encounter={props.element as Encounter}
+						sourcebooks={props.sourcebooks}
+						mode={PanelMode.Full}
+					/>
+				);
 			case 'extension':
 				return (
 					<ExtensionPanel
@@ -133,10 +162,34 @@ export const ElementModal = (props: Props) => {
 						mode={PanelMode.Full}
 					/>
 				);
+			case 'montage':
+				return (
+					<MontagePanel
+						montage={props.element as Montage}
+						sourcebooks={props.sourcebooks}
+						mode={PanelMode.Full}
+					/>
+				);
+			case 'negotiation':
+				return (
+					<NegotiationPanel
+						negotiation={props.element as Negotiation}
+						sourcebooks={props.sourcebooks}
+						mode={PanelMode.Full}
+					/>
+				);
 			case 'perk':
 				return (
 					<PerkPanel
 						perk={props.element as Perk}
+						sourcebooks={props.sourcebooks}
+						mode={PanelMode.Full}
+					/>
+				);
+			case 'project':
+				return (
+					<ProjectPanel
+						project={props.element as Project}
 						sourcebooks={props.sourcebooks}
 						mode={PanelMode.Full}
 					/>

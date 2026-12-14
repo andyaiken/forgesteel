@@ -3,6 +3,7 @@ import { EditOutlined, InfoCircleOutlined, PlayCircleOutlined } from '@ant-desig
 import { Plot, PlotContent, PlotContentReference } from '@/models/plot';
 import { Sourcebook, SourcebookElementKind } from '@/models/sourcebook';
 import { Adventure } from '@/models/adventure';
+import { AdventureLogic } from '@/logic/adventure-logic';
 import { Element } from '@/models/element';
 import { ElementModal } from '@/components/modals/element/element-modal';
 import { Empty } from '@/components/controls/empty/empty';
@@ -31,13 +32,48 @@ interface PlotPanelProps {
 	adventure: Adventure;
 	sourcebooks: Sourcebook[];
 	mode?: PanelMode;
+	// A preview shows the plot point as it will read, inside the page that's editing it. Nothing in a preview
+	// leads away from that page, as leaving would lose whatever hasn't been saved
+	preview?: boolean;
 	onSelect: (plot: Plot) => void;
-	onStart: (kind: SourcebookElementKind, element: Element, party: string) => void;
+	onStart?: (kind: SourcebookElementKind, element: Element, party: string) => void;
 }
 
 export const PlotPanel = (props: PlotPanelProps) => {
 	const navigation = useNavigation();
 	const [ selectedReference, setSelectedReference ] = useState<PlotContentReference | null>(null);
+
+	// A plot point's links lead to the points alongside it, which are held by the plot above it - at any depth
+	const parentPlot = AdventureLogic.getPlotPointParent(props.adventure.plot, props.plot.id);
+
+	// What the Info drawer shows. It only opens for something that can still be found
+	const selectedElement = selectedReference ? SourcebookLogic.getElement(selectedReference.contentID, props.sourcebooks) : null;
+
+	// Opens an element's own page when its card is clicked
+	const getOpen = (kind: SourcebookElementKind, element: Element) => {
+		return props.preview ? undefined : () => navigation.goToLibrary(kind, element.id);
+	};
+
+	const getRunButton = (kind: SourcebookElementKind, element: Element) => {
+		const onStart = props.onStart;
+		if (props.preview || !onStart) {
+			return null;
+		}
+
+		return (
+			<Button title='Run' icon={<PlayCircleOutlined />} onClick={() => onStart(kind, element, '')} />
+		);
+	};
+
+	const getEditButton = (kind: SourcebookElementKind, element: Element, sourcebook: Sourcebook | undefined) => {
+		if (props.preview || !sourcebook) {
+			return null;
+		}
+
+		return (
+			<Button title='Edit' icon={<EditOutlined />} onClick={() => navigation.goToLibraryEdit(kind, sourcebook.id, element.id)} />
+		);
+	};
 
 	const getContent = (content: PlotContent) => {
 		switch (content.contentType) {
@@ -75,7 +111,7 @@ export const PlotPanel = (props: PlotPanelProps) => {
 						const encounter = SourcebookLogic.getEncounters(props.sourcebooks).find(e => e.id === content.contentID);
 						if (encounter) {
 							return (
-								<SelectablePanel style={{ overflow: 'hidden' }} onSelect={() => navigation.goToLibrary('encounter', encounter.id)}>
+								<SelectablePanel style={{ overflow: 'hidden' }} onSelect={getOpen('encounter', encounter)}>
 									<EncounterPanel
 										encounter={encounter}
 										sourcebooks={props.sourcebooks}
@@ -90,7 +126,7 @@ export const PlotPanel = (props: PlotPanelProps) => {
 						const montage = SourcebookLogic.getMontages(props.sourcebooks).find(m => m.id === content.contentID);
 						if (montage) {
 							return (
-								<SelectablePanel style={{ overflow: 'hidden' }} onSelect={() => navigation.goToLibrary('montage', montage.id)}>
+								<SelectablePanel style={{ overflow: 'hidden' }} onSelect={getOpen('montage', montage)}>
 									<MontagePanel
 										montage={montage}
 										sourcebooks={props.sourcebooks}
@@ -105,7 +141,7 @@ export const PlotPanel = (props: PlotPanelProps) => {
 						const negotiation = SourcebookLogic.getNegotiations(props.sourcebooks).find(n => n.id === content.contentID);
 						if (negotiation) {
 							return (
-								<SelectablePanel style={{ overflow: 'hidden' }} onSelect={() => navigation.goToLibrary('negotiation', negotiation.id)}>
+								<SelectablePanel style={{ overflow: 'hidden' }} onSelect={getOpen('negotiation', negotiation)}>
 									<NegotiationPanel
 										negotiation={negotiation}
 										sourcebooks={props.sourcebooks}
@@ -120,7 +156,7 @@ export const PlotPanel = (props: PlotPanelProps) => {
 						const map = SourcebookLogic.getTacticalMaps(props.sourcebooks).find(tm => tm.id === content.contentID);
 						if (map) {
 							return (
-								<SelectablePanel style={{ overflow: 'hidden' }} onSelect={() => navigation.goToLibrary('tactical-map', map.id)}>
+								<SelectablePanel style={{ overflow: 'hidden' }} onSelect={getOpen('tactical-map', map)}>
 									<HeaderText level={1}>{map.name || 'Unnamed Map'}</HeaderText>
 									<div className='tactical-map-container'>
 										<TacticalMapPanel
@@ -139,7 +175,7 @@ export const PlotPanel = (props: PlotPanelProps) => {
 						const element = SourcebookLogic.getElement(content.contentID, props.sourcebooks);
 						if (element) {
 							return (
-								<SelectablePanel style={{ overflow: 'hidden' }} onSelect={() => navigation.goToLibrary(content.type, element.id)}>
+								<SelectablePanel style={{ overflow: 'hidden' }} onSelect={getOpen(content.type, element)}>
 									<HeaderText level={1}>{element.name || 'Unnamed Element'}</HeaderText>
 									<div className='ds-text'>{element.description}</div>
 									<SashPanel monogram={Format.capitalize(content.type.split('-').join(' '))} />
@@ -172,8 +208,8 @@ export const PlotPanel = (props: PlotPanelProps) => {
 							return (
 								<Flex vertical={true} gap={5}>
 									<Button title='Info' icon={<InfoCircleOutlined />} onClick={() => setSelectedReference(content)} />
-									<Button title='Run' icon={<PlayCircleOutlined />} onClick={() => props.onStart!('encounter', encounter, '')} />
-									<Button title='Edit' icon={<EditOutlined />} onClick={() => navigation.goToLibraryEdit('encounter', SourcebookLogic.getEncounterSourcebook(props.sourcebooks, encounter)!.id, encounter.id)} />
+									{getRunButton('encounter', encounter)}
+									{getEditButton('encounter', encounter, SourcebookLogic.getEncounterSourcebook(props.sourcebooks, encounter))}
 								</Flex>
 							);
 						}
@@ -185,8 +221,8 @@ export const PlotPanel = (props: PlotPanelProps) => {
 							return (
 								<Flex vertical={true} gap={5}>
 									<Button title='Info' icon={<InfoCircleOutlined />} onClick={() => setSelectedReference(content)} />
-									<Button title='Run' icon={<PlayCircleOutlined />} onClick={() => props.onStart!('montage', montage, '')} />
-									<Button title='Edit' icon={<EditOutlined />} onClick={() => navigation.goToLibraryEdit('montage', SourcebookLogic.getMontageSourcebook(props.sourcebooks, montage)!.id, montage.id)} />
+									{getRunButton('montage', montage)}
+									{getEditButton('montage', montage, SourcebookLogic.getMontageSourcebook(props.sourcebooks, montage))}
 								</Flex>
 							);
 						}
@@ -198,8 +234,8 @@ export const PlotPanel = (props: PlotPanelProps) => {
 							return (
 								<Flex vertical={true} gap={5}>
 									<Button title='Info' icon={<InfoCircleOutlined />} onClick={() => setSelectedReference(content)} />
-									<Button title='Run' icon={<PlayCircleOutlined />} onClick={() => props.onStart!('negotiation', negotiation, '')} />
-									<Button title='Edit' icon={<EditOutlined />} onClick={() => navigation.goToLibraryEdit('negotiation', SourcebookLogic.getNegotiationSourcebook(props.sourcebooks, negotiation)!.id, negotiation.id)} />
+									{getRunButton('negotiation', negotiation)}
+									{getEditButton('negotiation', negotiation, SourcebookLogic.getNegotiationSourcebook(props.sourcebooks, negotiation))}
 								</Flex>
 							);
 						}
@@ -207,22 +243,28 @@ export const PlotPanel = (props: PlotPanelProps) => {
 					}
 					case 'tactical-map': {
 						const map = SourcebookLogic.getTacticalMaps(props.sourcebooks).find(tm => tm.id === content.contentID);
-						if (map) {
+						// A map has no buttons of its own in a preview, where it can't be run or edited
+						if (map && !props.preview) {
 							return (
 								<Flex vertical={true} gap={5}>
-									<Button title='Run' icon={<PlayCircleOutlined />} onClick={() => props.onStart!('tactical-map', map, '')} />
-									<Button title='Edit' icon={<EditOutlined />} onClick={() => navigation.goToLibraryEdit('tactical-map', SourcebookLogic.getTacticalMapSourcebook(props.sourcebooks, map)!.id, map.id)} />
+									{getRunButton('tactical-map', map)}
+									{getEditButton('tactical-map', map, SourcebookLogic.getTacticalMapSourcebook(props.sourcebooks, map))}
 								</Flex>
 							);
 						}
 						break;
 					}
 					default: {
-						return (
-							<Flex vertical={true} gap={5}>
-								<Button title='Info' icon={<InfoCircleOutlined />} onClick={() => setSelectedReference(content)} />
-							</Flex>
-						);
+						// Info is only offered for something that's still there to be shown
+						const element = SourcebookLogic.getElement(content.contentID, props.sourcebooks);
+						if (element) {
+							return (
+								<Flex vertical={true} gap={5}>
+									<Button title='Info' icon={<InfoCircleOutlined />} onClick={() => setSelectedReference(content)} />
+								</Flex>
+							);
+						}
+						break;
 					}
 				}
 				break;
@@ -260,21 +302,25 @@ export const PlotPanel = (props: PlotPanelProps) => {
 				{props.plot.links.length > 0 ? <HeaderText>Links</HeaderText> : null}
 				<Space orientation='vertical' style={{ width: '100%' }}>
 					{
-						props.plot.links.map(l => (
-							<Button key={l.id} block={true} onClick={() => props.onSelect(props.adventure.plot.plots.find(p => p.id === l.plotID)!)}>
-								{FormatLogic.getPlotLinkTitle(l, props.adventure.plot)}
-							</Button>
-						))
+						props.plot.links.map(l => {
+							const target = parentPlot ? parentPlot.plots.find(p => p.id === l.plotID) : undefined;
+							return (
+								<Button key={l.id} block={true} disabled={!target} onClick={() => target && props.onSelect(target)}>
+									{FormatLogic.getPlotLinkTitle(l, parentPlot)}
+								</Button>
+							);
+						})
 					}
 				</Space>
 			</div>
-			<Drawer open={!!selectedReference} onClose={() => setSelectedReference(null)} closeIcon={null} size={500}>
+			<Drawer open={!!selectedElement} onClose={() => setSelectedReference(null)} closeIcon={null} size={500}>
 				{
-					selectedReference ?
+					selectedReference && selectedElement ?
 						<ElementModal
 							category={selectedReference.type}
-							element={SourcebookLogic.getElement(selectedReference.contentID, props.sourcebooks) as Element}
+							element={selectedElement}
 							sourcebooks={props.sourcebooks}
+							preview={props.preview}
 							onClose={() => setSelectedReference(null)}
 						/>
 						: null

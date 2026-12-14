@@ -37,6 +37,14 @@ export const TextInput = (props: Props) => {
 		[ debouncedValue ]
 	);
 
+	// Leaving the field reports straight away. Whatever is clicked next (a save button, another element to edit)
+	// has to see what was typed, and may take this field off the page before the debounce settles
+	const reportNow = () => {
+		if (value !== props.value) {
+			props.onChange(value);
+		}
+	};
+
 	return (
 		<Input
 			value={value}
@@ -47,6 +55,7 @@ export const TextInput = (props: Props) => {
 			suffix={props.suffix}
 			style={props.style}
 			onChange={e => setValue(e.target.value)}
+			onBlur={reportNow}
 		/>
 	);
 };

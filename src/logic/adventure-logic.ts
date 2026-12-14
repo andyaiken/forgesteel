@@ -6,11 +6,18 @@ import { Sourcebook } from '@/models/sourcebook';
 import { SourcebookLogic } from '@/logic/sourcebook-logic';
 
 export class AdventureLogic {
-	static getVictories = (adventure: Adventure, sourcebooks: Sourcebook[]) => {
-		return AdventureLogic.getVictoriesForPlot(adventure.plot, adventure.party.count, adventure.party.level, sourcebooks);
+	// An adventure can include other adventures, and two can include each other. The chain is the IDs of the adventures
+	// that led to this one; an adventure already in it is being counted further up, so it counts for nothing here.
+	// Without that, a loop of adventures would be followed round forever
+	static getVictories = (adventure: Adventure, sourcebooks: Sourcebook[], chain: string[] = []) => {
+		if (chain.includes(adventure.id)) {
+			return 0;
+		}
+
+		return AdventureLogic.getVictoriesForPlot(adventure.plot, adventure.party.count, adventure.party.level, sourcebooks, [ ...chain, adventure.id ]);
 	};
 
-	static getVictoriesForPlot = (plot: Plot, heroCount: number, heroLevel: number, sourcebooks: Sourcebook[]) => {
+	static getVictoriesForPlot = (plot: Plot, heroCount: number, heroLevel: number, sourcebooks: Sourcebook[], chain: string[] = []) => {
 		let victories = 0;
 
 		plot.content
@@ -20,7 +27,7 @@ export class AdventureLogic {
 					case 'adventure': {
 						const adventure = SourcebookLogic.getAdventures(sourcebooks).find(a => a.id === pc.contentID);
 						if (adventure) {
-							victories += AdventureLogic.getVictories(adventure, sourcebooks);
+							victories += AdventureLogic.getVictories(adventure, sourcebooks, chain);
 						}
 						break;
 					}
@@ -49,7 +56,7 @@ export class AdventureLogic {
 			});
 
 		plot.plots.forEach(subplot => {
-			victories += AdventureLogic.getVictoriesForPlot(subplot, heroCount, heroLevel, sourcebooks);
+			victories += AdventureLogic.getVictoriesForPlot(subplot, heroCount, heroLevel, sourcebooks, chain);
 		});
 
 		return victories;

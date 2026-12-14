@@ -120,7 +120,7 @@ At the table you can use your hero's abilities, with **Abilities** at the top (s
 
 **Your hero stays in step**: the hero you're playing is saved to your own heroes, and kept in step both ways while you're connected. Change it on your device (spend a recovery, say), and the change reaches your director; when your director changes it (damage in an encounter, say), the change reaches your copy. If you both changed it at the same time, your director's version is kept, and you're told.
 
-**X-card**: if you'd like the game to move on from what's happening - for any reason - click **X-card** at the top of the page, then **Send the X-card**. Your director is told that a player sent it, but not who, and nobody else is told. You don't need to explain.
+**Safety**: if you'd like the game to move on from what's happening - for any reason - click **Safety** at the top of the page, then **Send an X-card**. Your director is told that a player sent it, but not who, and nobody else is told. You don't need to explain.
 
 **If your page reloads**, or your phone closes it while you're in another app, you rejoin by yourself when you open it again, playing the same hero. If you were choosing an ability's targets, you carry on where you were. To stop rejoining, click **Leave**.
 

@@ -29,8 +29,13 @@ interface Props {
 
 export const AdventureEditPanel = (props: Props) => {
 	const [ adventure, setAdventure ] = useState<Adventure>(Utils.copy(props.adventure));
-	const [ currentPlot, setCurrentPlot ] = useState<Plot>(adventure.plot);
-	const [ selectedPlot, setSelectedPlot ] = useState<Plot | null>(null);
+	// The plot on show and the point selected in it are held as IDs and looked up in the adventure on every render,
+	// so neither can fall out of step with the adventure when it's edited
+	const [ currentPlotID, setCurrentPlotID ] = useState<string>(adventure.plot.id);
+	const [ selectedPlotID, setSelectedPlotID ] = useState<string | null>(null);
+
+	const currentPlot = AdventureLogic.getPlotPoint(adventure.plot, currentPlotID) || adventure.plot;
+	const selectedPlot = currentPlot.plots.find(p => p.id === selectedPlotID) || null;
 
 	const addPlotPoint = (previousID?: string) => {
 		const copy = Utils.copy(adventure);
@@ -52,8 +57,7 @@ export const AdventureEditPanel = (props: Props) => {
 			}
 
 			setAdventure(copy);
-			setCurrentPlot(currentPlotCopy);
-			setSelectedPlot(plot);
+			setSelectedPlotID(plot.id);
 			if (props.onChange) {
 				props.onChange(copy);
 			}
@@ -62,18 +66,22 @@ export const AdventureEditPanel = (props: Props) => {
 
 	const deletePlotPoint = (id: string) => {
 		const copy = Utils.copy(adventure);
-		const currentPlotCopy = AdventureLogic.getPlotPoint(copy.plot, currentPlot.id);
+		// The point is either one of those on show or, when deleted from inside, the plot on show itself
+		const parentCopy = AdventureLogic.getPlotPointParent(copy.plot, id);
 
-		if (currentPlotCopy) {
-			currentPlotCopy.plots = currentPlotCopy.plots.filter(p => p.id !== id);
-			currentPlotCopy.plots.forEach(p => {
+		if (parentCopy) {
+			parentCopy.plots = parentCopy.plots.filter(p => p.id !== id);
+			parentCopy.plots.forEach(p => {
 				p.links = p.links.filter(l => l.plotID !== id);
 			});
 
 			setAdventure(copy);
-			setCurrentPlot(currentPlotCopy);
-			if (selectedPlot && (selectedPlot.id === id)) {
-				setSelectedPlot(null);
+			if (currentPlot.id === id) {
+				// The plot on show is gone, so step out to the one that held it
+				setCurrentPlotID(parentCopy.id);
+			}
+			if (selectedPlotID === id) {
+				setSelectedPlotID(null);
 			}
 			if (props.onChange) {
 				props.onChange(copy);
@@ -254,7 +262,7 @@ export const AdventureEditPanel = (props: Props) => {
 											key={p.id}
 											title={p.name || 'Unnamed Plot Point'}
 											extra={[
-												<Button key='edit' type='text' title='Edit' icon={<EditOutlined />} onClick={e => { e.stopPropagation(); setSelectedPlot(p); }} />,
+												<Button key='edit' type='text' title='Edit' icon={<EditOutlined />} onClick={e => { e.stopPropagation(); setSelectedPlotID(p.id); }} />,
 												<Button key='up' type='text' title='Move Up' icon={<CaretUpOutlined />} onClick={e => { e.stopPropagation(); movePlotPoint(n, 'up'); }} />,
 												<Button key='down' type='text' title='Move Down' icon={<CaretDownOutlined />} onClick={e => { e.stopPropagation(); movePlotPoint(n, 'down'); }} />,
 												<DangerButton key='delete' mode='clear' onConfirm={e => { e.stopPropagation(); deletePlotPoint(p.id); }} />
@@ -281,19 +289,15 @@ export const AdventureEditPanel = (props: Props) => {
 	const getPlotEditor = (plot: Plot) => {
 		const changePlotPoint = (plot: Plot) => {
 			const copy = Utils.copy(adventure);
-			const currentPlotCopy = AdventureLogic.getPlotPoint(copy.plot, currentPlot.id);
+			// The point is either one of those on show or, when edited from inside, the plot on show itself
+			const parentCopy = AdventureLogic.getPlotPointParent(copy.plot, plot.id);
 
-			if (currentPlotCopy) {
-				const index = currentPlotCopy.plots.findIndex(p => p.id === plot.id);
-				if (index !== -1) {
-					currentPlotCopy.plots[index] = plot;
-				}
+			if (parentCopy) {
+				const index = parentCopy.plots.findIndex(p => p.id === plot.id);
+				// The editor changes the point itself; the points inside it are added and removed here, so keep ours
+				parentCopy.plots[index] = { ...plot, plots: parentCopy.plots[index].plots };
 
 				setAdventure(copy);
-				setCurrentPlot(currentPlotCopy);
-				if (selectedPlot && (selectedPlot.id === plot.id)) {
-					setSelectedPlot(plot);
-				}
 				if (props.onChange) {
 					props.onChange(copy);
 				}
@@ -327,23 +331,23 @@ export const AdventureEditPanel = (props: Props) => {
 
 	return (
 		<div className='adventure-edit-panel'>
+			<div className='plot-editor'>
+				{getEditor()}
+			</div>
 			<div className='plot-workspace'>
 				<PlotGraphPanel
-					label={currentPlot === adventure.plot ? adventure.name || 'Unnamed Adventure' : currentPlot.name || 'Unnamed Plot Point'}
+					label={currentPlot.id === adventure.plot.id ? adventure.name || 'Unnamed Adventure' : currentPlot.name || 'Unnamed Plot Point'}
 					tags={[]}
 					plot={currentPlot}
 					adventure={adventure}
 					selectedPlot={selectedPlot || undefined}
-					onSelect={setSelectedPlot}
+					onSelect={plot => setSelectedPlotID(plot ? plot.id : null)}
 					onOpen={plot => {
-						setSelectedPlot(null);
-						setCurrentPlot(plot);
+						setSelectedPlotID(null);
+						setCurrentPlotID(plot.id);
 					}}
 					onCreate={addPlotPoint}
 				/>
-			</div>
-			<div className='plot-editor'>
-				{getEditor()}
 			</div>
 		</div>
 	);

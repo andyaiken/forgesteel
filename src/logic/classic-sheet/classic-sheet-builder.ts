@@ -96,7 +96,7 @@ export class ClassicSheetBuilder {
 			size: FormatLogic.getSize(monster.size),
 			speed: speed.value,
 			stamina: MonsterLogic.getStamina(monster),
-			stability: monster.stability,
+			stability: MonsterLogic.getStability(monster),
 			freeStrike: MonsterLogic.getFreeStrikeDamage(monster),
 			immunity: immunities.map(mod => `${mod.damageType} ${mod.value}`).join(', '),
 			weakness: weaknesses.map(mod => `${mod.damageType} ${mod.value}`).join(', '),

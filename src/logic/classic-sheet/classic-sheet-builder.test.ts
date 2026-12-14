@@ -8,6 +8,7 @@ import { Characteristic } from '@/enums/characteristic';
 import { ClassicSheetBuilder } from '@/logic/classic-sheet/classic-sheet-builder';
 import { FactoryLogic } from '@/logic/factory-logic';
 import { FeatureAbility } from '@/models/feature';
+import { FeatureField } from '@/enums/feature-field';
 import { HeroLogic } from '@/logic/hero-logic';
 import { Monster } from '@/models/monster';
 import { Options } from '@/models/options';
@@ -199,6 +200,28 @@ describe('buildMonsterSheet', () => {
 	])('sets type correctly', (monster, expectedType) => {
 		const result = ClassicSheetBuilder.buildMonsterSheet(monster);
 		expect(result.type).toBe(expectedType);
+	});
+
+	test('includes stability bonuses from features', () => {
+		const monster = FactoryLogic.createMonster({
+			id: 'test-monster',
+			name: 'Test Monster',
+			description: '',
+			level: 1,
+			role: goblin.monsters[0].role,
+			keywords: [],
+			encounterValue: 0,
+			size: goblin.monsters[0].size,
+			speed: goblin.monsters[0].speed,
+			stamina: 5,
+			stability: 1,
+			freeStrikeDamage: 1,
+			characteristics: goblin.monsters[0].characteristics,
+			features: [
+				FactoryLogic.feature.createBonus({ id: 'test-bonus', field: FeatureField.Stability, value: 1 })
+			]
+		});
+		expect(ClassicSheetBuilder.buildMonsterSheet(monster).stability).toBe(2);
 	});
 
 	const getRollPower = (monster: Monster, abilityName: string) => {

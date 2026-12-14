@@ -715,7 +715,7 @@ export class HeroSheetBuilder {
 		const speed = MonsterLogic.getSpeed(monster);
 		sheet.size = FormatLogic.getSize(monster.size);
 		sheet.speed = speed.value;
-		sheet.stability = monster.stability;
+		sheet.stability = MonsterLogic.getStability(monster);
 		sheet.freeStrike = MonsterLogic.getFreeStrikeDamage(monster);
 
 		const damageModifiers = MonsterLogic.getDamageModifiers(monster);

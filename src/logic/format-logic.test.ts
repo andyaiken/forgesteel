@@ -26,7 +26,8 @@ describe('getConstant', () => {
 		[ 'equal to 1d6' ],
 		[ 'equal to twice your Might' ],
 		[ '5x your level' ],
-		[ '3 times your level' ]
+		[ '3 times your level' ],
+		[ 'equal to 5 × your level' ]
 	])('should return 0 when there is no constant in the text', (text: string) => {
 		expect(FormatLogic.getConstant(text)).toBe(0);
 	});
@@ -36,7 +37,8 @@ describe('getConstant', () => {
 		[ '1 + your level', 1 ],
 		[ '2 plus your might', 2 ],
 		[ '2d6 plus your might', 0 ],
-		[ '2d6 + 4', 4 ]
+		[ '2d6 + 4', 4 ],
+		[ '12 + 3x your level', 12 ]
 	])('should return the correct constant in the formula', (text: string, expected: number) => {
 		expect(FormatLogic.getConstant(text)).toBe(expected);
 	});

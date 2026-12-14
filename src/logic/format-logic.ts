@@ -105,7 +105,7 @@ export class FormatLogic {
 	static getConstant = (text: string) => {
 		let constant = 0;
 
-		const constantMatch = text.match(/(?<c>(?<!d)\d+(?!d|\s?(x|times)))\s*/);
+		const constantMatch = text.match(/(?<c>(?<![d\d])\d+(?![d\d]|\s?(x|×|times)))\s*/);
 		if (constantMatch && constantMatch.groups) {
 			constant = parseInt(constantMatch.groups['c']);
 		}

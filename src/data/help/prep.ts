@@ -169,9 +169,33 @@ const adventures: HelpTopic = {
 	content: `
 An adventure brings together everything you need for a scenario: an introduction and hooks for the heroes, a **plot** made of plot points, and the encounters, montages, negotiations and maps that go with each one.
 
-Open the **Adventures** category of the Library to see your adventures. In the editor, the **Plot Points** tab is where you lay out the shape of the adventure, and link each plot point to the elements that happen there. The **Party** tab sets which heroes it's designed for.
+Open the **Adventures** category of the Library to see your adventures. The plot can be shown in two ways:
 
-When you're running the adventure, you can start any of its elements straight from the adventure.
+* **Map** - a flowchart of the plot points, with arrows showing where each one leads, and the points where the plot starts and ends marked. A plot point can hold plot points of its own: it shows how many, and clicking that number (or double-clicking the plot point) opens them.
+* **Outline** - every plot point in one list, with the ones inside each indented beneath it.
+
+Either way, each plot point shows what it holds - an icon for each kind of content, and the victories to be won there. **Find in adventure** looks through the plot points' names, their text, and the names of whatever is attached to them. The Library's own search looks inside adventures in the same way.
+
+Click a plot point to read it. When you're running the adventure, you can start any of its elements straight from there.
+
+**In the editor**, the plot is on one side and whatever you've selected is edited on the other. With nothing selected, that's the adventure itself: its name and description, its **Party** (the heroes it's designed for) and its **Sections** (the introduction and hooks).
+
+To add plot points:
+
+* Type a name in the box under the plot and press Enter. The new plot point follows on from the selected one, and is selected in its turn - so you can type one name after another to lay out a chain. Paste a list of names to add them all at once.
+* On the map, the selected plot point has a **+** on its bottom edge. Click it to add a plot point after that one, or drag it onto another plot point to link the two.
+* Double-click an empty part of the map to add a plot point that isn't linked to anything. Plot points with no links are set out under the map as **Not connected**.
+
+To rearrange them, switch to the outline and drag a plot point by its handle: drop it between two others to move it, or onto another to put it inside. The buttons on the selected plot point do the same, a step at a time. Links only run between plot points that sit alongside each other, so moving a plot point into or out of another removes its links. You're told when that happens, and can undo the move.
+
+A selected plot point has four tabs:
+
+* **Plot Point** - name and description.
+* **Content** - what happens there, in order. The buttons at the bottom add text, read-aloud text, a note for the director, a power roll or a picture, or attach an encounter, montage, negotiation, map or anything else from the Library. Each piece can be moved up and down, or to another plot point.
+* **Links** - where the plot point leads. Give a link a label ("If the heroes are caught") and it's shown on the map.
+* **Preview** - the plot point as it will read.
+
+Beside the tabs, **Add Point After** adds the next plot point, and the buttons next to it duplicate or delete this one.
 `
 };
 

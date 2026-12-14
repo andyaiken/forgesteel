@@ -4,12 +4,15 @@
 	display: flex;
 	gap: 20px;
 
+	// Neither side is pushed wider than its share by what's in it (the outline's lines are as long as what they say)
 	.plot-workspace {
 		flex: 1 1 0;
+		min-width: 0;
 	}
 
 	.plot-editor {
 		flex: 1 1 0;
+		min-width: 0;
 		overflow-y: auto;
 	}
 }

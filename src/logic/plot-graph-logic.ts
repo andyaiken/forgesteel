@@ -26,6 +26,8 @@ export interface PlotGraphLayout {
 	height: number;
 	boxes: { [plotID: string]: PlotGraphBox };
 	links: PlotGraphLink[];
+	// The plot points with no links to or from them. They have no place in the graph, so they have no box
+	looseIDs: string[];
 }
 
 interface Route {
@@ -44,20 +46,47 @@ export class PlotGraphLogic {
 	// A row is its boxes with a gap before, between and after them; a gap is this fraction of a box's width
 	static gapRatio = 0.2;
 
+	// Every box in a graph is the same width: as wide as the fullest row allows, but no wider than this
+	static maxBoxWidth = 46;
+
+	// A link runs straight down for this far as it leaves a box and again as it arrives at one,
+	// so that its arrowhead always points straight down at the box
+	static stubHeight = 12;
+
+	static getLooseIDs = (plot: Plot) => {
+		const ids = plot.plots.map(p => p.id);
+
+		const linkedIDs: string[] = [];
+		plot.plots.forEach(p => {
+			p.links
+				.filter(l => ids.includes(l.plotID))
+				.forEach(l => linkedIDs.push(p.id, l.plotID));
+		});
+
+		return ids.filter(id => !linkedIDs.includes(id));
+	};
+
 	static getRows = (plot: Plot) => {
 		const rows: Plot[][] = [];
 
-		let unplaced = [ ...plot.plots ];
+		const looseIDs = PlotGraphLogic.getLooseIDs(plot);
+		let unplaced = plot.plots.filter(p => !looseIDs.includes(p.id));
 		const placed: Plot[] = [];
 
 		while (unplaced.length > 0) {
 			// Find any plot points that only have placed points in their immediate upstream
-			const plots = unplaced.filter(p => {
+			let plots = unplaced.filter(p => {
 				// Return true only if each upstream plot point is placed
 				return plot.plots
 					.filter(upstream => upstream.links.map(l => l.plotID).includes(p.id))
 					.every(upstream => placed.includes(upstream));
 			});
+
+			if (plots.length === 0) {
+				// The links that are left go round in a circle, so none of these points comes first.
+				// They share a row, as waiting for one to be placed would go on forever
+				plots = unplaced;
+			}
 
 			// Add a row of placed plots
 			rows.push(plots);
@@ -72,18 +101,19 @@ export class PlotGraphLogic {
 
 	static getLayout = (plot: Plot): PlotGraphLayout => {
 		const rowHeight = PlotGraphLogic.rowHeight;
-		const gapRatio = PlotGraphLogic.gapRatio;
+		const stubHeight = PlotGraphLogic.stubHeight;
 
 		const rows = PlotGraphLogic.getRows(plot);
 
+		// The boxes are all one size, and each row is centred
+		const maxCount = Math.max(1, ...rows.map(row => row.length));
+		const boxWidth = Math.min(100 / (maxCount + ((maxCount + 1) * PlotGraphLogic.gapRatio)), PlotGraphLogic.maxBoxWidth);
+		const gapWidth = boxWidth * PlotGraphLogic.gapRatio;
+
 		const getRowTop = (rowIndex: number) => rowHeight * rowIndex * 2;
-		const getBoxWidth = (rowIndex: number) => {
-			const boxes = rows[rowIndex].length;
-			const gaps = boxes + 1;
-			return 100 / (boxes + (gaps * gapRatio));
-		};
-		const getGapLeft = (rowIndex: number, gapIndex: number) => getBoxWidth(rowIndex) * gapIndex * (1 + gapRatio);
-		const getGapWidth = (rowIndex: number) => getBoxWidth(rowIndex) * gapRatio;
+		const getRowWidth = (rowIndex: number) => (rows[rowIndex].length * boxWidth) + ((rows[rowIndex].length - 1) * gapWidth);
+		// A row has a gap before each of its boxes and one after the last
+		const getGapLeft = (rowIndex: number, gapIndex: number) => ((100 - getRowWidth(rowIndex)) / 2) - gapWidth + (gapIndex * (boxWidth + gapWidth));
 
 		const boxes: { [plotID: string]: PlotGraphBox } = {};
 		const rowIndexes: { [plotID: string]: number } = {};
@@ -91,9 +121,9 @@ export class PlotGraphLogic {
 			row.forEach((p, n) => {
 				rowIndexes[p.id] = rowIndex;
 				boxes[p.id] = {
-					x: getGapLeft(rowIndex, n) + getGapWidth(rowIndex),
+					x: getGapLeft(rowIndex, n) + gapWidth,
 					y: getRowTop(rowIndex),
-					width: getBoxWidth(rowIndex),
+					width: boxWidth,
 					height: rowHeight
 				};
 			});
@@ -108,8 +138,8 @@ export class PlotGraphLogic {
 			p.links.forEach(link => {
 				const fromBox = boxes[p.id];
 				const toBox = boxes[link.plotID];
-				if (!toBox) {
-					// The link leads to a plot point that isn't here
+				if (!fromBox || !toBox || (rowIndexes[link.plotID] <= rowIndexes[p.id])) {
+					// The link leads to a plot point that isn't here, or it's part of a circle and has nowhere to go but up
 					return;
 				}
 
@@ -129,7 +159,7 @@ export class PlotGraphLogic {
 					let gapIndex = 0;
 					let distance = Number.MAX_VALUE;
 					for (let n = 0; n <= rows[rowIndex].length; ++n) {
-						const gapMiddle = getGapLeft(rowIndex, n) + (getGapWidth(rowIndex) / 2);
+						const gapMiddle = getGapLeft(rowIndex, n) + (gapWidth / 2);
 						// Only a clearly nearer gap wins, so that a tie always goes the same way
 						if (Math.abs(gapMiddle - straightX) < distance - 0.001) {
 							gapIndex = n;
@@ -151,13 +181,14 @@ export class PlotGraphLogic {
 		Object.values(gapRoutes).forEach(list => list.sort((a, b) => (a.from.x + a.to.x) - (b.from.x + b.to.x)));
 
 		const links = routes.map(route => {
-			const points = [ route.from ];
+			const points = [ route.from, { x: route.from.x, y: route.from.y + stubHeight } ];
 			route.passes.forEach(pass => {
 				const lanes = gapRoutes[`${pass.rowIndex} ${pass.gapIndex}`];
-				const x = getGapLeft(pass.rowIndex, pass.gapIndex) + (getGapWidth(pass.rowIndex) * (lanes.indexOf(route) + 1) / (lanes.length + 1));
+				const x = getGapLeft(pass.rowIndex, pass.gapIndex) + (gapWidth * (lanes.indexOf(route) + 1) / (lanes.length + 1));
 				points.push({ x: x, y: getRowTop(pass.rowIndex) });
 				points.push({ x: x, y: getRowTop(pass.rowIndex) + rowHeight });
 			});
+			points.push({ x: route.to.x, y: route.to.y - stubHeight });
 			points.push(route.to);
 
 			return {
@@ -169,9 +200,10 @@ export class PlotGraphLogic {
 		});
 
 		return {
-			height: rowHeight * (rows.length === 0 ? 1 : (rows.length * 2) - 1),
+			height: rows.length === 0 ? 0 : rowHeight * ((rows.length * 2) - 1),
 			boxes: boxes,
-			links: links
+			links: links,
+			looseIDs: PlotGraphLogic.getLooseIDs(plot)
 		};
 	};
 }

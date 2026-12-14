@@ -1,11 +1,11 @@
-import { Button, Divider, Drawer, Flex, Popover, Select, Space, Tabs, Upload } from 'antd';
-import { CaretDownOutlined, CaretUpOutlined, DownloadOutlined, PlusOutlined } from '@ant-design/icons';
+import { AdventureLogic, PlotContentKind } from '@/logic/adventure-logic';
+import { Alert, Button, Divider, Drawer, Flex, Segmented, Select, Space, Tabs, Upload } from 'antd';
+import { CaretDownOutlined, CaretUpOutlined, CopyOutlined, DownloadOutlined, EllipsisOutlined, PlusOutlined } from '@ant-design/icons';
 import { Markdown, MarkdownEditor } from '@/components/controls/markdown/markdown';
 import { Plot, PlotContent, PlotContentImage, PlotContentReference, PlotContentRoll, PlotContentText, PlotLink } from '@/models/plot';
 import { SearchBox, TextInput } from '@/components/controls/text-input/text-input';
 import { Sourcebook, SourcebookElementKind } from '@/models/sourcebook';
 import { Adventure } from '@/models/adventure';
-import { AdventureLogic } from '@/logic/adventure-logic';
 import { Characteristic } from '@/enums/characteristic';
 import { Collections } from '@/utils/collections';
 import { DangerButton } from '@/components/controls/danger-button/danger-button';
@@ -20,6 +20,7 @@ import { MontagePanel } from '@/components/panels/elements/montage-panel/montage
 import { NameDescEditPanel } from '@/components/panels/edit/name-desc-edit/name-desc-edit-panel';
 import { NegotiationPanel } from '@/components/panels/elements/negotiation-panel/negotiation-panel';
 import { PanelMode } from '@/enums/panel-mode';
+import { PlotContentIcon } from '@/components/controls/plot-content-icon/plot-content-icon';
 import { PlotPanel } from '@/components/panels/elements/plot-panel/plot-panel';
 import { SelectablePanel } from '@/components/controls/selectable-panel/selectable-panel';
 import { SourcebookLogic } from '@/logic/sourcebook-logic';
@@ -34,14 +35,22 @@ interface Props {
 	plot: Plot;
 	adventure: Adventure;
 	sourcebooks: Sourcebook[];
+	// The tab on show is held by whoever shows this panel, so that it's still the one on show when another plot point is picked
+	tab: string;
+	onChangeTab: (tab: string) => void;
 	onChange: (plot: Plot) => void;
+	onSelect: (plot: Plot) => void;
 	onAddAfter: (plotPointID: string) => void;
+	onDuplicate: (plotPointID: string) => void;
 	onDelete: (plotPointID: string) => void;
+	onMoveContent: (contentID: string, plotPointID: string) => void;
 }
 
 export const PlotEditPanel = (props: Props) => {
-	const [ plot, setPlot ] = useState<Plot>(props.plot);
-	const [ menuOpen, setMenuOpen ] = useState<boolean>(false);
+	// The plot point is changed from outside this panel as well as in it (a link drawn on the map, say),
+	// so it's always taken as given and never kept here
+	const plot = props.plot;
+	const [ addedContentID, setAddedContentID ] = useState<string | null>(null);
 	const [ addingReference, setAddingReference ] = useState<boolean>(false);
 	const [ referenceType, setReferenceType ] = useState<SourcebookElementKind>('encounter');
 	const [ searchTerm, setSearchTerm ] = useState<string>('');
@@ -50,18 +59,23 @@ export const PlotEditPanel = (props: Props) => {
 	const upstreamIDs = AdventureLogic.getUpstreamPlotPoints(parentPlot, plot.id).map(p => p.id);
 	const linkTargets = parentPlot.plots.filter(p => !plot.links.map(x => x.plotID).includes(p.id) && !upstreamIDs.includes(p.id));
 
-	const addContentText = () => {
+	// What's just been added starts opened up, ready to be filled in
+	const addContent = (content: PlotContent) => {
+		const copy = Utils.copy(plot);
+		copy.content.push(content);
+		setAddedContentID(content.id);
+		props.onChange(copy);
+	};
+
+	const addContentText = (format: 'standard' | 'read-aloud' | 'director') => {
 		const content: PlotContentText = {
 			id: Utils.guid(),
 			contentType: 'text',
-			format: 'standard',
+			format: format,
 			text: ''
 		};
 
-		const copy = Utils.copy(plot);
-		copy.content.push(content);
-		setPlot(copy);
-		props.onChange(copy);
+		addContent(content);
 	};
 
 	const addContentImage = () => {
@@ -72,10 +86,7 @@ export const PlotEditPanel = (props: Props) => {
 			title: ''
 		};
 
-		const copy = Utils.copy(plot);
-		copy.content.push(content);
-		setPlot(copy);
-		props.onChange(copy);
+		addContent(content);
 	};
 
 	const addContentRoll = () => {
@@ -90,10 +101,7 @@ export const PlotEditPanel = (props: Props) => {
 			})
 		};
 
-		const copy = Utils.copy(plot);
-		copy.content.push(content);
-		setPlot(copy);
-		props.onChange(copy);
+		addContent(content);
 	};
 
 	const addContentReference = (type: SourcebookElementKind, id: string) => {
@@ -104,22 +112,25 @@ export const PlotEditPanel = (props: Props) => {
 			contentID: id
 		};
 
-		const copy = Utils.copy(plot);
-		copy.content.push(content);
-		setPlot(copy);
-		props.onChange(copy);
-
+		addContent(content);
 		setAddingReference(false);
 	};
 
-	const addLink = (target: Plot) => {
+	const chooseReference = (type?: SourcebookElementKind) => {
+		if (type) {
+			setReferenceType(type);
+		}
+		setSearchTerm('');
+		setAddingReference(true);
+	};
+
+	const addLink = (targetID: string) => {
 		const copy = Utils.copy(plot);
 		copy.links.push({
 			id: Utils.guid(),
-			plotID: target.id,
+			plotID: targetID,
 			label: ''
 		});
-		setPlot(copy);
 		props.onChange(copy);
 	};
 
@@ -128,13 +139,14 @@ export const PlotEditPanel = (props: Props) => {
 			const copy = Utils.copy(plot);
 			copy.name = name;
 			copy.description = desc;
-			setPlot(copy);
 			props.onChange(copy);
 		};
 
 		return (
 			<NameDescEditPanel
 				element={plot}
+				// A plot point that has no name yet is waiting for one, so it's ready to be typed straight in
+				autoFocusName={plot.name === ''}
 				onChange={onChange}
 			/>
 		);
@@ -145,14 +157,12 @@ export const PlotEditPanel = (props: Props) => {
 			const copy = Utils.copy(plot);
 			const index = copy.content.findIndex(c => c.id === content.id);
 			copy.content = Collections.move(copy.content, index, direction);
-			setPlot(copy);
 			props.onChange(copy);
 		};
 
 		const deleteContent = (content: PlotContent) => {
 			const copy = Utils.copy(plot);
 			copy.content = copy.content.filter(c => c.id !== content.id);
-			setPlot(copy);
 			props.onChange(copy);
 		};
 
@@ -162,7 +172,6 @@ export const PlotEditPanel = (props: Props) => {
 				.filter(c => c.contentType === 'text')
 				.filter(c => c.id === contentID)
 				.forEach(c => c.format = value);
-			setPlot(copy);
 			props.onChange(copy);
 		};
 
@@ -172,7 +181,6 @@ export const PlotEditPanel = (props: Props) => {
 				.filter(c => c.contentType === 'text')
 				.filter(c => c.id === contentID)
 				.forEach(c => c.text = value);
-			setPlot(copy);
 			props.onChange(copy);
 		};
 
@@ -182,7 +190,6 @@ export const PlotEditPanel = (props: Props) => {
 				.filter(c => c.contentType === 'image')
 				.filter(c => c.id === contentID)
 				.forEach(c => c.data = value);
-			setPlot(copy);
 			props.onChange(copy);
 		};
 
@@ -192,7 +199,6 @@ export const PlotEditPanel = (props: Props) => {
 				.filter(c => c.contentType === 'image')
 				.filter(c => c.id === contentID)
 				.forEach(c => c.title = value);
-			setPlot(copy);
 			props.onChange(copy);
 		};
 
@@ -202,7 +208,6 @@ export const PlotEditPanel = (props: Props) => {
 				.filter(c => c.contentType === 'roll')
 				.filter(c => c.id === contentID)
 				.forEach(c => c.roll.characteristic = value);
-			setPlot(copy);
 			props.onChange(copy);
 		};
 
@@ -212,7 +217,6 @@ export const PlotEditPanel = (props: Props) => {
 				.filter(c => c.contentType === 'roll')
 				.filter(c => c.id === contentID)
 				.forEach(c => c.roll.tier1 = value);
-			setPlot(copy);
 			props.onChange(copy);
 		};
 
@@ -222,7 +226,6 @@ export const PlotEditPanel = (props: Props) => {
 				.filter(c => c.contentType === 'roll')
 				.filter(c => c.id === contentID)
 				.forEach(c => c.roll.tier2 = value);
-			setPlot(copy);
 			props.onChange(copy);
 		};
 
@@ -232,61 +235,47 @@ export const PlotEditPanel = (props: Props) => {
 				.filter(c => c.contentType === 'roll')
 				.filter(c => c.id === contentID)
 				.forEach(c => c.roll.tier3 = value);
-			setPlot(copy);
 			props.onChange(copy);
+		};
+
+		// A piece of content can be moved to any other plot point; they're listed as the outline lists them
+		const moveTargets = AdventureLogic.getAllPlotPoints(props.adventure.plot)
+			.filter(p => (p.id !== props.adventure.plot.id) && (p.id !== plot.id))
+			.map(p => {
+				const depth = AdventureLogic.getPath(props.adventure.plot, p.id).length - 2;
+				return {
+					value: p.id,
+					label: `${'– '.repeat(depth)}${p.name || 'Unnamed Plot Point'}`
+				};
+			});
+
+		const getAddButton = (kind: PlotContentKind, label: string, onClick: () => void) => {
+			return (
+				<Button size='small' icon={<PlotContentIcon kind={kind} />} onClick={onClick}>{label}</Button>
+			);
 		};
 
 		return (
 			<Space orientation='vertical' style={{ width: '100%' }}>
-				<HeaderText
-					extra={
-						<Popover
-							trigger='click'
-							content={
-								<Space orientation='vertical' style={{ width: '120px' }}>
-									<Button block={true} type='text' onClick={() => { setMenuOpen(false); addContentText(); }}>Text</Button>
-									<Button block={true} type='text' onClick={() => { setMenuOpen(false); addContentImage(); }}>Picture</Button>
-									<Button block={true} type='text' onClick={() => { setMenuOpen(false); addContentRoll(); }}>Power Roll</Button>
-									<Button block={true} type='text' onClick={() => { setMenuOpen(false); setAddingReference(true); }}>Library Element</Button>
-								</Space>
-							}
-							open={menuOpen}
-							onOpenChange={setMenuOpen}
-						>
-							<Button type='text' icon={<PlusOutlined />} />
-						</Popover>
-					}
-				>
-					Content
-				</HeaderText>
+				<HeaderText>Content</HeaderText>
 				{
 					plot.content.map(c => {
 						let name = 'Content';
-						let tag = '';
+						let tag = AdventureLogic.getContentKindName(AdventureLogic.getContentKind(c));
 						let content = null;
 
 						switch (c.contentType) {
 							case 'text': {
-								switch (c.format) {
-									case 'standard':
-										name = 'Text';
-										break;
-									case 'read-aloud':
-										name = 'Read-aloud Text';
-										break;
-									case 'director':
-										name = 'Director Note';
-										break;
-								}
+								name = AdventureLogic.getFirstLine(c.text) || 'Nothing written yet';
 								content = (
 									<Space orientation='vertical' style={{ width: '100%' }}>
 										<HeaderText>Text</HeaderText>
-										<Select
-											style={{ width: '100%' }}
+										<Segmented<'standard' | 'read-aloud' | 'director'>
+											block={true}
 											options={[
 												{
 													value: 'standard',
-													label: 'Standard'
+													label: 'Text'
 												},
 												{
 													value: 'read-aloud',
@@ -297,7 +286,6 @@ export const PlotEditPanel = (props: Props) => {
 													label: 'Director Note'
 												}
 											]}
-											optionRender={option => <div className='ds-text'>{option.data.label}</div>}
 											value={c.format}
 											onChange={value => setTextFormat(c.id, value)}
 										/>
@@ -307,8 +295,7 @@ export const PlotEditPanel = (props: Props) => {
 								break;
 							}
 							case 'image': {
-								name = c.title || 'Picture';
-								tag = 'Picture';
+								name = c.title || 'Untitled picture';
 								content = (
 									<Space orientation='vertical' style={{ width: '100%' }}>
 										<HeaderText>Picture</HeaderText>
@@ -355,7 +342,7 @@ export const PlotEditPanel = (props: Props) => {
 								break;
 							}
 							case 'roll': {
-								name = 'Power Roll';
+								name = c.roll.characteristic.length > 0 ? c.roll.characteristic.join(' or ') : 'No characteristic chosen';
 								content = (
 									<Space orientation='vertical' style={{ width: '100%' }}>
 										<HeaderText>Roll</HeaderText>
@@ -400,7 +387,6 @@ export const PlotEditPanel = (props: Props) => {
 										const element = SourcebookLogic.getEncounters(props.sourcebooks).find(e => e.id === c.contentID);
 										if (element) {
 											name = element.name;
-											tag = 'Encounter';
 											content = (
 												<EncounterPanel encounter={element} sourcebooks={props.sourcebooks} />
 											);
@@ -411,7 +397,6 @@ export const PlotEditPanel = (props: Props) => {
 										const element = SourcebookLogic.getMontages(props.sourcebooks).find(m => m.id === c.contentID);
 										if (element) {
 											name = element.name;
-											tag = 'Montage';
 											content = (
 												<MontagePanel montage={element} sourcebooks={props.sourcebooks} />
 											);
@@ -422,7 +407,6 @@ export const PlotEditPanel = (props: Props) => {
 										const element = SourcebookLogic.getNegotiations(props.sourcebooks).find(n => n.id === c.contentID);
 										if (element) {
 											name = element.name;
-											tag = 'Negotiation';
 											content = (
 												<NegotiationPanel negotiation={element} sourcebooks={props.sourcebooks} />
 											);
@@ -433,7 +417,6 @@ export const PlotEditPanel = (props: Props) => {
 										const element = SourcebookLogic.getTacticalMaps(props.sourcebooks).find(tm => tm.id === c.contentID);
 										if (element) {
 											name = element.name;
-											tag = 'Tactical Map';
 											content = (
 												<TacticalMapPanel map={element} display={TacticalMapDisplayType.Thumbnail} sourcebooks={props.sourcebooks} />
 											);
@@ -441,10 +424,10 @@ export const PlotEditPanel = (props: Props) => {
 										break;
 									}
 									default: {
+										tag = Format.capitalize(c.type.split('-').join(' '));
 										const element = SourcebookLogic.getElement(c.contentID, props.sourcebooks);
 										if (element) {
 											name = element.name;
-											tag = Format.capitalize(c.type.split('-').join(' '));
 											content = (
 												<>
 													<HeaderText>{element.name}</HeaderText>
@@ -459,11 +442,20 @@ export const PlotEditPanel = (props: Props) => {
 							}
 						}
 
-						return content ?
+						if (!content && (c.contentType === 'reference')) {
+							// It's attached to something that's no longer there. It still has to be listed, or it could never be taken off
+							name = 'Not found';
+							content = (
+								<Alert type='warning' showIcon={true} title={AdventureLogic.getMissingText(c)} />
+							);
+						}
+
+						return (
 							<Expander
 								key={c.id}
-								title={name}
-								tags={tag ? [ tag ] : []}
+								title={<span className='content-name'>{name}</span>}
+								tags={[ tag ]}
+								expandedByDefault={c.id === addedContentID}
 								extra={[
 									<Button key='up' type='text' title='Move Up' icon={<CaretUpOutlined />} onClick={e => { e.stopPropagation(); moveContent(c, 'up'); }} />,
 									<Button key='down' type='text' title='Move Down' icon={<CaretDownOutlined />} onClick={e => { e.stopPropagation(); moveContent(c, 'down'); }} />,
@@ -471,15 +463,45 @@ export const PlotEditPanel = (props: Props) => {
 								]}
 							>
 								{content}
+								{
+									moveTargets.length > 0 ?
+										<Select
+											className='content-move'
+											style={{ width: '100%' }}
+											placeholder='Move to another plot point'
+											options={moveTargets}
+											optionRender={option => <div className='ds-text'>{option.data.label}</div>}
+											value={null}
+											onChange={(value: string | null) => {
+												if (value) {
+													props.onMoveContent(c.id, value);
+												}
+											}}
+										/>
+										: null
+								}
 							</Expander>
-							: null;
+						);
 					})
 				}
 				{
 					plot.content.length === 0 ?
-						<Empty text='No content' />
+						<Empty text='Nothing here yet. Add the first piece below.' />
 						: null
 				}
+				<div className='content-add'>
+					<div className='content-add-label'>Add</div>
+					<Flex wrap={true} gap={5}>
+						{getAddButton('text', 'Text / Note', () => addContentText('standard'))}
+						{getAddButton('roll', 'Roll', addContentRoll)}
+						{getAddButton('image', 'Picture', addContentImage)}
+						{getAddButton('encounter', 'Encounter', () => chooseReference('encounter'))}
+						{getAddButton('montage', 'Montage', () => chooseReference('montage'))}
+						{getAddButton('negotiation', 'Negotiation', () => chooseReference('negotiation'))}
+						{getAddButton('tactical-map', 'Map', () => chooseReference('tactical-map'))}
+						<Button size='small' icon={<EllipsisOutlined />} onClick={() => chooseReference()}>Other</Button>
+					</Flex>
+				</div>
 			</Space>
 		);
 	};
@@ -491,7 +513,6 @@ export const PlotEditPanel = (props: Props) => {
 			if (index !== -1) {
 				copy.links[index].label = value;
 			}
-			setPlot(copy);
 			props.onChange(copy);
 		};
 
@@ -499,53 +520,24 @@ export const PlotEditPanel = (props: Props) => {
 			const copy = Utils.copy(plot);
 			const index = copy.links.findIndex(l => l.id === link.id);
 			copy.links = Collections.move(copy.links, index, direction);
-			setPlot(copy);
 			props.onChange(copy);
 		};
 
 		const deleteLink = (link: PlotLink) => {
 			const copy = Utils.copy(plot);
 			copy.links = copy.links.filter(l => l.id !== link.id);
-			setPlot(copy);
 			props.onChange(copy);
 		};
 
 		return (
 			<Space orientation='vertical' style={{ width: '100%' }}>
-				<HeaderText
-					extra={
-						linkTargets.length > 0 ?
-							<Popover
-								trigger='click'
-								content={
-									<Space orientation='vertical' style={{ width: '100%', padding: '0 5px' }}>
-										{
-											linkTargets.map(p => (
-												<Button
-													key={p.id}
-													type='text'
-													block={true}
-													onClick={() => addLink(p)}
-												>
-													{p.name || 'Unnamed Plot Point'}
-												</Button>
-											))
-										}
-									</Space>
-								}
-							>
-								<Button type='text' icon={<PlusOutlined />} />
-							</Popover>
-							: null
-					}
-				>
-					Links
-				</HeaderText>
+				<HeaderText>Links</HeaderText>
 				{
 					plot.links.map(l => (
 						<Expander
 							key={l.id}
-							title={parentPlot.plots.find(p => p.id === l.plotID)?.name || 'Unknown Plot Point'}
+							title={<span className='content-name'>{parentPlot.plots.find(p => p.id === l.plotID)?.name || 'Unknown Plot Point'}</span>}
+							expandedByDefault={true}
 							extra={[
 								<Button key='up' type='text' title='Move Up' icon={<CaretUpOutlined />} onClick={e => { e.stopPropagation(); moveLink(l, 'up'); }} />,
 								<Button key='down' type='text' title='Move Down' icon={<CaretDownOutlined />} onClick={e => { e.stopPropagation(); moveLink(l, 'down'); }} />,
@@ -554,7 +546,7 @@ export const PlotEditPanel = (props: Props) => {
 						>
 							<HeaderText>Label</HeaderText>
 							<TextInput
-								placeholder='Label'
+								placeholder='When the heroes go this way (optional)'
 								allowClear={true}
 								value={l.label}
 								onChange={value => setLinkLabel(l, value)}
@@ -564,7 +556,30 @@ export const PlotEditPanel = (props: Props) => {
 				}
 				{
 					plot.links.length === 0 ?
-						<Empty text='No links' />
+						<Empty text='This plot point leads nowhere yet.' />
+						: null
+				}
+				{
+					linkTargets.length > 0 ?
+						<Select
+							style={{ width: '100%' }}
+							placeholder='Link to another plot point'
+							options={linkTargets.map(p => ({ value: p.id, label: p.name || 'Unnamed Plot Point' }))}
+							optionRender={option => <div className='ds-text'>{option.data.label}</div>}
+							value={null}
+							onChange={(value: string | null) => {
+								if (value) {
+									addLink(value);
+								}
+							}}
+						/>
+						: null
+				}
+				{
+					linkTargets.length > 0 ?
+						<div className='ds-text dimmed-text'>
+							On the map, you can also drag the + on this plot point onto another one to link them.
+						</div>
 						: null
 				}
 			</Space>
@@ -579,7 +594,7 @@ export const PlotEditPanel = (props: Props) => {
 				sourcebooks={props.sourcebooks}
 				mode={PanelMode.Full}
 				preview={true}
-				onSelect={() => null}
+				onSelect={props.onSelect}
 			/>
 		);
 	};
@@ -594,6 +609,8 @@ export const PlotEditPanel = (props: Props) => {
 		<>
 			<div className='plot-edit-panel'>
 				<Tabs
+					activeKey={props.tab}
+					onChange={props.onChangeTab}
 					items={[
 						{
 							key: '1',
@@ -619,6 +636,7 @@ export const PlotEditPanel = (props: Props) => {
 					tabBarExtraContent={
 						<Flex gap={5}>
 							<Button icon={<PlusOutlined />} onClick={() => props.onAddAfter(plot.id)}>Add Point After</Button>
+							<Button title='Duplicate' icon={<CopyOutlined />} onClick={() => props.onDuplicate(plot.id)} />
 							<DangerButton mode='icon' onConfirm={() => props.onDelete(plot.id)} />
 						</Flex>
 					}

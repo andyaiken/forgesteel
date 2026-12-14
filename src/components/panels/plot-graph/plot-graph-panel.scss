@@ -1,86 +1,631 @@
+@use 'sass:color';
+@use '../../../style/ability-colors';
+@use '../../../style/colors';
+@use '../../../style/plot-colors';
+$start-color: colors.$ability-trigger;
+$end-color: ability-colors.$signature-gold;
+
 .plot-graph-panel {
-	max-height: 100%;
-	overflow-y: auto;
+	// It always fills its space; only the part between the header and the add row scrolls, so neither of those
+	// is carried along when the scroll bounces at either end
+	height: 100%;
+	display: flex;
+	flex-direction: column;
+	overflow: hidden;
 	background: var(--fs-surface-raised);
 	border: 1px solid var(--fs-border);
 	border-radius: 10px;
+	// How its toolbar is laid out goes by its own width, which can be half a page, a drawer or half a phone
+	container-type: inline-size;
 
 	.header-row {
+		flex: 0 0 auto;
 		padding: 10px 20px;
-		position: sticky;
-		top: 0;
-		background-color: color-mix(in srgb, var(--fs-surface-raised) 50%, transparent);
-		backdrop-filter: blur(5px);
-	}
+		border-bottom: 1px solid var(--fs-border);
 
-	.plot-container {
-		width: 100%;
-		overflow: visible;
-		margin: 20px 0;
+		.plot-path {
+			display: flex;
+			flex-wrap: wrap;
+			align-items: center;
+			margin: 0 -7px;
 
-		.plot-box-container {
-			border-radius: 5px;
-			box-shadow: var(--fs-shadow-ambient);
-
-			.plot-box {
-				width: 100%;
-				height: 100%;
-				border: 1px solid rgba(5, 5, 5, 0.06);
-				border-radius: 5px;
-				background: linear-gradient(rgb(230, 230, 230), rgb(220, 220, 220));
-				// A pale chip in both themes, so its text stays dark
-				color: rgb(0, 0, 0);
-				padding: 10px;
+			.plot-path-step {
 				display: flex;
 				align-items: center;
-				justify-content: center;
+				font-size: 10px;
+				color: var(--fs-text-muted);
+			}
+		}
 
-				&.selectable {
-					cursor: pointer;
+		.plot-toolbar {
+			margin-top: 10px;
+			display: flex;
+			flex-wrap: wrap;
+			align-items: center;
+			gap: 10px;
 
-					&:hover {
-						border-color: var(--fs-accent);
+			.plot-find {
+				flex: 1 1 140px;
+			}
+
+			// With no room for the words, the two views are told apart by their icons
+			@container (max-width: 210px) {
+				.ant-segmented-item-icon + span {
+					display: none;
+				}
+			}
+		}
+
+		.plot-totals {
+			margin-top: 8px;
+			font-size: 12px;
+			color: var(--fs-text-muted);
+		}
+	}
+
+	// A plot point, as a card on the map or under it. It's drawn like an ability card: a glow along the top
+	// in the colour of what it mostly holds, with that content's icon set faintly behind
+	.plot-box {
+		// A plot point with nothing telling in it glows grey, so blue is left to mean it's selected
+		--plot-color: var(--fs-text-muted);
+		@include plot-colors.top-glow(70px);
+		// A stacking context of its own, so the watermark can sit behind what's written on it
+		position: relative;
+		z-index: 0;
+		width: 100%;
+		height: 100%;
+		border: 1px solid var(--fs-border);
+		border-radius: 8px;
+		background: var(--fs-surface-raised);
+		color: var(--fs-text);
+		padding: 8px 12px;
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		justify-content: center;
+		// When a narrow card holds more than fits, it's the end that's lost, not the top of the name
+		justify-content: safe center;
+		gap: 3px;
+		overflow: hidden;
+
+		// Its colour is that of the kind of content that leads it (see getLeadKind)
+		@each $kind, $color in plot-colors.$kind-colors {
+			&[data-lead='#{$kind}'] {
+				--plot-color: #{$color};
+			}
+		}
+
+		// Behind what's written on it
+		&::before {
+			z-index: -1;
+		}
+
+		.plot-watermark {
+			position: absolute;
+			right: -8px;
+			bottom: -14px;
+			z-index: -1;
+			font-size: 64px;
+			line-height: 1;
+			color: var(--plot-color);
+			opacity: 0.09;
+			pointer-events: none;
+		}
+
+		&.selectable {
+			cursor: pointer;
+
+			&:hover {
+				border-color: color-mix(in srgb, var(--fs-accent) 60%, transparent);
+			}
+		}
+
+		&.selected {
+			border-color: var(--fs-accent);
+			background: var(--fs-accent-wash);
+			box-shadow: inset 0 0 0 1px var(--fs-accent);
+		}
+
+		// A plot point with nothing in it yet is an outline waiting to be filled in: set into the page, not raised from it
+		&.unfilled {
+			background: var(--fs-surface-sunken);
+			border: 1px dashed var(--fs-border-strong);
+
+			&::before {
+				display: none;
+			}
+
+			.plot-name {
+				color: var(--fs-text-muted);
+			}
+
+			&.selected {
+				background: var(--fs-accent-wash);
+				border-color: var(--fs-accent);
+			}
+		}
+
+		// The plot point a link being drawn would lead to
+		&.link-target {
+			outline: 2px solid var(--fs-accent);
+			outline-offset: -2px;
+		}
+
+		.plot-name {
+			// The name keeps its room: when a card holds more than fits, it's what's under the name that gives way
+			flex: 0 0 auto;
+			max-width: 100%;
+			font-size: 13px;
+			font-weight: 700;
+			text-transform: uppercase;
+			letter-spacing: 0.04em;
+			line-height: 1.2;
+			color: var(--fs-text-strong);
+			// In a narrow card, a long word is broken rather than cut off
+			overflow-wrap: anywhere;
+			// Two lines at most, so there's always room for what's underneath
+			display: -webkit-box;
+			-webkit-box-orient: vertical;
+			-webkit-line-clamp: 2;
+			line-clamp: 2;
+			overflow: hidden;
+		}
+
+		.plot-meta {
+			justify-content: flex-start;
+			// Squared chips in small capitals, like an ability's keywords
+			.chip {
+				padding: 0 6px;
+				border: 1px solid var(--fs-border-strong);
+				border-radius: 3px;
+				font-size: 9px;
+				font-style: normal;
+				font-weight: 600;
+				line-height: 14px;
+				letter-spacing: 0.08em;
+				text-transform: uppercase;
+			}
+
+			.plot-empty-label.chip {
+				border-style: dashed;
+			}
+
+			// Where the plot starts and ends, in green and gold
+			.plot-tag.start.chip {
+				border-color: $start-color;
+				background: rgba($start-color, 0.12);
+				color: $start-color;
+			}
+
+			.plot-tag.end.chip {
+				border-color: $end-color;
+				background: rgba($end-color, 0.15);
+				color: color.adjust($end-color, $lightness: -18%);
+			}
+
+			// A card can be narrow (in a drawer, or on a phone), so what it holds takes a second line if it needs one
+			flex-wrap: wrap;
+			row-gap: 2px;
+		}
+
+		// In a narrow panel (beside the rest of the Library in a small window, in a drawer, on a phone) the cards
+		// are narrow too, so everything in them is drawn a little tighter to keep it all inside
+		@container (max-width: 360px) {
+			padding: 5px 7px;
+			gap: 2px;
+
+			.plot-watermark {
+				font-size: 44px;
+			}
+
+			.plot-name {
+				font-size: 11px;
+				letter-spacing: 0.02em;
+			}
+
+			.plot-meta {
+				column-gap: 5px;
+				row-gap: 0;
+			}
+		}
+	}
+
+	.plot-meta {
+		max-width: 100%;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 7px;
+		font-size: 12px;
+		line-height: 16px;
+		white-space: nowrap;
+		color: var(--fs-text-muted);
+
+		.anticon {
+			font-size: 14px;
+		}
+
+		.plot-empty-label {
+			font-style: italic;
+		}
+
+		// Something attached to the plot point is no longer in the library
+		.plot-missing {
+			color: rgb(212, 107, 8);
+		}
+
+		.plot-inside {
+			display: flex;
+			align-items: center;
+			gap: 3px;
+			margin: -2px -4px;
+			padding: 2px 4px;
+			border: none;
+			border-radius: 4px;
+			background: none;
+			color: inherit;
+			font: inherit;
+			cursor: pointer;
+
+			&:hover {
+				background: var(--fs-hover-fill);
+			}
+		}
+
+		.plot-tag {
+			padding: 0 5px;
+			border: 1px solid var(--fs-border-strong);
+			border-radius: 8px;
+			font-size: 10px;
+			font-weight: 600;
+			text-transform: uppercase;
+			letter-spacing: 0.5px;
+		}
+
+		.plot-victories {
+			display: flex;
+			align-items: center;
+			gap: 3px;
+			font-weight: 600;
+		}
+	}
+
+	// The round button on a selected plot point that adds a point after it, or is dragged to link it to another
+	.plot-handle {
+		width: 26px;
+		height: 26px;
+		padding: 0;
+		border: 2px solid var(--fs-surface-raised);
+		border-radius: 50%;
+		background: var(--fs-accent);
+		color: rgb(255, 255, 255);
+		font-size: 12px;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		cursor: crosshair;
+		// A drag from here draws a link, so it mustn't scroll the page on a touch screen
+		touch-action: none;
+
+		&:hover {
+			background: var(--fs-accent-light);
+		}
+	}
+
+	.plot-map {
+		position: relative;
+		padding: 20px 0;
+
+		.plot-container {
+			display: block;
+			width: 100%;
+			overflow: visible;
+
+			.plot-box-container {
+				border-radius: 8px;
+				box-shadow: var(--fs-shadow-raised);
+
+				// An empty card is set into the page, so it casts no shadow
+				&:has(> .unfilled) {
+					box-shadow: none;
+				}
+			}
+
+			.link-label-container {
+				pointer-events: none;
+
+				.link-label {
+					width: 100%;
+					height: 100%;
+					display: flex;
+					align-items: center;
+					justify-content: center;
+
+					// A chip with a background of its own, so the line it sits on doesn't run through the words.
+					// A long label is cut short, so that the chip stays on its own line and off the ones beside it
+					span {
+						max-width: min(100%, 220px);
+						// The rest of the label's space lets clicks through; the chip itself has to take the pointer to show its tip
+						pointer-events: auto;
+						padding: 0 8px;
+						border: 1px solid var(--fs-border-strong);
+						border-radius: 10px;
+						background: var(--fs-surface-raised);
+						color: var(--fs-text);
+						font-size: 12px;
+						font-weight: 600;
+						line-height: 20px;
+						white-space: nowrap;
+						overflow: hidden;
+						text-overflow: ellipsis;
+
+						&.selectable {
+							cursor: pointer;
+
+							&:hover {
+								border-color: var(--fs-accent);
+							}
+						}
 					}
-				}
-
-				&.selected {
-					background: rgb(230, 244, 255);
-					border-color: var(--fs-accent);
-				}
-
-				.plot-name {
-					text-align: center;
-					font-weight: 600;
-					text-transform: uppercase;
-					letter-spacing: 1px;
-				}
-
-				.subplot-indicator {
-					position: absolute;
-					right: 10px;
-					opacity: 0.1;
 				}
 			}
 		}
 
 		.plot-link {
-			stroke: rgb(200, 200, 200);
-			stroke-width: 3px;
+			stroke: rgb(170, 170, 170);
+			stroke-width: 2px;
 			// A link that goes round a box is drawn in pieces; round ends make them meet cleanly
 			stroke-linecap: round;
-		}
 
-		.link-label-container {
-			.link-label {
-				width: 100%;
-				height: 100%;
-				display: flex;
-				align-items: center;
-				justify-content: center;
-				text-align: center;
-				font-weight: 600;
-				color: var(--fs-text);
+			&.drawing {
+				stroke-dasharray: 6 6;
+
+				&.valid {
+					stroke: var(--fs-accent);
+					stroke-dasharray: none;
+				}
 			}
 		}
+
+		.plot-arrow {
+			fill: none;
+			stroke: rgb(170, 170, 170);
+			stroke-width: 2px;
+			stroke-linecap: round;
+			stroke-linejoin: round;
+		}
+
+		// The plot points that aren't linked to anything have no place in the flowchart, so they're set out beneath it
+		.plot-loose {
+			padding: 0 20px;
+
+			.plot-loose-label {
+				margin: 20px 0 10px 0;
+				padding-top: 10px;
+				border-top: 1px solid var(--fs-border);
+				font-size: 12px;
+				font-weight: 600;
+				text-transform: uppercase;
+				letter-spacing: 1px;
+				color: var(--fs-text-muted);
+			}
+
+			.plot-loose-grid {
+				display: grid;
+				grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+				gap: 20px 15px;
+
+				.plot-loose-item {
+					position: relative;
+					height: 80px;
+					border-radius: 8px;
+					box-shadow: var(--fs-shadow-raised);
+
+					&:has(> .unfilled) {
+						box-shadow: none;
+					}
+
+					.plot-handle {
+						position: absolute;
+						left: calc(50% - 13px);
+						bottom: -13px;
+					}
+				}
+			}
+		}
+
+		// The line that follows the pointer while a link is being drawn
+		.plot-link-drawing {
+			position: absolute;
+			left: 0;
+			top: 0;
+			width: 100%;
+			height: 100%;
+			overflow: visible;
+			pointer-events: none;
+		}
+	}
+
+	.plot-outline {
+		padding: 10px;
+
+		.outline-row {
+			position: relative;
+			padding: 6px 10px 6px var(--indent);
+			border-radius: 5px;
+			display: flex;
+			align-items: center;
+			gap: 10px;
+
+			&.selectable {
+				cursor: pointer;
+
+				&:hover {
+					background: var(--fs-hover-fill);
+				}
+			}
+
+			&.selected {
+				background: var(--fs-accent-wash);
+			}
+
+			// A plot point that's only listed to show where another one is
+			&.passed-over {
+				.outline-name,
+				.plot-meta {
+					opacity: 0.5;
+				}
+			}
+
+			&.dragging {
+				opacity: 0.4;
+			}
+
+			&.drop-inside {
+				outline: 2px solid var(--fs-accent);
+				outline-offset: -2px;
+			}
+
+			// A line shows where the plot point will go, starting at the level it will be on
+			&.drop-before::before,
+			&.drop-after::after {
+				content: '';
+				position: absolute;
+				left: var(--indent);
+				right: 10px;
+				height: 2px;
+				border-radius: 1px;
+				background: var(--fs-accent);
+			}
+
+			&.drop-before::before {
+				top: -1px;
+			}
+
+			&.drop-after::after {
+				bottom: -1px;
+			}
+
+			// Dropped after a plot point that holds others, it becomes the first of those, a level further in
+			&.drop-deeper::after {
+				left: calc(var(--indent) + 24px);
+			}
+
+			.outline-grip {
+				flex: 0 0 auto;
+				color: var(--fs-text-muted);
+				cursor: grab;
+				touch-action: none;
+			}
+
+			.outline-text {
+				flex: 1 1 0;
+				min-width: 0;
+
+				.outline-name {
+					font-weight: 600;
+					color: var(--fs-text);
+					white-space: nowrap;
+					overflow: hidden;
+					text-overflow: ellipsis;
+				}
+
+				.outline-detail {
+					font-size: 12px;
+					color: var(--fs-text-muted);
+					white-space: nowrap;
+					overflow: hidden;
+					text-overflow: ellipsis;
+				}
+			}
+
+			.plot-meta {
+				flex: 0 0 auto;
+			}
+
+			.outline-buttons {
+				flex: 0 0 auto;
+				display: flex;
+			}
+
+			// In a narrow panel (beside the rest of the Library in a small window, in a drawer, on a phone) there
+			// isn't room for all of that side by side, and the name matters most: the rest goes underneath it
+			@container (max-width: 360px) {
+				display: grid;
+				grid-template-columns: auto minmax(0, 1fr);
+				gap: 2px 0;
+
+				.outline-grip {
+					grid-row: 1;
+					margin-right: 10px;
+				}
+
+				.outline-text,
+				.plot-meta,
+				.outline-buttons {
+					grid-column: 2;
+				}
+
+				.plot-meta {
+					justify-content: flex-start;
+					flex-wrap: wrap;
+					row-gap: 0;
+				}
+			}
+		}
+
+		// Somewhere to drop a plot point so that it goes to the end of the adventure
+		.outline-end {
+			position: relative;
+			height: 20px;
+
+			&.drop-before::before {
+				content: '';
+				position: absolute;
+				left: 10px;
+				right: 10px;
+				top: 0;
+				height: 2px;
+				border-radius: 1px;
+				background: var(--fs-accent);
+			}
+		}
+	}
+
+	.plot-body {
+		flex: 1 1 0;
+		min-height: 0;
+		overflow-y: auto;
+		overscroll-behavior: contain;
+	}
+
+	.plot-add-row {
+		flex: 0 0 auto;
+		padding: 10px 20px;
+		border-top: 1px solid var(--fs-border);
+
+		.plot-notice {
+			margin-bottom: 10px;
+		}
+
+		.plot-add-hint {
+			margin-top: 5px;
+			font-size: 12px;
+			color: var(--fs-text-muted);
+		}
+	}
+}
+
+html[data-theme='dark'] .plot-graph-panel .plot-box {
+	.plot-watermark {
+		opacity: 0.14;
+	}
+
+	.plot-meta .plot-tag.start.chip {
+		color: color.adjust($start-color, $lightness: 20%);
+	}
+
+	.plot-meta .plot-tag.end.chip {
+		color: $end-color;
 	}
 }

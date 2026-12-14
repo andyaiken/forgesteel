@@ -34,11 +34,9 @@ import { Utils } from '@/utils/utils';
 export class LibraryLogic {
 	static getAdventures = (sourcebooks: Sourcebook[], searchTerm: string) => {
 		try {
+			// An adventure is found by what's in it as well as by its name: its plot points, what they say, what's attached to them
 			return SourcebookLogic.getAdventures(sourcebooks)
-				.filter(item => Utils.textMatches([
-					item.name,
-					item.description
-				], searchTerm));
+				.filter(item => AdventureLogic.matches(item, sourcebooks, searchTerm));
 		} catch (ex) {
 			console.error(ex);
 			return [];

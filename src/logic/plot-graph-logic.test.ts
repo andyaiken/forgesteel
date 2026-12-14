@@ -71,9 +71,24 @@ describe('goesThrough', () => {
 	});
 });
 
+describe('getLooseIDs', () => {
+	test('lists the points with no links to or from them', () => {
+		const plot = createPlot('a b c d', 'a>c');
+
+		expect(PlotGraphLogic.getLooseIDs(plot)).toEqual([ 'b', 'd' ]);
+	});
+
+	test('counts a link to a point that is not there as no link at all', () => {
+		const plot = createPlot('a b', '');
+		plot.plots[0].links.push({ id: 'broken', plotID: 'missing', label: '' });
+
+		expect(PlotGraphLogic.getLooseIDs(plot)).toEqual([ 'a', 'b' ]);
+	});
+});
+
 describe('getRows', () => {
 	test('puts points that nothing leads to in the first row', () => {
-		const plot = createPlot('a b c', 'a>c');
+		const plot = createPlot('a b c', 'a>c b>c');
 
 		const rows = PlotGraphLogic.getRows(plot);
 		expect(rows.map(row => row.map(p => p.id))).toEqual([ [ 'a', 'b' ], [ 'c' ] ]);
@@ -85,15 +100,41 @@ describe('getRows', () => {
 		const rows = PlotGraphLogic.getRows(plot);
 		expect(rows.map(row => row.map(p => p.id))).toEqual([ [ 'a' ], [ 'b' ], [ 'c' ] ]);
 	});
+
+	test('leaves out points with no links', () => {
+		const plot = createPlot('a b c', 'a>c');
+
+		const rows = PlotGraphLogic.getRows(plot);
+		expect(rows.map(row => row.map(p => p.id))).toEqual([ [ 'a' ], [ 'c' ] ]);
+	});
+
+	test('has no rows when nothing is linked', () => {
+		expect(PlotGraphLogic.getRows(createPlot('a b', ''))).toEqual([]);
+	});
+
+	test('still ends when the links go round in a circle', () => {
+		const plot = createPlot('a b c d', 'a>b b>c c>b c>d');
+
+		const rows = PlotGraphLogic.getRows(plot);
+		expect(rows.map(row => row.map(p => p.id))).toEqual([ [ 'a' ], [ 'b', 'c', 'd' ] ]);
+	});
 });
 
 describe('getLayout', () => {
-	test('gives a plot with no points the height of one row', () => {
+	test('has no graph for a plot with no points', () => {
 		const layout = PlotGraphLogic.getLayout(createPlot('', ''));
 
-		expect(layout.height).toBe(80);
+		expect(layout.height).toBe(0);
 		expect(layout.boxes).toEqual({});
 		expect(layout.links).toEqual([]);
+		expect(layout.looseIDs).toEqual([]);
+	});
+
+	test('keeps points with no links out of the graph', () => {
+		const layout = PlotGraphLogic.getLayout(createPlot('a b c', 'a>c'));
+
+		expect(Object.keys(layout.boxes)).toEqual([ 'a', 'c' ]);
+		expect(layout.looseIDs).toEqual([ 'b' ]);
 	});
 
 	test('leaves a row-high space between rows', () => {
@@ -105,23 +146,50 @@ describe('getLayout', () => {
 		expect(layout.boxes['c'].y).toBe(320);
 	});
 
-	test('spreads the boxes of a row evenly across the graph', () => {
-		const layout = PlotGraphLogic.getLayout(createPlot('a b', ''));
+	test('makes every box the same size, as wide as the fullest row allows', () => {
+		const layout = PlotGraphLogic.getLayout(createPlot('a b c d', 'a>b a>c a>d'));
 
-		const { a, b } = layout.boxes;
-		expect(a.width).toBeCloseTo(b.width);
-		// The gap before, between and after the boxes is the same
-		expect(b.x - (a.x + a.width)).toBeCloseTo(a.x);
-		expect(100 - (b.x + b.width)).toBeCloseTo(a.x);
+		const { a, b, c, d } = layout.boxes;
+		[ a, b, c, d ].forEach(box => {
+			expect(box.width).toBeCloseTo(b.width);
+			expect(box.height).toBe(80);
+		});
+
+		// The fullest row fills the graph, with the same gap before, between and after its boxes
+		const gap = b.width * PlotGraphLogic.gapRatio;
+		expect(b.x).toBeCloseTo(gap);
+		expect(c.x - (b.x + b.width)).toBeCloseTo(gap);
+		expect(d.x - (c.x + c.width)).toBeCloseTo(gap);
+		expect(100 - (d.x + d.width)).toBeCloseTo(gap);
 	});
 
-	test('draws a link to the next row straight, from the bottom of one box to the top of the other', () => {
+	test('centres each row', () => {
+		const layout = PlotGraphLogic.getLayout(createPlot('a b c d e f', 'a>b a>c a>d b>e c>f'));
+
+		// One box, then three, then two
+		const { a, b, d, e, f } = layout.boxes;
+		expect(a.x + (a.width / 2)).toBeCloseTo(50);
+		expect(b.x).toBeCloseTo(100 - (d.x + d.width));
+		expect(e.x).toBeCloseTo(100 - (f.x + f.width));
+		expect(f.x - (e.x + e.width)).toBeCloseTo(e.width * PlotGraphLogic.gapRatio);
+	});
+
+	test('stops a box getting too wide when no row has more than one', () => {
+		const layout = PlotGraphLogic.getLayout(createPlot('a b', 'a>b'));
+
+		expect(layout.boxes['a'].width).toBe(PlotGraphLogic.maxBoxWidth);
+		expect(layout.boxes['a'].x + (layout.boxes['a'].width / 2)).toBeCloseTo(50);
+	});
+
+	test('draws a link to the next row from the bottom of one box to the top of the other, leaving and arriving straight down', () => {
 		const layout = PlotGraphLogic.getLayout(createPlot('a b c', 'a>b a>c'));
 
 		const link = getLink(layout, 'a', 'c');
 		const { a, c } = layout.boxes;
 		expect(link.points).toEqual([
 			{ x: a.x + (a.width / 2), y: 80 },
+			{ x: a.x + (a.width / 2), y: 80 + PlotGraphLogic.stubHeight },
+			{ x: c.x + (c.width / 2), y: 160 - PlotGraphLogic.stubHeight },
 			{ x: c.x + (c.width / 2), y: 160 }
 		]);
 	});
@@ -130,10 +198,10 @@ describe('getLayout', () => {
 		const layout = PlotGraphLogic.getLayout(createPlot('a b c', 'a>b b>c a>c'));
 
 		const link = getLink(layout, 'a', 'c');
-		expect(link.points.length).toBe(4);
+		expect(link.points.length).toBe(6);
 
 		// It goes straight down past the box in the row between, to one side of it
-		const [ , top, bottom ] = link.points;
+		const [ , , top, bottom ] = link.points;
 		const { b } = layout.boxes;
 		expect(top.y).toBe(b.y);
 		expect(bottom.y).toBe(b.y + b.height);
@@ -148,8 +216,8 @@ describe('getLayout', () => {
 
 		// Both links go down the gap to the left of b, the one that ends further left taking the lane further left
 		const { b } = layout.boxes;
-		const toC = getLink(layout, 'a', 'c').points[1].x;
-		const toD = getLink(layout, 'a', 'd').points[1].x;
+		const toC = getLink(layout, 'a', 'c').points[2].x;
+		const toD = getLink(layout, 'a', 'd').points[2].x;
 		expect(toC).toBeGreaterThan(0);
 		expect(toC).toBeLessThan(toD);
 		expect(toD).toBeLessThan(b.x);
@@ -181,11 +249,29 @@ describe('getLayout', () => {
 		});
 	});
 
+	test('keeps every link inside the graph', () => {
+		// The row in the middle is the fullest, so a link past it has only the gap at its edge to go down
+		const layout = PlotGraphLogic.getLayout(createPlot('a b c d e', 'a>b a>c a>d b>e c>e d>e a>e'));
+
+		layout.links.forEach(link => {
+			link.points.forEach(point => {
+				expect(point.x).toBeGreaterThan(0);
+				expect(point.x).toBeLessThan(100);
+			});
+		});
+	});
+
 	test('leaves out a link to a point that is not there', () => {
 		const plot = createPlot('a b', 'a>b');
 		plot.plots[0].links.push({ id: 'broken', plotID: 'missing', label: '' });
 
 		const layout = PlotGraphLogic.getLayout(plot);
 		expect(layout.links.map(l => l.toID)).toEqual([ 'b' ]);
+	});
+
+	test('leaves out the links of a circle that would have to run back up the graph', () => {
+		const layout = PlotGraphLogic.getLayout(createPlot('a b c', 'a>b b>c c>b'));
+
+		expect(layout.links.map(l => `${l.fromID}>${l.toID}`)).toEqual([ 'a>b' ]);
 	});
 });

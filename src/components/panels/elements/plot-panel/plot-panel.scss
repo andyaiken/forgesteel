@@ -1,3 +1,5 @@
+@use '../../../../style/plot-colors';
+
 .plot-panel {
 	.plot-content-row {
 		margin: 5px;
@@ -39,6 +41,35 @@
 
 		.tactical-map-container {
 			overflow: hidden;
+		}
+	}
+}
+
+// Something from the Library, shown in a plot point, glows along its top in the colour of its kind,
+// as the plot point's own card on the plot map does
+.plot-content-card {
+	--plot-color: var(--fs-text-muted);
+	position: relative;
+	width: 100%;
+	padding: 5px 20px 20px 20px;
+	border: 1px solid var(--fs-card-outline);
+	border-radius: 10px;
+	background: var(--fs-surface-raised);
+	box-shadow: var(--fs-shadow-raised);
+	overflow: hidden;
+	@include plot-colors.top-glow;
+
+	&.selectable {
+		cursor: pointer;
+
+		&:hover {
+			background: var(--fs-accent-wash);
+		}
+	}
+
+	@each $kind, $color in plot-colors.$kind-colors {
+		&.kind-#{$kind} {
+			--plot-color: #{$color};
 		}
 	}
 }

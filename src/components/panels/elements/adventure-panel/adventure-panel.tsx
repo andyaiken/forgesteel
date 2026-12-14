@@ -27,17 +27,24 @@ interface Props {
 }
 
 export const AdventurePanel = (props: Props) => {
-	const [ currentPlot, setCurrentPlot ] = useState<Plot>(props.adventure.plot);
-	const [ selectedPlot, setSelectedPlot ] = useState<Plot | null>(null);
+	// The plot on show and the point selected in it are held as IDs and looked up in the adventure on every render,
+	// so neither can fall out of step with the adventure
+	const [ currentPlotID, setCurrentPlotID ] = useState<string>(props.adventure.plot.id);
+	const [ selectedPlotID, setSelectedPlotID ] = useState<string | null>(null);
 
-	// Following a link can lead out of the plot on show: the links of the plot itself go to the points alongside it,
-	// one level up. So show whichever plot holds the point that was picked
-	const followLink = (plot: Plot) => {
-		const parentPlot = AdventureLogic.getPlotPointParent(props.adventure.plot, plot.id);
-		if (parentPlot) {
-			setCurrentPlot(parentPlot);
+	const currentPlot = AdventureLogic.getPlotPoint(props.adventure.plot, currentPlotID) || props.adventure.plot;
+	const selectedPlot = currentPlot.plots.find(p => p.id === selectedPlotID) || null;
+
+	// The plot point picked may not be in the plot on show: a plot point's links lead to the points alongside it,
+	// one level up, and the outline lists every level. So show whichever plot holds it
+	const selectPlotPoint = (plot: Plot | null) => {
+		if (plot) {
+			const parentPlot = AdventureLogic.getPlotPointParent(props.adventure.plot, plot.id);
+			if (parentPlot) {
+				setCurrentPlotID(parentPlot.id);
+			}
 		}
-		setSelectedPlot(plot);
+		setSelectedPlotID(plot ? plot.id : null);
 	};
 
 	const getPreview = () => {
@@ -49,13 +56,13 @@ export const AdventurePanel = (props: Props) => {
 					sourcebooks={props.sourcebooks}
 					mode={PanelMode.Full}
 					preview={props.preview}
-					onSelect={followLink}
+					onSelect={selectPlotPoint}
 					onStart={props.onStart}
 				/>
 			);
 		}
 
-		if (currentPlot !== props.adventure.plot) {
+		if (currentPlot.id !== props.adventure.plot.id) {
 			return (
 				<PlotPanel
 					plot={currentPlot}
@@ -63,18 +70,20 @@ export const AdventurePanel = (props: Props) => {
 					sourcebooks={props.sourcebooks}
 					mode={PanelMode.Full}
 					preview={props.preview}
-					onSelect={followLink}
+					onSelect={selectPlotPoint}
 					onStart={props.onStart}
 				/>
 			);
 		}
+
+		const victories = AdventureLogic.getVictories(props.adventure, props.sourcebooks);
 
 		return (
 			<div className='adventure-preview'>
 				<Markdown text={props.adventure.description} />
 				{props.adventure.description ? <Divider /> : null}
 				<div className='ds-text'>
-					A <b>DRAW STEEL</b> adventure for <b>{props.adventure.party.count} heroes of level {props.adventure.party.level}</b>, containing <b>{AdventureLogic.getVictories(props.adventure, props.sourcebooks)} victories</b>.
+					A <b>DRAW STEEL</b> adventure for <b>{props.adventure.party.count} heroes of level {props.adventure.party.level}</b>, containing <b>{victories} {victories === 1 ? 'victory' : 'victories'}</b>.
 				</div>
 				{props.adventure.introduction.length > 0 ? <Divider /> : null}
 				{
@@ -118,15 +127,15 @@ export const AdventurePanel = (props: Props) => {
 			<div className='adventure-panel' id={SheetFormatter.getPageId('adventure', props.adventure.id)}>
 				<div className='plot-workspace'>
 					<PlotGraphPanel
-						label={currentPlot === props.adventure.plot ? props.adventure.name || 'Unnamed Adventure' : currentPlot.name || 'Unnamed Plot Point'}
+						adventure={props.adventure}
+						sourcebooks={props.sourcebooks}
 						tags={tags}
 						plot={currentPlot}
-						adventure={props.adventure}
 						selectedPlot={selectedPlot || undefined}
-						onSelect={setSelectedPlot}
+						onSelect={selectPlotPoint}
 						onOpen={plot => {
-							setSelectedPlot(null);
-							setCurrentPlot(plot);
+							setSelectedPlotID(null);
+							setCurrentPlotID(plot.id);
 						}}
 					/>
 				</div>

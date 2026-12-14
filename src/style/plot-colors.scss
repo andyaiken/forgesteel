@@ -1,0 +1,35 @@
+@use 'colors';
+
+/// The colour of each kind of plot point content that has one, borrowed from the action colours so an
+/// encounter reads like a main action and so on. Content not listed here glows grey.
+$kind-colors: (
+	'encounter': colors.$ability-main,
+	'negotiation': colors.$ability-maneuver,
+	'montage': colors.$ability-move,
+	'tactical-map': colors.$ability-trigger,
+	'roll': colors.$ability-champion,
+	'adventure': colors.$ability-villain
+);
+
+/// A glow along the top of a card in --plot-color, as ability cards have. The card must be positioned.
+@mixin top-glow($reach: 160px) {
+	--plot-glow: color-mix(in srgb, var(--plot-color) 12%, transparent);
+	--plot-glow-edge: color-mix(in srgb, var(--plot-color) 70%, transparent);
+
+	&::before {
+		content: '';
+		position: absolute;
+		inset: 0;
+		border-radius: inherit;
+		pointer-events: none;
+		background:
+			linear-gradient(90deg, transparent, var(--plot-glow-edge) 50%, transparent) top / 100% 2px no-repeat,
+			radial-gradient(130% $reach at 50% 0, var(--plot-glow), transparent);
+	}
+
+	// On a dark page the glow is stronger
+	html[data-theme='dark'] & {
+		--plot-glow: color-mix(in srgb, var(--plot-color) 26%, transparent);
+		--plot-glow-edge: color-mix(in srgb, var(--plot-color) 90%, transparent);
+	}
+}

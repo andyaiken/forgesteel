@@ -12,6 +12,8 @@ import './name-desc-edit-panel.scss';
 interface Props {
 	element: Element;
 	showNameGenerator?: boolean;
+	// Puts the cursor in the name as soon as the panel appears
+	autoFocusName?: boolean;
 	onChange: (name: string, desc: string) => void;
 }
 
@@ -40,6 +42,7 @@ export const NameDescEditPanel = (props: Props) => {
 					status={element.name === '' ? 'warning' : ''}
 					placeholder='Name'
 					allowClear={true}
+					autoFocus={props.autoFocusName}
 					value={element.name}
 					onChange={setName}
 				/>

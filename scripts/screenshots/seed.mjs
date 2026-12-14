@@ -183,8 +183,33 @@ export const buildSeedState = async (page, keys = StorageKeys, heroes = heroPick
 		// createAdventure leaves Introduction and Hooks empty, which renders as 'No details'
 		adventure.introduction[0].description = 'A dock worker is found dead with a guild seal clutched in one hand. Nobody will say whose.';
 		adventure.introduction[1].description = 'A heroes\' contact asks them to look into it quietly, before the watch does.';
-		adventure.plot.plots = [ 'The Body', 'The Warehouse', 'The Reckoning' ]
-			.map((name, n) => ({ ...FactoryLogic.createAdventurePlot(name), id: `screenshot-plot-${n + 1}` }));
+		// A plot with a fork in it and something at every plot point, so that the map has a shape to show
+		// and each plot point shows what it holds
+		const plotPoint = (n, name, content, links) => ({
+			...FactoryLogic.createAdventurePlot(name),
+			id: `screenshot-plot-${n}`,
+			content: content.map((c, i) => ({ ...c, id: `screenshot-plot-${n}-content-${i + 1}` })),
+			links: links.map((l, i) => ({ id: `screenshot-plot-${n}-link-${i + 1}`, plotID: `screenshot-plot-${l.to}`, label: l.label ?? '' }))
+		});
+		const plotText = (format, text) => ({ contentType: 'text', format: format, text: text });
+		const plotReference = (type, contentID) => ({ contentType: 'reference', type: type, contentID: contentID });
+		adventure.plot.plots = [
+			plotPoint(1, 'The Body', [
+				plotText('read-aloud', 'A body lies in the alley behind the Gilded Eel, one hand closed around a guild seal.'),
+				plotText('director', 'The seal belongs to the Lamplighters. The watch will arrive within the hour.')
+			], [ { to: 2 }, { to: 3, label: 'If the heroes ask around' } ]),
+			plotPoint(2, 'The Warehouse', [
+				plotReference('tactical-map', 'screenshot-library-map'),
+				plotReference('encounter', 'screenshot-library-encounter')
+			], [ { to: 4 } ]),
+			plotPoint(3, 'The Informant', [
+				plotReference('negotiation', 'screenshot-library-negotiation')
+			], [ { to: 4 } ]),
+			plotPoint(4, 'The Reckoning', [
+				plotText('read-aloud', 'The killer is waiting on the roof of the guildhall, and has no intention of coming quietly.'),
+				plotReference('montage', 'screenshot-library-montage')
+			], [])
+		];
 
 		const homebrew = {
 			...FactoryLogic.createSourcebook(),

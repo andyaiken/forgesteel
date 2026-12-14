@@ -13,6 +13,8 @@
 
 	.plot-workspace {
 		flex: 1 1 0;
+		// The outline's lines are as long as what they say, and mustn't push this wider than its share
+		min-width: 0;
 		padding-top: 20px;
 	}
 

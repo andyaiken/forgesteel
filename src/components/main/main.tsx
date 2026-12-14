@@ -69,7 +69,7 @@ export const Main = (props: Props) => {
 	// another one while it's showing just shows it again
 	useEffect(() => {
 		if (playerHost.xCards > 0) {
-			notify.warning({
+			notify.error({
 				key: 'x-card',
 				title: 'X-card',
 				description: 'A player has tapped the X-card. Move the game on from what\'s happening now - there\'s no need to ask who, or why.',

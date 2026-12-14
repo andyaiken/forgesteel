@@ -1,6 +1,6 @@
 import { Alert, Button, Drawer, Input, Space } from 'antd';
 import { AppFooter, FooterParams } from '@/components/panels/app-footer/app-footer';
-import { CloseSquareOutlined, LogoutOutlined, ThunderboltOutlined, UserOutlined } from '@ant-design/icons';
+import { LogoutOutlined, ThunderboltOutlined, UserOutlined } from '@ant-design/icons';
 import { PlayerAbilitiesModal, PlayerCreaturePage } from '@/components/modals/player-abilities/player-abilities-modal';
 import { PlayerConnection, getClientID, getPlayerJoinStatusText, usePlayerJoinContext } from '@/hooks/use-player-join';
 import { ReactNode, useEffect, useMemo, useState } from 'react';
@@ -176,12 +176,12 @@ const Joined = (props: JoinedProps) => {
 	const xCardPopover = (
 		<div className='session-join-x-card'>
 			<div className='ds-text'>
-				Send the X-card if you'd like the game to move on from what's happening now.
+				Send an X-card if you'd like the game to move on from what's happening now.
 				Your director is told that someone sent it, but not who, and you don't need to explain why.
 			</div>
 			{xCardSent ? <Alert type='success' showIcon={true} title='Sent. Your director has been told.' /> : null}
 			<Button danger={true} block={true} disabled={status !== 'connected'} onClick={sendXCard}>
-				{xCardSent ? 'Send another' : 'Send the X-card'}
+				{xCardSent ? 'Send another' : 'Send an X-card'}
 			</Button>
 		</div>
 	);
@@ -271,7 +271,7 @@ const Joined = (props: JoinedProps) => {
 			buttons={[
 				canUseAbilities && !finished ? { type: 'button', label: isSmall ? undefined : abilitiesLabel, tooltip: abilitiesLabel, icon: <ThunderboltOutlined />, onClick: openAbilities } : null,
 				!finished ? { type: 'button', label: isSmall ? undefined : heroLabel, tooltip: heroLabel, icon: myColor ? <GroupColorDot color={myColor} /> : <UserOutlined />, primary: !yourHero && ((heroes.length > 0) || !!rules), onClick: () => setChoosingHero(true) } : null,
-				!finished ? { type: 'dropdown', label: isSmall ? undefined : 'X-card', tooltip: 'X-card', icon: <CloseSquareOutlined />, popover: xCardPopover } : null,
+				!finished ? { type: 'dropdown', label: isSmall ? undefined : 'Safety', tooltip: 'Safety', popover: xCardPopover } : null,
 				{ type: 'button', label: isSmall ? undefined : leaveLabel, tooltip: leaveLabel, icon: <LogoutOutlined />, onClick: leaveSession }
 			]}
 		/>

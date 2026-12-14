@@ -1,5 +1,6 @@
 import { AbilityDistanceType } from '@/enums/ability-distance-type';
 import { AbilityKeyword } from '@/enums/ability-keyword';
+import { CaptainBonusType } from '@/enums/captain-bonus-type';
 import { Characteristic } from '@/enums/characteristic';
 import { FactoryLogic } from '@/logic/factory-logic';
 import { MonsterGroup } from '@/models/monster-group';
@@ -100,7 +101,7 @@ In truth, the Great Maclette finds beauty in the thrill of the heist. Robbery is
 			stability: 0,
 			freeStrikeDamage: 2,
 			characteristics: FactoryLogic.createCharacteristics(-1, 2, 0, 1, 0),
-			withCaptain: '+1 damage bonus to strikes',
+			withCaptain: FactoryLogic.createCaptainBonus(CaptainBonusType.StrikeDamage, 1),
 			features: [
 				FactoryLogic.feature.createAbility({
 					ability: FactoryLogic.createAbility({
@@ -153,7 +154,7 @@ In truth, the Great Maclette finds beauty in the thrill of the heist. Robbery is
 			stability: 1,
 			freeStrikeDamage: 1,
 			characteristics: FactoryLogic.createCharacteristics(-1, 1, 0, 0, 2),
-			withCaptain: '+2 bonus to melee distance',
+			withCaptain: FactoryLogic.createCaptainBonus(CaptainBonusType.MeleeDistance, 2),
 			features: [
 				FactoryLogic.feature.createAbility({
 					ability: FactoryLogic.createAbility({
@@ -202,7 +203,7 @@ In truth, the Great Maclette finds beauty in the thrill of the heist. Robbery is
 			stability: 0,
 			freeStrikeDamage: 1,
 			characteristics: FactoryLogic.createCharacteristics(0, 2, 1, 0, -1),
-			withCaptain: 'Gain an edge on strikes',
+			withCaptain: FactoryLogic.createCaptainBonus(CaptainBonusType.Edge),
 			features: [
 				FactoryLogic.feature.createAbility({
 					ability: FactoryLogic.createAbility({
@@ -251,7 +252,7 @@ In truth, the Great Maclette finds beauty in the thrill of the heist. Robbery is
 			stability: 0,
 			freeStrikeDamage: 2,
 			characteristics: FactoryLogic.createCharacteristics(1, 2, -1, 0, 0),
-			withCaptain: 'Gain an edge on strikes',
+			withCaptain: FactoryLogic.createCaptainBonus(CaptainBonusType.Edge),
 			features: [
 				FactoryLogic.feature.createAbility({
 					ability: FactoryLogic.createAbility({

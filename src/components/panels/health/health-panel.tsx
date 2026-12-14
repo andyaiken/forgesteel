@@ -1,5 +1,4 @@
 import { Alert, Button, Flex, InputNumber, Segmented, Space, Tag } from 'antd';
-import { Collections } from '@/utils/collections';
 import { Condition } from '@/models/condition';
 import { ConditionAddMenu } from '@/components/panels/condition-add-menu/condition-add-menu';
 import { ConditionLogic } from '@/logic/condition-logic';
@@ -521,7 +520,7 @@ export const MinionGroupHealthPanel = (props: MinionGroupProps) => {
 			mode={props.onChange ? PanelMode.Full : PanelMode.Compact}
 			showToggles={true}
 			stamina={{
-				staminaMax: Collections.sum(props.slot.monsters, m => MonsterLogic.getStamina(m)),
+				staminaMax: MonsterLogic.getMinionSquadStamina(slot),
 				staminaDamage: slot.state.staminaDamage,
 				state: 'healthy',
 				immunities: [],

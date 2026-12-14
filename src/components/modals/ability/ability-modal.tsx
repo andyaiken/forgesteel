@@ -38,12 +38,14 @@ interface Props {
 	roll?: ChatRoll | null;
 	/** Use it at the table (the director, for a creature on the map): choose its targets there, then roll it */
 	onUse?: () => void;
+	// The roll state to start at (eg a minion's strike, while its squad has a captain)
+	rollState?: RollState;
 }
 
 export const AbilityModal = (props: Props) => {
 	const [ hero, setHero ] = useState<Hero | undefined>(props.hero ? Utils.copy(props.hero) : undefined);
 	const [ page, setPage ] = useState<string>('Ability Card');
-	const [ rollState, setRollState ] = useState<RollState>(RollState.Standard);
+	const [ rollState, setRollState ] = useState<RollState>(props.rollState ?? RollState.Standard);
 	const [ tier, setTier ] = useState<number | null>(props.roll?.tier ?? null);
 
 	const customization = hero ? hero.abilityCustomizations.find(ac => ac.abilityID === props.ability.id) : undefined;

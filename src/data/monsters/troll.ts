@@ -1,5 +1,6 @@
 import { AbilityDistanceType } from '@/enums/ability-distance-type';
 import { AbilityKeyword } from '@/enums/ability-keyword';
+import { CaptainBonusType } from '@/enums/captain-bonus-type';
 import { Characteristic } from '@/enums/characteristic';
 import { DamageModifierType } from '@/enums/damage-modifier-type';
 import { DamageType } from '@/enums/damage-type';
@@ -89,7 +90,7 @@ export const troll: MonsterGroup = {
 			stamina: 8,
 			stability: 0,
 			freeStrikeDamage: 3,
-			withCaptain: 'Gain an edge on strikes',
+			withCaptain: FactoryLogic.createCaptainBonus(CaptainBonusType.Edge),
 			characteristics: FactoryLogic.createCharacteristics(3, 1, -2, -1, -1),
 			features: [
 				FactoryLogic.feature.createDamageModifier({
@@ -146,7 +147,7 @@ export const troll: MonsterGroup = {
 			stamina: 10,
 			stability: 3,
 			freeStrikeDamage: 3,
-			withCaptain: '+2 damage bonus to strikes',
+			withCaptain: FactoryLogic.createCaptainBonus(CaptainBonusType.StrikeDamage, 2),
 			characteristics: FactoryLogic.createCharacteristics(3, 1, -1, 0, 0),
 			features: [
 				FactoryLogic.feature.createDamageModifier({
@@ -413,7 +414,7 @@ export const troll: MonsterGroup = {
 			stability: 4,
 			freeStrikeDamage: 5,
 			characteristics: FactoryLogic.createCharacteristics(4, 1, -1, 0, 2),
-			withCaptain: '+3 bonus to Stamina',
+			withCaptain: FactoryLogic.createCaptainBonus(CaptainBonusType.Stamina, 3),
 			features: [
 				FactoryLogic.feature.createDamageModifier({
 					id: 'troll-5-feature-0',
@@ -470,7 +471,7 @@ export const troll: MonsterGroup = {
 			stability: 2,
 			freeStrikeDamage: 4,
 			characteristics: FactoryLogic.createCharacteristics(4, 2, 0, 1, 1),
-			withCaptain: '+2 bonus to speed',
+			withCaptain: FactoryLogic.createCaptainBonus(CaptainBonusType.Speed, 2),
 			features: [
 				FactoryLogic.feature.createDamageModifier({
 					id: 'troll-6-feature-0',

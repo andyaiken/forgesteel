@@ -1,5 +1,6 @@
 import { AbilityDistanceType } from '@/enums/ability-distance-type';
 import { AbilityKeyword } from '@/enums/ability-keyword';
+import { CaptainBonusType } from '@/enums/captain-bonus-type';
 import { Characteristic } from '@/enums/characteristic';
 import { FactoryLogic } from '@/logic/factory-logic';
 import { MonsterGroup } from '@/models/monster-group';
@@ -109,7 +110,7 @@ The wode elves send their warleaders into battle only if the situation is dire. 
 			stamina: 4,
 			stability: 0,
 			freeStrikeDamage: 1,
-			withCaptain: '+2 bonus to speed',
+			withCaptain: FactoryLogic.createCaptainBonus(CaptainBonusType.Speed, 2),
 			characteristics: FactoryLogic.createCharacteristics(0, 2, 0, 0, 1),
 			features: [
 				FactoryLogic.feature.createAbility({
@@ -155,7 +156,7 @@ The wode elves send their warleaders into battle only if the situation is dire. 
 			stamina: 4,
 			stability: 0,
 			freeStrikeDamage: 1,
-			withCaptain: 'Gain an edge on strikes',
+			withCaptain: FactoryLogic.createCaptainBonus(CaptainBonusType.Edge),
 			characteristics: FactoryLogic.createCharacteristics(0, 2, 0, 0, 1),
 			features: [
 				FactoryLogic.feature.createAbility({
@@ -200,7 +201,7 @@ The wode elves send their warleaders into battle only if the situation is dire. 
 			stamina: 4,
 			stability: 0,
 			freeStrikeDamage: 2,
-			withCaptain: 'Gain an edge on strikes',
+			withCaptain: FactoryLogic.createCaptainBonus(CaptainBonusType.Edge),
 			characteristics: FactoryLogic.createCharacteristics(0, 2, 0, 0, 1),
 			features: [
 				FactoryLogic.feature.createAbility({
@@ -249,7 +250,7 @@ The wode elves send their warleaders into battle only if the situation is dire. 
 			stamina: 3,
 			stability: 0,
 			freeStrikeDamage: 2,
-			withCaptain: '+1 damage bonus to strikes',
+			withCaptain: FactoryLogic.createCaptainBonus(CaptainBonusType.StrikeDamage, 1),
 			characteristics: FactoryLogic.createCharacteristics(0, 2, 0, 0, 1),
 			features: [
 				FactoryLogic.feature.createAbility({

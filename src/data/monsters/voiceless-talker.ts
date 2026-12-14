@@ -1,5 +1,6 @@
 import { AbilityDistanceType } from '@/enums/ability-distance-type';
 import { AbilityKeyword } from '@/enums/ability-keyword';
+import { CaptainBonusType } from '@/enums/captain-bonus-type';
 import { Characteristic } from '@/enums/characteristic';
 import { DamageModifierType } from '@/enums/damage-modifier-type';
 import { DamageType } from '@/enums/damage-type';
@@ -121,7 +122,7 @@ Mindkiller whelps are a lesser form of mindkiller who can be created in a fracti
 			stamina: 9,
 			stability: 0,
 			freeStrikeDamage: 3,
-			withCaptain: '+2 bonus to Stamina',
+			withCaptain: FactoryLogic.createCaptainBonus(CaptainBonusType.Stamina, 2),
 			characteristics: FactoryLogic.createCharacteristics(-1, 0, 3, 1, 1),
 			features: [
 				FactoryLogic.feature.createAbility({
@@ -164,7 +165,7 @@ Mindkiller whelps are a lesser form of mindkiller who can be created in a fracti
 			stamina: 9,
 			stability: 0,
 			freeStrikeDamage: 3,
-			withCaptain: '+2 damage bonus to strikes',
+			withCaptain: FactoryLogic.createCaptainBonus(CaptainBonusType.StrikeDamage, 2),
 			characteristics: FactoryLogic.createCharacteristics(-1, 3, 1, 1, 0),
 			features: [
 				FactoryLogic.feature.createDamageModifier({

@@ -414,7 +414,7 @@ export class EncounterLogic {
 		}
 
 		if (monster.state.defeated) {
-			slot.state.staminaDamage = Math.max(slot.state.staminaDamage - MonsterLogic.getStamina(monster), 0);
+			slot.state.staminaDamage = Math.max(slot.state.staminaDamage - MonsterLogic.getMinionStamina(slot, monster), 0);
 		}
 
 		slot.monsters = slot.monsters.filter(m => m.id !== monsterID);

@@ -1,6 +1,7 @@
 import { Button, Divider, Flex, Segmented, Space } from 'antd';
 import { CopyOutlined, EditFilled, EditOutlined, UploadOutlined } from '@ant-design/icons';
 import { Ability } from '@/models/ability';
+import { CaptainLogic } from '@/logic/captain-logic';
 import { ControlledMonsterCustomizePanel } from '@/components/panels/controlled-monster-customize/controlled-monster-customize-panel';
 import { Element } from '@/models/element';
 import { Encounter } from '@/models/encounter';
@@ -43,6 +44,8 @@ interface Props {
 	copyElementCode?: (kind: SharedElementKind, element: Element) => void;
 	// Use one of its abilities at the table (the director, for a monster on the map)
 	onUseAbility?: (ability: Ability) => void;
+	// Whether the monster is a minion in a squad that has a captain (if not given, worked out from the encounter)
+	hasCaptain?: boolean;
 }
 
 export const MonsterModal = (props: Props) => {
@@ -184,6 +187,7 @@ export const MonsterModal = (props: Props) => {
 							summon={props.summon}
 							sourcebooks={props.sourcebooks}
 							mode={PanelMode.Full}
+							hasCaptain={props.hasCaptain ?? (props.encounter ? CaptainLogic.hasCaptain(props.encounter.groups.flatMap(g => g.slots), monster) : false)}
 							onUseAbility={props.onUseAbility}
 						/>
 						{

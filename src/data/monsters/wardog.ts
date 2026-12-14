@@ -1,5 +1,6 @@
 import { AbilityDistanceType } from '@/enums/ability-distance-type';
 import { AbilityKeyword } from '@/enums/ability-keyword';
+import { CaptainBonusType } from '@/enums/captain-bonus-type';
 import { Characteristic } from '@/enums/characteristic';
 import { DamageModifierType } from '@/enums/damage-modifier-type';
 import { DamageType } from '@/enums/damage-type';
@@ -223,7 +224,7 @@ These monstrous war dogs are developed to fulfill specific roles and combat nich
 			stamina: 4,
 			stability: 0,
 			freeStrikeDamage: 2,
-			withCaptain: '+1 damage bonus to strikes',
+			withCaptain: FactoryLogic.createCaptainBonus(CaptainBonusType.StrikeDamage, 1),
 			characteristics: FactoryLogic.createCharacteristics(0, 2, 0, 0, 0),
 			features: [
 				FactoryLogic.feature.createAbility({
@@ -268,7 +269,7 @@ These monstrous war dogs are developed to fulfill specific roles and combat nich
 			stamina: 4,
 			stability: 0,
 			freeStrikeDamage: 1,
-			withCaptain: '+1 damage bonus to strikes',
+			withCaptain: FactoryLogic.createCaptainBonus(CaptainBonusType.StrikeDamage, 1),
 			characteristics: FactoryLogic.createCharacteristics(2, 0, 0, 0, 0),
 			features: [
 				FactoryLogic.feature.createAbility({
@@ -313,7 +314,7 @@ These monstrous war dogs are developed to fulfill specific roles and combat nich
 			stamina: 3,
 			stability: 0,
 			freeStrikeDamage: 2,
-			withCaptain: '+5 bonus to ranged distance',
+			withCaptain: FactoryLogic.createCaptainBonus(CaptainBonusType.RangedDistance, 5),
 			characteristics: FactoryLogic.createCharacteristics(0, 2, 0, 0, 0),
 			features: [
 				FactoryLogic.feature.createAbility({
@@ -355,7 +356,7 @@ These monstrous war dogs are developed to fulfill specific roles and combat nich
 			stamina: 5,
 			stability: 1,
 			freeStrikeDamage: 2,
-			withCaptain: 'Gain an edge on strikes',
+			withCaptain: FactoryLogic.createCaptainBonus(CaptainBonusType.Edge),
 			characteristics: FactoryLogic.createCharacteristics(2, 0, 0, 0, 0),
 			features: [
 				FactoryLogic.feature.createAbility({
@@ -1021,7 +1022,7 @@ These monstrous war dogs are developed to fulfill specific roles and combat nich
 			stamina: 7,
 			stability: 0,
 			freeStrikeDamage: 3,
-			withCaptain: 'Lightning Spread increases by 1 square',
+			withCaptain: FactoryLogic.createCaptainBonus(CaptainBonusType.Text, 0, 'Lightning Spread increases by 1 square'),
 			characteristics: FactoryLogic.createCharacteristics(0, 0, 3, 0, 2),
 			features: [
 				FactoryLogic.feature.createAbility({
@@ -1069,7 +1070,7 @@ These monstrous war dogs are developed to fulfill specific roles and combat nich
 			stamina: 8,
 			stability: 0,
 			freeStrikeDamage: 2,
-			withCaptain: 'Gain an edge on strikes',
+			withCaptain: FactoryLogic.createCaptainBonus(CaptainBonusType.Edge),
 			characteristics: FactoryLogic.createCharacteristics(0, 3, 0, 2, 0),
 			features: [
 				FactoryLogic.feature.createAbility({
@@ -1114,7 +1115,7 @@ These monstrous war dogs are developed to fulfill specific roles and combat nich
 			stamina: 8,
 			stability: 0,
 			freeStrikeDamage: 3,
-			withCaptain: '+2 bonus to speed',
+			withCaptain: FactoryLogic.createCaptainBonus(CaptainBonusType.Speed, 2),
 			characteristics: FactoryLogic.createCharacteristics(-1, 3, 0, 2, 0),
 			features: [
 				FactoryLogic.feature.createAbility({
@@ -1802,7 +1803,7 @@ These monstrous war dogs are developed to fulfill specific roles and combat nich
 			stamina: 13,
 			stability: 2,
 			freeStrikeDamage: 4,
-			withCaptain: '+3 damage bonus to strikes',
+			withCaptain: FactoryLogic.createCaptainBonus(CaptainBonusType.StrikeDamage, 3),
 			characteristics: FactoryLogic.createCharacteristics(4, 1, -2, -1, 2),
 			features: [
 				FactoryLogic.feature.createAbility({
@@ -1844,7 +1845,7 @@ These monstrous war dogs are developed to fulfill specific roles and combat nich
 			stamina: 12,
 			stability: 0,
 			freeStrikeDamage: 4,
-			withCaptain: '+5 bonus to ranged distance',
+			withCaptain: FactoryLogic.createCaptainBonus(CaptainBonusType.RangedDistance, 5),
 			characteristics: FactoryLogic.createCharacteristics(-1, 2, 4, 3, 1),
 			features: [
 				FactoryLogic.feature.createAbility({
@@ -1886,7 +1887,7 @@ These monstrous war dogs are developed to fulfill specific roles and combat nich
 			stamina: 10,
 			stability: 0,
 			freeStrikeDamage: 4,
-			withCaptain: 'Gain an edge on strikes',
+			withCaptain: FactoryLogic.createCaptainBonus(CaptainBonusType.Edge),
 			characteristics: FactoryLogic.createCharacteristics(1, 4, 3, 1, 1),
 			features: [
 				FactoryLogic.feature.createAbility({
@@ -2548,7 +2549,7 @@ These monstrous war dogs are developed to fulfill specific roles and combat nich
 			stamina: 15,
 			stability: 2,
 			freeStrikeDamage: 4,
-			withCaptain: '+3 bonus to speed',
+			withCaptain: FactoryLogic.createCaptainBonus(CaptainBonusType.Speed, 3),
 			characteristics: FactoryLogic.createCharacteristics(5, 4, 2, 3, 2),
 			features: [
 				FactoryLogic.feature.createAbility({
@@ -2595,7 +2596,7 @@ These monstrous war dogs are developed to fulfill specific roles and combat nich
 			stamina: 14,
 			stability: 0,
 			freeStrikeDamage: 5,
-			withCaptain: '+4 damage bonus to strikes',
+			withCaptain: FactoryLogic.createCaptainBonus(CaptainBonusType.StrikeDamage, 4),
 			characteristics: FactoryLogic.createCharacteristics(1, 5, 3, 5, 2),
 			features: [
 				FactoryLogic.feature.createAbility({
@@ -2637,7 +2638,7 @@ These monstrous war dogs are developed to fulfill specific roles and combat nich
 			stamina: 14,
 			stability: 0,
 			freeStrikeDamage: 4,
-			withCaptain: 'Gain an edge on strikes',
+			withCaptain: FactoryLogic.createCaptainBonus(CaptainBonusType.Edge),
 			characteristics: FactoryLogic.createCharacteristics(2, 2, 4, 3, 5),
 			features: [
 				FactoryLogic.feature.createAbility({

@@ -1,5 +1,6 @@
 import { AbilityDistanceType } from '@/enums/ability-distance-type';
 import { AbilityKeyword } from '@/enums/ability-keyword';
+import { CaptainBonusType } from '@/enums/captain-bonus-type';
 import { Characteristic } from '@/enums/characteristic';
 import { FactoryLogic } from '@/logic/factory-logic';
 import { MonsterGroup } from '@/models/monster-group';
@@ -114,7 +115,7 @@ With a wide array of strong grab and forced movement abilities, lizardfolk tacti
 			stability: 0,
 			size: FactoryLogic.createSize(1, 'M'),
 			freeStrikeDamage: 1,
-			withCaptain: '+2 bonus to speed',
+			withCaptain: FactoryLogic.createCaptainBonus(CaptainBonusType.Speed, 2),
 			characteristics: FactoryLogic.createCharacteristics(1, 2, 0, 0, 0),
 			features: [
 				FactoryLogic.feature.createAbility({
@@ -155,7 +156,7 @@ With a wide array of strong grab and forced movement abilities, lizardfolk tacti
 			stability: 1,
 			size: FactoryLogic.createSize(1, 'L'),
 			freeStrikeDamage: 1,
-			withCaptain: '+2 bonus to Stamina',
+			withCaptain: FactoryLogic.createCaptainBonus(CaptainBonusType.Stamina, 2),
 			characteristics: FactoryLogic.createCharacteristics(2, 1, 0, 0, 0),
 			features: [
 				FactoryLogic.feature.createAbility({
@@ -197,7 +198,7 @@ With a wide array of strong grab and forced movement abilities, lizardfolk tacti
 			stability: 0,
 			size: FactoryLogic.createSize(1, 'S'),
 			freeStrikeDamage: 2,
-			withCaptain: '+1 bonus to strikes',
+			withCaptain: FactoryLogic.createCaptainBonus(CaptainBonusType.StrikeRoll, 1),
 			characteristics: FactoryLogic.createCharacteristics(0, 2, 0, 1, 0),
 			features: [
 				FactoryLogic.feature.createAbility({

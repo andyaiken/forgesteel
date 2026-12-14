@@ -1,5 +1,6 @@
 import { AbilityDistanceType } from '@/enums/ability-distance-type';
 import { AbilityKeyword } from '@/enums/ability-keyword';
+import { CaptainBonusType } from '@/enums/captain-bonus-type';
 import { Characteristic } from '@/enums/characteristic';
 import { FactoryLogic } from '@/logic/factory-logic';
 import { MonsterGroup } from '@/models/monster-group';
@@ -103,7 +104,7 @@ As his last act, the demon gave the fiendish hyenas a demonic cunning to match t
 			stamina: 7,
 			stability: 1,
 			freeStrikeDamage: 3,
-			withCaptain: 'Speed +2',
+			withCaptain: FactoryLogic.createCaptainBonus(CaptainBonusType.Speed, 2),
 			characteristics: FactoryLogic.createCharacteristics(2, 1, -3, 0, -2),
 			features: [
 				FactoryLogic.feature.createAbility({
@@ -144,7 +145,7 @@ As his last act, the demon gave the fiendish hyenas a demonic cunning to match t
 			stamina: 4,
 			stability: 1,
 			freeStrikeDamage: 3,
-			withCaptain: 'Strike damage +1',
+			withCaptain: FactoryLogic.createCaptainBonus(CaptainBonusType.StrikeDamage, 1),
 			characteristics: FactoryLogic.createCharacteristics(2, 0, 1, 0, -2),
 			features: [
 				FactoryLogic.feature.createAbility({
@@ -185,7 +186,7 @@ As his last act, the demon gave the fiendish hyenas a demonic cunning to match t
 			stamina: 4,
 			stability: 1,
 			freeStrikeDamage: 2,
-			withCaptain: 'Melee distance +2',
+			withCaptain: FactoryLogic.createCaptainBonus(CaptainBonusType.MeleeDistance, 2),
 			characteristics: FactoryLogic.createCharacteristics(2, 1, -1, 0, 0),
 			features: [
 				FactoryLogic.feature.createAbility({

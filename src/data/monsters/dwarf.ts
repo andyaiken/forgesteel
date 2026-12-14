@@ -1,5 +1,6 @@
 import { AbilityDistanceType } from '@/enums/ability-distance-type';
 import { AbilityKeyword } from '@/enums/ability-keyword';
+import { CaptainBonusType } from '@/enums/captain-bonus-type';
 import { Characteristic } from '@/enums/characteristic';
 import { FactoryLogic } from '@/logic/factory-logic';
 import { MonsterGroup } from '@/models/monster-group';
@@ -120,7 +121,7 @@ Legends speak of stone singers, dwarves who could move mountains with their song
 			stamina: 7,
 			stability: 2,
 			freeStrikeDamage: 1,
-			withCaptain: '+2 bonus to Stamina',
+			withCaptain: FactoryLogic.createCaptainBonus(CaptainBonusType.Stamina, 2),
 			characteristics: FactoryLogic.createCharacteristics(1, 0, 0, 2, 0),
 			features: [
 				FactoryLogic.feature.createAbility({
@@ -160,7 +161,7 @@ Legends speak of stone singers, dwarves who could move mountains with their song
 			stamina: 7,
 			stability: 2,
 			freeStrikeDamage: 2,
-			withCaptain: '+2 bonus to Stamina',
+			withCaptain: FactoryLogic.createCaptainBonus(CaptainBonusType.Stamina, 2),
 			characteristics: FactoryLogic.createCharacteristics(2, 0, 0, 0, 0),
 			features: [
 				FactoryLogic.feature.createAbility({
@@ -197,7 +198,7 @@ Legends speak of stone singers, dwarves who could move mountains with their song
 			stamina: 6,
 			stability: 1,
 			freeStrikeDamage: 1,
-			withCaptain: '+2 bonus to Stamina',
+			withCaptain: FactoryLogic.createCaptainBonus(CaptainBonusType.Stamina, 2),
 			characteristics: FactoryLogic.createCharacteristics(2, 1, 0, 0, 0),
 			features: [
 				FactoryLogic.feature.createAbility({
@@ -237,7 +238,7 @@ Legends speak of stone singers, dwarves who could move mountains with their song
 			stamina: 6,
 			stability: 1,
 			freeStrikeDamage: 1,
-			withCaptain: '+2 bonus to Stamina',
+			withCaptain: FactoryLogic.createCaptainBonus(CaptainBonusType.Stamina, 2),
 			characteristics: FactoryLogic.createCharacteristics(1, 2, 0, 0, 0),
 			features: [
 				FactoryLogic.feature.createAbility({

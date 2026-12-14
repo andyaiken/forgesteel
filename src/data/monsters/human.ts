@@ -1,5 +1,6 @@
 import { AbilityDistanceType } from '@/enums/ability-distance-type';
 import { AbilityKeyword } from '@/enums/ability-keyword';
+import { CaptainBonusType } from '@/enums/captain-bonus-type';
 import { DamageModifierType } from '@/enums/damage-modifier-type';
 import { DamageType } from '@/enums/damage-type';
 import { FactoryLogic } from '@/logic/factory-logic';
@@ -105,7 +106,7 @@ Humans see unrealized potential everywhere, whether envisioning an untamed fores
 			stamina: 4,
 			stability: 0,
 			freeStrikeDamage: 2,
-			withCaptain: '+5 bonus to ranged distance',
+			withCaptain: FactoryLogic.createCaptainBonus(CaptainBonusType.RangedDistance, 5),
 			characteristics: FactoryLogic.createCharacteristics(0, 1, 0, 0, 2),
 			features: [
 				FactoryLogic.feature.createDamageModifier({
@@ -161,7 +162,7 @@ Humans see unrealized potential everywhere, whether envisioning an untamed fores
 			stamina: 5,
 			stability: 0,
 			freeStrikeDamage: 2,
-			withCaptain: '+2 bonus to speed',
+			withCaptain: FactoryLogic.createCaptainBonus(CaptainBonusType.Speed, 2),
 			characteristics: FactoryLogic.createCharacteristics(2, 0, 0, 0, 0),
 			features: [
 				FactoryLogic.feature.createDamageModifier({
@@ -217,7 +218,7 @@ Humans see unrealized potential everywhere, whether envisioning an untamed fores
 			stamina: 3,
 			stability: 0,
 			freeStrikeDamage: 2,
-			withCaptain: '+5 bonus to ranged distance',
+			withCaptain: FactoryLogic.createCaptainBonus(CaptainBonusType.RangedDistance, 5),
 			characteristics: FactoryLogic.createCharacteristics(0, 2, 0, 0, 0),
 			features: [
 				FactoryLogic.feature.createDamageModifier({
@@ -272,7 +273,7 @@ Humans see unrealized potential everywhere, whether envisioning an untamed fores
 			stamina: 4,
 			stability: 0,
 			freeStrikeDamage: 1,
-			withCaptain: 'Gain an edge on strikes',
+			withCaptain: FactoryLogic.createCaptainBonus(CaptainBonusType.Edge),
 			characteristics: FactoryLogic.createCharacteristics(0, 2, 0, 0, 0),
 			features: [
 				FactoryLogic.feature.createDamageModifier({
@@ -328,7 +329,7 @@ Humans see unrealized potential everywhere, whether envisioning an untamed fores
 			stamina: 3,
 			stability: 0,
 			freeStrikeDamage: 1,
-			withCaptain: '+5 bonus to ranged distance',
+			withCaptain: FactoryLogic.createCaptainBonus(CaptainBonusType.RangedDistance, 5),
 			characteristics: FactoryLogic.createCharacteristics(0, 1, 0, 0, 2),
 			features: [
 				FactoryLogic.feature.createDamageModifier({
@@ -384,7 +385,7 @@ Humans see unrealized potential everywhere, whether envisioning an untamed fores
 			stamina: 4,
 			stability: 0,
 			freeStrikeDamage: 2,
-			withCaptain: 'Gain an edge on strikes',
+			withCaptain: FactoryLogic.createCaptainBonus(CaptainBonusType.Edge),
 			characteristics: FactoryLogic.createCharacteristics(0, 2, 0, 0, 1),
 			features: [
 				FactoryLogic.feature.createDamageModifier({

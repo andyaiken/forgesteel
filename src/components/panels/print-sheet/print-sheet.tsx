@@ -7,6 +7,7 @@ import { Adventure } from '@/models/adventure';
 import { AdventureDocument } from '@/components/panels/adventure-document/adventure-document';
 import { Ancestry } from '@/models/ancestry';
 import { AncestryLogic } from '@/logic/ancestry-logic';
+import { CaptainLogic } from '@/logic/captain-logic';
 import { Career } from '@/models/career';
 import { Characteristic } from '@/enums/characteristic';
 import { Complication } from '@/models/complication';
@@ -650,7 +651,7 @@ const MonsterSheet = (props: MonsterProps) => {
 			}
 			{
 				props.monster.withCaptain ?
-					<Field label='With Captain' value={props.monster.withCaptain} />
+					<Field label='With Captain' value={CaptainLogic.format(props.monster.withCaptain)} />
 					: null
 			}
 			{features.map(f => <Field key={f.id} label={f.name} value={<Markdown text={f.description} useSpan={true} />} />)}

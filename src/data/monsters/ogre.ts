@@ -1,5 +1,6 @@
 import { AbilityDistanceType } from '@/enums/ability-distance-type';
 import { AbilityKeyword } from '@/enums/ability-keyword';
+import { CaptainBonusType } from '@/enums/captain-bonus-type';
 import { Characteristic } from '@/enums/characteristic';
 import { FactoryLogic } from '@/logic/factory-logic';
 import { MonsterGroup } from '@/models/monster-group';
@@ -300,7 +301,7 @@ Rumor has it that a cyclops can emit a mile-long energy ray from their eye. Howe
 			stability: 5,
 			freeStrikeDamage: 4,
 			characteristics: FactoryLogic.createCharacteristics(5, -1, -1, 3, -1),
-			withCaptain: '+4 bonus to speed',
+			withCaptain: FactoryLogic.createCaptainBonus(CaptainBonusType.Speed, 4),
 			features: [
 				FactoryLogic.feature.createAbility({
 					ability: FactoryLogic.createAbility({
@@ -344,7 +345,7 @@ Rumor has it that a cyclops can emit a mile-long energy ray from their eye. Howe
 			stability: 4,
 			freeStrikeDamage: 4,
 			characteristics: FactoryLogic.createCharacteristics(4, 1, -1, 0, 2),
-			withCaptain: 'Gain an edge on strikes',
+			withCaptain: FactoryLogic.createCaptainBonus(CaptainBonusType.Edge),
 			features: [
 				FactoryLogic.feature.createAbility({
 					ability: FactoryLogic.createAbility({
@@ -393,7 +394,7 @@ Rumor has it that a cyclops can emit a mile-long energy ray from their eye. Howe
 			stability: 2,
 			freeStrikeDamage: 4,
 			characteristics: FactoryLogic.createCharacteristics(4, 2, -1, 0, -1),
-			withCaptain: '+5 bonus to ranged distance',
+			withCaptain: FactoryLogic.createCaptainBonus(CaptainBonusType.RangedDistance, 5),
 			features: [
 				FactoryLogic.feature.createAbility({
 					ability: FactoryLogic.createAbility({

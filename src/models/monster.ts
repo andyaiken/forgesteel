@@ -1,3 +1,4 @@
+import { CaptainBonus } from '@/models/captain-bonus';
 import { Characteristic } from '@/enums/characteristic';
 import { DamageType } from '@/enums/damage-type';
 import { Element } from '@/models/element';
@@ -24,7 +25,7 @@ export interface Monster extends Element {
 		characteristic: Characteristic;
 		value: number;
 	}[];
-	withCaptain: string;
+	withCaptain: CaptainBonus | null;
 	features: Feature[];
 	retainer: RetainerInfo | null;
 	state: MonsterState;

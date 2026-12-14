@@ -1,5 +1,6 @@
 import { AbilityDistanceType } from '@/enums/ability-distance-type';
 import { AbilityKeyword } from '@/enums/ability-keyword';
+import { CaptainBonusType } from '@/enums/captain-bonus-type';
 import { Characteristic } from '@/enums/characteristic';
 import { DamageModifierType } from '@/enums/damage-modifier-type';
 import { DamageType } from '@/enums/damage-type';
@@ -197,7 +198,7 @@ Outside of battle, mournlings patrol for interlopers in a trance-like state. Whe
 			stamina: 4,
 			stability: 0,
 			freeStrikeDamage: 1,
-			withCaptain: '+2 bonus to speed',
+			withCaptain: FactoryLogic.createCaptainBonus(CaptainBonusType.Speed, 2),
 			characteristics: FactoryLogic.createCharacteristics(0, 2, -5, -1, -1),
 			features: [
 				FactoryLogic.feature.createDamageModifier({
@@ -246,7 +247,7 @@ Outside of battle, mournlings patrol for interlopers in a trance-like state. Whe
 			stamina: 3,
 			stability: 0,
 			freeStrikeDamage: 2,
-			withCaptain: 'Gain an edge on strikes',
+			withCaptain: FactoryLogic.createCaptainBonus(CaptainBonusType.Edge),
 			characteristics: FactoryLogic.createCharacteristics(0, 2, -2, 0, -2),
 			features: [
 				FactoryLogic.feature.createDamageModifier({
@@ -295,7 +296,7 @@ Outside of battle, mournlings patrol for interlopers in a trance-like state. Whe
 			stamina: 5,
 			stability: 0,
 			freeStrikeDamage: 2,
-			withCaptain: 'Strike damage +1',
+			withCaptain: FactoryLogic.createCaptainBonus(CaptainBonusType.StrikeDamage, 1),
 			characteristics: FactoryLogic.createCharacteristics(2, -2, -5, -2, -3),
 			features: [
 				FactoryLogic.feature.createDamageModifier({
@@ -343,7 +344,7 @@ Outside of battle, mournlings patrol for interlopers in a trance-like state. Whe
 			stamina: 4,
 			stability: 1,
 			freeStrikeDamage: 2,
-			withCaptain: '+2 bonus to speed',
+			withCaptain: FactoryLogic.createCaptainBonus(CaptainBonusType.Speed, 2),
 			characteristics: FactoryLogic.createCharacteristics(-5, 1, 0, 0, +2),
 			features: [
 				FactoryLogic.feature.createDamageModifier({
@@ -929,7 +930,7 @@ Outside of battle, mournlings patrol for interlopers in a trance-like state. Whe
 			stamina: 9,
 			stability: 0,
 			freeStrikeDamage: 3,
-			withCaptain: '+2 damage bonus to strikes',
+			withCaptain: FactoryLogic.createCaptainBonus(CaptainBonusType.StrikeDamage, 2),
 			characteristics: FactoryLogic.createCharacteristics(3, -1, 0, 0, 0),
 			features: [
 				FactoryLogic.feature.createDamageModifier({
@@ -980,7 +981,7 @@ Outside of battle, mournlings patrol for interlopers in a trance-like state. Whe
 			stamina: 8,
 			stability: 0,
 			freeStrikeDamage: 2,
-			withCaptain: '+2 damage bonus to strikes',
+			withCaptain: FactoryLogic.createCaptainBonus(CaptainBonusType.StrikeDamage, 2),
 			characteristics: FactoryLogic.createCharacteristics(3, 2, 0, 0, 0),
 			features: [
 				FactoryLogic.feature.createDamageModifier({
@@ -1036,7 +1037,7 @@ Outside of battle, mournlings patrol for interlopers in a trance-like state. Whe
 			stamina: 7,
 			stability: 0,
 			freeStrikeDamage: 3,
-			withCaptain: '+5 bonus to ranged distance',
+			withCaptain: FactoryLogic.createCaptainBonus(CaptainBonusType.RangedDistance, 5),
 			characteristics: FactoryLogic.createCharacteristics(-2, 3, 0, 0, 0),
 			features: [
 				FactoryLogic.feature.createDamageModifier({
@@ -1617,7 +1618,7 @@ Outside of battle, mournlings patrol for interlopers in a trance-like state. Whe
 			stability: 0,
 			freeStrikeDamage: 3,
 			characteristics: FactoryLogic.createCharacteristics(4, 1, -3, 1, -3),
-			withCaptain: '+3 bonus to speed',
+			withCaptain: FactoryLogic.createCaptainBonus(CaptainBonusType.Speed, 3),
 			features: [
 				FactoryLogic.feature.createDamageModifier({
 					id: 'undead-3rd-1-feature-1',
@@ -1668,7 +1669,7 @@ Outside of battle, mournlings patrol for interlopers in a trance-like state. Whe
 			stability: 1,
 			freeStrikeDamage: 3,
 			characteristics: FactoryLogic.createCharacteristics(-3, 4, -5, 1, -3),
-			withCaptain: 'Gain an edge on strikes',
+			withCaptain: FactoryLogic.createCaptainBonus(CaptainBonusType.Edge),
 			features: [
 				FactoryLogic.feature.createDamageModifier({
 					id: 'undead-3rd-2-feature-1',
@@ -1719,7 +1720,7 @@ Outside of battle, mournlings patrol for interlopers in a trance-like state. Whe
 			stability: 1,
 			freeStrikeDamage: 4,
 			characteristics: FactoryLogic.createCharacteristics(4, -2, -2, 1, -2),
-			withCaptain: '+3 bonus to melee distance',
+			withCaptain: FactoryLogic.createCaptainBonus(CaptainBonusType.MeleeDistance, 3),
 			features: [
 				FactoryLogic.feature.createDamageModifier({
 					id: 'undead-3rd-3-feature-1',
@@ -2290,7 +2291,7 @@ Each target makes a **Might test**. This ability deals an extra 5 damage for eac
 			stability: 5,
 			freeStrikeDamage: 5,
 			characteristics: FactoryLogic.createCharacteristics(5, -3, -3, 1, -2),
-			withCaptain: '+4 damage bonus to strikes',
+			withCaptain: FactoryLogic.createCaptainBonus(CaptainBonusType.StrikeDamage, 4),
 			features: [
 				FactoryLogic.feature.createDamageModifier({
 					id: 'undead-4th-1-feature-1',
@@ -2340,7 +2341,7 @@ Each target makes a **Might test**. This ability deals an extra 5 damage for eac
 			stability: 2,
 			freeStrikeDamage: 4,
 			characteristics: FactoryLogic.createCharacteristics(3, 5, -2, 4, -2),
-			withCaptain: 'Gain an edge on strikes',
+			withCaptain: FactoryLogic.createCaptainBonus(CaptainBonusType.Edge),
 			features: [
 				FactoryLogic.feature.createDamageModifier({
 					id: 'undead-4th-2-feature-1',
@@ -2395,7 +2396,7 @@ Each target makes a **Might test**. This ability deals an extra 5 damage for eac
 			stability: 1,
 			freeStrikeDamage: 4,
 			characteristics: FactoryLogic.createCharacteristics(-2, 3, 1, 1, 5),
-			withCaptain: '+3 bonus to speed',
+			withCaptain: FactoryLogic.createCaptainBonus(CaptainBonusType.Speed, 3),
 			features: [
 				FactoryLogic.feature.createDamageModifier({
 					id: 'undead-4th-3-feature-1',

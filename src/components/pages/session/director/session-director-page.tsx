@@ -9,8 +9,10 @@ import { AbilityUseBar } from '@/components/panels/ability-use-bar/ability-use-b
 import { AdventureLogic } from '@/logic/adventure-logic';
 import { AppHeader } from '@/components/panels/app-header/app-header';
 import { ButtonGroup } from '@/components/controls/button-group/button-group';
+import { CaptainLogic } from '@/logic/captain-logic';
 import { Counter } from '@/models/counter';
 import { CounterRunPanel } from '@/components/panels/run/counter-run/counter-run-panel';
+import { CreatureLogic } from '@/logic/creature-logic';
 import { DIRECTOR_CHAT_ID } from '@/models/player-chat';
 import { Empty } from '@/components/controls/empty/empty';
 import { Encounter } from '@/models/encounter';
@@ -122,7 +124,8 @@ export const SessionDirectorPage = (props: Props) => {
 
 	// A hero or monster in the session's encounters (or a hero in the hero list), by ID
 	const findCreature = (id: string): Hero | Monster | null => session.encounters.map(e => EncounterLogic.getCombatant(e, id)).find(c => !!c) ?? heroes.find(h => h.id === id) ?? null;
-	const getAbilities = (creature: Hero | Monster) => PlayerRollLogic.getUsableAbilities(creature, props.sourcebooks, settings.shownStandardAbilities);
+	// A minion in a squad with a captain uses its abilities with its captain bonus applied
+	const getAbilities = (creature: Hero | Monster) => PlayerRollLogic.getUsableAbilities(CreatureLogic.isMonster(creature) ? CaptainLogic.getActingMonster(session.encounters, creature) : creature, props.sourcebooks, settings.shownStandardAbilities);
 
 	const getSelector = () => {
 		const options = AdventureLogic.getContentOptions(session).map(o => {
@@ -167,7 +170,7 @@ export const SessionDirectorPage = (props: Props) => {
 								return map ?
 									ability => {
 										setSelectedElementID(map.id);
-										setDirectorPick({ mapID: map.id, actorID: creature.id, abilityID: ability.id, rollState: RollState.Standard, targetIDs: [] });
+										setDirectorPick({ mapID: map.id, actorID: creature.id, abilityID: ability.id, rollState: CaptainLogic.getStartingRollState(session.encounters, creature, ability), targetIDs: [] });
 									}
 									: undefined;
 							}}
@@ -224,7 +227,7 @@ export const SessionDirectorPage = (props: Props) => {
 							onPing={(session.playerViewID === map.id) && (!!playerHost.code || secondScreen.open) ? (x, y, z) => playerHost.sendPing(map.id, x, y, z) : undefined}
 							measures={playerHost.measures}
 							onMeasure={(session.playerViewID === map.id) && (!!playerHost.code || secondScreen.open) ? playerHost.sendMeasure : undefined}
-							onUseAbility={(creature, ability) => setDirectorPick({ mapID: map.id, actorID: creature.id, abilityID: ability.id, rollState: RollState.Standard, targetIDs: [] })}
+							onUseAbility={(creature, ability) => setDirectorPick({ mapID: map.id, actorID: creature.id, abilityID: ability.id, rollState: CaptainLogic.getStartingRollState(session.encounters, creature, ability), targetIDs: [] })}
 							targetIDs={pick ? pick.targetIDs : undefined}
 							footer={
 								pick && pickActor && pickAbility ?

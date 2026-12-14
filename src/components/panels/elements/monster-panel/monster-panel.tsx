@@ -5,6 +5,7 @@ import { Ability } from '@/models/ability';
 import { AbilityModal } from '@/components/modals/ability/ability-modal';
 import { AbilityPanel } from '@/components/panels/elements/ability-panel/ability-panel';
 import { AbilityUsage } from '@/enums/ability-usage';
+import { CaptainLogic } from '@/logic/captain-logic';
 import { Characteristic } from '@/enums/characteristic';
 import { DamageModifierType } from '@/enums/damage-modifier-type';
 import { DamageType } from '@/enums/damage-type';
@@ -43,6 +44,8 @@ interface Props {
 	mode?: PanelMode;
 	style?: CSSProperties;
 	extra?: ReactNode;
+	// Whether the monster is a minion in a squad that has a captain
+	hasCaptain?: boolean;
 	onRoll?: (ch: Characteristic) => void;
 	// Use one of its abilities at the table (the director, for a monster on the map)
 	onUseAbility?: (ability: Ability) => void;
@@ -52,20 +55,24 @@ export const MonsterPanel = (props: Props) => {
 	const [ selectedAbility, setSelectedAbility ] = useState<Ability | null>(null);
 	const [ selectedCharacteristic, setSelectedCharacteristic ] = useState<Characteristic | null>(null);
 
-	const speed = MonsterLogic.getSpeed(props.monster);
-	const signatureBonus = MonsterLogic.getSignatureDamageBonus(props.monster);
+	// While its squad has a captain, show the minion with its captain bonus applied
+	const captained = !!props.hasCaptain && !!props.monster.withCaptain;
+	const monster = captained ? CaptainLogic.applyBonus(props.monster) : props.monster;
+
+	const speed = MonsterLogic.getSpeed(monster);
+	const signatureBonus = MonsterLogic.getSignatureDamageBonus(monster);
 
 	let speedStr = speed.value.toString();
-	if (MonsterLogic.getSpeedModified(props.monster)) {
+	if (MonsterLogic.getSpeedModified(monster)) {
 		speedStr += '*';
 	}
 
-	const conditions = MonsterLogic.getConditionImmunities(props.monster);
-	const damageModifiers = MonsterLogic.getDamageModifiers(props.monster);
+	const conditions = MonsterLogic.getConditionImmunities(monster);
+	const damageModifiers = MonsterLogic.getDamageModifiers(monster);
 	const immunities = damageModifiers.filter(dm => dm.modifierType === DamageModifierType.Immunity);
 	const weaknesses = damageModifiers.filter(dm => dm.modifierType === DamageModifierType.Weakness);
 
-	const allFeatures = MonsterLogic.getFeatures(props.monster);
+	const allFeatures = MonsterLogic.getFeatures(monster);
 	const features = allFeatures.filter(f => (f.type === FeatureType.Text) || (f.type === FeatureType.AddOn));
 	const abilities = allFeatures.filter(f => f.type === FeatureType.Ability).map(f => f.data.ability);
 
@@ -74,7 +81,7 @@ export const MonsterPanel = (props: Props) => {
 		tags.push('Signature');
 	}
 	if (props.sourcebooks.length > 0) {
-		const sourcebook = SourcebookLogic.getMonsterSourcebook(props.sourcebooks, props.monster);
+		const sourcebook = SourcebookLogic.getMonsterSourcebook(props.sourcebooks, monster);
 		if (sourcebook && (sourcebook.type !== SourcebookType.Official)) {
 			tags.push({ label: sourcebook.type, title: sourcebook.name });
 		}
@@ -85,31 +92,31 @@ export const MonsterPanel = (props: Props) => {
 		if (props.summon.cost > 0) {
 			rightOfTags = `${props.summon.cost} essence ${props.summon.count === 1 ? 'per minion summoned' : `for ${props.summon.count} minions`}`;
 		}
-	} else if (props.monster.encounterValue > 0) {
-		switch (props.monster.role.organization) {
+	} else if (monster.encounterValue > 0) {
+		switch (monster.role.organization) {
 			case MonsterOrganizationType.Minion:
 				rightOfTags = (
-					<Field orientation='vertical' label='EV' value={`${props.monster.encounterValue} for 4 minions`} />
+					<Field orientation='vertical' label='EV' value={`${monster.encounterValue} for 4 minions`} />
 				);
 				break;
 			default:
 				rightOfTags = (
-					<Field orientation='vertical' label='EV' value={props.monster.encounterValue} />
+					<Field orientation='vertical' label='EV' value={monster.encounterValue} />
 				);
 				break;
 		}
 	}
 
 	const higherLevels: { level: number, feature: Feature }[] = [];
-	if (props.monster.retainer) {
-		if (props.monster.retainer.level4 && (props.monster.retainer.level < 4)) {
-			higherLevels.push({ level: 4, feature: props.monster.retainer.level4 });
+	if (monster.retainer) {
+		if (monster.retainer.level4 && (monster.retainer.level < 4)) {
+			higherLevels.push({ level: 4, feature: monster.retainer.level4 });
 		}
-		if (props.monster.retainer.level7 && (props.monster.retainer.level < 7)) {
-			higherLevels.push({ level: 7, feature: props.monster.retainer.level7 });
+		if (monster.retainer.level7 && (monster.retainer.level < 7)) {
+			higherLevels.push({ level: 7, feature: monster.retainer.level7 });
 		}
-		if (props.monster.retainer.level10 && (props.monster.retainer.level < 10)) {
-			higherLevels.push({ level: 10, feature: props.monster.retainer.level10 });
+		if (monster.retainer.level10 && (monster.retainer.level < 10)) {
+			higherLevels.push({ level: 10, feature: monster.retainer.level10 });
 		}
 	}
 	if (props.summon) {
@@ -126,33 +133,33 @@ export const MonsterPanel = (props: Props) => {
 
 	return (
 		<ErrorBoundary>
-			<div className={props.mode === PanelMode.Full ? 'monster-panel' : 'monster-panel compact'} id={props.mode === PanelMode.Full ? SheetFormatter.getPageId('monster', props.monster.id) : undefined} style={props.style}>
+			<div className={props.mode === PanelMode.Full ? 'monster-panel' : 'monster-panel compact'} id={props.mode === PanelMode.Full ? SheetFormatter.getPageId('monster', monster.id) : undefined} style={props.style}>
 				<HeaderText
 					level={1}
-					ribbon={<MonsterToken monster={props.monster} monsterGroup={props.monsterGroup} size={28} />}
+					ribbon={<MonsterToken monster={monster} monsterGroup={props.monsterGroup} size={28} />}
 					tags={tags}
 					extra={props.extra}
 				>
-					{MonsterLogic.getMonsterName(props.monster, props.monsterGroup)}
+					{MonsterLogic.getMonsterName(monster, props.monsterGroup)}
 				</HeaderText>
-				<MonsterLabel monster={props.monster} extra={rightOfTags} />
-				<Markdown text={props.monster.description} />
+				<MonsterLabel monster={monster} extra={rightOfTags} />
+				<Markdown text={monster.description} />
 				{
 					props.mode === PanelMode.Full ?
 						<>
 							<StatsRow>
-								<Field orientation='vertical' compact={true} label='Size' value={FormatLogic.getSize(props.monster.size)} />
+								<Field orientation='vertical' compact={true} label='Size' value={FormatLogic.getSize(monster.size)} />
 								<Field orientation='vertical' compact={true} label='Speed' value={speedStr} />
-								<Field orientation='vertical' compact={true} label='Stamina' value={MonsterLogic.getStaminaDescription(props.monster)} />
-								<Field orientation='vertical' compact={true} label='Stability' value={MonsterLogic.getStability(props.monster)} />
-								<Field orientation='vertical' compact={true} label='Free Strike' value={MonsterLogic.getFreeStrikeDamage(props.monster)} />
+								<Field orientation='vertical' compact={true} label='Stamina' value={MonsterLogic.getStaminaDescription(monster)} />
+								<Field orientation='vertical' compact={true} label='Stability' value={MonsterLogic.getStability(monster)} />
+								<Field orientation='vertical' compact={true} label='Free Strike' value={MonsterLogic.getFreeStrikeDamage(monster)} />
 							</StatsRow>
 							{
-								![ 'healthy', 'injured' ].includes(MonsterLogic.getCombatState(props.monster)) ?
+								![ 'healthy', 'injured' ].includes(MonsterLogic.getCombatState(monster)) ?
 									<Alert
 										type='warning'
 										showIcon={true}
-										title={`${MonsterLogic.getMonsterName(props.monster, props.monsterGroup)} is ${MonsterLogic.getCombatState(props.monster)}.`}
+										title={`${MonsterLogic.getMonsterName(monster, props.monsterGroup)} is ${MonsterLogic.getCombatState(monster)}.`}
 									/>
 									: null
 							}
@@ -161,13 +168,13 @@ export const MonsterPanel = (props: Props) => {
 									[ Characteristic.Might, Characteristic.Agility, Characteristic.Reason, Characteristic.Intuition, Characteristic.Presence ]
 										.map(ch => (
 											<StatsRow key={ch} style={{ flex: '1 1 0' }} onClick={() => setSelectedCharacteristic(ch)}>
-												<Field orientation='vertical' compact={true} label={ch.substring(0, 1)} value={MonsterLogic.getCharacteristic(props.monster, ch)} />
+												<Field orientation='vertical' compact={true} label={ch.substring(0, 1)} value={MonsterLogic.getCharacteristic(monster, ch)} />
 											</StatsRow>
 										))
 								}
 							</Flex>
 							{
-								signatureBonus || props.monster.withCaptain || (conditions.length > 0) || (immunities.length > 0) || (weaknesses.length > 0) || (features.length > 0) ?
+								signatureBonus || monster.withCaptain || (conditions.length > 0) || (immunities.length > 0) || (weaknesses.length > 0) || (features.length > 0) ?
 									<div className='features'>
 										{
 											speed.modes.length > 0 ?
@@ -202,15 +209,15 @@ export const MonsterPanel = (props: Props) => {
 												: null
 										}
 										{
-											props.monster.freeStrikeType !== DamageType.Damage ?
+											monster.freeStrikeType !== DamageType.Damage ?
 												<Field
 													label='Free Strike Type'
-													value={props.monster.freeStrikeType}
+													value={monster.freeStrikeType}
 												/>
 												: null
 										}
 										{
-											props.monster.role.organization === MonsterOrganizationType.Minion ?
+											monster.role.organization === MonsterOrganizationType.Minion ?
 												<Field
 													label='Minion'
 													value='On their turn, each minion can take only a move action and a main action, a move action and a maneuver, or two move actions.'
@@ -234,8 +241,8 @@ export const MonsterPanel = (props: Props) => {
 												: null
 										}
 										{
-											props.monster.withCaptain ?
-												<Field label='With Captain' value={props.monster.withCaptain} />
+											monster.withCaptain ?
+												<Field label={captained ? 'With Captain (applied)' : 'With Captain'} value={CaptainLogic.format(monster.withCaptain)} />
 												: null
 										}
 										{
@@ -256,7 +263,7 @@ export const MonsterPanel = (props: Props) => {
 										{
 											abilities.map(a => (
 												<SelectablePanel key={a.id} onSelect={() => setSelectedAbility(a)}>
-													<AbilityPanel ability={a} monster={props.monster} mode={PanelMode.Full} />
+													<AbilityPanel ability={a} monster={monster} mode={PanelMode.Full} />
 												</SelectablePanel>
 											))
 										}
@@ -299,7 +306,8 @@ export const MonsterPanel = (props: Props) => {
 						selectedAbility ?
 							<AbilityModal
 								ability={selectedAbility}
-								monster={props.monster}
+								monster={monster}
+								rollState={captained ? CaptainLogic.getRollState(monster, selectedAbility) : undefined}
 								onClose={() => setSelectedAbility(null)}
 								onUse={
 									props.onUseAbility ?
@@ -318,7 +326,7 @@ export const MonsterPanel = (props: Props) => {
 						selectedCharacteristic ?
 							<RollModal
 								characteristics={[ selectedCharacteristic ]}
-								creature={props.monster}
+								creature={monster}
 								onClose={() => setSelectedCharacteristic(null)}
 							/>
 							: null

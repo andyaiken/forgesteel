@@ -2,6 +2,8 @@ import { HostResult, HostState, HostWorld, PlayerHostLogic } from '@/logic/playe
 import { describe, expect, test } from 'vitest';
 import { AbilityData } from '@/data/ability-data';
 import { AbilityUsage } from '@/enums/ability-usage';
+import { CaptainBonusType } from '@/enums/captain-bonus-type';
+import { CaptainLogic } from '@/logic/captain-logic';
 import { Characteristic } from '@/enums/characteristic';
 import { ConditionType } from '@/enums/condition-type';
 import { DIRECTOR_CHAT_ID } from '@/models/player-chat';
@@ -352,6 +354,44 @@ describe('PlayerHostLogic', () => {
 
 		// A hero who isn't in an encounter has no reaction to use (Lliarion isn't in one)
 		expect(PlayerHostLogic.setReactionUsed(world.session, 'lliarion', null)).toBeNull();
+	});
+
+	test('the director uses a minion\'s ability with its captain bonus, while its squad has a captain', () => {
+		const world = createWorld();
+		const source = MonsterData.goblin.monsters.find(m => m.withCaptain?.type === CaptainBonusType.StrikeDamage)!;
+		const minion = { ...Utils.copy(source), id: 'minion' };
+		const slot = { ...FactoryLogic.createEncounterSlot(source.id), monsters: [ minion ] };
+		const encounter = FactoryLogic.createEncounter();
+		encounter.groups.push({ ...FactoryLogic.createEncounterGroup(), slots: [ slot ] });
+		world.session.encounters.push(encounter);
+		const state = createJoined(world);
+
+		const strike = PlayerRollLogic.getUsableAbilities(minion, world.sourcebooks, []).map(a => a.ability).find(CaptainLogic.isStrike)!;
+		const used = () => PlayerHostLogic.directorUseAbility(state, world, 'minion', strike.id, RollState.Standard, 'no-map', []).state.chatLog[0].ability!.ability;
+
+		// Without a captain, it's the ability as written
+		expect(used()).toEqual(strike);
+
+		// With one, it's the ability with the captain's damage bonus
+		slot.state.captainID = 'captain';
+		expect(used()).toEqual(PlayerRollLogic.getUsableAbilities(CaptainLogic.applyBonus(minion), world.sourcebooks, []).map(a => a.ability).find(a => a.id === strike.id));
+		expect(used()).not.toEqual(strike);
+	});
+
+	test('a minion\'s strike starts with its captain\'s edge, while its squad has a captain', () => {
+		const source = Object.values(MonsterData)
+			.filter(g => g && Array.isArray(g.monsters))
+			.flatMap(g => g.monsters)
+			.find(m => m.withCaptain?.type === CaptainBonusType.Edge)!;
+		const minion = { ...Utils.copy(source), id: 'minion' };
+		const slot = { ...FactoryLogic.createEncounterSlot(source.id), monsters: [ minion ] };
+		const encounter = FactoryLogic.createEncounter();
+		encounter.groups.push({ ...FactoryLogic.createEncounterGroup(), slots: [ slot ] });
+		const strike = PlayerRollLogic.getUsableAbilities(minion, [], []).map(a => a.ability).find(CaptainLogic.isStrike)!;
+
+		expect(CaptainLogic.getStartingRollState([ encounter ], minion, strike)).toBe(RollState.Standard);
+		slot.state.captainID = 'captain';
+		expect(CaptainLogic.getStartingRollState([ encounter ], minion, strike)).toBe(RollState.Edge);
 	});
 
 	test('an ability\'s targets are the minis the player chose on the shared map that players can see, by name, each once', () => {

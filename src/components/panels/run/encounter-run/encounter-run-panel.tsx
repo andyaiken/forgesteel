@@ -8,6 +8,7 @@ import { Ability } from '@/models/ability';
 import { AbilityPanel } from '@/components/panels/elements/ability-panel/ability-panel';
 import { AbilityUsage } from '@/enums/ability-usage';
 import { ButtonGroup } from '@/components/controls/button-group/button-group';
+import { CaptainLogic } from '@/logic/captain-logic';
 import { ConditionExtractionLogic } from '@/logic/condition-extraction-logic';
 import { Element } from '@/models/element';
 import { ElementEditPanel } from '../../edit/element-edit/element-edit-panel';
@@ -951,6 +952,7 @@ export const EncounterRunPanel = (props: Props) => {
 							monster={m.monster}
 							sourcebooks={props.sourcebooks}
 							mode={PanelMode.Full}
+							hasCaptain={CaptainLogic.hasCaptain(encounter.groups.flatMap(g => g.slots), m.monster)}
 							style={{ padding: '0 5px' }}
 							extra={[
 								<Button
@@ -1126,6 +1128,7 @@ export const EncounterRunPanel = (props: Props) => {
 							monster={selectedMonster.monster}
 							monsterGroup={selectedMonster.monsterGroup}
 							encounter={selectedMonster.isFriendly ? undefined : encounter}
+							hasCaptain={CaptainLogic.hasCaptain(encounter.groups.flatMap(g => g.slots), selectedMonster.monster)}
 							encounterConditions={getEncounterConditions()}
 							sourcebooks={props.sourcebooks}
 							onClose={() => setSelectedMonster(null)}

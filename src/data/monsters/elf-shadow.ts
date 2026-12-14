@@ -1,5 +1,6 @@
 import { AbilityDistanceType } from '@/enums/ability-distance-type';
 import { AbilityKeyword } from '@/enums/ability-keyword';
+import { CaptainBonusType } from '@/enums/captain-bonus-type';
 import { FactoryLogic } from '@/logic/factory-logic';
 import { MonsterGroup } from '@/models/monster-group';
 import { MonsterOrganizationType } from '@/enums/monster-organization-type';
@@ -102,7 +103,7 @@ In many shadow elf societies, all people are given basic combat training and are
 			stamina: 8,
 			stability: 0,
 			freeStrikeDamage: 2,
-			withCaptain: '+2 bonus to speed',
+			withCaptain: FactoryLogic.createCaptainBonus(CaptainBonusType.Speed, 2),
 			characteristics: FactoryLogic.createCharacteristics(3, 1, 0, 0, 0),
 			features: [
 				FactoryLogic.feature.createAbility({
@@ -144,7 +145,7 @@ In many shadow elf societies, all people are given basic combat training and are
 			stamina: 7,
 			stability: 0,
 			freeStrikeDamage: 2,
-			withCaptain: 'Gain an edge on strikes',
+			withCaptain: FactoryLogic.createCaptainBonus(CaptainBonusType.Edge),
 			characteristics: FactoryLogic.createCharacteristics(0, 3, 2, 0, 0),
 			features: [
 				FactoryLogic.feature.createAbility({
@@ -185,7 +186,7 @@ In many shadow elf societies, all people are given basic combat training and are
 			stamina: 7,
 			stability: 0,
 			freeStrikeDamage: 3,
-			withCaptain: '+2 damage bonus to strikes',
+			withCaptain: FactoryLogic.createCaptainBonus(CaptainBonusType.StrikeDamage, 2),
 			characteristics: FactoryLogic.createCharacteristics(1, 3, 0, 0, 0),
 			features: [
 				FactoryLogic.feature.createAbility({
@@ -229,7 +230,7 @@ In many shadow elf societies, all people are given basic combat training and are
 			stamina: 8,
 			stability: 0,
 			freeStrikeDamage: 3,
-			withCaptain: 'Gain an edge on strikes',
+			withCaptain: FactoryLogic.createCaptainBonus(CaptainBonusType.Edge),
 			characteristics: FactoryLogic.createCharacteristics(1, 3, 0, 1, 0),
 			features: [
 				FactoryLogic.feature.createAbility({

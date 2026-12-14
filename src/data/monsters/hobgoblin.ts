@@ -1,5 +1,6 @@
 import { AbilityDistanceType } from '@/enums/ability-distance-type';
 import { AbilityKeyword } from '@/enums/ability-keyword';
+import { CaptainBonusType } from '@/enums/captain-bonus-type';
 import { Characteristic } from '@/enums/characteristic';
 import { DamageModifierType } from '@/enums/damage-modifier-type';
 import { DamageType } from '@/enums/damage-type';
@@ -100,7 +101,7 @@ Devils captured the grack’tanars eons ago. Broken, these demons wait for a cal
 			stability: 0,
 			freeStrikeDamage: 2,
 			characteristics: FactoryLogic.createCharacteristics(0, 1, 2, 0, 3),
-			withCaptain: 'Gain an edge on strikes',
+			withCaptain: FactoryLogic.createCaptainBonus(CaptainBonusType.Edge),
 			features: [
 				FactoryLogic.feature.createDamageModifier({
 					id: 'hobgoblin-1-feature-1',
@@ -152,7 +153,7 @@ Devils captured the grack’tanars eons ago. Broken, these demons wait for a cal
 			stability: 0,
 			freeStrikeDamage: 2,
 			characteristics: FactoryLogic.createCharacteristics(1, 3, 0, 2, 0),
-			withCaptain: '+2 damage bonus to strikes',
+			withCaptain: FactoryLogic.createCaptainBonus(CaptainBonusType.StrikeDamage, 2),
 			features: [
 				FactoryLogic.feature.createDamageModifier({
 					id: 'hobgoblin-2-feature-1',
@@ -203,7 +204,7 @@ Devils captured the grack’tanars eons ago. Broken, these demons wait for a cal
 			stability: 0,
 			freeStrikeDamage: 3,
 			characteristics: FactoryLogic.createCharacteristics(3, 2, 0, 0, 1),
-			withCaptain: '+4 bonus to Stamina',
+			withCaptain: FactoryLogic.createCaptainBonus(CaptainBonusType.Stamina, 4),
 			features: [
 				FactoryLogic.feature.createDamageModifier({
 					id: 'hobgoblin-3-feature-1',
@@ -255,7 +256,7 @@ Devils captured the grack’tanars eons ago. Broken, these demons wait for a cal
 			stability: 0,
 			freeStrikeDamage: 3,
 			characteristics: FactoryLogic.createCharacteristics(-1, 3, 0, 1, 0),
-			withCaptain: '+2 bonus to speed',
+			withCaptain: FactoryLogic.createCaptainBonus(CaptainBonusType.Speed, 2),
 			features: [
 				FactoryLogic.feature.createDamageModifier({
 					id: 'hobgoblin-4-feature-1',

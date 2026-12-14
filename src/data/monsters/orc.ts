@@ -1,5 +1,6 @@
 import { AbilityDistanceType } from '@/enums/ability-distance-type';
 import { AbilityKeyword } from '@/enums/ability-keyword';
+import { CaptainBonusType } from '@/enums/captain-bonus-type';
 import { Characteristic } from '@/enums/characteristic';
 import { DamageModifierType } from '@/enums/damage-modifier-type';
 import { DamageType } from '@/enums/damage-type';
@@ -104,7 +105,7 @@ When an orc community has exceptional gratitude for the deeds of one of their ow
 			stamina: 4,
 			stability: 1,
 			freeStrikeDamage: 2,
-			withCaptain: '+2 bonus to speed',
+			withCaptain: FactoryLogic.createCaptainBonus(CaptainBonusType.Speed, 2),
 			characteristics: FactoryLogic.createCharacteristics(0, 2, -4, 1, -3),
 			features: [
 				FactoryLogic.feature.createAbility({
@@ -151,7 +152,7 @@ When an orc community has exceptional gratitude for the deeds of one of their ow
 			stamina: 4,
 			stability: 0,
 			freeStrikeDamage: 1,
-			withCaptain: '+2 bonus to speed',
+			withCaptain: FactoryLogic.createCaptainBonus(CaptainBonusType.Speed, 2),
 			characteristics: FactoryLogic.createCharacteristics(1, 2, 0, 0, 0),
 			features: [
 				FactoryLogic.feature.createAbility({
@@ -193,7 +194,7 @@ When an orc community has exceptional gratitude for the deeds of one of their ow
 			stamina: 3,
 			stability: 0,
 			freeStrikeDamage: 2,
-			withCaptain: '+2 bonus to forced movement distance',
+			withCaptain: FactoryLogic.createCaptainBonus(CaptainBonusType.ForcedMovement, 2),
 			characteristics: FactoryLogic.createCharacteristics(0, 1, 0, 0, 2),
 			features: [
 				FactoryLogic.feature.createAbility({
@@ -234,7 +235,7 @@ When an orc community has exceptional gratitude for the deeds of one of their ow
 			stamina: 3,
 			stability: 0,
 			freeStrikeDamage: 1,
-			withCaptain: '+5 bonus to ranged distance',
+			withCaptain: FactoryLogic.createCaptainBonus(CaptainBonusType.RangedDistance, 5),
 			characteristics: FactoryLogic.createCharacteristics(0, 1, 0, 0, 2),
 			features: [
 				FactoryLogic.feature.createAbility({
@@ -279,7 +280,7 @@ When an orc community has exceptional gratitude for the deeds of one of their ow
 			stamina: 5,
 			stability: 0,
 			freeStrikeDamage: 2,
-			withCaptain: '+1 damage bonus to strikes',
+			withCaptain: FactoryLogic.createCaptainBonus(CaptainBonusType.StrikeDamage, 1),
 			characteristics: FactoryLogic.createCharacteristics(2, 1, 0, 0, 0),
 			features: [
 				FactoryLogic.feature.createAbility({

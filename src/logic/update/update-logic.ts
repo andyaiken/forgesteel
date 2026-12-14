@@ -6,6 +6,7 @@ import { AbilityUsage } from '@/enums/ability-usage';
 import { Adventure } from '@/models/adventure';
 import { Ancestry } from '@/models/ancestry';
 import { AttitudeType } from '@/enums/attitude-type';
+import { CaptainLogic } from '@/logic/captain-logic';
 import { Career } from '@/models/career';
 import { Characteristic } from '@/enums/characteristic';
 import { Collections } from '@/utils/collections';
@@ -668,6 +669,11 @@ export class UpdateLogic {
 
 		if (monster.retainer) {
 			monster.retainer.level = monster.level;
+		}
+
+		// 'With Captain' used to be free text
+		if ((monster.withCaptain === undefined) || (typeof monster.withCaptain === 'string')) {
+			monster.withCaptain = CaptainLogic.parse((monster.withCaptain as unknown as string) || '');
 		}
 
 		if (typeof monster.speed.modes === 'string') {

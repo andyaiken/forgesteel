@@ -1,5 +1,6 @@
 import { AbilityDistanceType } from '@/enums/ability-distance-type';
 import { AbilityKeyword } from '@/enums/ability-keyword';
+import { CaptainBonusType } from '@/enums/captain-bonus-type';
 import { Characteristic } from '@/enums/characteristic';
 import { DamageModifierType } from '@/enums/damage-modifier-type';
 import { DamageType } from '@/enums/damage-type';
@@ -129,7 +130,7 @@ Stone giants are made of the same kinds of rocks that form their homes—sandsto
 			stamina: 13,
 			stability: 5,
 			freeStrikeDamage: 3,
-			withCaptain: '+3 bonus to speed',
+			withCaptain: FactoryLogic.createCaptainBonus(CaptainBonusType.Speed, 3),
 			characteristics: FactoryLogic.createCharacteristics(4, 2, 0, 2, 1),
 			features: [
 				FactoryLogic.feature.createDamageModifier({
@@ -179,7 +180,7 @@ Stone giants are made of the same kinds of rocks that form their homes—sandsto
 			stamina: 14,
 			stability: 10,
 			freeStrikeDamage: 3,
-			withCaptain: '+6 bonus to Stamina',
+			withCaptain: FactoryLogic.createCaptainBonus(CaptainBonusType.Stamina, 6),
 			characteristics: FactoryLogic.createCharacteristics(4, 2, 0, 3, 0),
 			features: [
 				FactoryLogic.feature.createAbility({
@@ -232,7 +233,7 @@ Stone giants are made of the same kinds of rocks that form their homes—sandsto
 			stamina: 12,
 			stability: 5,
 			freeStrikeDamage: 4,
-			withCaptain: '+3 damage bonus to strikes',
+			withCaptain: FactoryLogic.createCaptainBonus(CaptainBonusType.StrikeDamage, 3),
 			characteristics: FactoryLogic.createCharacteristics(3, -1, -1, 4, 2),
 			features: [
 				FactoryLogic.feature.createDamageModifier({
@@ -281,7 +282,7 @@ Stone giants are made of the same kinds of rocks that form their homes—sandsto
 			stamina: 13,
 			stability: 5,
 			freeStrikeDamage: 4,
-			withCaptain: '+3 damage bonus to strikes',
+			withCaptain: FactoryLogic.createCaptainBonus(CaptainBonusType.StrikeDamage, 3),
 			characteristics: FactoryLogic.createCharacteristics(4, -1, -1, -1, -1),
 			features: [
 				FactoryLogic.feature.createDamageModifier({

@@ -2,6 +2,9 @@ import { Alert, Button, Divider, Drawer, Flex, Popover, Segmented, Select, Space
 import { DownloadOutlined, ImportOutlined, InfoCircleOutlined, ThunderboltOutlined, ToolOutlined } from '@ant-design/icons';
 import { AbilityUsage } from '@/enums/ability-usage';
 import { ButtonGroup } from '@/components/controls/button-group/button-group';
+import { CaptainBonus } from '@/models/captain-bonus';
+import { CaptainBonusType } from '@/enums/captain-bonus-type';
+import { CaptainLogic } from '@/logic/captain-logic';
 import { Characteristic } from '@/enums/characteristic';
 import { CheckIcon } from '@/components/controls/check-icon/check-icon';
 import { Collections } from '@/utils/collections';
@@ -19,7 +22,6 @@ import { FeatureType } from '@/enums/feature-type';
 import { Field } from '@/components/controls/field/field';
 import { HeaderText } from '@/components/controls/header-text/header-text';
 import { HistogramPanel } from '@/components/panels/histogram/histogram-panel';
-import { MarkdownEditor } from '@/components/controls/markdown/markdown';
 import { Monster } from '@/models/monster';
 import { MonsterFeatureCategory } from '@/enums/monster-feature-category';
 import { MonsterGroup } from '@/models/monster-group';
@@ -404,23 +406,69 @@ export const MonsterEditPanel = (props: Props) => {
 	};
 
 	const getMinionSection = () => {
-		const setWithCaptain = (value: string) => {
+		const setWithCaptain = (value: CaptainBonus | null) => {
 			const copy = Utils.copy(monster);
-			copy.withCaptain = value;
+			copy.withCaptain = value ? Utils.copy(value) : null;
 			setMonster(copy);
 			props.onChange(copy);
 		};
 
-		const values = getSimilarMonsters().map(m => m.withCaptain).filter(text => !!text);
-		const options = Collections.distinct(values, k => k).sort().map(text => ({
-			text: text,
-			count: values.filter(v => v === text).length
+		const setType = (type: CaptainBonusType | null) => {
+			if (!type) {
+				setWithCaptain(null);
+				return;
+			}
+
+			const value = CaptainLogic.hasValue(type) ? Math.max(monster.withCaptain?.value || 0, 1) : 0;
+			const text = (type === CaptainBonusType.Text) ? (monster.withCaptain ? CaptainLogic.format(monster.withCaptain) : '') : '';
+			setWithCaptain(FactoryLogic.createCaptainBonus(type, value, text));
+		};
+
+		const setValue = (value: number) => {
+			if (monster.withCaptain) {
+				setWithCaptain({ ...monster.withCaptain, value: value });
+			}
+		};
+
+		const setText = (text: string) => {
+			if (monster.withCaptain) {
+				setWithCaptain({ ...monster.withCaptain, text: text });
+			}
+		};
+
+		const values = getSimilarMonsters().map(m => m.withCaptain).filter(bonus => !!bonus);
+		const options = Collections.distinct(values, b => CaptainLogic.format(b)).sort((a, b) => CaptainLogic.format(a).localeCompare(CaptainLogic.format(b))).map(bonus => ({
+			bonus: bonus,
+			count: values.filter(v => CaptainLogic.format(v) === CaptainLogic.format(bonus)).length
 		}));
 
 		return (
 			<Space orientation='vertical' style={{ width: '100%' }}>
 				<HeaderText>With Captain</HeaderText>
-				<MarkdownEditor value={monster.withCaptain} onChange={setWithCaptain} />
+				<Select
+					style={{ width: '100%' }}
+					placeholder='No captain bonus'
+					allowClear={true}
+					options={Object.values(CaptainBonusType).map(option => ({ value: option }))}
+					optionRender={option => <div className='ds-text'>{option.data.value}</div>}
+					value={monster.withCaptain?.type ?? null}
+					onChange={setType}
+				/>
+				{
+					monster.withCaptain && CaptainLogic.hasValue(monster.withCaptain.type) ?
+						<NumberSpin min={1} value={monster.withCaptain.value} onChange={setValue} />
+						: null
+				}
+				{
+					monster.withCaptain && (monster.withCaptain.type === CaptainBonusType.Text) ?
+						<TextInput placeholder='Effect' allowClear={true} value={monster.withCaptain.text} onChange={setText} />
+						: null
+				}
+				{
+					monster.withCaptain ?
+						<Field label='With Captain' value={CaptainLogic.format(monster.withCaptain)} />
+						: null
+				}
 				{
 					getSimilarMonsters().length > 0 ?
 						<Expander title='Similar Monsters'>
@@ -428,8 +476,8 @@ export const MonsterEditPanel = (props: Props) => {
 							<Space orientation='vertical' style={{ width: '100%' }}>
 								{
 									options.map((opt, n) => (
-										<Button key={n} block={true} onClick={() => setWithCaptain(opt.text)}>
-											{opt.text} {opt.count > 1 ? <Pill>x{opt.count}</Pill> : null}
+										<Button key={n} block={true} onClick={() => setWithCaptain(opt.bonus)}>
+											{CaptainLogic.format(opt.bonus)} {opt.count > 1 ? <Pill>x{opt.count}</Pill> : null}
 										</Button>
 									))
 								}

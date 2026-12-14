@@ -2,6 +2,7 @@ import { AbilitySheet, PowerRollSection } from '@/models/classic-sheets/ability-
 import { Ability } from '@/models/ability';
 import { AbilityLogic } from '@/logic/ability-logic';
 import { AbilityUsage } from '@/enums/ability-usage';
+import { CaptainLogic } from '@/logic/captain-logic';
 import { Characteristic } from '@/enums/characteristic';
 import { CharacteristicsSheet } from '@/models/classic-sheets/classic-sheets';
 import { ClassicSheetLogic } from '@/logic/classic-sheet/classic-sheet-logic';
@@ -100,7 +101,7 @@ export class ClassicSheetBuilder {
 			immunity: immunities.map(mod => `${mod.damageType} ${mod.value}`).join(', '),
 			weakness: weaknesses.map(mod => `${mod.damageType} ${mod.value}`).join(', '),
 			movement: speed.modes.map(m => Format.capitalize(m)).join(', '),
-			withCaptain: monster.withCaptain
+			withCaptain: monster.withCaptain ? CaptainLogic.format(monster.withCaptain) : ''
 		};
 
 		sheet.features = MonsterLogic.getFeatures(monster)

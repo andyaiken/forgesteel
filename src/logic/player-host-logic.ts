@@ -6,6 +6,7 @@ import { AbilityData } from '@/data/ability-data';
 import { AbilityLogic } from '@/logic/ability-logic';
 import { AbilityOutcomeLogic } from '@/logic/ability-outcome-logic';
 import { Campaign } from '@/models/campaign';
+import { CaptainLogic } from '@/logic/captain-logic';
 import { Collections } from '@/utils/collections';
 import { CreatureLogic } from '@/logic/creature-logic';
 import { EncounterGroupColors } from '@/data/encounter-group-colors';
@@ -771,7 +772,9 @@ export class PlayerHostLogic {
 			return;
 		}
 		// Only an ability they have (for a hero, any of the standard ones too, whichever their player shows, or a free strike)
-		const ability = PlayerRollLogic.getUsableAbilities(actor, world.sourcebooks, AbilityData.standardAbilities.map(a => a.id))
+		// A minion in a squad with a captain uses its abilities with its captain bonus applied
+		const acting = CreatureLogic.isMonster(actor) ? CaptainLogic.getActingMonster(world.session.encounters, actor) : actor;
+		const ability = PlayerRollLogic.getUsableAbilities(acting, world.sourcebooks, AbilityData.standardAbilities.map(a => a.id))
 			.map(a => a.ability)
 			.find(a => a.id === abilityID);
 		if (!ability) {
@@ -998,7 +1001,9 @@ export class PlayerHostLogic {
 		if (!actor) {
 			return result;
 		}
-		const ability = PlayerRollLogic.getUsableAbilities(actor, world.sourcebooks, AbilityData.standardAbilities.map(a => a.id))
+		// A minion in a squad with a captain uses its abilities with its captain bonus applied
+		const acting = CreatureLogic.isMonster(actor) ? CaptainLogic.getActingMonster(world.session.encounters, actor) : actor;
+		const ability = PlayerRollLogic.getUsableAbilities(acting, world.sourcebooks, AbilityData.standardAbilities.map(a => a.id))
 			.map(a => a.ability)
 			.find(a => a.id === abilityID);
 		if (ability) {

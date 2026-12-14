@@ -1,6 +1,7 @@
 import { EnvironmentData, OrganizationData, UpbringingData } from '@/data/culture-data';
 import { AbilityDistanceType } from '@/enums/ability-distance-type';
 import { AbilityKeyword } from '@/enums/ability-keyword';
+import { CaptainBonusType } from '@/enums/captain-bonus-type';
 import { Characteristic } from '@/enums/characteristic';
 import { ConditionType } from '@/enums/condition-type';
 import { CultureType } from '@/enums/culture-type';
@@ -2312,7 +2313,7 @@ const celestial: MonsterGroup = {
 			stability: 0,
 			freeStrikeDamage: 2,
 			freeStrikeType: DamageType.Holy,
-			withCaptain: '+1 damage bonus to strikes',
+			withCaptain: FactoryLogic.createCaptainBonus(CaptainBonusType.StrikeDamage, 1),
 			characteristics: FactoryLogic.createCharacteristics(2, 0, -1, 1, 1),
 			features: [
 				FactoryLogic.feature.createConditionImmunity({ id: 'verger-serene', name: 'Serene', conditions: [ ConditionType.Frightened ] }),
@@ -2336,7 +2337,7 @@ const celestial: MonsterGroup = {
 			stability: 0,
 			freeStrikeDamage: 2,
 			freeStrikeType: DamageType.Holy,
-			withCaptain: '+5 bonus to ranged distance',
+			withCaptain: FactoryLogic.createCaptainBonus(CaptainBonusType.RangedDistance, 5),
 			characteristics: FactoryLogic.createCharacteristics(-1, 1, 1, 2, 2),
 			features: [
 				FactoryLogic.feature.createConditionImmunity({ id: 'chorister-serene', name: 'Serene', conditions: [ ConditionType.Frightened ] }),
@@ -2979,7 +2980,7 @@ const orian: MonsterGroup = {
 			stability: 0,
 			freeStrikeDamage: 2,
 			freeStrikeType: DamageType.Damage,
-			withCaptain: '+2 to Speed',
+			withCaptain: FactoryLogic.createCaptainBonus(CaptainBonusType.Speed, 2),
 			characteristics: FactoryLogic.createCharacteristics(1, 2, 0, 0, 1),
 			features: [
 				FactoryLogic.feature.create({ id: 'tidehunter-depths-born', name: 'Depths-Born', description: 'Water is home: full Speed while swimming, clear sight in murk and darkness, and deep, cold, or turbulent water never slows the tide-hunter.' }),
@@ -3204,7 +3205,7 @@ const siabhra: MonsterGroup = {
 			stability: 0,
 			freeStrikeDamage: 2,
 			freeStrikeType: DamageType.Psychic,
-			withCaptain: '+1 damage bonus to strikes',
+			withCaptain: FactoryLogic.createCaptainBonus(CaptainBonusType.StrikeDamage, 1),
 			characteristics: FactoryLogic.createCharacteristics(0, 2, 0, 2, 0),
 			features: [
 				FactoryLogic.feature.create({ id: 'reflector-flickering', name: 'Flickering Visages', description: 'If the reflector is adjacent to a síabhra ally, attacks against it take a bane.' }),

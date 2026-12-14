@@ -1,5 +1,6 @@
 import { AbilityDistanceType } from '@/enums/ability-distance-type';
 import { AbilityKeyword } from '@/enums/ability-keyword';
+import { CaptainBonusType } from '@/enums/captain-bonus-type';
 import { FactoryLogic } from '@/logic/factory-logic';
 import { MonsterGroup } from '@/models/monster-group';
 import { MonsterOrganizationType } from '@/enums/monster-organization-type';
@@ -528,7 +529,7 @@ When bugbears are compelled to take action, they take to the high ground and use
 			size: FactoryLogic.createSize(1, 'L'),
 			freeStrikeDamage: 3,
 			characteristics: FactoryLogic.createCharacteristics(4, 3, 1, 1, 4),
-			withCaptain: 'Gain an edge on strikes',
+			withCaptain: FactoryLogic.createCaptainBonus(CaptainBonusType.Edge),
 			features: [
 				FactoryLogic.feature.createAbility({
 					ability: FactoryLogic.createAbility({
@@ -575,7 +576,7 @@ When bugbears are compelled to take action, they take to the high ground and use
 			size: FactoryLogic.createSize(3),
 			freeStrikeDamage: 3,
 			characteristics: FactoryLogic.createCharacteristics(3, -1, 0, 1, 0),
-			withCaptain: '+2 damage bonus to strikes',
+			withCaptain: FactoryLogic.createCaptainBonus(CaptainBonusType.StrikeDamage, 2),
 			features: [
 				FactoryLogic.feature.createAbility({
 					ability: FactoryLogic.createAbility({
@@ -617,7 +618,7 @@ When bugbears are compelled to take action, they take to the high ground and use
 			size: FactoryLogic.createSize(1, 'L'),
 			freeStrikeDamage: 3,
 			characteristics: FactoryLogic.createCharacteristics(2, 3, 0, 0, 1),
-			withCaptain: '+3 bonus to speed',
+			withCaptain: FactoryLogic.createCaptainBonus(CaptainBonusType.Speed, 3),
 			features: [
 				FactoryLogic.feature.createAbility({
 					ability: FactoryLogic.createAbility({

@@ -11,6 +11,8 @@ import { Adventure } from '@/models/adventure';
 import { Ancestry } from '@/models/ancestry';
 import { AttitudeType } from '@/enums/attitude-type';
 import { Campaign } from '@/models/campaign';
+import { CaptainBonus } from '@/models/captain-bonus';
+import { CaptainBonusType } from '@/enums/captain-bonus-type';
 import { Career } from '@/models/career';
 import { Characteristic } from '@/enums/characteristic';
 import { Complication } from '@/models/complication';
@@ -578,7 +580,7 @@ export class FactoryLogic {
 		freeStrikeType?: DamageType,
 		characteristics: { characteristic: Characteristic, value: number }[],
 		features: Feature[],
-		withCaptain?: string,
+		withCaptain?: CaptainBonus,
 		retainer?: { level4?: Feature, level7?: Feature, level10?: Feature }
 	}): Monster => {
 		return {
@@ -598,7 +600,7 @@ export class FactoryLogic {
 			freeStrikeType: data.freeStrikeType || DamageType.Damage,
 			characteristics: data.characteristics,
 			features: data.features,
-			withCaptain: data.withCaptain || '',
+			withCaptain: data.withCaptain || null,
 			retainer: data.retainer ?
 				{
 					level: data.level,
@@ -641,6 +643,14 @@ export class FactoryLogic {
 		return {
 			value: value,
 			mod: mod || ''
+		};
+	};
+
+	static createCaptainBonus = (type: CaptainBonusType, value = 0, text = ''): CaptainBonus => {
+		return {
+			type: type,
+			value: value,
+			text: text
 		};
 	};
 

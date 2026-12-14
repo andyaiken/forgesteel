@@ -1,5 +1,6 @@
 import { AbilityDistanceType } from '@/enums/ability-distance-type';
 import { AbilityKeyword } from '@/enums/ability-keyword';
+import { CaptainBonusType } from '@/enums/captain-bonus-type';
 import { Characteristic } from '@/enums/characteristic';
 import { DamageModifierType } from '@/enums/damage-modifier-type';
 import { DamageType } from '@/enums/damage-type';
@@ -106,7 +107,7 @@ Time raiders also have two sets of arms, allowing them to wield melee weapons at
 			stamina: 7,
 			stability: 0,
 			freeStrikeDamage: 2,
-			withCaptain: '+1 damage bonus to strikes',
+			withCaptain: FactoryLogic.createCaptainBonus(CaptainBonusType.StrikeDamage, 1),
 			characteristics: FactoryLogic.createCharacteristics(2, 2, 2, 1, -1),
 			features: [
 				FactoryLogic.feature.createAbility({
@@ -159,7 +160,7 @@ Time raiders also have two sets of arms, allowing them to wield melee weapons at
 			stamina: 8,
 			stability: 0,
 			freeStrikeDamage: 3,
-			withCaptain: '+1 damage bonus to strikes',
+			withCaptain: FactoryLogic.createCaptainBonus(CaptainBonusType.StrikeDamage, 1),
 			characteristics: FactoryLogic.createCharacteristics(2, 1, 2, 1, 1),
 			features: [
 				FactoryLogic.feature.createAbility({

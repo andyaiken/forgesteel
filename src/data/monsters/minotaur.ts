@@ -1,5 +1,6 @@
 import { AbilityDistanceType } from '@/enums/ability-distance-type';
 import { AbilityKeyword } from '@/enums/ability-keyword';
+import { CaptainBonusType } from '@/enums/captain-bonus-type';
 import { Characteristic } from '@/enums/characteristic';
 import { FactoryLogic } from '@/logic/factory-logic';
 import { MonsterGroup } from '@/models/monster-group';
@@ -271,7 +272,7 @@ New minotaurs were born, and decades later, hundreds charged out of the maze tog
 			stamina: 14,
 			stability: 2,
 			freeStrikeDamage: 4,
-			withCaptain: '+3 damage bonus to strikes',
+			withCaptain: FactoryLogic.createCaptainBonus(CaptainBonusType.StrikeDamage, 3),
 			characteristics: FactoryLogic.createCharacteristics(4, 2, 0, 3, -1),
 			features: [
 				FactoryLogic.feature.createAbility({
@@ -315,7 +316,7 @@ New minotaurs were born, and decades later, hundreds charged out of the maze tog
 			stamina: 13,
 			stability: 2,
 			freeStrikeDamage: 3,
-			withCaptain: '+2 bonus to speed',
+			withCaptain: FactoryLogic.createCaptainBonus(CaptainBonusType.Speed, 2),
 			characteristics: FactoryLogic.createCharacteristics(3, 4, 0, 1, -1),
 			features: [
 				FactoryLogic.feature.createAbility({
@@ -357,7 +358,7 @@ New minotaurs were born, and decades later, hundreds charged out of the maze tog
 			stamina: 17,
 			stability: 2,
 			freeStrikeDamage: 4,
-			withCaptain: 'Gain an edge on strikes',
+			withCaptain: FactoryLogic.createCaptainBonus(CaptainBonusType.Edge),
 			characteristics: FactoryLogic.createCharacteristics(5, 5, 0, 2, -1),
 			features: [
 				FactoryLogic.feature.createAbility({

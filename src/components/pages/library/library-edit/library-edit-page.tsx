@@ -1,6 +1,9 @@
 import { AppFooter, FooterParams } from '@/components/panels/app-footer/app-footer';
 import { CloseOutlined, SaveOutlined } from '@ant-design/icons';
+import { EditorReturn, LibraryEditState, useNavigation } from '@/hooks/use-navigation';
 import { Sourcebook, SourcebookElementKind } from '@/models/sourcebook';
+import { useEffect, useState } from 'react';
+import { useLocation, useNavigate, useParams } from 'react-router';
 import { Adventure } from '@/models/adventure';
 import { AdventureEditPanel } from '@/components/panels/edit/adventure-edit/adventure-edit-panel';
 import { Alert } from 'antd';
@@ -55,9 +58,6 @@ import { TitleEditPanel } from '@/components/panels/edit/title-edit/title-edit-p
 import { Utils } from '@/utils/utils';
 import { useDirectorSourcebooks } from '@/contexts/data-context';
 import { useIsSmall } from '@/hooks/use-is-small';
-import { useNavigation } from '@/hooks/use-navigation';
-import { useParams } from 'react-router';
-import { useState } from 'react';
 import { useTitle } from '@/hooks/use-title';
 
 import './library-edit-page.scss';
@@ -67,7 +67,9 @@ interface Props {
 	params: FooterParams;
 	showMonster: (monster: Monster, monsterGroup: MonsterGroup) => void;
 	showTerrain: (terrain: Terrain, upgradeIDs: string[]) => void;
-	saveChanges: (kind: SourcebookElementKind, sourcebookID: string, element: Element) => void;
+	saveChanges: (kind: SourcebookElementKind, sourcebookID: string, element: Element, returnTo?: EditorReturn) => void;
+	createInAdventure: (sourcebookID: string, adventure: Adventure, plotPointID: string, kind: 'encounter' | 'montage' | 'negotiation' | 'tactical-map', element: Element) => void;
+	editFromAdventure: (adventureSourcebookID: string, adventure: Adventure, plotPointID: string, kind: SourcebookElementKind, sourcebookID: string, elementID: string) => void;
 }
 
 export const LibraryEditPage = (props: Props) => {
@@ -76,6 +78,11 @@ export const LibraryEditPage = (props: Props) => {
 	const directorSourcebooks = useDirectorSourcebooks();
 	const navigation = useNavigation();
 	const { kind, sourcebookID, elementID } = useParams<{ kind: SourcebookElementKind, sourcebookID: string, elementID: string }>();
+	// Set when this editor was opened from another one (an adventure's, say), and goes back there when it's done with
+	const location = useLocation();
+	const routerNavigate = useNavigate();
+	const locationState = location.state as LibraryEditState | null;
+	const returnTo = locationState?.returnTo;
 
 	const findOriginal = (): Element | undefined => {
 		const sourcebook = props.sourcebooks.find(s => s.id === sourcebookID);
@@ -136,7 +143,12 @@ export const LibraryEditPage = (props: Props) => {
 		return {
 			route: `${kind}/${sourcebookID}/${elementID}`,
 			element: original ? Utils.copy(original) : undefined,
-			dirty: false
+			dirty: false,
+			// Where to pick up when coming back from another editor. It's kept here, because it's taken out of the history (see below)
+			arrival: {
+				plotPointID: locationState?.plotPointID,
+				elementID: locationState?.elementID
+			}
 		};
 	};
 
@@ -148,7 +160,15 @@ export const LibraryEditPage = (props: Props) => {
 		setState(startEditing());
 	}
 
-	const { element, dirty } = state;
+	const { element, dirty, arrival } = state;
+
+	// What to pick up on coming back is used once: it's taken out of the history, so reloading the page doesn't do it again
+	useEffect(() => {
+		if (locationState?.plotPointID || locationState?.elementID) {
+			const remaining: LibraryEditState = { returnTo: locationState.returnTo };
+			routerNavigate(location.pathname, { replace: true, state: remaining });
+		}
+	}, [ location.pathname, locationState, routerNavigate ]);
 
 	const getSubheader = () => {
 		return `${Format.capitalize(kind!.split('-').join(' '))} Builder`;
@@ -169,7 +189,11 @@ export const LibraryEditPage = (props: Props) => {
 							key={element.id}
 							adventure={element as Adventure}
 							sourcebooks={directorSourcebooks}
+							plotPointID={arrival.plotPointID}
+							returnedElementID={arrival.elementID}
 							onChange={applyChanges}
+							onCreateElement={(adventure, plotPointID, newKind, newElement) => props.createInAdventure(sourcebookID!, adventure, plotPointID, newKind, newElement)}
+							onEditElement={(adventure, plotPointID, elementKind, elementSourcebookID, id) => props.editFromAdventure(sourcebookID!, adventure, plotPointID, elementKind, elementSourcebookID, id)}
 						/>
 					</div>
 				);
@@ -390,8 +414,8 @@ export const LibraryEditPage = (props: Props) => {
 				<AppHeader subheader={getSubheader()}>
 					<ButtonGroup
 						buttons={[
-							{ type: 'button', label: isSmall ? undefined : 'Save Changes', icon: <SaveOutlined />, primary: true, disabled: !dirty || !element, onClick: () => props.saveChanges(kind!, sourcebookID!, element!) },
-							{ type: 'button', label: isSmall ? undefined : 'Cancel', icon: <CloseOutlined />, onClick: () => navigation.goToLibrary(kind!, elementID!) }
+							{ type: 'button', label: isSmall ? undefined : 'Save Changes', icon: <SaveOutlined />, primary: true, disabled: !dirty || !element, onClick: () => props.saveChanges(kind!, sourcebookID!, element!, returnTo) },
+							{ type: 'button', label: isSmall ? undefined : 'Cancel', icon: <CloseOutlined />, onClick: () => returnTo ? navigation.goToEditorReturn(returnTo) : navigation.goToLibrary(kind!, elementID!, true) }
 						]}
 					/>
 				</AppHeader>

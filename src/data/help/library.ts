@@ -253,7 +253,7 @@ const libraryPrint: HelpTopic = {
 	content: `
 Most Library elements have a view selector at the top right. Use it to switch from the normal view to one designed for paper:
 
-* For **player-facing** elements - ancestries, classes, kits, items, titles and so on - choose **Print**. This opens a page laid out for printing. Use your browser's **Print** command (Ctrl+P, or Cmd+P on a Mac) to print it, or to save it as a PDF.
+* For **player-facing** elements - ancestries, classes, kits, items, titles and so on - and for **adventures**, choose **Print**. This opens a page laid out for printing. Use your browser's **Print** command (Ctrl+P, or Cmd+P on a Mac) to print it, or to save it as a PDF.
 * For **encounters**, **montages**, **negotiations**, **monster groups** and **terrain**, choose **Classic**. This shows the element as it would appear in a printed book. From there, **Export** can save it as an image or a PDF.
 
 To get back to the Library from the print page, use your browser's **Back** button.

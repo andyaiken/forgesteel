@@ -1,7 +1,7 @@
-import { AdventureLogic, PlotContentKind, PlotFlow, PlotPosition, PlotSearchResult, PlotSummary } from '@/logic/adventure-logic';
-import { BarsOutlined, CaretDownOutlined, CaretUpOutlined, HolderOutlined, MenuFoldOutlined, MenuUnfoldOutlined, PartitionOutlined, PlusOutlined, RightOutlined, SearchOutlined, TrophyOutlined, WarningOutlined } from '@ant-design/icons';
-import { Button, Input, Segmented } from 'antd';
-import { CSSProperties, ClipboardEvent, PointerEvent, ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { AdventureLogic, PlotContentKind, PlotFlow, PlotPosition, PlotRoute, PlotSearchResult, PlotSummary } from '@/logic/adventure-logic';
+import { BarsOutlined, CaretDownOutlined, CaretUpOutlined, CompressOutlined, HolderOutlined, MenuFoldOutlined, MenuUnfoldOutlined, MinusOutlined, PartitionOutlined, PlusOutlined, RightOutlined, SearchOutlined, TrophyOutlined, WarningOutlined } from '@ant-design/icons';
+import { Button, Input, Popover, Segmented } from 'antd';
+import { CSSProperties, ClipboardEvent, PointerEvent, ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { HeaderTag, HeaderText } from '@/components/controls/header-text/header-text';
 import { Adventure } from '@/models/adventure';
 import { Empty } from '@/components/controls/empty/empty';
@@ -43,11 +43,31 @@ const getName = (plot: Plot) => plot.name || 'Unnamed Plot Point';
 
 const getCount = (n: number, noun: string) => `${n} ${n === 1 ? noun : Format.pluralize(noun)}`;
 
+// The sizes the map can be shown at, smallest first
+const zoomSteps = [ 0.25, 0.33, 0.5, 0.67, 0.8, 1, 1.25, 1.5, 2 ];
+const minZoom = zoomSteps[0];
+const maxZoom = zoomSteps[zoomSteps.length - 1];
+const clampZoom = (zoom: number) => Math.min(maxZoom, Math.max(minZoom, zoom));
+
 export const PlotGraphPanel = (props: Props) => {
 	const body = useRef<HTMLDivElement>(null);
 	const [ view, setView ] = useState<'map' | 'outline'>('map');
 	const [ searchTerm, setSearchTerm ] = useState<string>('');
 	const [ newName, setNewName ] = useState<string>('');
+	const [ showIssues, setShowIssues ] = useState<boolean>(false);
+
+	// The map can be zoomed. It's laid out at the panel's width and then scaled, so it looks the same at every size;
+	// the sizer around it takes up the scaled size, so the panel scrolls as far as it needs to
+	const zoomContent = useRef<HTMLDivElement>(null);
+	const [ zoom, setZoom ] = useState<number>(1);
+	const [ bodyWidth, setBodyWidth ] = useState<number>(0);
+	const [ contentHeight, setContentHeight ] = useState<number>(0);
+	// Where the middle of the view was in the map, as a fraction of its size, so zooming keeps it in the middle
+	const zoomAnchor = useRef<{ x: number, y: number } | null>(null);
+	// A drag across the map's background, to move it around
+	const panning = useRef<{ x: number, y: number, left: number, top: number, moved: boolean } | null>(null);
+	const panned = useRef<boolean>(false);
+	const [ isPanning, setIsPanning ] = useState<boolean>(false);
 
 	const root = props.adventure.plot;
 
@@ -98,6 +118,11 @@ export const PlotGraphPanel = (props: Props) => {
 	const results = useMemo(
 		() => AdventureLogic.find(props.adventure, props.sourcebooks, searchTerm),
 		[ props.adventure, props.sourcebooks, searchTerm ]
+	);
+
+	const issues = useMemo(
+		() => AdventureLogic.getIssues(props.adventure, props.sourcebooks),
+		[ props.adventure, props.sourcebooks ]
 	);
 
 	const adventureName = props.adventure.name || 'Unnamed Adventure';
@@ -154,7 +179,192 @@ export const PlotGraphPanel = (props: Props) => {
 		}
 
 		const points = showMap ? shown.plots.length : pointCount;
-		return `${getCount(points, 'plot point')} · ${getCount(summaries[shown.id].victories, 'victory')}`;
+		const total = summaries[shown.id].victories;
+		let text = `${getCount(points, 'plot point')} · ${getCount(total, 'victory')}`;
+
+		// What the heroes can win depends on the way they go. When that's not simply all of it, it's worth saying
+		const range = AdventureLogic.getVictoryRange(shown, p => summaries[p.id].victories);
+		if (range && ((range.min !== range.max) || (range.max !== total))) {
+			text += range.min === range.max ? ` · ${range.max} on any route` : ` · ${range.min}–${range.max} on a route`;
+		}
+
+		return text;
+	};
+
+	const getIssues = () => {
+		if (searching || (issues.length === 0)) {
+			return null;
+		}
+
+		return (
+			<Popover
+				open={showIssues}
+				onOpenChange={setShowIssues}
+				trigger='click'
+				placement='bottomLeft'
+				content={
+					<div className='plot-issue-list'>
+						{
+							issues.map((issue, n) => (
+								<div
+									key={n}
+									className='plot-issue'
+									onClick={() => {
+										setShowIssues(false);
+										select(issue.plot);
+									}}
+								>
+									<div className='plot-issue-name'>{getName(issue.plot)}</div>
+									<div className='plot-issue-text'>{issue.text}</div>
+								</div>
+							))
+						}
+					</div>
+				}
+			>
+				<Button className='plot-issues' type='link' size='small' icon={<WarningOutlined />}>
+					{getCount(issues.length, 'thing')} to check
+				</Button>
+			</Popover>
+		);
+	};
+
+	///////////////////////////////////////////////////////////////////////////
+	// Zooming and moving the map
+
+	const changeZoom = (value: number) => {
+		const scroller = body.current;
+		const next = clampZoom(value);
+		if (scroller && (next !== zoom)) {
+			zoomAnchor.current = {
+				x: (scroller.scrollLeft + (scroller.clientWidth / 2)) / scroller.scrollWidth,
+				y: (scroller.scrollTop + (scroller.clientHeight / 2)) / scroller.scrollHeight
+			};
+		}
+		setZoom(next);
+	};
+
+	const stepZoom = (direction: 'in' | 'out') => {
+		const next = direction === 'in' ? zoomSteps.find(z => z > zoom + 0.001) : [ ...zoomSteps ].reverse().find(z => z < zoom - 0.001);
+		changeZoom(next || zoom);
+	};
+
+	// Small enough for the whole map to be seen at once, but never bigger than it really is
+	const fitZoom = () => {
+		const scroller = body.current;
+		if (!scroller || (contentHeight === 0)) {
+			return;
+		}
+
+		zoomAnchor.current = null;
+		setZoom(clampZoom(Math.min(1, scroller.clientHeight / contentHeight)));
+		scroller.scrollTop = 0;
+		scroller.scrollLeft = 0;
+	};
+
+	// The map is laid out at the panel's width, and its height is whatever that comes to
+	useEffect(
+		() => {
+			const scroller = body.current;
+			const content = zoomContent.current;
+			if (!scroller || !content || !showMap) {
+				return;
+			}
+
+			const observer = new ResizeObserver(() => {
+				setBodyWidth(scroller.clientWidth);
+				setContentHeight(content.offsetHeight);
+			});
+			observer.observe(scroller);
+			observer.observe(content);
+			return () => observer.disconnect();
+		},
+		[ showMap, pointCount ]
+	);
+
+	// Once the map has been redrawn at its new size, what was in the middle is put back in the middle
+	useLayoutEffect(
+		() => {
+			const scroller = body.current;
+			const anchor = zoomAnchor.current;
+			zoomAnchor.current = null;
+			if (scroller && anchor) {
+				scroller.scrollLeft = (anchor.x * scroller.scrollWidth) - (scroller.clientWidth / 2);
+				scroller.scrollTop = (anchor.y * scroller.scrollHeight) - (scroller.clientHeight / 2);
+			}
+		},
+		[ zoom ]
+	);
+
+	// Pinching a trackpad, or using the mouse wheel with Ctrl or Cmd held down, zooms the map. The listener
+	// has to be added by hand, because one React adds can't stop the page itself from being zoomed
+	const zoomRef = useRef(zoom);
+	zoomRef.current = zoom;
+	useEffect(
+		() => {
+			const scroller = body.current;
+			if (!scroller || !showMap) {
+				return;
+			}
+
+			const onWheel = (e: WheelEvent) => {
+				if (e.ctrlKey || e.metaKey) {
+					e.preventDefault();
+					const next = clampZoom(zoomRef.current * Math.exp(-e.deltaY / 200));
+					zoomAnchor.current = {
+						x: (scroller.scrollLeft + (scroller.clientWidth / 2)) / scroller.scrollWidth,
+						y: (scroller.scrollTop + (scroller.clientHeight / 2)) / scroller.scrollHeight
+					};
+					setZoom(next);
+				}
+			};
+
+			scroller.addEventListener('wheel', onWheel, { passive: false });
+			return () => scroller.removeEventListener('wheel', onWheel);
+		},
+		[ showMap ]
+	);
+
+	const startPan = (e: PointerEvent<HTMLDivElement>) => {
+		const scroller = body.current;
+		// Only the background can be dragged: everything on it does something of its own when pressed
+		const target = e.target as HTMLElement;
+		if (!scroller || !showMap || (e.button !== 0) || target.closest('.plot-box, .plot-handle, .link-label span, button, input, .plot-zoom-controls')) {
+			return;
+		}
+
+		panning.current = { x: e.clientX, y: e.clientY, left: scroller.scrollLeft, top: scroller.scrollTop, moved: false };
+	};
+
+	const movePan = (e: PointerEvent<HTMLDivElement>) => {
+		const scroller = body.current;
+		const current = panning.current;
+		if (!scroller || !current) {
+			return;
+		}
+
+		if (!current.moved) {
+			// A press that barely moves is a click, which picks nothing
+			if (Math.hypot(e.clientX - current.x, e.clientY - current.y) < 5) {
+				return;
+			}
+			current.moved = true;
+			scroller.setPointerCapture(e.pointerId);
+			setIsPanning(true);
+		}
+
+		scroller.scrollLeft = current.left - (e.clientX - current.x);
+		scroller.scrollTop = current.top - (e.clientY - current.y);
+	};
+
+	const endPan = () => {
+		const current = panning.current;
+		panning.current = null;
+		if (current && current.moved) {
+			// The click that ends a drag isn't a click on the background, so it doesn't drop the selection
+			panned.current = true;
+			setIsPanning(false);
+		}
 	};
 
 	const getContent = () => {
@@ -165,15 +375,29 @@ export const PlotGraphPanel = (props: Props) => {
 		}
 
 		if (showMap) {
+			// Until the panel has been measured, the map is shown as it is
+			const measured = bodyWidth > 0;
 			return (
-				<PlotMap
-					plot={props.plot}
-					selectedPlot={props.selectedPlot}
-					summaries={summaries}
-					editor={props.editor}
-					onSelect={props.onSelect ? select : undefined}
-					onOpen={props.onOpen ? open : undefined}
-				/>
+				<div
+					className='plot-zoom-sizer'
+					style={measured ? { width: bodyWidth * zoom, height: contentHeight * zoom } : undefined}
+				>
+					<div
+						ref={zoomContent}
+						className='plot-zoom-content'
+						style={measured ? { width: bodyWidth, transform: `scale(${zoom})` } : undefined}
+					>
+						<PlotMap
+							plot={props.plot}
+							selectedPlot={props.selectedPlot}
+							summaries={summaries}
+							scale={zoom}
+							editor={props.editor}
+							onSelect={props.onSelect ? select : undefined}
+							onOpen={props.onOpen ? open : undefined}
+						/>
+					</div>
+				</div>
 			);
 		}
 
@@ -248,10 +472,42 @@ export const PlotGraphPanel = (props: Props) => {
 						</div>
 						: null
 				}
-				{pointCount > 0 ? <div className='plot-totals'>{getTotals()}</div> : null}
+				{
+					pointCount > 0 ?
+						<div className='plot-totals'>
+							<span>{getTotals()}</span>
+							{getIssues()}
+						</div>
+						: null
+				}
 			</div>
-			<div ref={body} className='plot-body'>
-				{getContent()}
+			<div className='plot-body-frame'>
+				<div
+					ref={body}
+					className={isPanning ? 'plot-body panning' : 'plot-body'}
+					onPointerDown={startPan}
+					onPointerMove={movePan}
+					onPointerUp={endPan}
+					onPointerCancel={endPan}
+					onClickCapture={e => {
+						if (panned.current) {
+							panned.current = false;
+							e.stopPropagation();
+						}
+					}}
+				>
+					{getContent()}
+				</div>
+				{
+					showMap && (pointCount > 0) ?
+						<div className='plot-zoom-controls' onClick={e => e.stopPropagation()} onDoubleClick={e => e.stopPropagation()}>
+							<Button size='small' type='text' title='Zoom Out' icon={<MinusOutlined />} disabled={zoom <= minZoom} onClick={() => stepZoom('out')} />
+							<Button size='small' type='text' className='plot-zoom-level' title='Show at Full Size' onClick={() => changeZoom(1)}>{Math.round(zoom * 100)}%</Button>
+							<Button size='small' type='text' title='Zoom In' icon={<PlusOutlined />} disabled={zoom >= maxZoom} onClick={() => stepZoom('in')} />
+							<Button size='small' type='text' title='Fit the Whole Map' icon={<CompressOutlined />} onClick={fitZoom} />
+						</div>
+						: null
+				}
 			</div>
 			{
 				props.editor && !searching ?
@@ -360,6 +616,8 @@ interface PlotMapProps {
 	plot: Plot;
 	selectedPlot?: Plot;
 	summaries: Summaries;
+	// How much the map is zoomed: what the pointer does is worked out on the map as it's laid out, before it's scaled
+	scale: number;
 	editor?: PlotEditor;
 	onSelect?: (plot: Plot | null) => void;
 	onOpen?: (plot: Plot) => void;
@@ -382,6 +640,14 @@ const PlotMap = (props: PlotMapProps) => {
 
 	const layout = PlotGraphLogic.getLayout(props.plot);
 	const flow = AdventureLogic.getFlow(props.plot);
+
+	// With a linked plot point selected, every route through it is picked out and the rest of the map is dimmed
+	const routePointID = props.selectedPlot && props.plot.plots.some(p => p.id === props.selectedPlot?.id) && flow.linked && !flow.looseIDs.includes(props.selectedPlot.id) ?
+		props.selectedPlot.id
+		: null;
+	const route: PlotRoute | null = routePointID ? AdventureLogic.getRoute(props.plot, routePointID) : null;
+	const isOffRoute = (id: string) => !!route && (id !== routePointID) && !route.upstreamIDs.includes(id) && !route.downstreamIDs.includes(id);
+	const isLinkOffRoute = (fromID: string, toID: string) => !!route && !!routePointID && !AdventureLogic.isOnRoute(route, routePointID, fromID, toID);
 
 	const startLink = (e: PointerEvent<HTMLButtonElement>, plot: Plot) => {
 		e.stopPropagation();
@@ -406,12 +672,13 @@ const PlotMap = (props: PlotMapProps) => {
 		const id = box ? box.getAttribute('data-plot-id') : null;
 		current.targetID = id && AdventureLogic.canLink(props.plot, current.fromID, id) ? id : null;
 
+		// The line is drawn on the map as it's laid out, so where the pointer is has to be scaled back to that
 		const rect = container.current.getBoundingClientRect();
 		setLinkLine({
-			x1: current.x - rect.left,
-			y1: current.y - rect.top,
-			x2: e.clientX - rect.left,
-			y2: e.clientY - rect.top,
+			x1: (current.x - rect.left) / props.scale,
+			y1: (current.y - rect.top) / props.scale,
+			x2: (e.clientX - rect.left) / props.scale,
+			y2: (e.clientY - rect.top) / props.scale,
 			targetID: current.targetID
 		});
 	};
@@ -480,6 +747,9 @@ const PlotMap = (props: PlotMapProps) => {
 		}
 		if (linkLine && (linkLine.targetID === plot.id)) {
 			className += ' link-target';
+		}
+		if (isOffRoute(plot.id)) {
+			className += ' off-route';
 		}
 
 		const lead = getLeadKind(summary);
@@ -555,6 +825,7 @@ const PlotMap = (props: PlotMapProps) => {
 
 	layout.links.forEach(link => {
 		const key = `from ${link.fromID} to ${link.toID}`;
+		const offRoute = isLinkOffRoute(link.fromID, link.toID);
 
 		// The line is drawn a piece at a time, as a <line> is the only shape that can be placed by percentage
 		link.points.slice(1).forEach((point, n) => {
@@ -562,7 +833,7 @@ const PlotMap = (props: PlotMapProps) => {
 			links.push(
 				<line
 					key={`${key} line ${n}`}
-					className='plot-link'
+					className={offRoute ? 'plot-link off-route' : 'plot-link'}
 					x1={previous.x + '%'}
 					y1={previous.y}
 					x2={point.x + '%'}
@@ -575,7 +846,7 @@ const PlotMap = (props: PlotMapProps) => {
 		const end = link.points[link.points.length - 1];
 		links.push(
 			<svg key={`${key} arrow`} x={end.x + '%'} y={end.y} overflow='visible'>
-				<path className='plot-arrow' d='M -6 -10 L 0 -2 L 6 -10' />
+				<path className={offRoute ? 'plot-arrow off-route' : 'plot-arrow'} d='M -6 -10 L 0 -2 L 6 -10' />
 			</svg>
 		);
 
@@ -596,7 +867,7 @@ const PlotMap = (props: PlotMapProps) => {
 					width={(halfWidth * 2) + '%'}
 					height={24}
 				>
-					<div className='link-label'>
+					<div className={offRoute ? 'link-label off-route' : 'link-label'}>
 						<span
 							className={onSelect ? 'selectable' : undefined}
 							title={link.label}

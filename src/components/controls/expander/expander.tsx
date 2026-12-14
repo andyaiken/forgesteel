@@ -4,6 +4,8 @@ import { Collapse, Flex, Tag } from 'antd';
 import './expander.scss';
 
 interface Props {
+	id?: string;
+	className?: string;
 	title: ReactNode;
 	tags?: string[];
 	children: ReactNode;
@@ -14,7 +16,7 @@ interface Props {
 
 export const Expander = (props: Props) => {
 	return (
-		<div style={props.style} onClick={e => e.stopPropagation()}>
+		<div id={props.id} className={props.className} style={props.style} onClick={e => e.stopPropagation()}>
 			<Collapse
 				items={[
 					{

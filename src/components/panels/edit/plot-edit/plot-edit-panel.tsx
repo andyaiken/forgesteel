@@ -1,10 +1,11 @@
-import { AdventureLogic, PlotContentKind } from '@/logic/adventure-logic';
+import { AdventureLogic, PlotContentKind, PlotElementKind } from '@/logic/adventure-logic';
 import { Alert, Button, Divider, Drawer, Flex, Segmented, Select, Space, Tabs, Upload } from 'antd';
-import { CaretDownOutlined, CaretUpOutlined, CopyOutlined, DownloadOutlined, EllipsisOutlined, PlusOutlined } from '@ant-design/icons';
+import { CaretDownOutlined, CaretUpOutlined, CopyOutlined, DownloadOutlined, EditOutlined, EllipsisOutlined, PlusOutlined } from '@ant-design/icons';
 import { Markdown, MarkdownEditor } from '@/components/controls/markdown/markdown';
 import { Plot, PlotContent, PlotContentImage, PlotContentReference, PlotContentRoll, PlotContentText, PlotLink } from '@/models/plot';
 import { SearchBox, TextInput } from '@/components/controls/text-input/text-input';
 import { Sourcebook, SourcebookElementKind } from '@/models/sourcebook';
+import { useEffect, useState } from 'react';
 import { Adventure } from '@/models/adventure';
 import { Characteristic } from '@/enums/characteristic';
 import { Collections } from '@/utils/collections';
@@ -24,10 +25,10 @@ import { PlotContentIcon } from '@/components/controls/plot-content-icon/plot-co
 import { PlotPanel } from '@/components/panels/elements/plot-panel/plot-panel';
 import { SelectablePanel } from '@/components/controls/selectable-panel/selectable-panel';
 import { SourcebookLogic } from '@/logic/sourcebook-logic';
+import { SourcebookType } from '@/enums/sourcebook-type';
 import { TacticalMapDisplayType } from '@/enums/tactical-map-display-type';
 import { TacticalMapPanel } from '@/components/panels/elements/tactical-map-panel/tactical-map-panel';
 import { Utils } from '@/utils/utils';
-import { useState } from 'react';
 
 import './plot-edit-panel.scss';
 
@@ -38,12 +39,18 @@ interface Props {
 	// The tab on show is held by whoever shows this panel, so that it's still the one on show when another plot point is picked
 	tab: string;
 	onChangeTab: (tab: string) => void;
+	// Something attached here that's just been edited in its own editor: it's shown open, and scrolled to
+	focusElementID?: string;
 	onChange: (plot: Plot) => void;
 	onSelect: (plot: Plot) => void;
 	onAddAfter: (plotPointID: string) => void;
 	onDuplicate: (plotPointID: string) => void;
 	onDelete: (plotPointID: string) => void;
 	onMoveContent: (contentID: string, plotPointID: string) => void;
+	// Given when a new element can be made here; making one leaves this page to build it
+	onCreateElement?: (kind: PlotElementKind) => void;
+	// Given when something attached here can be opened in its own editor; doing so leaves this page
+	onEditElement?: (kind: SourcebookElementKind, sourcebookID: string, elementID: string) => void;
 }
 
 export const PlotEditPanel = (props: Props) => {
@@ -54,6 +61,19 @@ export const PlotEditPanel = (props: Props) => {
 	const [ addingReference, setAddingReference ] = useState<boolean>(false);
 	const [ referenceType, setReferenceType ] = useState<SourcebookElementKind>('encounter');
 	const [ searchTerm, setSearchTerm ] = useState<string>('');
+
+	const focusContent = props.focusElementID ? plot.content.find(c => (c.contentType === 'reference') && (c.contentID === props.focusElementID)) : undefined;
+	const focusContentID = focusContent?.id;
+
+	useEffect(() => {
+		if (focusContentID) {
+			// Once the Content tab has been drawn
+			const frame = requestAnimationFrame(() => {
+				document.getElementById(`plot-content-${focusContentID}`)?.scrollIntoView({ block: 'center' });
+			});
+			return () => cancelAnimationFrame(frame);
+		}
+	}, [ focusContentID ]);
 
 	const parentPlot = AdventureLogic.getPlotPointParent(props.adventure.plot, plot.id) as Plot;
 	const upstreamIDs = AdventureLogic.getUpstreamPlotPoints(parentPlot, plot.id).map(p => p.id);
@@ -450,13 +470,36 @@ export const PlotEditPanel = (props: Props) => {
 							);
 						}
 
+						// Something attached from homebrew can be edited, by going to its own editor and coming back
+						const onEditElement = props.onEditElement;
+						const editSourcebook = (c.contentType === 'reference') && content && onEditElement ?
+							props.sourcebooks
+								.filter(sb => sb.type === SourcebookType.Homebrew)
+								.find(sb => SourcebookLogic.getElements(sb).some(e => e.element.id === c.contentID))
+							: undefined;
+
 						return (
 							<Expander
 								key={c.id}
+								id={`plot-content-${c.id}`}
+								// It flashes, so the eye finds what's just been edited
+								className={c.id === focusContentID ? 'content-returned' : undefined}
 								title={<span className='content-name'>{name}</span>}
 								tags={[ tag ]}
-								expandedByDefault={c.id === addedContentID}
+								expandedByDefault={(c.id === addedContentID) || (c.id === focusContentID)}
 								extra={[
+									(editSourcebook && onEditElement && (c.contentType === 'reference')) ?
+										<Button
+											key='edit'
+											type='text'
+											title='Edit (saves the adventure, and comes back here afterwards)'
+											icon={<EditOutlined />}
+											onClick={e => {
+												e.stopPropagation();
+												onEditElement(c.type, editSourcebook.id, c.contentID);
+											}}
+										/>
+										: null,
 									<Button key='up' type='text' title='Move Up' icon={<CaretUpOutlined />} onClick={e => { e.stopPropagation(); moveContent(c, 'up'); }} />,
 									<Button key='down' type='text' title='Move Down' icon={<CaretDownOutlined />} onClick={e => { e.stopPropagation(); moveContent(c, 'down'); }} />,
 									<DangerButton key='delete' mode='clear' onConfirm={e => { e.stopPropagation(); deleteContent(c); }} />
@@ -599,6 +642,44 @@ export const PlotEditPanel = (props: Props) => {
 		);
 	};
 
+	const getCreateSection = () => {
+		const onCreateElement = props.onCreateElement;
+		if (!onCreateElement) {
+			return null;
+		}
+
+		switch (referenceType) {
+			case 'encounter':
+			case 'montage':
+			case 'negotiation':
+			case 'tactical-map': {
+				const kind: PlotElementKind = referenceType;
+				const name = kind === 'tactical-map' ? 'Map' : Format.capitalize(kind);
+				return (
+					<div className='plot-create'>
+						<Button
+							block={true}
+							type='primary'
+							icon={<PlusOutlined />}
+							onClick={() => {
+								setAddingReference(false);
+								onCreateElement(kind);
+							}}
+						>
+							New {name}
+						</Button>
+						<div className='plot-create-hint'>
+							Saves the adventure with a new {name.toLowerCase()} in this plot point, and opens it to be built. When you've finished with it, you come back here.
+						</div>
+						<Divider>or pick one from the Library</Divider>
+					</div>
+				);
+			}
+		}
+
+		return null;
+	};
+
 	const elements = props.sourcebooks
 		.flatMap(sb => SourcebookLogic.getElements(sb))
 		.filter(e => e.element.id !== props.adventure.id)
@@ -676,6 +757,7 @@ export const PlotEditPanel = (props: Props) => {
 									value={referenceType}
 									onChange={setReferenceType}
 								/>
+								{getCreateSection()}
 								<SearchBox searchTerm={searchTerm} setSearchTerm={setSearchTerm} />
 								<Divider />
 								{

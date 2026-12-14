@@ -2,10 +2,12 @@ import { Alert, Button, Divider, Drawer, Flex, Segmented, Upload, notification }
 import { AppFooter, FooterParams } from '@/components/panels/app-footer/app-footer';
 import { ArrowRightOutlined, CopyOutlined, DownloadOutlined, EditOutlined, EyeInvisibleOutlined, EyeOutlined, FilterFilled, FilterOutlined, PlayCircleOutlined, PlusOutlined, UploadOutlined } from '@ant-design/icons';
 import { ButtonConfig, ButtonGroup, DangerConfig, DropdownConfig } from '@/components/controls/button-group/button-group';
+import { LibraryListState, useNavigation } from '@/hooks/use-navigation';
 import { ReactNode, useEffect, useState } from 'react';
 import { Sourcebook, SourcebookElementKind } from '@/models/sourcebook';
 import { getRememberedDestination, rememberDestination, resolveDestination } from '@/components/pages/library/library-list/controls/destination-sourcebook';
 import { useDataManager, useDirectorSourcebooks, useHiddenSourcebookIDs, useHomebrewSourcebooks, useOptions } from '@/contexts/data-context';
+import { useLocation, useNavigate, useParams } from 'react-router';
 import { AddBtn } from '@/components/pages/library/library-list/controls/add-btn';
 import { Adventure } from '@/models/adventure';
 import { AdventurePanel } from '@/components/panels/elements/adventure-panel/adventure-panel';
@@ -86,8 +88,6 @@ import { UpdateLogic } from '@/logic/update/update-logic';
 import { Utils } from '@/utils/utils';
 import { ViewSelector } from '@/components/panels/view-selector/view-selector';
 import { useIsSmall } from '@/hooks/use-is-small';
-import { useNavigation } from '@/hooks/use-navigation';
-import { useParams } from 'react-router';
 import { useTitle } from '@/hooks/use-title';
 
 import './library-list-page.scss';
@@ -119,6 +119,17 @@ export const LibraryListPage = (props: Props) => {
 	const isSmall = useIsSmall();
 	const navigation = useNavigation();
 	const { kind, elementID } = useParams<{ kind: SourcebookElementKind, elementID: string }>();
+	// Set when coming back from an element's editor. It's used once: the row to flash is kept here,
+	// and the flag is taken out of the history, so reloading the page doesn't flash it again
+	const location = useLocation();
+	const routerNavigate = useNavigate();
+	const returned = (location.state as LibraryListState | null)?.returned;
+	const [ flashID ] = useState<string | null>(returned && elementID ? elementID : null);
+	useEffect(() => {
+		if (returned) {
+			routerNavigate(location.pathname, { replace: true });
+		}
+	}, [ returned, location.pathname, routerNavigate ]);
 	const [ category, setCategory ] = useState<SourcebookElementKind>(kind || 'ancestry');
 	const [ selectedID, setSelectedID ] = useState<string | null>(elementID || null);
 	const [ previousCategory, setPreviousCategory ] = useState<SourcebookElementKind | undefined>(kind);
@@ -491,6 +502,7 @@ export const LibraryListPage = (props: Props) => {
 						<SelectorRow
 							key={a.id}
 							selected={selectedID === a.id}
+							flash={a.id === flashID}
 							content={getListItemContent(a)}
 							info={LibraryLogic.getInfo(a, category, showMonsters)}
 							onSelect={() => {
@@ -1014,7 +1026,6 @@ export const LibraryListPage = (props: Props) => {
 		}
 
 		switch (category) {
-			case 'adventure':
 			case 'tactical-map':
 				return null;
 			case 'encounter':

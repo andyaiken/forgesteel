@@ -52,6 +52,8 @@ export const AppRoutes = (props: Props) => {
 		moveLibraryElement,
 		deleteLibraryElement,
 		saveLibraryElement,
+		createInAdventure,
+		editFromAdventure,
 		importLibraryElement,
 		copyLibraryElementCode,
 		exportLibraryElementData,
@@ -245,6 +247,8 @@ export const AppRoutes = (props: Props) => {
 									showMonster={(monster, monsterGroup) => onSelectMonster(undefined, monster, monsterGroup, undefined)}
 									showTerrain={onSelectTerrain}
 									saveChanges={saveLibraryElement}
+									createInAdventure={createInAdventure}
+									editFromAdventure={editFromAdventure}
 								/>
 							}
 						/>

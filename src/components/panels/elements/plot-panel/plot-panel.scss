@@ -1,47 +1,46 @@
 @use '../../../../style/plot-colors';
 
-.plot-panel {
-	.plot-content-row {
-		margin: 5px;
+// A piece of a plot point's content, in a plot point or in the read-through of a whole adventure
+.plot-content-row {
+	margin: 5px;
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px;
+
+	.content-text {
+		&.read-aloud {
+			margin: 10px 0;
+			width: 100%;
+			border-left: 3px solid var(--fs-text);
+			border-right: 3px solid var(--fs-text);
+			background-color: var(--fs-surface-raised);
+			padding: 0 10px;
+		}
+	}
+
+	.content-image {
+		flex: 1 1 0;
 		display: flex;
-		flex-direction: row;
 		align-items: center;
-		justify-content: space-between;
-		gap: 10px;
+		justify-content: center;
 
-		.content-text {
-			&.read-aloud {
-				margin: 0 10px;
-				width: calc(100% - 20px);
-				border-left: 2px solid var(--fs-text);
-				border-right: 2px solid var(--fs-text);
-				background-color: var(--fs-surface-sunken);
-				padding: 0 10px;
-			}
+		.picture {
+			flex: 0 0 75%;
+			border: 3px solid var(--fs-border-strong);
+			border-radius: 10px;
+			object-fit: cover;
+			box-shadow: var(--fs-shadow-ambient);
 		}
+	}
 
-		.content-image {
-			flex: 1 1 0;
-			display: flex;
-			align-items: center;
-			justify-content: center;
+	.content-roll {
+		flex: 1 1 0;
+	}
 
-			.picture {
-				flex: 0 0 75%;
-				border: 3px solid var(--fs-border-strong);
-				border-radius: 10px;
-				object-fit: cover;
-				box-shadow: var(--fs-shadow-ambient);
-			}
-		}
-
-		.content-roll {
-			flex: 1 1 0;
-		}
-
-		.tactical-map-container {
-			overflow: hidden;
-		}
+	.tactical-map-container {
+		overflow: hidden;
 	}
 }
 

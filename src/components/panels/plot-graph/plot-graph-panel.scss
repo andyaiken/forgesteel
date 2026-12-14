@@ -58,8 +58,19 @@ $end-color: ability-colors.$signature-gold;
 
 		.plot-totals {
 			margin-top: 8px;
+			display: flex;
+			flex-wrap: wrap;
+			align-items: center;
+			column-gap: 10px;
 			font-size: 12px;
 			color: var(--fs-text-muted);
+
+			.plot-issues {
+				height: auto;
+				padding: 0;
+				font-size: 12px;
+				color: rgb(212, 107, 8);
+			}
 		}
 	}
 
@@ -122,7 +133,6 @@ $end-color: ability-colors.$signature-gold;
 
 		&.selected {
 			border-color: var(--fs-accent);
-			background: var(--fs-accent-wash);
 			box-shadow: inset 0 0 0 1px var(--fs-accent);
 		}
 
@@ -143,6 +153,10 @@ $end-color: ability-colors.$signature-gold;
 				background: var(--fs-accent-wash);
 				border-color: var(--fs-accent);
 			}
+		}
+
+		&.off-route {
+			opacity: 0.4;
 		}
 
 		// The plot point a link being drawn would lead to
@@ -172,7 +186,14 @@ $end-color: ability-colors.$signature-gold;
 		}
 
 		.plot-meta {
+			// The full width of the card, so the victories can sit at its right-hand edge
+			align-self: stretch;
 			justify-content: flex-start;
+
+			.plot-victories {
+				margin-left: auto;
+			}
+
 			// Squared chips in small capitals, like an ability's keywords
 			.chip {
 				padding: 0 6px;
@@ -326,7 +347,9 @@ $end-color: ability-colors.$signature-gold;
 				box-shadow: var(--fs-shadow-raised);
 
 				// An empty card is set into the page, so it casts no shadow
-				&:has(> .unfilled) {
+				&:has(> .unfilled),
+				// Nor does one dimmed for being off the route
+				&:has(> .off-route) {
 					box-shadow: none;
 				}
 			}
@@ -385,6 +408,13 @@ $end-color: ability-colors.$signature-gold;
 					stroke-dasharray: none;
 				}
 			}
+		}
+
+		// With a plot point selected, what isn't on a route through it is dimmed
+		.plot-link.off-route,
+		.plot-arrow.off-route,
+		.link-label.off-route {
+			opacity: 0.25;
 		}
 
 		.plot-arrow {
@@ -592,11 +622,53 @@ $end-color: ability-colors.$signature-gold;
 		}
 	}
 
+	// The scrolling part, with the zoom buttons floating over its corner
+	.plot-body-frame {
+		position: relative;
+		flex: 1 1 0;
+		min-height: 0;
+		display: flex;
+		flex-direction: column;
+	}
+
 	.plot-body {
 		flex: 1 1 0;
 		min-height: 0;
-		overflow-y: auto;
+		overflow: auto;
 		overscroll-behavior: contain;
+
+		&.panning {
+			cursor: grabbing;
+			user-select: none;
+		}
+
+		// Zoomed out, the map sits in the middle of the panel
+		.plot-zoom-sizer {
+			margin: 0 auto;
+		}
+
+		.plot-zoom-content {
+			transform-origin: 0 0;
+		}
+	}
+
+	.plot-zoom-controls {
+		position: absolute;
+		right: 12px;
+		bottom: 12px;
+		display: flex;
+		align-items: center;
+		gap: 2px;
+		padding: 2px;
+		border: 1px solid var(--fs-border);
+		border-radius: 8px;
+		background: var(--fs-surface-raised);
+		box-shadow: var(--fs-shadow-raised);
+
+		.plot-zoom-level {
+			min-width: 48px;
+			font-size: 12px;
+		}
 	}
 
 	.plot-add-row {
@@ -627,5 +699,31 @@ html[data-theme='dark'] .plot-graph-panel .plot-box {
 
 	.plot-meta .plot-tag.end.chip {
 		color: $end-color;
+	}
+}
+
+// What's listed when the things to check are shown; it's in a popover, so it's outside the panel
+.plot-issue-list {
+	max-width: 320px;
+	max-height: 320px;
+	overflow-y: auto;
+
+	.plot-issue {
+		padding: 5px 8px;
+		border-radius: 5px;
+		cursor: pointer;
+
+		&:hover {
+			background: var(--fs-hover-fill);
+		}
+
+		.plot-issue-name {
+			font-weight: 600;
+		}
+
+		.plot-issue-text {
+			font-size: 12px;
+			color: var(--fs-text-muted);
+		}
 	}
 }

@@ -734,3 +734,147 @@ describe('AdventureLogic.moveContent', () => {
 		expect(getTexts(a)).toEqual([ 'First', 'Second' ]);
 	});
 });
+
+describe('AdventureLogic.getReadingOrder', () => {
+	const createPoint = (id: string, ...links: string[]) => {
+		const point = FactoryLogic.createAdventurePlot(id);
+		point.id = id;
+		point.links = links.map(l => ({ id: `${id}-${l}`, plotID: l, label: '' }));
+		return point;
+	};
+
+	const read = (plot: Plot) => AdventureLogic.getReadingOrder(plot).map(e => `${e.number} ${e.plot.id} ${e.depth}`);
+
+	test('follows the links from the start, then lists the points that are not linked', () => {
+		const plot = createPoint('plot');
+		// Listed out of order on purpose: the links decide the order, not the list
+		plot.plots = [ createPoint('loose'), createPoint('end'), createPoint('middle', 'end'), createPoint('start', 'middle') ];
+
+		expect(read(plot)).toEqual([ '1 start 0', '2 middle 0', '3 end 0', '4 loose 0' ]);
+	});
+
+	test('puts the points inside a point straight after it, numbered under it', () => {
+		const plot = createPoint('plot');
+		const a = createPoint('a', 'b');
+		a.plots = [ createPoint('inner-2'), createPoint('inner-1', 'inner-2') ];
+		plot.plots = [ a, createPoint('b') ];
+
+		expect(read(plot)).toEqual([ '1 a 0', '1.1 inner-1 1', '1.2 inner-2 1', '2 b 0' ]);
+	});
+
+	test('lists every point once, even when the links go round in a circle', () => {
+		const plot = createPoint('plot');
+		plot.plots = [ createPoint('a', 'b'), createPoint('b', 'a') ];
+
+		expect(read(plot)).toEqual([ '1 a 0', '2 b 0' ]);
+	});
+
+	test('has nothing to read in an empty plot', () => {
+		expect(read(createPoint('plot'))).toEqual([]);
+	});
+});
+
+describe('AdventureLogic.getRoute', () => {
+	const createPoint = (id: string, ...links: string[]) => {
+		const point = FactoryLogic.createAdventurePlot(id);
+		point.id = id;
+		point.links = links.map(l => ({ id: `${id}-${l}`, plotID: l, label: '' }));
+		return point;
+	};
+
+	// start -> a -> end, start -> b -> end, and a loose point
+	const createPlot = () => {
+		const plot = createPoint('plot');
+		plot.plots = [ createPoint('start', 'a', 'b'), createPoint('a', 'end'), createPoint('b', 'end'), createPoint('end'), createPoint('loose') ];
+		return plot;
+	};
+
+	test('finds the points that lead to a point and those it leads on to', () => {
+		const route = AdventureLogic.getRoute(createPlot(), 'a');
+		expect(route.upstreamIDs).toEqual([ 'start' ]);
+		expect(route.downstreamIDs).toEqual([ 'end' ]);
+	});
+
+	test('includes only the links on a route through the point', () => {
+		const route = AdventureLogic.getRoute(createPlot(), 'a');
+		expect(AdventureLogic.isOnRoute(route, 'a', 'start', 'a')).toBe(true);
+		expect(AdventureLogic.isOnRoute(route, 'a', 'a', 'end')).toBe(true);
+		expect(AdventureLogic.isOnRoute(route, 'a', 'start', 'b')).toBe(false);
+		expect(AdventureLogic.isOnRoute(route, 'a', 'b', 'end')).toBe(false);
+	});
+
+	test('stops when the links go round in a circle', () => {
+		const plot = createPoint('plot');
+		plot.plots = [ createPoint('a', 'b'), createPoint('b', 'c'), createPoint('c', 'a') ];
+
+		const route = AdventureLogic.getRoute(plot, 'a');
+		expect(route.upstreamIDs.sort()).toEqual([ 'b', 'c' ]);
+		expect(route.downstreamIDs.sort()).toEqual([ 'b', 'c' ]);
+	});
+});
+
+describe('AdventureLogic.getVictoryRange', () => {
+	const createPoint = (id: string, ...links: string[]) => {
+		const point = FactoryLogic.createAdventurePlot(id);
+		point.id = id;
+		point.links = links.map(l => ({ id: `${id}-${l}`, plotID: l, label: '' }));
+		return point;
+	};
+
+	const worth: { [id: string]: number } = { start: 1, a: 3, b: 0, end: 1, loose: 5 };
+	const getVictories = (point: Plot) => worth[point.id] || 0;
+
+	test('finds the fewest and most victories from a start to an end', () => {
+		const plot = createPoint('plot');
+		plot.plots = [ createPoint('start', 'a', 'b'), createPoint('a', 'end'), createPoint('b', 'end'), createPoint('end'), createPoint('loose') ];
+
+		expect(AdventureLogic.getVictoryRange(plot, getVictories)).toEqual({ min: 2, max: 5 });
+	});
+
+	test('takes every start into account', () => {
+		const plot = createPoint('plot');
+		plot.plots = [ createPoint('start', 'end'), createPoint('b', 'end'), createPoint('end') ];
+
+		expect(AdventureLogic.getVictoryRange(plot, getVictories)).toEqual({ min: 1, max: 2 });
+	});
+
+	test('has no range when nothing is linked', () => {
+		const plot = createPoint('plot');
+		plot.plots = [ createPoint('a'), createPoint('b') ];
+
+		expect(AdventureLogic.getVictoryRange(plot, getVictories)).toBeNull();
+	});
+
+	test('does not go round a circle forever', () => {
+		const plot = createPoint('plot');
+		plot.plots = [ createPoint('start', 'a'), createPoint('a', 'b'), createPoint('b', 'a', 'end'), createPoint('end') ];
+
+		expect(AdventureLogic.getVictoryRange(plot, getVictories)).toEqual({ min: 5, max: 5 });
+	});
+});
+
+describe('AdventureLogic.getIssues', () => {
+	test('finds points with no name, points not linked to the rest, and missing attachments', () => {
+		const adventure = createAdventure('a');
+		const start = FactoryLogic.createAdventurePlot('Start');
+		const end = FactoryLogic.createAdventurePlot('');
+		const loose = FactoryLogic.createAdventurePlot('Loose');
+		start.links = [ { id: 'link', plotID: end.id, label: '' } ];
+		loose.content = [ { id: 'missing', contentType: 'reference', type: 'encounter', contentID: 'gone' } ];
+		adventure.plot.plots = [ start, end, loose ];
+
+		const issues = AdventureLogic.getIssues(adventure, [ createSourcebook([ adventure ]) ]).map(i => `${i.plot.name}: ${i.text}`);
+		expect(issues).toEqual([
+			': It has no name',
+			'Loose: Nothing leads to it, and it leads nowhere',
+			'Loose: Something attached to it can\'t be found'
+		]);
+	});
+
+	test('does not call points unlinked when nothing in their plot is linked', () => {
+		const adventure = createAdventure('a');
+		adventure.plot.plots = [ FactoryLogic.createAdventurePlot('One'), FactoryLogic.createAdventurePlot('Two') ];
+
+		expect(AdventureLogic.getIssues(adventure, [ createSourcebook([ adventure ]) ])).toEqual([]);
+	});
+});

@@ -1,0 +1,75 @@
+.adventure-document {
+	.adventure-document-section,
+	.adventure-document-plot {
+		margin-top: 20px;
+	}
+
+	// Plot points inside others are set in a little, so the shape of the adventure shows on the page
+	.adventure-document-plot.depth-1 {
+		margin-left: 15px;
+	}
+
+	.adventure-document-plot.depth-2 {
+		margin-left: 30px;
+	}
+
+	.adventure-document-number {
+		margin-right: 10px;
+		color: var(--fs-text-muted);
+	}
+
+	.adventure-document-links {
+		margin: 10px 5px 0 5px;
+		padding-top: 5px;
+		border-top: 1px solid var(--fs-border);
+
+		.adventure-document-links-label {
+			font-size: 12px;
+			font-weight: 600;
+			text-transform: uppercase;
+			letter-spacing: 0.5px;
+			color: var(--fs-text-muted);
+		}
+
+		.adventure-document-link-label {
+			font-style: italic;
+		}
+
+		.adventure-document-link a {
+			color: var(--fs-accent);
+			cursor: pointer;
+
+			&:hover {
+				text-decoration: underline;
+			}
+		}
+	}
+}
+
+@media screen {
+	// On screen it's read like a page of a book, not stretched across the whole window
+	.adventure-document {
+		max-width: 800px;
+		margin: 0 auto 40px auto;
+	}
+}
+
+@media print {
+	.adventure-document {
+		// A heading isn't left at the foot of a column with what it heads at the top of the next
+		.header-text-panel {
+			break-after: avoid;
+		}
+
+		.plot-content-row,
+		.plot-content-card,
+		.adventure-document-links {
+			break-inside: avoid;
+		}
+
+		// On paper, a link is followed by its number
+		.adventure-document-link a {
+			color: inherit;
+		}
+	}
+}

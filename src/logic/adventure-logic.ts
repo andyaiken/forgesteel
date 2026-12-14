@@ -2,6 +2,7 @@ import { Plot, PlotContent, PlotContentReference } from '@/models/plot';
 import { Adventure } from '@/models/adventure';
 import { Element } from '@/models/element';
 import { EncounterDifficultyLogic } from '@/logic/encounter-difficulty-logic';
+import { PlotGraphLogic } from '@/logic/plot-graph-logic';
 import { Session } from '@/models/session';
 import { Sourcebook } from '@/models/sourcebook';
 import { SourcebookLogic } from '@/logic/sourcebook-logic';
@@ -45,6 +46,36 @@ export interface PlotSearchResult {
 export interface PlotPosition {
 	parentID: string;
 	index: number;
+}
+
+// The kinds of element that can be made from inside a plot point, and attached to it as they're made
+export type PlotElementKind = 'encounter' | 'montage' | 'negotiation' | 'tactical-map';
+
+// A plot point's place in the adventure read through from start to finish
+export interface PlotReadingEntry {
+	plot: Plot;
+	// Its section number: '2' for the second at the top level, '2.1' for the first inside that one
+	number: string;
+	// How many plot points it's inside
+	depth: number;
+}
+
+// Something about a plot point that likely wants seeing to before the adventure is run
+export interface PlotIssue {
+	plot: Plot;
+	text: string;
+}
+
+// The plot points that lead to a plot point, and those it leads on to, which together make up every route through it
+export interface PlotRoute {
+	upstreamIDs: string[];
+	downstreamIDs: string[];
+}
+
+// The fewest and most victories to be won on a route through a plot, from a start to an end
+export interface PlotVictoryRange {
+	min: number;
+	max: number;
 }
 
 export class AdventureLogic {
@@ -351,6 +382,124 @@ export class AdventureLogic {
 		return !AdventureLogic.getDownstreamPlotPoints(plot, toID).some(p => p.id === fromID);
 	};
 
+	// The links of a plot that lead to its own points (a link to anything else leads nowhere)
+	static getLinkedIDs = (plot: Plot, point: Plot) => {
+		const ids = plot.plots.map(p => p.id);
+		return point.links.map(l => l.plotID).filter(id => ids.includes(id));
+	};
+
+	// Every route through one of a plot's points: the points that lead to it, and those it leads on to.
+	// Neither includes the point itself
+	static getRoute = (plot: Plot, plotPointID: string): PlotRoute => {
+		const follow = (id: string, next: (id: string) => string[]) => {
+			const found: string[] = [];
+			const visit = (current: string) => {
+				next(current).forEach(n => {
+					// A plot that goes round in a circle mustn't be followed round it forever
+					if ((n !== plotPointID) && !found.includes(n)) {
+						found.push(n);
+						visit(n);
+					}
+				});
+			};
+			visit(id);
+			return found;
+		};
+
+		const onwards = (id: string) => {
+			const point = plot.plots.find(p => p.id === id);
+			return point ? AdventureLogic.getLinkedIDs(plot, point) : [];
+		};
+		const backwards = (id: string) => plot.plots.filter(p => AdventureLogic.getLinkedIDs(plot, p).includes(id)).map(p => p.id);
+
+		return {
+			upstreamIDs: follow(plotPointID, backwards),
+			downstreamIDs: follow(plotPointID, onwards)
+		};
+	};
+
+	// Whether a link between two of a plot's points is on a route through the given point
+	static isOnRoute = (route: PlotRoute, plotPointID: string, fromID: string, toID: string) => {
+		const before = [ ...route.upstreamIDs, plotPointID ];
+		const after = [ plotPointID, ...route.downstreamIDs ];
+		return (before.includes(fromID) && before.includes(toID)) || (after.includes(fromID) && after.includes(toID));
+	};
+
+	// The fewest and most victories on a route through a plot, from a start to an end, given what each point is worth.
+	// A plot with no links has no routes, so it has no range
+	static getVictoryRange = (plot: Plot, getVictories: (point: Plot) => number): PlotVictoryRange | null => {
+		const flow = AdventureLogic.getFlow(plot);
+		if (!flow.linked) {
+			return null;
+		}
+
+		// The fewest and most to be won from each point to the end of its route, worked out once for each
+		const found: { [id: string]: PlotVictoryRange } = {};
+		const visiting: string[] = [];
+		const getRange = (point: Plot): PlotVictoryRange => {
+			if (found[point.id]) {
+				return found[point.id];
+			}
+
+			visiting.push(point.id);
+			const own = getVictories(point);
+			const onward = AdventureLogic.getLinkedIDs(plot, point)
+				// A link back round to a point already on this route would go on forever, so it's not taken
+				.filter(id => !visiting.includes(id))
+				.map(id => plot.plots.find(p => p.id === id))
+				.filter(p => !!p)
+				.map(getRange);
+			visiting.pop();
+
+			const range = onward.length > 0 ?
+				{ min: own + Math.min(...onward.map(r => r.min)), max: own + Math.max(...onward.map(r => r.max)) }
+				: { min: own, max: own };
+			found[point.id] = range;
+			return range;
+		};
+
+		const starts = plot.plots.filter(p => flow.startIDs.includes(p.id)).map(getRange);
+		if (starts.length === 0) {
+			return null;
+		}
+
+		return {
+			min: Math.min(...starts.map(r => r.min)),
+			max: Math.max(...starts.map(r => r.max))
+		};
+	};
+
+	// What likely wants seeing to in an adventure, in the order it's read
+	static getIssues = (adventure: Adventure, sourcebooks: Sourcebook[]): PlotIssue[] => {
+		const issues: PlotIssue[] = [];
+
+		AdventureLogic.getReadingOrder(adventure.plot).forEach(entry => {
+			const point = entry.plot;
+
+			if (!point.name.trim()) {
+				issues.push({ plot: point, text: 'It has no name' });
+			}
+
+			const parent = AdventureLogic.getPlotPointParent(adventure.plot, point.id);
+			if (parent) {
+				const flow = AdventureLogic.getFlow(parent);
+				if (flow.linked && flow.looseIDs.includes(point.id)) {
+					issues.push({ plot: point, text: 'Nothing leads to it, and it leads nowhere' });
+				}
+			}
+
+			const missing = point.content
+				.filter(c => c.contentType === 'reference')
+				.filter(c => !AdventureLogic.getReferencedElement(c, sourcebooks))
+				.length;
+			if (missing > 0) {
+				issues.push({ plot: point, text: missing === 1 ? 'Something attached to it can\'t be found' : `${missing} things attached to it can't be found` });
+			}
+		});
+
+		return issues;
+	};
+
 	///////////////////////////////////////////////////////////////////////////
 	// Finding things in an adventure
 
@@ -639,6 +788,30 @@ export class AdventureLogic {
 		to.content.push(content);
 
 		return true;
+	};
+
+	// The plot points in the order they're read in, from start to finish: those that are linked in the order the map
+	// sets them out, from the top down, then those that aren't linked to anything. Each one is followed by the points
+	// inside it, before going on to the next
+	static getReadingOrder = (plot: Plot) => {
+		const entries: PlotReadingEntry[] = [];
+
+		const addPoints = (parent: Plot, prefix: string, depth: number) => {
+			const ordered = PlotGraphLogic.getRows(parent).flat();
+			const looseIDs = PlotGraphLogic.getLooseIDs(parent);
+			parent.plots
+				.filter(p => looseIDs.includes(p.id) || !ordered.includes(p))
+				.forEach(p => ordered.push(p));
+
+			ordered.forEach((p, n) => {
+				const number = `${prefix}${n + 1}`;
+				entries.push({ plot: p, number: number, depth: depth });
+				addPoints(p, `${number}.`, depth + 1);
+			});
+		};
+
+		addPoints(plot, '', 0);
+		return entries;
 	};
 
 	///////////////////////////////////////////////////////////////////////////

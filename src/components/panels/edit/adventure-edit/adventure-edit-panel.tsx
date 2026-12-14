@@ -1,20 +1,21 @@
-import { AdventureLogic, PlotPosition } from '@/logic/adventure-logic';
+import { AdventureLogic, PlotElementKind, PlotPosition } from '@/logic/adventure-logic';
 import { Alert, Button, Space, Tabs } from 'antd';
-import { CaretDownOutlined, CaretUpOutlined, EditOutlined, PlusOutlined } from '@ant-design/icons';
-import { Markdown, MarkdownEditor } from '@/components/controls/markdown/markdown';
+import { CaretDownOutlined, CaretUpOutlined, PlusOutlined } from '@ant-design/icons';
+import { Sourcebook, SourcebookElementKind } from '@/models/sourcebook';
 import { Adventure } from '@/models/adventure';
 import { Collections } from '@/utils/collections';
 import { DangerButton } from '@/components/controls/danger-button/danger-button';
+import { Element } from '@/models/element';
 import { Empty } from '@/components/controls/empty/empty';
 import { Expander } from '@/components/controls/expander/expander';
 import { FactoryLogic } from '@/logic/factory-logic';
 import { HeaderText } from '@/components/controls/header-text/header-text';
+import { MarkdownEditor } from '@/components/controls/markdown/markdown';
 import { NameDescEditPanel } from '@/components/panels/edit/name-desc-edit/name-desc-edit-panel';
 import { NumberSpin } from '@/components/controls/number-spin/number-spin';
 import { Plot } from '@/models/plot';
 import { PlotEditPanel } from '@/components/panels/edit/plot-edit/plot-edit-panel';
 import { PlotGraphPanel } from '@/components/panels/plot-graph/plot-graph-panel';
-import { Sourcebook } from '@/models/sourcebook';
 import { TextInput } from '@/components/controls/text-input/text-input';
 import { Utils } from '@/utils/utils';
 import { useState } from 'react';
@@ -32,18 +33,29 @@ interface PlotMove {
 interface Props {
 	adventure: Adventure;
 	sourcebooks: Sourcebook[];
+	// The plot point to start on, when coming back from an editor that was opened from one of them
+	plotPointID?: string;
+	// The element that was being edited from that plot point, to be shown in its content
+	returnedElementID?: string;
 	onChange: (adventure: Adventure) => void;
+	// Given when a new element can be made for a plot point: it's handed the adventure with the element attached
+	onCreateElement?: (adventure: Adventure, plotPointID: string, kind: PlotElementKind, element: Element) => void;
+	// Given when something attached to a plot point can be opened in its own editor: it's handed the adventure as it stands
+	onEditElement?: (adventure: Adventure, plotPointID: string, kind: SourcebookElementKind, sourcebookID: string, elementID: string) => void;
 }
 
 export const AdventureEditPanel = (props: Props) => {
 	const [ adventure, setAdventure ] = useState<Adventure>(Utils.copy(props.adventure));
 	// The plot on show and the point selected in it are held as IDs and looked up in the adventure on every render,
 	// so neither can fall out of step with the adventure when it's edited
-	const [ currentPlotID, setCurrentPlotID ] = useState<string>(adventure.plot.id);
-	const [ selectedPlotID, setSelectedPlotID ] = useState<string | null>(null);
+	// Coming back from an editor opened from a plot point, it's that plot point's content that's on show
+	const startPoint = props.plotPointID ? AdventureLogic.getPlotPoint(adventure.plot, props.plotPointID) : undefined;
+	const startParent = startPoint ? AdventureLogic.getPlotPointParent(adventure.plot, startPoint.id) : undefined;
+	const [ currentPlotID, setCurrentPlotID ] = useState<string>(startParent ? startParent.id : adventure.plot.id);
+	const [ selectedPlotID, setSelectedPlotID ] = useState<string | null>(startParent && startPoint ? startPoint.id : null);
 	// The tabs on show are held here, so that picking another plot point (or none) doesn't send them back to the first
 	const [ adventureTab, setAdventureTab ] = useState<string>('1');
-	const [ plotTab, setPlotTab ] = useState<string>('1');
+	const [ plotTab, setPlotTab ] = useState<string>(startParent ? '2' : '1');
 	const [ lastMove, setLastMove ] = useState<PlotMove | null>(null);
 
 	// A move can be undone for as long as nothing else has been changed since
@@ -169,6 +181,42 @@ export const AdventureEditPanel = (props: Props) => {
 		}
 	};
 
+	// Makes a new element, named after the plot point it's for, and attaches it there
+	const createElement = (plotPointID: string, kind: PlotElementKind) => {
+		const onCreateElement = props.onCreateElement;
+		const copy = Utils.copy(adventure);
+		const point = AdventureLogic.getPlotPoint(copy.plot, plotPointID);
+		if (!onCreateElement || !point) {
+			return;
+		}
+
+		let element: Element;
+		switch (kind) {
+			case 'encounter':
+				element = FactoryLogic.createEncounter();
+				break;
+			case 'montage':
+				element = FactoryLogic.createMontage();
+				break;
+			case 'negotiation':
+				element = FactoryLogic.createNegotiation();
+				break;
+			case 'tactical-map':
+				element = FactoryLogic.createTacticalMap();
+				break;
+		}
+		element.name = point.name;
+
+		point.content.push({
+			id: Utils.guid(),
+			contentType: 'reference',
+			type: kind,
+			contentID: element.id
+		});
+
+		onCreateElement(copy, plotPointID, kind, element);
+	};
+
 	const deletePlotPoint = (id: string) => {
 		const copy = Utils.copy(adventure);
 		// The point is either one of those on show or, when deleted from inside, the plot on show itself
@@ -271,15 +319,6 @@ export const AdventureEditPanel = (props: Props) => {
 			}
 		};
 
-		const movePlotPoint = (index: number, direction: 'up' | 'down') => {
-			const copy = Utils.copy(adventure);
-			copy.plot.plots = Collections.move(copy.plot.plots, index, direction);
-			setAdventure(copy);
-			if (props.onChange) {
-				props.onChange(copy);
-			}
-		};
-
 		return (
 			<Tabs
 				activeKey={adventureTab}
@@ -350,43 +389,6 @@ export const AdventureEditPanel = (props: Props) => {
 								}
 							</Space>
 						)
-					},
-					{
-						key: '4',
-						label: 'Plot Points',
-						children: (
-							<Space orientation='vertical' style={{ width: '100%' }}>
-								<HeaderText
-									extra={
-										<Button type='text' icon={<PlusOutlined />} onClick={() => addPlotPoint()} />
-									}
-								>
-									Plot Points
-								</HeaderText>
-								{
-									currentPlot.plots.map((p, n) => (
-										<Expander
-											key={p.id}
-											title={p.name || 'Unnamed Plot Point'}
-											extra={[
-												<Button key='edit' type='text' title='Edit' icon={<EditOutlined />} onClick={e => { e.stopPropagation(); setSelectedPlotID(p.id); }} />,
-												<Button key='up' type='text' title='Move Up' icon={<CaretUpOutlined />} onClick={e => { e.stopPropagation(); movePlotPoint(n, 'up'); }} />,
-												<Button key='down' type='text' title='Move Down' icon={<CaretDownOutlined />} onClick={e => { e.stopPropagation(); movePlotPoint(n, 'down'); }} />,
-												<DangerButton key='delete' mode='clear' onConfirm={e => { e.stopPropagation(); deletePlotPoint(p.id); }} />
-											]}
-										>
-											<HeaderText>{p.name}</HeaderText>
-											<Markdown text={p.description} />
-										</Expander>
-									))
-								}
-								{
-									currentPlot.plots.length === 0 ?
-										<Empty />
-										: null
-								}
-							</Space>
-						)
 					}
 				]}
 			/>
@@ -394,6 +396,8 @@ export const AdventureEditPanel = (props: Props) => {
 	};
 
 	const getPlotEditor = (plot: Plot) => {
+		const onEditElement = props.onEditElement;
+
 		const changePlotPoint = (plot: Plot) => {
 			const copy = Utils.copy(adventure);
 			// The point is either one of those on show or, when edited from inside, the plot on show itself
@@ -419,12 +423,15 @@ export const AdventureEditPanel = (props: Props) => {
 				sourcebooks={props.sourcebooks}
 				tab={plotTab}
 				onChangeTab={setPlotTab}
+				focusElementID={plot.id === props.plotPointID ? props.returnedElementID : undefined}
 				onChange={changePlotPoint}
 				onSelect={selectPlotPoint}
 				onAddAfter={addPlotPoint}
 				onDuplicate={duplicatePlotPoint}
 				onDelete={deletePlotPoint}
 				onMoveContent={moveContent}
+				onCreateElement={props.onCreateElement ? kind => createElement(plot.id, kind) : undefined}
+				onEditElement={onEditElement ? (kind, sourcebookID, elementID) => onEditElement(adventure, plot.id, kind, sourcebookID, elementID) : undefined}
 			/>
 		);
 	};

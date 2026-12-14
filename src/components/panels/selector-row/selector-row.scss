@@ -19,9 +19,29 @@
 		}
 	}
 
+	&.flash {
+		animation: selector-row-flash 1.6s ease-out 0.2s both;
+
+		// Anyone who has asked for less motion isn't flashed at
+		@media (prefers-reduced-motion: reduce) {
+			animation: none;
+		}
+	}
+
 	.info {
 		text-align: right;
 		font-size: 12px;
 		opacity: 0.5;
+	}
+}
+
+@keyframes selector-row-flash {
+	0%,
+	30% {
+		box-shadow: 0 0 0 2px var(--fs-accent);
+	}
+
+	100% {
+		box-shadow: 0 0 0 2px transparent;
 	}
 }

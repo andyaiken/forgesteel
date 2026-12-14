@@ -16,6 +16,16 @@
 		text-overflow: ellipsis;
 	}
 
+	// Something just edited in its own editor, flashed once on coming back to it
+	.content-returned .ant-collapse {
+		animation: content-returned-flash 1.6s ease-out 0.2s both;
+
+		// Anyone who has asked for less motion isn't flashed at
+		@media (prefers-reduced-motion: reduce) {
+			animation: none;
+		}
+	}
+
 	.content-move {
 		margin-top: 10px;
 	}
@@ -31,5 +41,26 @@
 			letter-spacing: 1px;
 			color: var(--fs-text-muted);
 		}
+	}
+}
+
+// In the drawer for attaching something from the Library: making a new one instead
+.plot-create {
+	.plot-create-hint {
+		margin-top: 5px;
+		font-size: 12px;
+		color: var(--fs-text-muted);
+	}
+}
+
+@keyframes content-returned-flash {
+	0%,
+	30% {
+		box-shadow: 0 0 0 3px var(--fs-accent);
+		background-color: var(--fs-accent-wash);
+	}
+
+	100% {
+		box-shadow: 0 0 0 3px transparent;
 	}
 }

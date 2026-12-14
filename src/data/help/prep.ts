@@ -178,6 +178,8 @@ Either way, each plot point shows what it holds - an icon for each kind of conte
 
 Click a plot point to read it. When you're running the adventure, you can start any of its elements straight from there.
 
+To read the whole adventure from start to finish, choose **Print** in the view selector at the top right. This sets it out as one document: the introduction, then every plot point in turn, numbered, with the ones inside each straight after it. Under each plot point, **Leads to** says where it goes next; click one to jump to it. Use your browser's **Print** command to print it, or to save it as a PDF (see [Printing Library elements](#/help/library-print)).
+
 **In the editor**, the plot is on one side and whatever you've selected is edited on the other. With nothing selected, that's the adventure itself: its name and description, its **Party** (the heroes it's designed for) and its **Sections** (the introduction and hooks).
 
 To add plot points:
@@ -186,12 +188,20 @@ To add plot points:
 * On the map, the selected plot point has a **+** on its bottom edge. Click it to add a plot point after that one, or drag it onto another plot point to link the two.
 * Double-click an empty part of the map to add a plot point that isn't linked to anything. Plot points with no links are set out under the map as **Not connected**.
 
+Getting around the map, and what it tells you:
+
+* Select a linked plot point and every route through it is picked out: the plot points that lead to it and those it leads on to. Everything else is dimmed.
+* Under the title, the totals count the plot points and victories. When it matters which way the heroes go, they also say how many victories one route can earn, from the fewest to the most.
+* If anything looks like it needs seeing to - a plot point with no name, one that isn't linked to the rest, or something attached that can't be found - the totals say how many **things to check** there are. Click it for the list, and click one to go to it.
+* The buttons in the corner zoom the map in and out; click the percentage to go back to full size, or the last button to fit the whole map in. You can also zoom by pinching a trackpad, or with the mouse wheel while holding Ctrl (Cmd on a Mac). Drag an empty part of the map to move around it.
+* Inside a plot point, the plot points that hold it are listed above its name; click one to go back up.
+
 To rearrange them, switch to the outline and drag a plot point by its handle: drop it between two others to move it, or onto another to put it inside. The buttons on the selected plot point do the same, a step at a time. Links only run between plot points that sit alongside each other, so moving a plot point into or out of another removes its links. You're told when that happens, and can undo the move.
 
 A selected plot point has four tabs:
 
 * **Plot Point** - name and description.
-* **Content** - what happens there, in order. The buttons at the bottom add text, read-aloud text, a note for the director, a power roll or a picture, or attach an encounter, montage, negotiation, map or anything else from the Library. Each piece can be moved up and down, or to another plot point.
+* **Content** - what happens there, in order. The buttons at the bottom add text, read-aloud text, a note for the director, a power roll or a picture, or attach an encounter, montage, negotiation, map or anything else from the Library. For an encounter, montage, negotiation or map you can make a **New** one instead: the adventure is saved, and the new one opens to be built, already attached to the plot point and named after it. When you save it (or cancel), you come back to the adventure where you left it. Anything attached from your homebrew has an **Edit** button that works the same way: the adventure is saved, the element's own editor opens, and you come back here afterwards. Each piece can be moved up and down, or to another plot point.
 * **Links** - where the plot point leads. Give a link a label ("If the heroes are caught") and it's shown on the map.
 * **Preview** - the plot point as it will read.
 

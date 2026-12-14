@@ -3,6 +3,8 @@ import { MonsterLabel, TerrainLabel } from '@/components/panels/monster-label/mo
 import { Terrain, TerrainSection } from '@/models/terrain';
 import { AbilityPanel } from '@/components/panels/elements/ability-panel/ability-panel';
 import { AbilityUsage } from '@/enums/ability-usage';
+import { Adventure } from '@/models/adventure';
+import { AdventureDocument } from '@/components/panels/adventure-document/adventure-document';
 import { Ancestry } from '@/models/ancestry';
 import { AncestryLogic } from '@/logic/ancestry-logic';
 import { Career } from '@/models/career';
@@ -52,6 +54,14 @@ interface Props {
 export const PrintSheet = (props: Props) => {
 	let content = null;
 	switch (props.type) {
+		case 'adventure':
+			content = (
+				<AdventureDocument
+					adventure={props.element as Adventure}
+					sourcebooks={props.sourcebooks}
+				/>
+			);
+			break;
 		case 'ancestry':
 			content = (
 				<AncestrySheet

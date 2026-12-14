@@ -1,3 +1,4 @@
+import { EditorReturn, useNavigation } from '@/hooks/use-navigation';
 import { MAX_CHAT_CODE_LENGTH, SharedElementKind, SharingLogic } from '@/logic/sharing-logic';
 import { Sourcebook, SourcebookElementKind } from '@/models/sourcebook';
 import { useBuiltInSourcebooks, useHeroes, useHomebrewSourcebooks, useOptions, useSourcebooks } from '@/contexts/data-context';
@@ -39,7 +40,6 @@ import { Title } from '@/models/title';
 import { UpdateLogic } from '@/logic/update/update-logic';
 import { Utils } from '@/utils/utils';
 import { notification } from 'antd';
-import { useNavigation } from '@/hooks/use-navigation';
 
 interface Props {
 	notify: ReturnType<typeof notification.useNotification>[0];
@@ -842,7 +842,7 @@ export const useLibraryActions = (props: Props) => {
 		setDrawer(null);
 	};
 
-	const saveLibraryElement = (kind: SourcebookElementKind, sourcebookID: string, element: Element) => {
+	const saveLibraryElement = (kind: SourcebookElementKind, sourcebookID: string, element: Element, returnTo?: EditorReturn) => {
 		Analytics.logHomebrewEdited(kind);
 
 		const copy = Utils.copy(homebrewSourcebooks);
@@ -925,8 +925,67 @@ export const useLibraryActions = (props: Props) => {
 							persistHero(hero);
 						});
 				})
-				.then(() => navigation.goToLibrary(kind, element.id));
+				.then(() => returnTo ? navigation.goToEditorReturn(returnTo) : navigation.goToLibrary(kind, element.id, true));
 		}
+	};
+
+	// Saves an adventure along with a new element made for one of its plot points (and already attached to it),
+	// then opens the new element's editor. When that's done with, it goes back to the adventure, at that plot point.
+	// Both are saved at once, so the new element is never left in the Library unattached
+	const createInAdventure = (sourcebookID: string, adventure: Adventure, plotPointID: string, kind: 'encounter' | 'montage' | 'negotiation' | 'tactical-map', element: Element) => {
+		Analytics.logHomebrewCreated(kind);
+
+		const copy = Utils.copy(homebrewSourcebooks);
+		const sourcebook = copy.find(sb => sb.id === sourcebookID);
+		if (!sourcebook) {
+			return;
+		}
+
+		sourcebook.adventures = sourcebook.adventures.map(x => x.id === adventure.id ? adventure : x);
+		switch (kind) {
+			case 'encounter':
+				sourcebook.encounters.push(element as Encounter);
+				break;
+			case 'montage':
+				sourcebook.montages.push(element as Montage);
+				break;
+			case 'negotiation':
+				sourcebook.negotiations.push(element as Negotiation);
+				break;
+			case 'tactical-map':
+				sourcebook.tacticalMaps.push(element as TacticalMap);
+				break;
+		}
+
+		persistHomebrewSourcebook(sourcebook)
+			.then(() => navigation.goToLibraryEdit(kind, sourcebook.id, element.id, undefined, {
+				returnTo: {
+					path: `/library/edit/adventure/${sourcebook.id}/${adventure.id}`,
+					plotPointID: plotPointID,
+					elementID: element.id
+				}
+			}));
+	};
+
+	// Saves an adventure, then opens the editor for something attached to one of its plot points.
+	// When that's done with, it goes back to the adventure, at that plot point
+	const editFromAdventure = (adventureSourcebookID: string, adventure: Adventure, plotPointID: string, kind: SourcebookElementKind, sourcebookID: string, elementID: string) => {
+		const copy = Utils.copy(homebrewSourcebooks);
+		const sourcebook = copy.find(sb => sb.id === adventureSourcebookID);
+		if (!sourcebook) {
+			return;
+		}
+
+		sourcebook.adventures = sourcebook.adventures.map(x => x.id === adventure.id ? adventure : x);
+
+		persistHomebrewSourcebook(sourcebook)
+			.then(() => navigation.goToLibraryEdit(kind, sourcebookID, elementID, undefined, {
+				returnTo: {
+					path: `/library/edit/adventure/${sourcebook.id}/${adventure.id}`,
+					plotPointID: plotPointID,
+					elementID: elementID
+				}
+			}));
 	};
 
 	const importLibraryElement = (kind: SourcebookElementKind, sourcebookID: string, element: Element) => {
@@ -1114,6 +1173,8 @@ export const useLibraryActions = (props: Props) => {
 		moveLibraryElement,
 		deleteLibraryElement,
 		saveLibraryElement,
+		createInAdventure,
+		editFromAdventure,
 		importLibraryElement,
 		copyLibraryElementCode,
 		exportLibraryElementData,

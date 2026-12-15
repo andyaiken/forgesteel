@@ -38,17 +38,36 @@ const floatingSelector = '.ant-popover:not(.ant-popover-hidden), .ant-dropdown:n
  * screenshot is taken, which is silent - nothing fails, the shot is just wrong on some runs.
  */
 export const waitForFloatingLayoutStable = async (page, selector) => {
+	// Several matching frames, not two: a popup antd hasn't aligned yet can sit still for a
+	// frame or two before it jumps to its trigger
+	const stableFrames = 3;
 	let previous = null;
-	for (let i = 0; i < 10; i++) {
+	let matches = 0;
+	for (let i = 0; i < 60; i++) {
 		await page.evaluate(() => new Promise(requestAnimationFrame));
 		const current = await page.evaluate(sel => JSON.stringify(
 			[ ...document.querySelectorAll(sel) ].map(el => {
 				const r = el.getBoundingClientRect();
+				// A popover or dropdown is anchored to its trigger, so one in the top-left corner
+				// is where antd puts it before it has been aligned - never where it ends up.
+				// (Drawers and modals can legitimately sit there, so they aren't checked.)
+				const anchored = el.matches('.ant-popover, .ant-dropdown, .ant-select-dropdown');
+				// (Nor are ones with no size, which aren't being shown at all.)
+				if (anchored && (r.width > 0) && (Math.round(r.x) <= 0) && (Math.round(r.y) <= 0)) {
+					return 'unaligned';
+				}
 				return [ Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height) ];
 			})
 		), selector);
 
-		if (current === previous) {
+		if (current.includes('unaligned')) {
+			previous = null;
+			matches = 0;
+			continue;
+		}
+
+		matches = (current === previous) ? matches + 1 : 0;
+		if (matches >= stableFrames - 1) {
 			return;
 		}
 		previous = current;

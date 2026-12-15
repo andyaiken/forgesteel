@@ -904,7 +904,6 @@ export const EncounterRunPanel = (props: Props) => {
 						<EncounterDifficultyPanel
 							encounter={encounter}
 							sourcebooks={props.sourcebooks}
-							showHeader={false}
 						/>
 					</div>
 					{

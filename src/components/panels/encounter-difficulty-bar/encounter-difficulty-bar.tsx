@@ -17,7 +17,8 @@ import './encounter-difficulty-bar.scss';
 interface Props {
 	encounter: Encounter;
 	sourcebooks: Sourcebook[];
-	onPartyChange: (party: EncounterParty | null) => void;
+	// Leave out for a read-only bar: the party can't be changed and the builder guidance is hidden
+	onPartyChange?: (party: EncounterParty | null) => void;
 	onRescale?: (from: RescaleParty, to: RescaleParty, difficulty: EncounterDifficulty) => void;
 }
 
@@ -87,10 +88,10 @@ export const EncounterDifficultyBar = (props: Props) => {
 
 	const party: EncounterParty = props.encounter.party || { count: heroCount, level: heroLevel, victories: heroVictories };
 	const setParty = (field: 'count' | 'level' | 'victories', value: number) => {
-		props.onPartyChange({ ...party, heroFolder: undefined, [field]: value });
+		props.onPartyChange?.({ ...party, heroFolder: undefined, [field]: value });
 	};
 	const setFolder = (folder: string) => {
-		props.onPartyChange(folder ? { ...party, heroFolder: folder } : { count: heroCount, level: heroLevel, victories: heroVictories });
+		props.onPartyChange?.(folder ? { ...party, heroFolder: folder } : { count: heroCount, level: heroLevel, victories: heroVictories });
 	};
 
 	const startEditing = () => {
@@ -142,7 +143,9 @@ export const EncounterDifficultyBar = (props: Props) => {
 				<div className='difficulty-stats'>
 					<div className='stat'><span className='stat-value'>{strength}</span><span className='stat-label'>EV</span></div>
 					<div className='stat'><span className='stat-value'>{monsterCount}</span><span className='stat-label'>monsters</span></div>
-					<div className='stat'><span className='stat-value'>{victories}</span><span className='stat-label'>{victories === 1 ? 'victory' : 'victories'}</span></div>
+					<Tooltip title='Victories the heroes earn by winning this encounter'>
+						<div className='stat'><span className='stat-value'>+{victories}</span><span className='stat-label'>{victories === 1 ? 'victory' : 'victories'}</span></div>
+					</Tooltip>
 				</div>
 			</div>
 			<div className='difficulty-track'>
@@ -205,17 +208,17 @@ export const EncounterDifficultyBar = (props: Props) => {
 									: null
 							}
 							<div className='party-buttons'>
-								{props.encounter.party ? <Button size='small' type='text' onClick={() => { props.onPartyChange(null); setEditingParty(false); }}>Use Settings</Button> : null}
+								{props.encounter.party ? <Button size='small' type='text' onClick={() => { props.onPartyChange?.(null); setEditingParty(false); }}>Use Settings</Button> : null}
 								<Button size='small' onClick={() => setEditingParty(false)}>Done</Button>
 							</div>
 						</div>
 						:
 						<div className='party-line'>
 							<span>
-								{heroCount} {heroCount === 1 ? 'hero' : 'heroes'} · level {heroLevel} · {heroVictories} {heroVictories === 1 ? 'victory' : 'victories'}
+								{heroCount} {heroCount === 1 ? 'hero' : 'heroes'} · level {heroLevel} · {heroVictories} {heroVictories === 1 ? 'victory' : 'victories'} so far
 								<span className='party-source'>{getPartySource()}</span>
 							</span>
-							<Button size='small' type='link' onClick={startEditing}>Change</Button>
+							{props.onPartyChange ? <Button size='small' type='link' onClick={startEditing}>Change</Button> : null}
 						</div>
 				}
 				{
@@ -238,7 +241,7 @@ export const EncounterDifficultyBar = (props: Props) => {
 						<div className='party-note'>The heroes are at different levels; difficulty uses their average (level {heroLevel}).</div>
 						: null
 				}
-				<div className='group-guidance'>Aim for {heroValue}–{heroValue * 2} EV per group</div>
+				{props.onPartyChange ? <div className='group-guidance'>Aim for {heroValue}–{heroValue * 2} EV per group</div> : null}
 			</div>
 		</div>
 	);

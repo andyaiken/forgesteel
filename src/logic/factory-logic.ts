@@ -1273,6 +1273,7 @@ export class FactoryLogic {
 			patreonConnected: false,
 			usePatreonWarehouse: false,
 			patreonConnections: [],
+			useDropbox: false,
 			dataSource: undefined
 		};
 	};

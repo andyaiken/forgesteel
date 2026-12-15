@@ -18,6 +18,16 @@ export class Config {
 	};
 
 	/**
+	 * The app key of the Dropbox app that users' data is stored through, from VITE_DROPBOX_CLIENT_ID;
+	 * if there isn't one, storing data in Dropbox isn't offered.
+	 */
+	static getDropboxClientID = (env: Record<string, string | undefined> = import.meta.env): string => {
+		const value = env.VITE_DROPBOX_CLIENT_ID;
+		// In the live site, a setting the container doesn't provide is left as its placeholder (see .env.production)
+		return (value && !value.startsWith('FORGESTEEL_')) ? value.trim() : '';
+	};
+
+	/**
 	 * The relay (TURN) server that connected players' devices fall back on when they can't connect directly, if one is set up;
 	 * from VITE_TURN_URLS (several addresses can be separated by commas), VITE_TURN_USERNAME and VITE_TURN_CREDENTIAL.
 	 */

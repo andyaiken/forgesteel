@@ -9,7 +9,8 @@ interface Props {
 export const WarehouseActionsPanel = (props: Props) => {
 	const navigate = useNavigate();
 	const showTransferButton = props.connectionSettings.useManualWarehouse
-		|| props.connectionSettings.usePatreonWarehouse;
+		|| props.connectionSettings.usePatreonWarehouse
+		|| props.connectionSettings.useDropbox;
 
 	const goToTransferPage = () => {
 		navigate('/transfer');

@@ -25,6 +25,7 @@ const defaultSettings: ConnectionSettings = {
 	patreonConnected: false,
 	usePatreonWarehouse: false,
 	patreonConnections: [],
+	useDropbox: false,
 	dataSource: undefined
 };
 

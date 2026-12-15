@@ -1,7 +1,7 @@
 {
 	"name": "forgesteel",
 	"private": true,
-	"version": "15.5.2",
+	"version": "15.6.0",
 	"type": "module",
 	"engines": {
 		"node": ">=24"

@@ -8,6 +8,8 @@ interface ImportMetaEnv {
 	readonly VITE_TURN_URLS?: string;
 	readonly VITE_TURN_USERNAME?: string;
 	readonly VITE_TURN_CREDENTIAL?: string;
+	// The app key of the Dropbox app used to store data in users' Dropboxes, if any
+	readonly VITE_DROPBOX_CLIENT_ID?: string;
 }
 
 interface ImportMeta {

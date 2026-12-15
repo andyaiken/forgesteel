@@ -381,7 +381,7 @@ On a phone:
 
 If you play from your phone, consider [installing the app](#/help/install-app), so it opens in its own window without the browser's toolbars, and works without a signal.
 
-Remember that your heroes are stored on the device you made them on. To use a hero on your phone that you built on your computer, export it and import it on your phone; see [Exporting and sharing a hero](#/help/hero-export).
+Remember that your heroes are stored on the device you made them on. To use a hero on your phone that you built on your computer, export it and import it on your phone; see [Exporting and sharing a hero](#/help/hero-export). Or keep your heroes in Dropbox, and they'll be on every device; see [Storing your data in Dropbox](#/help/dropbox).
 `
 };
 

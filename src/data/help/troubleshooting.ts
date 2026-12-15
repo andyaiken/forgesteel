@@ -117,15 +117,15 @@ Because your data is stored in your browser, a few things can make it disappear:
 
 * Visit the [Backup](#/help/backup) page from time to time and download your heroes and sourcebooks. It only takes a moment.
 * Export heroes you care about, and homebrew sourcebooks you've put work into.
-* If you're a Patreon supporter, use [cloud storage](#/help/cloud), which keeps your data on the server.
+* Keep your data in [Dropbox](#/help/dropbox), or if you're a Patreon supporter, use [cloud storage](#/help/cloud), which keeps your data on the server.
 
 **If your data has gone**:
 
 * Check you're using the same browser, on the same device, and not a private window.
 * If you have a backup, import the hero files on the Heroes screen, and the sourcebook files from the **Homebrew** toolbar in the Library.
-* If you used cloud storage, check that you're still connected under **Connections** in [Settings](#/help/settings).
+* If you used Dropbox or cloud storage, check that you're still connected under **Connections** in [Settings](#/help/settings). If you used Dropbox, your heroes and sourcebooks are also files in **Apps / Forge Steel** in your Dropbox, which you can import by hand.
 
-Unfortunately, if there's no backup and no cloud copy, there's no way to get the data back - nothing is stored anywhere else.
+Unfortunately, if there's no backup and no Dropbox or cloud copy, there's no way to get the data back - nothing is stored anywhere else.
 `
 };
 

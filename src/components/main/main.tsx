@@ -9,6 +9,7 @@ import { DataService } from '@/services/data-service';
 import { ErrorBoundary } from '@/components/controls/error-boundary/error-boundary';
 import { FooterParams } from '@/components/panels/app-footer/app-footer';
 import { RulesPage } from '@/enums/rules-page';
+import { useDropboxEvents } from '@/hooks/use-dropbox-events';
 import { useErrorListener } from '@/hooks/use-error-listener';
 import { useHeroActions } from '@/hooks/use-hero-actions';
 import { useLibraryActions } from '@/hooks/use-library-actions';
@@ -34,6 +35,9 @@ export const Main = (props: Props) => {
 	const [ spinning, setSpinning ] = useState(false);
 
 	useErrorListener(event => setErrors([ ...errors, event ]));
+
+	// Dropbox storage: ask which version to keep when a file was changed on another device, and say when working offline
+	useDropboxEvents(notify);
 
 	// A player's connection to a director's session; it lasts while they move between pages
 	const playerConnection = usePlayerConnection();

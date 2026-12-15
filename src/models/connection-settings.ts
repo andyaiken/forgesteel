@@ -1,6 +1,6 @@
 import { PatreonConnection } from '@/models/patreon-connection';
 
-export type FSDataSource = 'Local' | 'Patron' | 'Warehouse' | undefined;
+export type FSDataSource = 'Local' | 'Patron' | 'Warehouse' | 'Dropbox' | undefined;
 
 export interface ConnectionSettings {
 	useManualWarehouse: boolean;
@@ -9,5 +9,6 @@ export interface ConnectionSettings {
 	patreonConnected: boolean;
 	usePatreonWarehouse: boolean;
 	patreonConnections: PatreonConnection[];
+	useDropbox: boolean;
 	dataSource: FSDataSource;
 }

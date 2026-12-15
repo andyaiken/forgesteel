@@ -156,6 +156,10 @@ export class UpdateLogic {
 		if (settings.patreonConnections === undefined) {
 			settings.patreonConnections = [];
 		}
+
+		if (settings.useDropbox === undefined) {
+			settings.useDropbox = false;
+		}
 	};
 
 	static updateCulture = (culture: Culture) => {

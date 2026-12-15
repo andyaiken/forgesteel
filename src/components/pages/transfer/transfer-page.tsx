@@ -19,6 +19,7 @@ import { SourcebookMergeLogic } from '@/logic/merge/sourcebook-merge-logic';
 import { SourcebookPanel } from '@/components/panels/elements/sourcebook-panel/sourcebook-panel';
 import { StorageServiceFactory } from '@/services/storage/storage-service-factory';
 import { Utils } from '@/utils/utils';
+import { WarehouseService } from '@/services/storage/warehouse-service';
 import { useNavigation } from '@/hooks/use-navigation';
 
 import './transfer-page.scss';
@@ -32,6 +33,11 @@ export const TransferPage = (props: Props) => {
 
 	const [ mergeBehavior, setMergeBehavior ] = useState<MergeDuplicateBehavior>(MergeDuplicateBehavior.Skip);
 	const [ copyLocalOpen, setCopyLocalOpen ] = useState<boolean>(false);
+	const [ merging, setMerging ] = useState<boolean>(false);
+
+	// Dropbox has its own merge controls (below); everything else on the page is as it is for the Warehouse
+	const usingDropbox = props.connectionSettings.useDropbox && !props.connectionSettings.useManualWarehouse;
+	const remoteName = usingDropbox ? 'Dropbox' : 'the Warehouse';
 
 	const [ localHeroes, setLocalHeroes ] = useState<Hero[]>([]);
 	const [ localHomebrewSourcebooks, setLocalHomebrewSourcebooks ] = useState<Sourcebook[]>([]);
@@ -61,7 +67,7 @@ export const TransferPage = (props: Props) => {
 		const ds = new DataService(storage);
 		ds.initialize().catch(err => {
 			notify.error({
-				title: 'Error connecting to Warehouse',
+				title: usingDropbox ? 'Error connecting to Dropbox' : 'Error connecting to Warehouse',
 				description: Utils.getErrorMessage(err),
 				placement: 'top'
 			});
@@ -98,6 +104,143 @@ export const TransferPage = (props: Props) => {
 		}
 		setLocalHomebrewSourcebooks(homebrewCopy);
 	};
+
+	// #region Dropbox merging
+	// Merges in either direction, writing only what the merge adds or overwrites; nothing is deleted
+
+	// The items a merge from source into target writes: those only in the source, and if duplicates are replaced, those in both
+	const getItemsToWrite = <T extends { id: string }>(source: T[], target: T[]) => {
+		return source.filter(item => (mergeBehavior === MergeDuplicateBehavior.Replace) || !target.some(t => t.id === item.id));
+	};
+
+	const reportMerge = (heroCount: number, sourcebookCount: number, destination: string) => {
+		notify.success({
+			title: 'Merged',
+			description: `Copied ${heroCount} ${heroCount === 1 ? 'hero' : 'heroes'} and ${sourcebookCount} ${sourcebookCount === 1 ? 'sourcebook' : 'sourcebooks'} to ${destination}.`,
+			placement: 'top'
+		});
+	};
+
+	const mergeLocalIntoDropbox = async () => {
+		setMerging(true);
+		try {
+			const heroes = getItemsToWrite(localHeroes, remoteHeroes);
+			for (const hero of heroes) {
+				await warehouseDs.saveHero(hero);
+			}
+			setRemoteHeroes(HeroMergeLogic.merge(localHeroes, remoteHeroes, mergeBehavior));
+
+			const sourcebooks = getItemsToWrite(localHomebrewSourcebooks, remoteHomebrewSourcebooks);
+			for (const sourcebook of sourcebooks) {
+				await warehouseDs.saveSourcebook(sourcebook);
+			}
+			setRemoteHomebrewSourcebooks(SourcebookMergeLogic.merge(localHomebrewSourcebooks, remoteHomebrewSourcebooks, mergeBehavior));
+
+			reportMerge(heroes.length, sourcebooks.length, 'Dropbox');
+		} catch (err) {
+			console.error(err);
+			notify.error({ title: 'Error merging into Dropbox', description: Utils.getErrorMessage(err), placement: 'top' });
+		} finally {
+			setMerging(false);
+		}
+	};
+
+	const mergeDropboxIntoLocal = async () => {
+		setMerging(true);
+		try {
+			const heroes = getItemsToWrite(remoteHeroes, localHeroes);
+			for (const hero of heroes) {
+				await localDs.saveHero(hero);
+			}
+			setLocalHeroes(HeroMergeLogic.merge(remoteHeroes, localHeroes, mergeBehavior));
+
+			const sourcebooks = getItemsToWrite(remoteHomebrewSourcebooks, localHomebrewSourcebooks);
+			for (const sourcebook of sourcebooks) {
+				await localDs.saveSourcebook(sourcebook);
+			}
+			setLocalHomebrewSourcebooks(SourcebookMergeLogic.merge(remoteHomebrewSourcebooks, localHomebrewSourcebooks, mergeBehavior));
+
+			reportMerge(heroes.length, sourcebooks.length, 'this browser');
+		} catch (err) {
+			console.error(err);
+			notify.error({ title: 'Error merging into local storage', description: Utils.getErrorMessage(err), placement: 'top' });
+		} finally {
+			setMerging(false);
+		}
+	};
+
+	// Patrons' data was in the Patron Warehouse before they connected Dropbox; this copies it across, only reading the warehouse
+	const mergePatronWarehouseIntoDropbox = async () => {
+		setMerging(true);
+		try {
+			const patronSettings = Utils.copy(props.connectionSettings);
+			patronSettings.useDropbox = false;
+			const patronDs = new DataService(new WarehouseService(patronSettings));
+			await patronDs.initialize();
+
+			const patronHeroes = (await Promise.all((await patronDs.getHeroes()).map(h => patronDs.getHero(h.id)))).filter(h => !!h);
+			const heroes = getItemsToWrite(patronHeroes, remoteHeroes);
+			for (const hero of heroes) {
+				await warehouseDs.saveHero(hero);
+			}
+			setRemoteHeroes(HeroMergeLogic.merge(patronHeroes, remoteHeroes, mergeBehavior));
+
+			const patronSourcebooks = (await patronDs.getHomebrew()) ?? [];
+			const sourcebooks = getItemsToWrite(patronSourcebooks, remoteHomebrewSourcebooks);
+			for (const sourcebook of sourcebooks) {
+				await warehouseDs.saveSourcebook(sourcebook);
+			}
+			setRemoteHomebrewSourcebooks(SourcebookMergeLogic.merge(patronSourcebooks, remoteHomebrewSourcebooks, mergeBehavior));
+
+			reportMerge(heroes.length, sourcebooks.length, 'Dropbox');
+		} catch (err) {
+			console.error(err);
+			notify.error({ title: 'Error merging the Patron Warehouse into Dropbox', description: Utils.getErrorMessage(err), placement: 'top' });
+		} finally {
+			setMerging(false);
+		}
+	};
+
+	const getDropboxMergeSection = () => {
+		return (
+			<>
+				<HeaderText level={4}>Merge</HeaderText>
+				<p>
+					Merging copies items from one place to the other. Items that are only in one place are copied across;
+					nothing is deleted.
+				</p>
+				<LabelControl
+					label='When the same item (by id) is in both places:'
+					control={
+						<Segmented<MergeDuplicateBehavior>
+							value={mergeBehavior}
+							onChange={setMergeBehavior}
+							options={[
+								{ value: MergeDuplicateBehavior.Skip, label: 'Leave it as it is' },
+								{ value: MergeDuplicateBehavior.Replace, label: 'Overwrite it' }
+							]}
+						/>
+					}
+				/>
+				<Flex gap='small' wrap={true}>
+					<Button type='primary' loading={merging} onClick={mergeLocalIntoDropbox}>
+						Merge Local data into Dropbox
+					</Button>
+					<Button type='primary' loading={merging} onClick={mergeDropboxIntoLocal}>
+						Merge Dropbox data into Local
+					</Button>
+					{
+						props.connectionSettings.usePatreonWarehouse ?
+							<Button type='primary' loading={merging} onClick={mergePatronWarehouseIntoDropbox}>
+								Merge Patron Warehouse data into Dropbox
+							</Button>
+							: null
+					}
+				</Flex>
+			</>
+		);
+	};
+	// #endregion
 
 	const initializeData = () => {
 		localDs.getHeroes()
@@ -140,7 +283,7 @@ export const TransferPage = (props: Props) => {
 	);
 
 	const usingRemoteWarehouse = () => {
-		return props.connectionSettings.useManualWarehouse || props.connectionSettings.usePatreonWarehouse;
+		return props.connectionSettings.useManualWarehouse || props.connectionSettings.usePatreonWarehouse || props.connectionSettings.useDropbox;
 	};
 
 	const getHeroSection = (heroes: Hero[]) => {
@@ -250,30 +393,37 @@ export const TransferPage = (props: Props) => {
 		} else {
 			return (
 				<Space orientation='vertical' style={{ width: '100%' }}>
-					<HeaderText level={4}>Move Local data into the Warehouse</HeaderText>
-					<LabelControl
-						label='What to do when there is a duplicate item (by id) in the warehouse?'
-						control={
-							<Segmented<MergeDuplicateBehavior>
-								value={mergeBehavior}
-								onChange={setMergeBehavior}
-								options={[ MergeDuplicateBehavior.Replace, MergeDuplicateBehavior.Skip ]}
-							/>
-						}
-					/>
-					<Button
-						type='primary'
-						onClick={() => mergeToWarehouse()}
-					>
-						Merge Local data into Warehouse
-					</Button>
+					{
+						usingDropbox ?
+							getDropboxMergeSection()
+							:
+							<>
+								<HeaderText level={4}>Move Local data into the Warehouse</HeaderText>
+								<LabelControl
+									label='What to do when there is a duplicate item (by id) in the warehouse?'
+									control={
+										<Segmented<MergeDuplicateBehavior>
+											value={mergeBehavior}
+											onChange={setMergeBehavior}
+											options={[ MergeDuplicateBehavior.Replace, MergeDuplicateBehavior.Skip ]}
+										/>
+									}
+								/>
+								<Button
+									type='primary'
+									onClick={() => mergeToWarehouse()}
+								>
+									Merge Local data into Warehouse
+								</Button>
 
-					<HeaderText level={4}>Copy Warehouse data to Local storage</HeaderText>
-					<Alert
-						type='warning'
-						title='This replaces the local content completely!'
-					/>
-					{getCopyLocalButton()}
+								<HeaderText level={4}>Copy Warehouse data to Local storage</HeaderText>
+								<Alert
+									type='warning'
+									title='This replaces the local content completely!'
+								/>
+								{getCopyLocalButton()}
+							</>
+					}
 
 					<HeaderText level={2}>Content Overview</HeaderText>
 
@@ -293,7 +443,7 @@ export const TransferPage = (props: Props) => {
 						</div>
 					</Expander>
 
-					<HeaderText level={3}>Warehouse Storage</HeaderText>
+					<HeaderText level={3}>{usingDropbox ? 'Dropbox' : 'Warehouse'} Storage</HeaderText>
 
 					<Spin spinning={loadingRemoteHeroes}>
 						<Expander title={`Heroes (${remoteHeroes.length})`}>
@@ -334,11 +484,11 @@ export const TransferPage = (props: Props) => {
 						But it also means that you can't access your data across browsers, and a browser reset could wipe all your data.
 					</p>
 					<p>
-						However, once you have connected with the Warehouse, you have access to persistent, remote storage
+						However, once you have connected with {remoteName}, you have access to persistent, remote storage
 						that you can use to keep data and access it across devices, and which won't get wiped if your browser cache clears.
 					</p>
 					<p>
-						Use this page to transfer data between the browser storage (Local), and the Warehouse.
+						Use this page to transfer data between the browser storage (Local), and {remoteName}.
 					</p>
 					<h4>Some important notes:</h4>
 					<p>

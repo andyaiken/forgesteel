@@ -43,7 +43,7 @@ Click **Settings** at the bottom right of any screen. Settings are grouped into 
 * **Encounter / Montage Difficulty** - the party to calculate difficulty for: your active heroes, or a number, level and victory count of your choosing.
 * **Tactical Maps** - square size, for the director's view and the second screen.
 * **Homebrewing** - clipboard buttons for copying features and abilities.
-* **Connections** - Patreon and cloud storage. See [Cloud storage](#/help/cloud).
+* **Connections** - Patreon, cloud storage and Dropbox. See [Cloud storage](#/help/cloud) and [Storing your data in Dropbox](#/help/dropbox).
 
 The **Advanced** tab is for **feature flags**: codes that switch on experimental or supporter-only features.
 `
@@ -68,6 +68,49 @@ The **Data Transfer** page also lets you copy the warehouse's contents back into
 If you run your own warehouse server, you can connect to it manually from the same section.
 
 When you're connected to a warehouse, you can show where your data is coming from by switching on **Show data source** under **Appearance**.
+
+Not a supporter? You can keep your data in your own Dropbox instead; see [Storing your data in Dropbox](#/help/dropbox). If you're a supporter and you turn Dropbox on, your data is kept in Dropbox rather than the warehouse.
+`
+};
+
+const dropbox: HelpTopic = {
+	id: 'dropbox',
+	title: 'Storing your data in Dropbox',
+	summary: 'Keeping your heroes and homebrew in your own Dropbox, to use them on any device.',
+	image: null,
+	content: `
+You can keep your heroes, homebrew sourcebooks and session in your own Dropbox, rather than only in your browser. That means the same data on every device you use Forge Steel on, and it isn't lost if you clear your browser's data. It's free, and it's off unless you turn it on.
+
+To set it up, open [Settings](#/help/settings) and expand **Connections**:
+
+1. Click **Connect Dropbox**, sign in to Dropbox, and click **Allow**.
+2. You're brought back to the **Data Transfer** page. Click **Merge Local data into Dropbox** to copy across the heroes and sourcebooks already in this browser. If you're a Patreon supporter whose data is in the [warehouse](#/help/cloud), click **Merge Patron Warehouse data into Dropbox** as well; the warehouse is left as it is.
+3. Click **Return**.
+
+Do the same on each of your other devices, to bring in anything that's only on that device. Merging copies across anything that's only in one place, and never deletes anything. You choose what happens to an item that's in both places: leave it as it is, or overwrite it.
+
+If you don't see **Connect Dropbox**, this copy of Forge Steel isn't set up to use Dropbox.
+
+**Where the files are**
+
+Forge Steel can only see its own folder in your Dropbox, **Apps / Forge Steel**. Each hero and each homebrew sourcebook is a file there, in the same format as an exported one, so you can also import them by hand, or keep a copy somewhere else.
+
+**Working offline**
+
+Forge Steel keeps a copy of your Dropbox files in your browser. If it can't reach Dropbox - you've lost your signal, say - it carries on with that copy, and shows **Working offline**. Your changes are kept in the browser, and saved to Dropbox when it can be reached again.
+
+**Changes on two devices**
+
+If you change a hero on one device, and then change it on another that loaded it before the first change was saved, Forge Steel won't save over the first change. Instead, it asks which version you want:
+
+* **Keep this version** - save the version on this device over the one in Dropbox.
+* **Use the Dropbox version** - drop the changes on this device, and reload with the version in Dropbox.
+
+**Stopping**
+
+To stop using Dropbox, click **Stop using Dropbox** under **Connections**. Your files stay in Dropbox, but this browser goes back to the data it had before you connected - so to keep what's in Dropbox, use **Merge Dropbox data into Local** on the **Data Transfer** page first.
+
+You can also remove Forge Steel's access from your Dropbox account settings. The next time Forge Steel loads, it will ask you to sign in to Dropbox again, or stop using it.
 `
 };
 
@@ -132,6 +175,7 @@ export const toolsSection: HelpSection = {
 		reference,
 		settings,
 		cloud,
+		dropbox,
 		backup,
 		clocktower,
 		about

@@ -5,6 +5,8 @@ import { CheckIcon } from '@/components/controls/check-icon/check-icon';
 import { CheckLabel } from '@/components/controls/check-label/check-label';
 import { ConnectionSettingsPanel } from '@/components/panels/connection-settings/connection-settings-panel';
 import { DataService } from '@/services/data-service';
+import { DropboxAuth } from '@/services/dropbox/dropbox-auth';
+import { DropboxEvents } from '@/services/dropbox/dropbox-events';
 import { Expander } from '@/components/controls/expander/expander';
 import { FactoryLogic } from '@/logic/factory-logic';
 import { FeatureFlags } from '@/utils/feature-flags';
@@ -62,6 +64,30 @@ export const DataLoader = (props: Props) => {
 		}
 		UpdateLogic.updateConnectionSettings(settings);
 
+		// If the user has just come back from signing in to Dropbox, finish that and start using it
+		if (DropboxAuth.isAvailable()) {
+			try {
+				const result = await DropboxAuth.completeSignIn();
+				if (result === 'success') {
+					settings.useDropbox = true;
+					await localforage.setItem<ConnectionSettings>('forgesteel-connection-settings', settings);
+					// Open the transfer page, so the user can copy what they have in this browser to Dropbox
+					window.history.replaceState(null, '', `${window.location.pathname}#/transfer`);
+				}
+			} catch (error) {
+				// Carry on as before; the user can try connecting again from Settings
+				console.error('Error signing in to Dropbox', error);
+				DropboxEvents.reportProblem({
+					title: 'Couldn\'t connect to Dropbox',
+					description: `Signing in to Dropbox didn't work, so Forge Steel is using the same storage as before. You can try again under Connections in Settings. (${(error instanceof Error) ? error.message : String(error)})`
+				});
+			}
+		}
+		if (settings.useDropbox && !DropboxAuth.isAvailable()) {
+			// This copy of the app isn't set up for Dropbox, so it can only use local storage
+			settings.useDropbox = false;
+		}
+
 		let source: FSDataSource = undefined;
 
 		// check patreon status
@@ -70,7 +96,7 @@ export const DataLoader = (props: Props) => {
 			try {
 				const patreonSession = await patreonSvc.getPatreonSession();
 				settings.patreonConnections = patreonSession.connections;
-				if (PatreonLogic.hasWarehouseAccess(patreonSession) && !settings.useManualWarehouse) {
+				if (PatreonLogic.hasWarehouseAccess(patreonSession) && !settings.useManualWarehouse && !settings.useDropbox) {
 					settings.usePatreonWarehouse = true;
 					source = 'Patron';
 				} else {
@@ -85,6 +111,8 @@ export const DataLoader = (props: Props) => {
 
 		if (settings.useManualWarehouse) {
 			source = 'Warehouse';
+		} else if (settings.useDropbox) {
+			source = 'Dropbox';
 		}
 		if (!source) {
 			source = 'Local';
@@ -115,6 +143,15 @@ export const DataLoader = (props: Props) => {
 					console.error(err);
 				}
 			).then(loadData);// reload data
+	};
+
+	const stopUsingDropbox = async () => {
+		// Forgets the Dropbox sign-in and the copy of the Dropbox files kept here, as stopping from Settings does
+		await DropboxAuth.signOut();
+		if (connectionSettings) {
+			await localforage.setItem<ConnectionSettings>('forgesteel-connection-settings', { ...connectionSettings, useDropbox: false });
+		}
+		location.reload();
 	};
 
 	async function updateLoadingStatus<T>(getterPromise: Promise<T>, setStateFunc: (value: SetStateAction<LoadingStatus>) => void): Promise<T> {
@@ -301,6 +338,27 @@ export const DataLoader = (props: Props) => {
 								description={error}
 								style={{ width: '350px' }}
 							/>
+							: null
+					}
+					{
+						error && connectionSettings?.useDropbox && !connectionSettings.useManualWarehouse ?
+							<Flex gap='small' vertical={true}>
+								<Alert
+									type='info'
+									showIcon={true}
+									title='Your data is stored in Dropbox, which couldn&apos;t be reached.'
+									description='If you have disconnected Forge Steel in your Dropbox account, sign in again. If you stop using Dropbox, your files there are left as they are, but any changes that haven&apos;t reached it yet are lost.'
+								/>
+								<Button block={true} type='primary' onClick={() => location.reload()}>
+									Retry
+								</Button>
+								<Button block={true} onClick={DropboxAuth.startSignIn}>
+									Sign in to Dropbox again
+								</Button>
+								<Button block={true} onClick={stopUsingDropbox}>
+									Stop using Dropbox
+								</Button>
+							</Flex>
 							: null
 					}
 					{

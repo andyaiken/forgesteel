@@ -1,5 +1,5 @@
 import { Button, Drawer, Flex, Popover, Select, Space, Tabs, Upload } from 'antd';
-import { CaretDownOutlined, CaretUpOutlined, CopyOutlined, DownloadOutlined, EditOutlined, PlusOutlined } from '@ant-design/icons';
+import { CaretDownOutlined, CaretUpOutlined, CopyOutlined, DownloadOutlined, EditOutlined, PlusOutlined, ThunderboltOutlined } from '@ant-design/icons';
 import { Feature, FeatureAddOn } from '@/models/feature';
 import { Collections } from '@/utils/collections';
 import { DangerButton } from '@/components/controls/danger-button/danger-button';
@@ -15,6 +15,7 @@ import { FeatureType } from '@/enums/feature-type';
 import { HeaderText } from '@/components/controls/header-text/header-text';
 import { Monster } from '@/models/monster';
 import { MonsterEditPanel } from '@/components/panels/edit/monster-edit/monster-edit-panel';
+import { MonsterGeneratePanel } from '@/components/panels/monster-generate/monster-generate-panel';
 import { MonsterGroup } from '@/models/monster-group';
 import { MonsterGroupPanel } from '@/components/panels/elements/monster-group-panel/monster-group-panel';
 import { MonsterLogic } from '@/logic/monster-logic';
@@ -43,6 +44,7 @@ export const MonsterGroupEditPanel = (props: Props) => {
 	const [ monsterGroup, setMonsterGroup ] = useState<MonsterGroup>(props.monsterGroup);
 	const [ monsterID, setMonsterID ] = useState<string>('');
 	const [ drawerOpen, setDrawerOpen ] = useState<boolean>(false);
+	const [ generateDrawerOpen, setGenerateDrawerOpen ] = useState<boolean>(false);
 
 	const getNameAndDescriptionSection = () => {
 		const setNameDesc = (name: string, description: string) => {
@@ -241,73 +243,79 @@ export const MonsterGroupEditPanel = (props: Props) => {
 			props.onChange(copy);
 		};
 
+		// The drawers sit outside the Space: it keys its children by position, so adding a monster would remount them
 		return (
-			<Space orientation='vertical' style={{ width: '100%' }}>
-				<HeaderText
-					extra={
-						<Popover
-							trigger='click'
-							content={
-								<Space orientation='vertical'>
-									<Button block={true} icon={<PlusOutlined />} onClick={addMonster}>
-										Add a new monster
-									</Button>
-									<Upload
-										accept='.drawsteel-monster,.ds-monster'
-										showUploadList={false}
-										beforeUpload={file => {
-											file
-												.text()
-												.then(json => {
-													const monster = JSON.parse(json) as Monster;
-													copyMonster(monster);
-												});
-											return false;
-										}}
-									>
-										<Button block={true} onClick={() => null}>
-											<DownloadOutlined />
-											Import a monster
+			<>
+				<Space orientation='vertical' style={{ width: '100%' }}>
+					<HeaderText
+						extra={
+							<Popover
+								trigger='click'
+								content={
+									<Space orientation='vertical'>
+										<Button block={true} icon={<PlusOutlined />} onClick={addMonster}>
+											Add a new monster
 										</Button>
-									</Upload>
-									<Button block={true} onClick={() => setDrawerOpen(true)}>
-										<CopyOutlined />
-										Copy an existing monster
-									</Button>
-								</Space>
-							}
-						>
-							<Button type='text' icon={<PlusOutlined />} />
-						</Popover>
+										<Button block={true} icon={<ThunderboltOutlined />} onClick={() => setGenerateDrawerOpen(true)}>
+											Generate a monster
+										</Button>
+										<Upload
+											accept='.drawsteel-monster,.ds-monster'
+											showUploadList={false}
+											beforeUpload={file => {
+												file
+													.text()
+													.then(json => {
+														const monster = JSON.parse(json) as Monster;
+														copyMonster(monster);
+													});
+												return false;
+											}}
+										>
+											<Button block={true} onClick={() => null}>
+												<DownloadOutlined />
+												Import a monster
+											</Button>
+										</Upload>
+										<Button block={true} onClick={() => setDrawerOpen(true)}>
+											<CopyOutlined />
+											Copy an existing monster
+										</Button>
+									</Space>
+								}
+							>
+								<Button type='text' icon={<PlusOutlined />} />
+							</Popover>
+						}
+					>
+						Monsters
+					</HeaderText>
+					{
+						monsterGroup.monsters.map(m => (
+							<Expander
+								key={m.id}
+								title={MonsterLogic.getMonsterName(m, monsterGroup)}
+								extra={[
+									<Button key='edit' type='text' title='Edit' icon={<EditOutlined />} onClick={e => { e.stopPropagation(); setMonsterID(m.id); }} />,
+									<Button key='up' type='text' title='Move Up' icon={<CaretUpOutlined />} onClick={e => { e.stopPropagation(); moveMonster(m, 'up'); }} />,
+									<Button key='down' type='text' title='Move Down' icon={<CaretDownOutlined />} onClick={e => { e.stopPropagation(); moveMonster(m, 'down'); }} />,
+									<DangerButton key='delete' mode='clear' onConfirm={e => { e.stopPropagation(); deleteMonster(m); }} />
+								]}
+							>
+								<MonsterPanel
+									monster={m}
+									monsterGroup={monsterGroup}
+									sourcebooks={props.sourcebooks}
+								/>
+							</Expander>
+						))
 					}
-				>
-					Monsters
-				</HeaderText>
-				{
-					monsterGroup.monsters.map(m => (
-						<Expander
-							key={m.id}
-							title={MonsterLogic.getMonsterName(m, monsterGroup)}
-							extra={[
-								<Button key='edit' type='text' title='Edit' icon={<EditOutlined />} onClick={e => { e.stopPropagation(); setMonsterID(m.id); }} />,
-								<Button key='up' type='text' title='Move Up' icon={<CaretUpOutlined />} onClick={e => { e.stopPropagation(); moveMonster(m, 'up'); }} />,
-								<Button key='down' type='text' title='Move Down' icon={<CaretDownOutlined />} onClick={e => { e.stopPropagation(); moveMonster(m, 'down'); }} />,
-								<DangerButton key='delete' mode='clear' onConfirm={e => { e.stopPropagation(); deleteMonster(m); }} />
-							]}
-						>
-							<MonsterPanel
-								monster={m}
-								monsterGroup={monsterGroup}
-								sourcebooks={props.sourcebooks}
-							/>
-						</Expander>
-					))
-				}
-				{
-					monsterGroup.monsters.length === 0 ?
-						<Empty />
-						: null
-				}
+					{
+						monsterGroup.monsters.length === 0 ?
+							<Empty />
+							: null
+					}
+				</Space>
 				<Drawer open={drawerOpen} closeIcon={null} onClose={() => setDrawerOpen(false)} size={500}>
 					<MonsterSelectModal
 						monsters={props.sourcebooks.flatMap(sb => sb.monsterGroups).flatMap(g => g.monsters)}
@@ -319,7 +327,15 @@ export const MonsterGroupEditPanel = (props: Props) => {
 						onClose={() => setDrawerOpen(false)}
 					/>
 				</Drawer>
-			</Space>
+				<Drawer open={generateDrawerOpen} closeIcon={null} onClose={() => setGenerateDrawerOpen(false)} size={500} destroyOnHidden={true}>
+					<MonsterGeneratePanel
+						monsterGroup={monsterGroup}
+						sourcebooks={props.sourcebooks}
+						onGenerate={copyMonster}
+						onClose={() => setGenerateDrawerOpen(false)}
+					/>
+				</Drawer>
+			</>
 		);
 	};
 

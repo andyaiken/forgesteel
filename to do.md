@@ -2,9 +2,6 @@
 
 ### Library
 
-* It should be possible to add custom keywords to abilities / custom weapon or armor types in kits
-* Monster Builder:
-  * Auto-create monsters
 * Encounter Builder:
   * Set number of squares for per-square terrain
 * Regional Maps

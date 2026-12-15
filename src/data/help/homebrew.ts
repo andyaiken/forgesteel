@@ -274,6 +274,8 @@ A monster group holds everything about a set of related monsters. Its editor has
 * **Information** - the background sections for the group: lore, combat tactics, what the monsters want, and so on.
 * **Malice** - the group's **malice features**: abilities the director can spend malice on when these monsters are in a fight.
 * **Monsters** - the monsters themselves. Pick one to edit it in the [monster builder](#/help/monster-builder), or add a new one.
+
+To get a head start on a new monster, click **+** on the Monsters tab and choose **Generate a monster**. Pick a level, organization and role, and a monster is generated for the group from the published monsters most like it: its EV, Stamina and free strike follow the rules for that level, and its characteristics, movement and features are drawn from those monsters, with their names swapped for the new monster's. If there aren't enough monsters exactly like it, it widens the search (to the same level and organization, say) and adjusts the damage and potencies of what it borrows. Read the result through and adjust it before you use it.
 * **Customization** - optional **add-ons** that a director can apply to the group's monsters to make variants, each with its own EV cost.
 
 When you're editing a monster, its own tabs cover its **type** (level, role, organization - including minion, retainer or villain - and keywords), its **stats** (size, speed, stability, stamina, free strike), its **characteristics**, and its **features** and abilities.

@@ -21,6 +21,19 @@
 			align-items: center;
 			justify-content: space-between;
 		}
+
+		.encounter-slot-items {
+			display: flex;
+			flex-wrap: wrap;
+			gap: 3px;
+			margin: 3px 0 0 35px;
+		}
+	}
+
+	.encounter-treasure {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+		gap: 20px;
 	}
 
 	.encounter-stat-blocks {

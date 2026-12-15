@@ -496,3 +496,116 @@ describe('EncounterLogic squares moved', () => {
 		expect(EncounterLogic.getCombatant(encounter, 'bob')?.state.squaresMoved).toBe(2);
 	});
 });
+
+describe('getMonsterData', () => {
+	const createEncounter = (customize: (slot: ReturnType<typeof FactoryLogic.createEncounterSlot>) => void) => {
+		const encounter = FactoryLogic.createEncounter();
+		const group = FactoryLogic.createEncounterGroup();
+		const plain = FactoryLogic.createEncounterSlot('goblin-5');
+		const custom = FactoryLogic.createEncounterSlot('goblin-5');
+		customize(custom);
+		group.slots.push(plain, custom);
+		encounter.groups.push(group);
+		return encounter;
+	};
+
+	test('merges slots with the same customization', () => {
+		expect(EncounterLogic.getMonsterData(createEncounter(() => { }))).toHaveLength(1);
+	});
+
+	test('keeps a level-adjusted slot apart', () => {
+		expect(EncounterLogic.getMonsterData(createEncounter(s => s.customization.levelAdjustment = 2))).toHaveLength(2);
+	});
+
+	test('keeps a stamina-adjusted slot apart', () => {
+		expect(EncounterLogic.getMonsterData(createEncounter(s => s.customization.staminaAdjustment = 10))).toHaveLength(2);
+	});
+
+	test('keeps a slot carrying items apart', () => {
+		expect(EncounterLogic.getMonsterData(createEncounter(s => s.customization.itemIDs = [ 'item-black-ash-dart' ]))).toHaveLength(2);
+	});
+});
+
+describe('duplicateMonsterInSlot', () => {
+	const createMonster = (name: string, organization: MonsterOrganizationType) => {
+		const monster = FactoryLogic.createMonster({
+			id: Utils.guid(),
+			name: name,
+			level: 1,
+			role: FactoryLogic.createMonsterRole(organization),
+			keywords: [],
+			encounterValue: 1,
+			size: FactoryLogic.createSize(1, 'M'),
+			speed: FactoryLogic.createSpeed(5),
+			stamina: 5,
+			stability: 0,
+			freeStrikeDamage: 1,
+			characteristics: FactoryLogic.createCharacteristics(0, 0, 0, 0, 0),
+			features: []
+		});
+		return monster;
+	};
+
+	const createEncounter = (names: string[], organization = MonsterOrganizationType.Horde) => {
+		const encounter = FactoryLogic.createEncounter();
+		const group = FactoryLogic.createEncounterGroup();
+		const slot = FactoryLogic.createEncounterSlot('goblin');
+		names.forEach(name => slot.monsters.push(createMonster(name, organization)));
+		group.slots.push(slot);
+		encounter.groups.push(group);
+		return { encounter, slot };
+	};
+
+	test('adds an unharmed copy straight after the original', () => {
+		const { encounter, slot } = createEncounter([ 'Goblin 1', 'Goblin 2' ]);
+		const original = slot.monsters[0];
+		original.state.staminaDamage = 3;
+		original.state.defeated = true;
+		original.state.hidden = true;
+
+		const copy = EncounterLogic.duplicateMonsterInSlot(encounter, slot, original.id);
+
+		expect(slot.monsters.map(m => m.name)).toEqual([ 'Goblin 1', 'Goblin 3', 'Goblin 2' ]);
+		expect(copy!.id).not.toBe(original.id);
+		expect(copy!.state.staminaDamage).toBe(0);
+		expect(copy!.state.defeated).toBe(false);
+		expect(copy!.state.hidden).toBe(false);
+	});
+
+	test('numbers a copy of a lone monster as the second', () => {
+		const { encounter, slot } = createEncounter([ 'Goblin' ]);
+		EncounterLogic.duplicateMonsterInSlot(encounter, slot, slot.monsters[0].id);
+		expect(slot.monsters.map(m => m.name)).toEqual([ 'Goblin', 'Goblin 2' ]);
+	});
+
+	test('grows a minion squad\'s Stamina pool', () => {
+		const { encounter, slot } = createEncounter([ 'Minion 1', 'Minion 2' ], MonsterOrganizationType.Minion);
+		EncounterLogic.duplicateMonsterInSlot(encounter, slot, slot.monsters[0].id);
+		expect(MonsterLogic.getMinionSquadStamina(slot)).toBe(15);
+		expect(MonsterLogic.getExpectedMinionCount(slot)).toBe(3);
+	});
+
+	test('does nothing for a monster that is not in the slot', () => {
+		const { encounter, slot } = createEncounter([ 'Goblin' ]);
+		expect(EncounterLogic.duplicateMonsterInSlot(encounter, slot, 'missing')).toBeNull();
+		expect(slot.monsters).toHaveLength(1);
+	});
+});
+
+describe('clearCaptain', () => {
+	test('removes the captain from squads it leads', () => {
+		const encounter = FactoryLogic.createEncounter();
+		const group = FactoryLogic.createEncounterGroup();
+		const led = FactoryLogic.createEncounterSlot('minion');
+		led.state.captainID = 'captain';
+		const other = FactoryLogic.createEncounterSlot('minion');
+		other.state.captainID = 'someone-else';
+		group.slots.push(led, other);
+		encounter.groups.push(group);
+
+		EncounterLogic.clearCaptain(encounter, 'captain');
+
+		expect(led.state.captainID).toBeUndefined();
+		expect(other.state.captainID).toBe('someone-else');
+	});
+});

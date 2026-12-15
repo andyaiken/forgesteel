@@ -395,6 +395,17 @@ export const EncounterRunPanel = (props: Props) => {
 						// A squad with no monsters left in it goes too
 						g.slots = g.slots.filter(s => (s.id !== slot.id) || (s.monsters.length > 0));
 					});
+				EncounterLogic.clearCaptain(copy, monster.id);
+				updateEncounter(copy);
+			};
+
+			const duplicateMonster = (slot: EncounterSlot, monster: Monster) => {
+				const copy = Utils.copy(encounter);
+				copy.groups
+					.filter(g => g.id === group.id)
+					.flatMap(g => g.slots)
+					.filter(s => s.id === slot.id)
+					.forEach(s => EncounterLogic.duplicateMonsterInSlot(copy, s, monster.id));
 				updateEncounter(copy);
 			};
 
@@ -464,6 +475,7 @@ export const EncounterRunPanel = (props: Props) => {
 					onSetDefeated={setDefeated}
 					onSetHidden={setHidden}
 					onSetReactionUsed={setReactionUsed}
+					onDuplicateMonster={duplicateMonster}
 					onRemoveMonster={removeMonster}
 					onMoveSlot={moveSlot}
 					onCopySlot={copySlot}
@@ -552,6 +564,7 @@ export const EncounterRunPanel = (props: Props) => {
 						// A squad with no monsters left in it goes too
 						h.state.controlledSlots = h.state.controlledSlots.filter(s => (s.id !== slotID) || (s.monsters.length > 0));
 					});
+				EncounterLogic.clearCaptain(copy, monsterID);
 				updateEncounter(copy);
 			};
 

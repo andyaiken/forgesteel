@@ -9,6 +9,7 @@ import { Feature } from '@/models/feature';
 import { FeatureType } from '@/enums/feature-type';
 import { Hero } from '@/models/hero';
 import { HeroLogic } from '@/logic/hero-logic';
+import { Item } from '@/models/item';
 import { Monster } from '@/models/monster';
 import { MonsterData } from '@/data/monster-data';
 import { MonsterLogic } from '@/logic/monster-logic';
@@ -193,7 +194,15 @@ export class EncounterLogic {
 		}[] = [];
 
 		encounter.groups.flatMap(g => g.slots).forEach(s => {
-			const key = s.monsterID + s.customization.addOnIDs.join('') + (s.customization.convertToSolo ? 'SOLO' : '');
+			// Slots share a stat block only if every customization that changes the stat block is the same
+			const key = JSON.stringify([
+				s.monsterID,
+				s.customization.addOnIDs,
+				s.customization.itemIDs,
+				s.customization.levelAdjustment,
+				s.customization.staminaAdjustment,
+				s.customization.convertToSolo
+			]);
 			const item = list.find(i => i.key === key);
 			if (!item) {
 				list.push({
@@ -222,6 +231,35 @@ export class EncounterLogic {
 			.map(data => SourcebookLogic.getMonsterGroup(sourcebooks, data.monsterID))
 			.filter(group => !!group);
 		return Collections.distinct(groups, item => item.id);
+	};
+
+	/**
+	 * The items carried by monsters in this encounter, with the names of the monsters that carry each one.
+	 */
+	static getCarriedItems = (encounter: Encounter, sourcebooks: Sourcebook[]) => {
+		const items = SourcebookLogic.getItems(sourcebooks);
+		const list: { item: Item, carriers: string[] }[] = [];
+
+		encounter.groups.flatMap(g => g.slots).forEach(s => {
+			const monsterName = SourcebookLogic.getMonster(sourcebooks, s.monsterID)?.name || 'Unknown monster';
+			s.customization.itemIDs.forEach(id => {
+				const item = items.find(i => i.id === id);
+				if (!item) {
+					return;
+				}
+
+				let entry = list.find(e => e.item.id === id);
+				if (!entry) {
+					entry = { item: item, carriers: [] };
+					list.push(entry);
+				}
+				if (!entry.carriers.includes(monsterName)) {
+					entry.carriers.push(monsterName);
+				}
+			});
+		});
+
+		return list;
 	};
 
 	static getContentIDs = (encounter: Encounter, sourcebooks: Sourcebook[]) => {
@@ -277,10 +315,11 @@ export class EncounterLogic {
 			customization.itemIDs.forEach(id => {
 				const item = SourcebookLogic.getItems(sourcebooks).find(i => i.id === id);
 				if (item) {
+					// Label everything the item grants, so it's clear it comes from the item and isn't native to the monster
 					if (item.effect) {
 						copy.features.push(FactoryLogic.feature.create({
 							id: item.id,
-							name: item.name,
+							name: `${item.name} (item)`,
 							description: item.effect
 						}));
 					}
@@ -289,6 +328,10 @@ export class EncounterLogic {
 						.flatMap(lvl => lvl.features)
 						.forEach(f => {
 							const featureCopy = Utils.copy(f);
+							featureCopy.name = `${f.name} (${item.name})`;
+							if (featureCopy.type === FeatureType.Ability) {
+								featureCopy.data.ability.name = `${featureCopy.data.ability.name} (${item.name})`;
+							}
 							copy.features.push(featureCopy);
 						});
 				}
@@ -418,6 +461,54 @@ export class EncounterLogic {
 		}
 
 		slot.monsters = slot.monsters.filter(m => m.id !== monsterID);
+	};
+
+	/**
+	 * Adds a fresh copy of a monster to its slot, straight after the original, and returns it.
+	 * The copy starts unharmed, with no conditions, and is numbered after the other monsters with the same name.
+	 * In a minion squad, the squad's Stamina pool grows by the copy's Stamina.
+	 */
+	static duplicateMonsterInSlot = (encounter: Encounter, slot: EncounterSlot, monsterID: string) => {
+		const index = slot.monsters.findIndex(m => m.id === monsterID);
+		if (index === -1) {
+			return null;
+		}
+
+		const original = slot.monsters[index];
+		const copy = Utils.copy(original);
+		copy.id = Utils.guid();
+		copy.state = FactoryLogic.createMonsterState();
+
+		// 'Goblin' counts as number 1, so a copy of a lone 'Goblin' is 'Goblin 2'
+		const baseName = original.name.replace(/ \d+$/, '');
+		const numbers = [
+			...encounter.groups.flatMap(g => g.slots),
+			...encounter.heroes.flatMap(h => h.state.controlledSlots)
+		]
+			.flatMap(s => s.monsters)
+			.map(m => {
+				if (m.name === baseName) {
+					return 1;
+				}
+				const match = m.name.match(/ (\d+)$/);
+				return match && (m.name.slice(0, -match[0].length) === baseName) ? parseInt(match[1]) : 0;
+			});
+		copy.name = `${baseName} ${Math.max(1, ...numbers) + 1}`;
+
+		slot.monsters.splice(index + 1, 0, copy);
+		return copy;
+	};
+
+	/**
+	 * Any squad led by this monster loses its captain; call this when the monster leaves the encounter.
+	 */
+	static clearCaptain = (encounter: Encounter, monsterID: string) => {
+		[
+			...encounter.groups.flatMap(g => g.slots),
+			...encounter.heroes.flatMap(h => h.state.controlledSlots)
+		]
+			.filter(s => s.state.captainID === monsterID)
+			.forEach(s => s.state.captainID = undefined);
 	};
 
 	/**

@@ -1,13 +1,14 @@
 import { type AppEnv, type Services, createServices } from '../services.ts';
-import { type HeroRow, HistoryError } from '../store/heroes.ts';
 import { HttpError, fail, readObject, requireName } from '../http.ts';
 import { buildRoomExport, importRoom, parseRoomExport } from '../room-export.ts';
+import { disabledInUse, parseDisabledSourcebooks } from '../sourcebook-rules.ts';
 import { generateDeviceToken, generateJoinCode, normalizeJoinCode } from '../secrets.ts';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { limitBody, stampHero } from './warehouse.ts';
 import { listSnapshots, withUpgradedCopy } from '../snapshots.ts';
 import { requireDevice, requireGm } from './auth.ts';
 import type { Context } from 'hono';
+import { HistoryError } from '../store/heroes.ts';
 import { Hono } from 'hono';
 import type { JsonObject } from '../json.ts';
 import type { RoomExport } from '../room-export.ts';
@@ -16,8 +17,8 @@ import { randomUUID } from 'node:crypto';
 
 const MAX_IMPORT_JSON_BYTES = 200 * 1024 * 1024;
 
-const heroName = (row: HeroRow) => {
-	const name = (JSON.parse(row.data) as JsonObject).name;
+const heroName = (data: JsonObject) => {
+	const name = data.name;
 	return typeof name === 'string' ? name : '';
 };
 
@@ -80,9 +81,17 @@ export const gmRoutes = (s: Services) => {
 			throw fail(404, 'Not found');
 		}
 		const devices = s.rooms.listDevices(room.id);
-		const heroes = s.heroes.list(room.id, null);
+		const disabled = s.rooms.getDisabledSourcebooks(room.id);
+		const heroes = s.heroes.list(room.id, null).map(row => ({ row: row, data: JSON.parse(row.data) as JsonObject }));
 		return c.json({
-			room: { id: room.id, name: room.name, createdAt: room.created_at, codeRotatedAt: room.code_rotated_at, lastExportAt: room.last_export_at },
+			room: {
+				id: room.id,
+				name: room.name,
+				createdAt: room.created_at,
+				codeRotatedAt: room.code_rotated_at,
+				lastExportAt: room.last_export_at,
+				disabledSourcebooks: disabled
+			},
 			seats: s.rooms.listSeats(room.id).map(seat => ({
 				id: seat.id,
 				name: seat.name,
@@ -97,9 +106,31 @@ export const gmRoutes = (s: Services) => {
 					revokedAt: device.revoked_at,
 					current: device.id === principal.deviceId
 				})),
-				heroes: heroes.filter(hero => hero.seat_id === seat.id).map(hero => ({ id: hero.id, name: heroName(hero), rev: hero.rev, updatedAt: hero.updated_at }))
+				heroes: heroes.filter(hero => hero.row.seat_id === seat.id).map(hero => ({
+					id: hero.row.id,
+					name: heroName(hero.data),
+					rev: hero.row.rev,
+					updatedAt: hero.row.updated_at,
+					// Turned-off sourcebooks it already used, which it keeps
+					disabledSourcebookIds: disabledInUse(disabled, hero.data).map(book => book.id)
+				}))
 			}))
 		});
+	});
+
+	// Sourcebooks turned off for players (sourcebook-rules.ts). The list replaces the old one.
+	app.put('/gm/sourcebooks', limitBody(s.bodyLimits.small), async c => {
+		const principal = c.get('principal');
+		const body = await readObject(c);
+		const disabled = parseDisabledSourcebooks(body.disabled);
+		if (!disabled) {
+			throw fail(400, 'disabled must be a list of up to 100 sourcebooks, each with an id and a name');
+		}
+		if (s.rooms.setDisabledSourcebooks(principal.roomId, disabled)) {
+			s.rooms.audit({ roomId: principal.roomId, seatId: principal.seatId, deviceId: principal.deviceId, action: 'sourcebooks.changed', detail: { disabled: disabled.map(book => book.name || book.id) } });
+			s.events.emit({ type: 'room.sourcebooks', roomId: principal.roomId, disabled: disabled });
+		}
+		return c.json({ disabled: disabled });
 	});
 
 	// The code is stored only as a hash, so the GM sees it when the room is created and each time it's rotated.
@@ -162,7 +193,7 @@ export const gmRoutes = (s: Services) => {
 
 	app.get('/gm/heroes/deleted', c => {
 		const rows = s.heroes.listDeleted(c.get('principal').roomId);
-		return c.json({ data: rows.map(row => ({ id: row.id, name: heroName(row), seatId: row.seat_id, rev: row.rev, deletedAt: row.deleted_at })) });
+		return c.json({ data: rows.map(row => ({ id: row.id, name: heroName(JSON.parse(row.data) as JsonObject), seatId: row.seat_id, rev: row.rev, deletedAt: row.deleted_at })) });
 	});
 
 	app.get('/gm/heroes/:heroId/revisions', c => {

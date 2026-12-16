@@ -73,6 +73,7 @@ Behaviour details:
 - A player's PUT to another seat's hero gets `403`.
 - A hero PUT gets `409` if it needs a merge and its base is damaged or no longer kept. The hero doesn't change and no event is sent. The server keeps what was sent in `hero_rejected_saves` (the newest 5 per hero), and the message says whether that worked. The GM can list and restore these copies (below).
 - Deletes are soft.
+- **Sourcebooks turned off for players** (`src/sourcebook-rules.ts`): players don't get turned-off homebrew (it's missing from the list, and `404` by id, for GET and DELETE). Their `forgesteel-hidden-setting-ids` reads with the turned-off ids added, and a PUT takes them out again unless the seat had hidden them already. A player's hero PUT gets `403` if it adds a turned-off sourcebook to `sourcebookIDs`; the check runs after the merge, and a hero that already had one keeps it. The GM isn't limited.
 
 **Sync Steel additions to heroes:**
 - **Stamped reads:** every full hero read carries `_syncSteel: { rev }`.
@@ -91,7 +92,8 @@ Behaviour details:
 | Message | Notes |
 |---|---|
 | → `{ type: "hello", token, heroes: { [id]: rev } }` | The device token, in the first message (never the URL), and the revisions the device has. Within 10 s, or the socket closes (4000) |
-| ← `{ type: "welcome", serverTime, seat }` | Then everything the device is missing: heroes at another revision, and `hero.deleted` for any it can no longer see |
+| ← `{ type: "welcome", serverTime, seat, disabledSourcebooks }` | Then everything the device is missing: heroes at another revision, and `hero.deleted` for any it can no longer see. `disabledSourcebooks` is the room's turned-off list, `[{ id, name }]` |
+| ← `{ type: "sourcebooks", disabledSourcebooks }` | The GM changed the turned-off sourcebooks |
 | ← `{ type: "hero", hero }` | A stamped hero to apply. Changes are coalesced per hero (250 ms trailing, 1 s maximum) |
 | ← `{ type: "hero.own", heroId, rev }` | This device's own save, stored as sent: only the revision |
 | ← `{ type: "hero.deleted", heroId }` | |
@@ -137,9 +139,10 @@ Join codes are 10 Crockford base32 characters shown as `XXXXX-XXXXX`. They're ca
 
 | Endpoint | Does |
 |---|---|
-| `GET /gm/room` | Seats with their devices and heroes, and the last export date |
+| `GET /gm/room` | Seats with their devices and heroes, the last export date, and the turned-off sourcebooks (`room.disabledSourcebooks`). Each hero lists the turned-off ones it already used (`disabledSourcebookIds`) |
 | `POST /gm/join-code` | Rotates the join code and returns the new one. Devices that already joined stay signed in |
 | `PATCH /gm/seats/{id}` | `{ name }`: renames a seat |
+| `PUT /gm/sourcebooks` | `{ disabled: [{ id, name }] }`: replaces the sourcebooks turned off for players (up to 100), and returns the list. See below |
 | `DELETE /gm/devices/{id}` | Revokes a device, effective at its next request |
 | `GET /gm/heroes/deleted` | Lists soft-deleted heroes |
 | `GET /gm/heroes/{id}/revisions[/{rev}]` | Lists a hero's kept revisions, or shows one. If one is a restore point, `restorePointFor` is the edit day it comes before; otherwise it's `null` |

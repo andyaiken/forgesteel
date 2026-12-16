@@ -1,6 +1,6 @@
 import { Plugin, UserConfig, defineConfig } from 'vite';
 import { SOURCE_REWRITES, brandIndexHtml, brandManifest, brandSource } from './src/sync-steel/build/branding.ts';
-import { livePanelFiles, redirectFor } from './src/sync-steel/build/live-panels.ts';
+import { livePanelFiles, mightRedirect, redirectFor } from './src/sync-steel/build/live-panels.ts';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import upstream from './vite.config.ts';
@@ -57,7 +57,7 @@ const sourceBranding = (): Plugin => {
 	};
 };
 
-// Sync Steel's live hero drawers in place of upstream's (src/sync-steel/build/live-panels.ts)
+// Sync Steel's live hero drawers in place of upstream's, and its wrappers for a few panels (src/sync-steel/build/live-panels.ts)
 const livePanels = (): Plugin => {
 	const root = process.cwd();
 	return {
@@ -70,7 +70,7 @@ const livePanels = (): Plugin => {
 				.forEach(path => this.error(`Sync Steel live panels: ${path} doesn't exist`));
 		},
 		async resolveId(source, importer, options) {
-			if (!importer || !source.includes('-modal')) {
+			if (!importer || !mightRedirect(source)) {
 				return null;
 			}
 			const resolved = await this.resolve(source, importer, { ...options, skipSelf: true });
@@ -89,7 +89,7 @@ export default defineConfig({
 		'import.meta.env.VITE_SYNC_STEEL_API_HOST': JSON.stringify('FORGESTEEL_SYNC_STEEL_API_HOST')
 	},
 	plugins: [
-		// Sync Steel's live hero drawers in place of upstream's, behind the Live panels switch
+		// Sync Steel's live hero drawers in place of upstream's, behind the Live panels switch, and its panel wrappers
 		livePanels(),
 		sourceBranding(),
 		...(base.plugins ?? []),

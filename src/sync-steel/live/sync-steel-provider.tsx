@@ -1,4 +1,5 @@
 import { type LiveStatus, type StampedHero, SyncSteelSocket, stampRev } from '@/sync-steel/live/sync-steel-socket';
+import { NO_ROOM_SOURCEBOOKS, type RoomSourcebooks } from '@/sync-steel/logic/room-sourcebooks';
 import { PropsWithChildren, createContext, useContext, useEffect, useRef, useState } from 'react';
 import { useDataManager, useHeroes } from '@/contexts/data-context';
 import { ConnectionSettings } from '@/models/connection-settings';
@@ -16,6 +17,11 @@ export const SyncSteelStatusContext = createContext<LiveStatus>('off');
 
 export const useSyncSteelStatus = () => useContext(SyncSteelStatusContext);
 
+// The sourcebooks the GM has turned off for players (logic/room-sourcebooks.ts), as the hub last said
+export const SyncSteelSourcebooksContext = createContext<RoomSourcebooks>(NO_ROOM_SOURCEBOOKS);
+
+export const useSyncSteelSourcebooks = () => useContext(SyncSteelSourcebooksContext);
+
 interface Props {
 	connectionSettings: ConnectionSettings;
 }
@@ -24,6 +30,7 @@ export const SyncSteelProvider = (props: PropsWithChildren<Props>) => {
 	const dataManager = useDataManager();
 	const heroes = useHeroes();
 	const [ status, setStatus ] = useState<LiveStatus>('off');
+	const [ sourcebooks, setSourcebooks ] = useState<RoomSourcebooks>(NO_ROOM_SOURCEBOOKS);
 
 	// DataManagerProvider makes a new DataManager each render, so the socket's callbacks read the latest
 	const dataManagerRef = useRef(dataManager);
@@ -74,7 +81,8 @@ export const SyncSteelProvider = (props: PropsWithChildren<Props>) => {
 			deviceToken: token,
 			onHero: hero => queue(hero.id, hero),
 			onDeleted: heroId => queue(heroId, null),
-			onStatus: setStatus
+			onStatus: setStatus,
+			onSourcebooks: setSourcebooks
 		});
 		socket.seed(heroesRef.current as StampedHero[]);
 		socket.start();
@@ -102,7 +110,9 @@ export const SyncSteelProvider = (props: PropsWithChildren<Props>) => {
 
 	return (
 		<SyncSteelStatusContext value={token ? status : 'off'}>
-			{props.children}
+			<SyncSteelSourcebooksContext value={token ? sourcebooks : NO_ROOM_SOURCEBOOKS}>
+				{props.children}
+			</SyncSteelSourcebooksContext>
 		</SyncSteelStatusContext>
 	);
 };

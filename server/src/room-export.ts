@@ -1,3 +1,4 @@
+import { type DisabledSourcebook, parseDisabledSourcebooks } from './sourcebook-rules.ts';
 import { type JsonObject, hashOf, isObject } from './json.ts';
 import type { Principal, Services } from './services.ts';
 import type { SeatRow } from './store/rooms.ts';
@@ -40,7 +41,8 @@ export interface RoomExport {
 	format: typeof EXPORT_FORMAT;
 	version: typeof EXPORT_VERSION;
 	exportedAt: string;
-	room: { id: string, name: string };
+	// disabledSourcebooks came after version 1, so an older export has none
+	room: { id: string, name: string, disabledSourcebooks?: DisabledSourcebook[] };
 	seats: ExportedSeat[];
 	heroes: ExportedHero[];
 	homebrew: ExportedHomebrew[];
@@ -69,7 +71,7 @@ export const buildRoomExport = (s: Services, roomId: string): RoomExport => {
 		format: EXPORT_FORMAT,
 		version: EXPORT_VERSION,
 		exportedAt: s.nowIso(),
-		room: { id: room.id, name: room.name },
+		room: { id: room.id, name: room.name, disabledSourcebooks: s.rooms.getDisabledSourcebooks(roomId) },
 		seats: s.rooms.listSeats(roomId).map(seat => ({
 			id: seat.id,
 			name: seat.name,
@@ -120,6 +122,10 @@ export const parseRoomExport = (value: unknown): RoomExport => {
 	if (!value.homebrew.every(isEntry)) {
 		throw invalid('a homebrew sourcebook has no id or data, or its data has a different id');
 	}
+	const disabled = isObject(value.room) ? value.room.disabledSourcebooks : undefined;
+	if ((disabled !== undefined) && !parseDisabledSourcebooks(disabled)) {
+		throw invalid('its turned-off sourcebooks aren\'t a list of sourcebooks');
+	}
 	return value as unknown as RoomExport;
 };
 
@@ -129,6 +135,7 @@ const DRY_RUN = Symbol('dry run');
 export const importRoom = (s: Services, principal: Principal, payload: RoomExport, dryRun: boolean): ImportSummary => {
 	const roomId = principal.roomId;
 	const changedHeroes: { heroId: string, seatId: string, rev: number }[] = [];
+	let disabledSourcebooks: DisabledSourcebook[] | null = null;
 
 	const run = (): ImportSummary => {
 		const summary: ImportSummary = {
@@ -208,6 +215,13 @@ export const importRoom = (s: Services, principal: Principal, payload: RoomExpor
 			}
 		});
 
+		// Like everything else, it adds and never removes: a room that already turns sourcebooks off keeps its own list
+		const exported = parseDisabledSourcebooks(payload.room?.disabledSourcebooks ?? []) ?? [];
+		if ((exported.length > 0) && (s.rooms.getDisabledSourcebooks(roomId).length === 0)) {
+			s.rooms.setDisabledSourcebooks(roomId, exported);
+			disabledSourcebooks = exported;
+		}
+
 		if (!dryRun) {
 			s.rooms.audit({ roomId: roomId, seatId: principal.seatId, deviceId: principal.deviceId, action: 'room.imported', detail: { from: payload.room, exportedAt: payload.exportedAt, summary: summary } });
 		}
@@ -217,6 +231,9 @@ export const importRoom = (s: Services, principal: Principal, payload: RoomExpor
 	if (!dryRun) {
 		const summary = transaction(s.db, run);
 		changedHeroes.forEach(hero => s.events.emit({ type: 'hero.changed', roomId: roomId, ...hero, sid: null, deviceId: null, merged: false, source: 'import' }));
+		if (disabledSourcebooks) {
+			s.events.emit({ type: 'room.sourcebooks', roomId: roomId, disabled: disabledSourcebooks });
+		}
 		return summary;
 	}
 

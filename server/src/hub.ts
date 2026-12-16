@@ -13,7 +13,8 @@ import type { WebSocketLike } from '@hono/node-server';
 // device token in their first message, and from then on are pushed each visible hero that changes.
 //
 // fs → server   { type: 'hello', token, heroes: { [heroId]: rev } }   the revisions the device already has
-// server → fs   { type: 'welcome', serverTime, seat: { id, isGm } }
+// server → fs   { type: 'welcome', serverTime, seat: { id, isGm }, disabledSourcebooks: [{ id, name }] }
+// server → fs   { type: 'sourcebooks', disabledSourcebooks }           the GM changed them (sourcebook-rules.ts)
 // server → fs   { type: 'hero', hero }                               a stamped hero: apply it
 // server → fs   { type: 'hero.own', heroId, rev }                    this device's own save, stored as sent
 // server → fs   { type: 'hero.deleted', heroId }
@@ -244,6 +245,11 @@ export const createHub = (s: Services, overrides: Partial<HubOptions> = {}) => {
 					.filter(connection => connection.member!.deviceId === event.deviceId)
 					.forEach(connection => close(connection, 4001, REVOKED_MESSAGE));
 				break;
+			case 'room.sourcebooks':
+				members(event.roomId)
+					.filter(connection => connection.member!.kind === 'fs')
+					.forEach(connection => send(connection, { type: 'sourcebooks', disabledSourcebooks: event.disabled }));
+				break;
 		}
 	});
 
@@ -323,7 +329,7 @@ export const createHub = (s: Services, overrides: Partial<HubOptions> = {}) => {
 			s.log(`  Owlbear connected to room "${s.rooms.getRoom(seat.room_id)?.name ?? seat.room_id}"`);
 			send(connection, { type: 'welcome', serverTime: s.nowIso(), kind: 'obr', room: { name: s.rooms.getRoom(seat.room_id)?.name ?? '' } });
 		} else {
-			send(connection, { type: 'welcome', serverTime: s.nowIso(), seat: { id: seat.id, isGm: seat.is_gm === 1 } });
+			send(connection, { type: 'welcome', serverTime: s.nowIso(), seat: { id: seat.id, isGm: seat.is_gm === 1 }, disabledSourcebooks: s.rooms.getDisabledSourcebooks(seat.room_id) });
 		}
 		catchUp(connection, (typeof message.heroes === 'object') && (message.heroes !== null) ? message.heroes as Record<string, unknown> : {});
 	};

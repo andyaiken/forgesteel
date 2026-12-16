@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { HeaderText } from '@/components/controls/header-text/header-text';
 import { SyncSteelGmPanel } from '@/sync-steel/components/gm-panel';
 import { SyncSteelLivePanelsSetting } from '@/sync-steel/components/live-panels-setting';
+import { SyncSteelLocalHeroesPanel } from '@/sync-steel/components/local-heroes-panel';
 import { useNavigation } from '@/hooks/use-navigation';
 
 interface Props {
@@ -73,11 +74,12 @@ export const SyncSteelConnectedPanel = (props: Props) => {
 					description='Your heroes and homebrew are saved to the room, so they come back on any device that joins your seat.'
 				/>
 			</Space>
+			<SyncSteelLocalHeroesPanel />
 			<Space orientation='vertical' style={{ width: '100%' }}>
 				<HeaderText level={2}>Next steps</HeaderText>
 				<ol className='sync-steel-steps'>
 					<li>
-						<b>Bring your heroes:</b> export them from forgesteel.net as <code>.ds-hero</code> files, then here open <b>Heroes</b> → <b>Add</b> → <b>Import Hero Files</b>.
+						<b>Heroes from forgesteel.net:</b> export them as <code>.ds-hero</code> files, then here open <b>Heroes</b> → <b>Add</b> → <b>Import Hero Files</b>.
 					</li>
 					<li>
 						<b>Homebrew:</b> export <code>.ds-sourcebook</code> files from forgesteel.net, then here open <b>Library</b> → <b>Sourcebooks</b> → <b>Import a sourcebook</b>.

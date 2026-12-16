@@ -2,6 +2,18 @@
 
 Decisions that change or refine the [research report](./forgesteel-owlbear-sync-report.md), newest first. Each says what was decided, why, and what it replaced. Setup and current state are in [SETUP.md](./SETUP.md).
 
+## Local heroes after joining: copied on request (15 Dec 2026)
+
+**Problem:** a player who made a hero on syncsteel.app before joining a room didn't see it after joining. Joining switches Forge Steel to the room's Warehouse, so the hero list comes only from the room. The browser's own heroes stay in local storage, unseen.
+
+**Decision:** the connected panel lists the browser's heroes that the room doesn't have, under **Heroes on this device**, all ticked. The player picks which to bring in, and each one is saved to the room as a copy, brought up to date the way Forge Steel's data loader does. A failed save doesn't stop the others. The list shows nothing once every hero is in the room, so it's there right after the joining reload and stays for later.
+
+**The browser's copies aren't changed or deleted.** Heroes left out come back on disconnect. Heroes brought in also keep their old local copy, which disconnecting shows again, as it did before this change.
+
+**Why not one list with local-only and room heroes side by side:** Forge Steel picks a single storage service from the connection settings. Mixing the two means editing `StorageServiceFactory` or the data loader, which the minimal-diff rule forbids. Upstream's `LocalService` is used as it is, only to read (`src/sync-steel/logic/local-heroes.ts`); `contract.test.ts` checks where it keeps heroes.
+
+**Not covered:** taking a hero back out of the room.
+
 ## Sync Steel's own name and icon inside the app (11 Dec 2026)
 
 **Decision:** the branded build now also rebrands the app itself, not just `index.html` and the manifest. Upstream's `useTitle` hook had been setting every page's title to "Forge Steel - …", so the site looked like the official app in tabs, history and bookmarks.

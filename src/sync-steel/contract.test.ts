@@ -1,7 +1,9 @@
 import * as DataContext from '@/contexts/data-context';
+import { DataStorageKeys, LocalService } from '@/services/storage/local-service';
 import { describe, expect, it } from 'vitest';
 import { FactoryLogic } from '@/logic/factory-logic';
 import { HeroLogic } from '@/logic/hero-logic';
+import { HeroUpdateLogic } from '@/logic/update/hero-update-logic';
 import { Utils } from '@/utils/utils';
 import analyticsSource from '@/utils/analytics.ts?raw';
 import appFooterSource from '@/components/panels/app-footer/app-footer.tsx?raw';
@@ -38,6 +40,14 @@ describe('upstream contracts Sync Steel relies on', () => {
 		expect(typeof DataContext.useHeroes).toBe('function');
 		expect(typeof DataContext.useDataManager).toBe('function');
 		expect(typeof DataContext.DataManager.prototype.saveHero).toBe('function');
+		expect(typeof DataContext.useSourcebooks).toBe('function');
+	});
+
+	// Bringing a browser's own heroes into a room reads them where local storage keeps them (logic/local-heroes.ts)
+	it('keeps local heroes where the Sync Steel page reads them', () => {
+		expect(DataStorageKeys.Heroes).toBe('forgesteel-heroes');
+		expect(typeof LocalService.prototype.getHeroes).toBe('function');
+		expect(typeof HeroUpdateLogic.updateHero).toBe('function');
 	});
 
 	it('keeps the connection settings the Sync Steel page writes', () => {

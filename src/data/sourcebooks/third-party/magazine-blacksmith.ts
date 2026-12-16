@@ -1174,6 +1174,7 @@ export const blacksmith: Sourcebook = {
 		installImplant
 	],
 	subclasses: [],
+	regionMaps: [],
 	tacticalMaps: [],
 	terrain: [],
 	titles: [],

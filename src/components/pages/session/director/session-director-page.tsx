@@ -38,6 +38,8 @@ import { OptionsLogic } from '@/logic/options-logic';
 import { PanelMode } from '@/enums/panel-mode';
 import { PlayerChatPanel } from '@/components/panels/player-chat/player-chat-panel';
 import { PlayerRollLogic } from '@/logic/player-roll-logic';
+import { RegionMap } from '@/models/region-map';
+import { RegionMapPanel } from '@/components/panels/elements/region-map-panel/region-map-panel';
 import { RollState } from '@/enums/roll-state';
 import { SessionLogic } from '@/logic/session-logic';
 import { Sourcebook } from '@/models/sourcebook';
@@ -65,12 +67,14 @@ interface Props {
 	startMontage: (montage: Montage) => Promise<string>;
 	startNegotiation: (negotiation: Negotiation) => Promise<string>;
 	startMap: (map: TacticalMap) => Promise<string>;
+	startRegionMap: (map: RegionMap) => Promise<string>;
 	startCounter: (counter: Counter) => Promise<string>;
 	updateHero: (hero: Hero) => void;
 	updateEncounter: (encounter: Encounter) => void;
 	updateMontage: (montage: Montage) => void;
 	updateNegotiation: (negotiation: Negotiation) => void;
 	updateMap: (map: TacticalMap, encounter?: Encounter) => void;
+	updateRegionMap: (map: RegionMap) => void;
 	updateCounter: (counter: Counter) => void;
 	finishSessionElement: (id: string) => string | null;
 	showEncounterTools: (encounter: Encounter, tool: string) => void;
@@ -259,6 +263,39 @@ export const SessionDirectorPage = (props: Props) => {
 				);
 			}
 
+			const regionMap = session.regionMaps.find(rm => rm.id === selectedElementID);
+			if (regionMap) {
+				return (
+					<div className='session-page-content-container region-map'>
+						<RegionMapPanel
+							key={regionMap.id}
+							map={regionMap}
+							display='edit'
+							sourcebooks={props.sourcebooks}
+							onChange={props.updateRegionMap}
+							pings={playerHost.pings}
+							onPing={(session.playerViewID === regionMap.id) && (!!playerHost.code || secondScreen.open) ? (x, y) => playerHost.sendPing(regionMap.id, x, y) : undefined}
+							onStart={(kind, element) => {
+								switch (kind) {
+									case 'encounter':
+										props.startEncounter(element as Encounter).then(setSelectedElementID);
+										break;
+									case 'montage':
+										props.startMontage(element as Montage).then(setSelectedElementID);
+										break;
+									case 'negotiation':
+										props.startNegotiation(element as Negotiation).then(setSelectedElementID);
+										break;
+									case 'tactical-map':
+										props.startMap(element as TacticalMap).then(setSelectedElementID);
+										break;
+								}
+							}}
+						/>
+					</div>
+				);
+			}
+
 			const counter = session.counters.find(c => c.id === selectedElementID);
 			if (counter) {
 				return (
@@ -298,6 +335,10 @@ export const SessionDirectorPage = (props: Props) => {
 
 		const startMap = (map: TacticalMap) => {
 			props.startMap(map).then(setSelectedElementID);
+		};
+
+		const startRegionMap = (map: RegionMap) => {
+			props.startRegionMap(map).then(setSelectedElementID);
 		};
 
 		const startCounter = () => {
@@ -445,6 +486,27 @@ export const SessionDirectorPage = (props: Props) => {
 									showIcon={true}
 									title='You have not created any maps.'
 									action={<Button type='text' title='Maps' icon={<ReadOutlined />} onClick={() => navigation.goToLibrary('tactical-map')} />}
+								/>
+								: null
+						}
+					</Space>
+				);
+			case 'region-map':
+				return (
+					<Space orientation='vertical' style={{ width: '100%' }}>
+						<div className='ds-text bold-text'>Your regional maps:</div>
+						{
+							SourcebookLogic.getRegionMaps(props.sourcebooks).map(rm => (
+								<Button key={rm.id} block={true} onClick={() => startRegionMap(rm)}>{rm.name || 'Unnamed Regional Map'}</Button>
+							))
+						}
+						{
+							SourcebookLogic.getRegionMaps(props.sourcebooks).length === 0 ?
+								<Alert
+									type='warning'
+									showIcon={true}
+									title='You have not created any regional maps.'
+									action={<Button type='text' title='Regional Maps' icon={<ReadOutlined />} onClick={() => navigation.goToLibrary('region-map')} />}
 								/>
 								: null
 						}
@@ -728,7 +790,7 @@ export const SessionDirectorPage = (props: Props) => {
 										<Segmented
 											name='startelements'
 											block={true}
-											options={[ 'encounter', 'montage', 'negotiation', 'map', 'counter' ].map(o => ({ value: o, label: Format.capitalize(o) }))}
+											options={[ 'encounter', 'montage', 'negotiation', 'map', 'region-map', 'counter' ].map(o => ({ value: o, label: Format.elementKind(o) }))}
 											value={startElement}
 											onChange={setStartElement}
 										/>
@@ -765,6 +827,8 @@ export const SessionDirectorPage = (props: Props) => {
 										onRequestRoll={playerHost.requestRoll}
 										onResolveOutcome={playerHost.resolveOutcome}
 										onRollInitiative={playerHost.rollInitiative}
+										onRequestPoll={playerHost.requestPoll}
+										onClosePoll={playerHost.closePoll}
 										heroes={[ ...(session.encounters.flatMap(e => e.heroes)), ...heroes ]}
 									/>
 								</div>

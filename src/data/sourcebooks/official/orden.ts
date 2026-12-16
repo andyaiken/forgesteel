@@ -38,6 +38,7 @@ export const orden: Sourcebook = {
 	perks: [],
 	projects: [],
 	subclasses: [],
+	regionMaps: [],
 	tacticalMaps: [],
 	terrain: [],
 	titles: [],

@@ -10,6 +10,7 @@ import encountersImage from '@/assets/help/encounters.png';
 import mapsImage from '@/assets/help/maps.png';
 import montagesImage from '@/assets/help/montages.png';
 import negotiationsImage from '@/assets/help/negotiations.png';
+import regionMapsImage from '@/assets/help/region-maps.png';
 
 const encounters: HelpTopic = {
 	id: 'encounters',
@@ -163,6 +164,29 @@ In the map builder, **Zoom** (in **Map** mode) sets how big the squares are draw
 `
 };
 
+const regionMaps: HelpTopic = {
+	id: 'region-maps',
+	title: 'Regional maps',
+	summary: 'Pinning places of interest on a map of the wider world.',
+	image: regionMapsImage,
+	content: `
+A regional map is a picture of a wider area - a kingdom, a stretch of wilderness, a city - with places of interest pinned on it. There's no grid: it's for finding the way, not for fights (use a [tactical map](#/help/maps) for those).
+
+Open the **Regional Maps** category of the Library to see your regional maps. To make one, click **Add**, then **Create**, and choose a picture: a map from a published setting, one you've drawn, or one from a map-making tool. Large pictures are shrunk a little when they're loaded, to keep what's saved a sensible size.
+
+In the regional map builder:
+
+* **Drag** the map to move around it, and use the mouse wheel (or pinch, on a touch screen) to zoom in and out. **Fit** shows the whole map.
+* Choose **Add place**, then click on the map, to pin a place of interest there. Its details open alongside: give it a name, choose what kind of place it is (a village, city, castle, dungeon, cave, ruin, temple, landmark, camp, danger, treasure, or something else), change its color, and add notes.
+* Drag a place's pin to move it. Click a pin to see or change its details, or to remove it.
+* **Find a place** picks a place by name and moves the map to it.
+* Turn off **Shown to players** to hide a place from your players until the heroes find it. Hidden places are drawn faintly, with a dashed outline.
+* Click **Link to...** to link a place to what happens there: a plot point from one of your adventures, an encounter, a montage, a negotiation or a tactical map. A place can have as many links as you like. Clicking a place then lists them: click the info button to read a plot point (and move on to the points inside it or linked from it) or to see an encounter, montage or negotiation; click the start button to start it in the session. Your players never see links.
+
+Click **Start** to add the regional map to the session. You can still add, move and change places there, and reveal hidden places as the heroes discover them. Starting something a place links to adds it to the session alongside the map. To show the map to your players, share it from the **Sharing** button on the Session screen; they see the map, and the places you haven't hidden, but they can't change anything. While a regional map is shared, you and your players can press and hold anywhere on it to ping that spot, just as on a tactical map. See [The second screen](#/help/second-screen).
+`
+};
+
 const adventures: HelpTopic = {
 	id: 'adventures',
 	title: 'Adventures',
@@ -297,6 +321,7 @@ export const prepSection: HelpSection = {
 		montages,
 		negotiations,
 		maps,
+		regionMaps,
 		adventures
 	]
 };

@@ -1046,6 +1046,7 @@ While you are riding along, you can’t act except to spend a free maneuver to r
 	],
 	projects: [],
 	subclasses: [],
+	regionMaps: [],
 	tacticalMaps: [],
 	terrain: [],
 	titles: [],

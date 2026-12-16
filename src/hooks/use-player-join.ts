@@ -342,6 +342,9 @@ export const usePlayerJoin = (code: string | null, name: string) => {
 	// Roll the initiative the director asked for (by its chat entry)
 	const sendInitiativeRoll = (entryID: string) => sendRef.current?.({ kind: 'initiative-roll', entryID: entryID });
 
+	// Answer a poll the director asked (by its chat entry), choosing one of its options (by index)
+	const sendPollVote = (entryID: string, option: number) => sendRef.current?.({ kind: 'poll-vote', entryID: entryID, option: option });
+
 	// Tell the director this player's hero has finished their turn
 	const sendEndTurn = () => sendRef.current?.({ kind: 'end-turn' });
 
@@ -456,6 +459,7 @@ export const usePlayerJoin = (code: string | null, name: string) => {
 		sendAbility: sendAbility,
 		sendEndTurn: sendEndTurn,
 		sendInitiativeRoll: sendInitiativeRoll,
+		sendPollVote: sendPollVote,
 		moveMini: moveMini,
 		pings: pings,
 		sendPing: sendPing,

@@ -49,6 +49,7 @@ export const summonerSourcebook: Sourcebook = {
 	perks: [],
 	projects: [],
 	subclasses: [],
+	regionMaps: [],
 	tacticalMaps: [],
 	terrain: [],
 	titles: [

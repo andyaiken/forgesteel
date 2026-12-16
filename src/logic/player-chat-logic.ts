@@ -1,4 +1,5 @@
 import { ChatEntry, ChatParticipant, DIRECTOR_CHAT_ID } from '@/models/player-chat';
+import { PlayerPollLogic } from '@/logic/player-poll-logic';
 import { Utils } from '@/utils/utils';
 
 export class PlayerChatLogic {
@@ -91,6 +92,9 @@ export class PlayerChatLogic {
 	 * The message as this reader gets it: as it is if they can understand it, otherwise garbled.
 	 */
 	static forReader = (entry: ChatEntry, readerID: string, knows: (language: string) => boolean): ChatEntry => {
+		if (entry.poll) {
+			return { ...entry, poll: PlayerPollLogic.forReader(entry.poll, readerID) };
+		}
 		if (PlayerChatLogic.canRead(entry, readerID, knows)) {
 			return entry;
 		}
@@ -130,11 +134,14 @@ export class PlayerChatLogic {
 	};
 
 	/**
-	 * Whether an entry is still in play: a request for a roll that someone it asked hasn't answered.
+	 * Whether an entry is still in play: a request for a roll that someone it asked hasn't answered, initiative no one has rolled, or a poll that hasn't ended.
 	 */
 	static isOpen = (entry: ChatEntry) => {
 		if (entry.initiative) {
 			return !entry.initiative.roll;
+		}
+		if (entry.poll) {
+			return !entry.poll.closed;
 		}
 		const request = entry.request;
 		return !!request && request.players.some(p => !(request.results ?? []).some(r => r.player.id === p.id));

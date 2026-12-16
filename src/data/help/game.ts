@@ -109,9 +109,11 @@ const secondScreen: HelpTopic = {
 	content: `
 The **second screen** is a separate window that shows your players only what you want them to see. It's ideal for a monitor or TV at the table, or for sharing over Discord or another video call.
 
-On the Session screen, click **Open Second Screen**; it opens in a new window. Then click **Sharing** and choose which tactical map to share. (The **Sharing** button appears once a second screen is open.) Encounters, montages, negotiations and counters stay on your screen.
+On the Session screen, click **Open Second Screen**; it opens in a new window. Then click **Sharing** and choose which tactical map or [regional map](#/help/region-maps) to share. (The **Sharing** button appears once a second screen is open.) Encounters, montages, negotiations and counters stay on your screen.
 
 You can share a file instead - an image (a handout, say, or a picture of a scene) or a short PDF, of up to 5 MB. In **Sharing**, click **Load an image or PDF** and choose a file; it's shown straight away, and you can switch between the files you've loaded, or back to a map. Only one map or file is shown at a time. Files aren't saved with your session: they're gone when you close or reload the app, so load them again when you need them.
+
+**When nothing is shared**, the second screen shows your party: the active heroes in your party's folder. To choose the folder, open **Sharing** and pick it under **When Nothing Is Shared**; this is the same setting as **Start encounters with** under **Encounter Runner** in [Settings](#/help/settings), so it also decides who your encounters start with. With no folder chosen, it shows every active hero. To leave someone out (a hero who's sitting this session out, say), hide them with the eye icon on the Heroes screen. While you're [hosting a campaign](#/help/connected-hosting), the party is the heroes your players are playing instead.
 
 To share it with players who aren't in the room, don't send them the link - it only works on your device. Share the window itself, on another monitor or using screen sharing in Discord or your video call.
 

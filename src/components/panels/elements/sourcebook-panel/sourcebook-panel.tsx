@@ -322,7 +322,7 @@ export const SourcebookPanel = (props: Props) => {
 			<div>
 				<Markdown text={sourcebook.description} />
 				{
-					[ 'adventure', 'ancestry', 'career', 'class', 'complication', 'culture', 'domain', 'encounter', 'extension', 'imbuement', 'item', 'kit', 'monster-group', 'montage', 'negotiation', 'perk', 'project', 'subclass', 'tactical-map', 'terrain', 'title' ].map((type, n) => {
+					[ 'adventure', 'ancestry', 'career', 'class', 'complication', 'culture', 'domain', 'encounter', 'extension', 'imbuement', 'item', 'kit', 'monster-group', 'montage', 'negotiation', 'perk', 'project', 'region-map', 'subclass', 'tactical-map', 'terrain', 'title' ].map((type, n) => {
 						const elements = SourcebookLogic.getElements(sourcebook).filter(e => e.type === type);
 						if (elements.length === 0) {
 							return null;
@@ -330,7 +330,7 @@ export const SourcebookPanel = (props: Props) => {
 						return (
 							<div key={n}>
 								<HeaderText>
-									{Format.capitalize(type.split('-').join(' '))}
+									{Format.elementKind(type)}
 								</HeaderText>
 								{Collections.sort(elements, e => e.element.name).map(x => <Field key={x.element.id} label={x.element.name} value={<Markdown text={x.element.description} useSpan={true} />} />)}
 							</div>

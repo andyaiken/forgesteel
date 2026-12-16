@@ -148,6 +148,7 @@ export const patreon: Sourcebook = {
 	perks: [],
 	projects: [],
 	subclasses: [],
+	regionMaps: [],
 	tacticalMaps: [],
 	terrain: [],
 	titles: [],

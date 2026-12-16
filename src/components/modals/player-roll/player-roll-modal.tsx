@@ -19,6 +19,8 @@ interface Props {
 	players?: ChatParticipant[];
 	onRoll: (spec: RollSpec, characteristic: Characteristic | null, rollState: RollState, modifier: number, requestID: string | null) => void;
 	onRequest?: (spec: RollSpec, rollState: RollState, playerIDs: string[]) => void;
+	/** Whether to start on rolling, or (for the director) asking players for a roll */
+	mode?: 'roll' | 'ask';
 	onClose: () => void;
 }
 
@@ -41,7 +43,7 @@ export const PlayerRollModal = (props: Props) => {
 	const values = props.characteristics ?? null;
 	const canAsk = !!props.onRequest && !request;
 	const players = props.players ?? [];
-	const [ mode, setMode ] = useState<'roll' | 'ask'>('roll');
+	const [ mode, setMode ] = useState<'roll' | 'ask'>(props.mode ?? 'roll');
 	const [ kind, setKind ] = useState<RollKind>('power');
 	// Rolling for yourself: the characteristic to add (only with a hero)
 	const [ ownCharacteristic, setOwnCharacteristic ] = useState<string>(NO_CHARACTERISTIC);

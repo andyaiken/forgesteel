@@ -4,6 +4,7 @@ import { Encounter } from '@/models/encounter';
 import { Hero } from '@/models/hero';
 import { Montage } from '@/models/montage';
 import { Negotiation } from '@/models/negotiation';
+import { RegionMap } from '@/models/region-map';
 import { TacticalMap } from '@/models/tactical-map';
 
 /**
@@ -25,7 +26,8 @@ export interface Session {
 	montages: Montage[];
 	negotiations: Negotiation[];
 	tacticalMaps: TacticalMap[];
-	/** The tactical map or file being shown to players (on the second screen, and to connected players), if any */
+	regionMaps: RegionMap[];
+	/** The tactical map, regional map or file being shown to players (on the second screen, and to connected players), if any */
 	playerViewID: string | null;
 	/**
 	 * Only in what players are sent, never in a saved session: the file being shown, if that's what playerViewID is.
@@ -37,5 +39,19 @@ export interface Session {
 	 * map being shown stand for (those put on it outside any encounter), since players aren't sent the hero list.
 	 */
 	mapHeroes?: Hero[];
+	/**
+	 * Only in what players are sent, never in a saved session: the party, shown while the director isn't sharing anything,
+	 * since players aren't sent the hero list.
+	 */
+	party?: SharedParty | null;
 	campaigns: Campaign[];
+}
+
+/**
+ * The party, as players see it while nothing is being shared.
+ */
+export interface SharedParty {
+	/** The party's name (the hero folder), if the director has set one */
+	name: string;
+	heroes: Hero[];
 }

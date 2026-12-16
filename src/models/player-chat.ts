@@ -46,6 +46,35 @@ export interface ChatEntry {
 	notice?: string | null;
 	/** If this is the director asking for initiative to be rolled: for which encounter, and (once someone has) how it came out */
 	initiative?: ChatInitiative | null;
+	/** If this is the director asking players a question: the question, its answers, and how players have answered */
+	poll?: ChatPoll | null;
+}
+
+/**
+ * The director asking some players a question with a few answers to choose from: each player asked chooses one, once.
+ * It ends when everyone asked has answered, or when the director ends it.
+ */
+export interface ChatPoll {
+	question: string;
+	options: string[];
+	/** If true, nobody is shown who chose what: only how many chose each answer */
+	anonymous: boolean;
+	/** The players asked */
+	players: ChatParticipant[];
+	/**
+	 * The answers so far. In an anonymous poll, players are sent every answer but their own without who gave it
+	 * (player is null), in the order of the options rather than the order they came in.
+	 */
+	votes: ChatPollVote[];
+	closed: boolean;
+}
+
+/**
+ * One player's answer to a poll: the index of the option they chose.
+ */
+export interface ChatPollVote {
+	player: ChatParticipant | null;
+	option: number;
 }
 
 /**

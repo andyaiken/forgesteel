@@ -17,6 +17,7 @@ import { Montage } from '@/models/montage';
 import { Negotiation } from '@/models/negotiation';
 import { Perk } from '@/models/perk';
 import { Project } from '@/models/project';
+import { RegionMap } from '@/models/region-map';
 import { Skill } from '@/models/skill';
 import { SourcebookType } from '@/enums/sourcebook-type';
 import { SubClass } from '@/models/subclass';
@@ -44,6 +45,7 @@ export interface Sourcebook extends Element {
 	negotiations: Negotiation[];
 	perks: Perk[];
 	projects: Project[];
+	regionMaps: RegionMap[];
 	subclasses: SubClass[];
 	tacticalMaps: TacticalMap[];
 	terrain: Terrain[];
@@ -53,4 +55,4 @@ export interface Sourcebook extends Element {
 	languages: Language[];
 }
 
-export type SourcebookElementKind = 'adventure' | 'ancestry' | 'career' | 'class' | 'complication' | 'culture' | 'domain' | 'encounter' | 'extension' | 'imbuement' | 'item' | 'kit' | 'monster-group' | 'montage' | 'negotiation' | 'perk' | 'project' | 'subclass' | 'tactical-map' | 'terrain' | 'title';
+export type SourcebookElementKind = 'adventure' | 'ancestry' | 'career' | 'class' | 'complication' | 'culture' | 'domain' | 'encounter' | 'extension' | 'imbuement' | 'item' | 'kit' | 'monster-group' | 'montage' | 'negotiation' | 'perk' | 'project' | 'region-map' | 'subclass' | 'tactical-map' | 'terrain' | 'title';

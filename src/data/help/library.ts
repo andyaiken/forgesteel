@@ -22,7 +22,7 @@ const library: HelpTopic = {
 The **Library** holds all the content in the game. The list on the left is split into three groups:
 
 * **For Players** - ancestries, careers, classes, complications, cultures, domains, imbuements, items, kits, perks, projects, subclasses and titles.
-* **For Directors** - adventures, encounters, monster groups, montages, negotiations, tactical maps and terrain.
+* **For Directors** - adventures, encounters, monster groups, montages, negotiations, tactical maps, regional maps and terrain.
 * **For Homebrewers** - extensions.
 
 Each category shows how many elements it holds. Pick one to see everything in it, then click an element to see its full details. Use the search box in the header to find something by name. The **«** button folds the category list away, to give the element more room.
@@ -41,7 +41,7 @@ const libraryElement: HelpTopic = {
 	content: `
 When you're looking at an element in the Library, the header has buttons for what you can do with it. Which ones appear depends on the element and where it came from:
 
-* **Start** - for encounters, montages, negotiations and tactical maps: adds it to the current session, ready to run. See [The Session screen](#/help/session).
+* **Start** - for encounters, montages, negotiations, tactical maps and regional maps: adds it to the current session, ready to run. See [The Session screen](#/help/session).
 * **Homebrew** - for official and other published content: makes a copy in one of your homebrew sourcebooks, which you can then change. For classes, ancestries, kits, domains and monster groups you can create an **extension** from here instead; see [Extensions](#/help/extensions).
 * **Extend** - for your own homebrew, and for subclasses: creates an extension to it.
 * **Edit** - for your own homebrew: opens it in the [editor](#/help/homebrew-editor).

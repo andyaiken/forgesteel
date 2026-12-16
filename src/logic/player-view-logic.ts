@@ -1,21 +1,27 @@
-import { Session, SharedFile } from '@/models/session';
+import { Session, SharedFile, SharedParty } from '@/models/session';
 import { Hero } from '@/models/hero';
+import { HeroLogic } from '@/logic/hero-logic';
 import { TacticalMapLogic } from '@/logic/tactical-map-logic';
 
 export class PlayerViewLogic {
 	/**
 	 * The parts of a session that the director is sharing with players: the shared tactical map and the encounters its minis belong to,
-	 * or the shared file (an image or PDF). Only maps and files can be shared;
+	 * the shared regional map (without the places the director has hidden), or the shared file (an image or PDF). Only maps and files can be shared;
 	 * a session shared before that (an encounter, say) counts as sharing nothing.
 	 *
 	 * Send this to other devices rather than the whole session, so players don't receive anything the director hasn't shared.
 	 *
 	 * @param files the files the director has loaded (which aren't part of the saved session)
+	 * @param party the party, shown while nothing else is (see getParty)
 	 */
-	static getSharedSession = (session: Session, files: SharedFile[] = [], heroes: Hero[] = []): Session => {
+	static getSharedSession = (session: Session, files: SharedFile[] = [], heroes: Hero[] = [], party: SharedParty | null = null): Session => {
 		const maps = session.tacticalMaps.filter(tm => tm.id === session.playerViewID);
+		const regionMaps = (session.regionMaps ?? [])
+			.filter(rm => rm.id === session.playerViewID)
+			// Players aren't sent the places they haven't found yet, or what the director has linked to places
+			.map(rm => ({ ...rm, pins: rm.pins.filter(p => !p.hidden).map(p => ({ ...p, links: [] })) }));
 		const file = PlayerViewLogic.getShownFile(session, files);
-		const id = (maps.length > 0) || file ? session.playerViewID : null;
+		const id = (maps.length > 0) || (regionMaps.length > 0) || file ? session.playerViewID : null;
 		const miniEncounterIDs = new Set<string>();
 		maps.forEach(map => {
 			map.items.forEach(item => {
@@ -31,9 +37,11 @@ export class PlayerViewLogic {
 			montages: [],
 			negotiations: [],
 			tacticalMaps: maps,
+			regionMaps: regionMaps,
 			playerViewID: id,
 			file: file,
 			mapHeroes: PlayerViewLogic.getMapHeroes(session, heroes),
+			party: id ? null : party,
 			// Campaigns are the director's own; players never get them
 			campaigns: []
 		};
@@ -44,12 +52,36 @@ export class PlayerViewLogic {
 	 * which is sent the whole session.
 	 *
 	 * @param files the files the director has loaded (which aren't part of the saved session)
+	 * @param party the party, shown while nothing else is (see getParty)
 	 */
-	static withShownFile = (session: Session, files: SharedFile[], heroes: Hero[] = []): Session => {
+	static withShownFile = (session: Session, files: SharedFile[], heroes: Hero[] = [], party: SharedParty | null = null): Session => {
+		const file = PlayerViewLogic.getShownFile(session, files);
+		const showing = !!file
+			|| session.tacticalMaps.some(tm => tm.id === session.playerViewID)
+			|| (session.regionMaps ?? []).some(rm => rm.id === session.playerViewID);
 		return {
 			...session,
-			file: PlayerViewLogic.getShownFile(session, files),
-			mapHeroes: PlayerViewLogic.getMapHeroes(session, heroes)
+			file: file,
+			mapHeroes: PlayerViewLogic.getMapHeroes(session, heroes),
+			party: showing ? null : party
+		};
+	};
+
+	/**
+	 * The party, for players to see while nothing is being shared: while hosting a campaign, the heroes players have claimed;
+	 * otherwise the active heroes in the party's folder, or every active hero if no party has been set.
+	 *
+	 * @param party the party's name (its hero folder): the campaign's party while hosting, otherwise the director's
+	 * @param claimedHeroes while hosting a campaign, the heroes players have claimed (null when not hosting)
+	 */
+	static getParty = (heroes: Hero[], party: string, claimedHeroes: Hero[] | null = null): SharedParty => {
+		if (claimedHeroes) {
+			return { name: party, heroes: claimedHeroes };
+		}
+
+		return {
+			name: party,
+			heroes: party !== '' ? HeroLogic.getPartyHeroes(heroes, party) : heroes.filter(h => h.isActive)
 		};
 	};
 

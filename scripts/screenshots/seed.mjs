@@ -174,6 +174,241 @@ export const buildSeedState = async (page, keys = StorageKeys, heroes = heroPick
 		tacticalMap.id = 'screenshot-library-map';
 		tacticalMap.name = 'The Sunken Vault';
 
+		// A regional map needs a picture, and there's no image file to load, so one is drawn here: coast,
+		// forest, mountains, a river and roads on parchment. It uses its own fixed random sequence, so the
+		// picture (and so the shot) is the same every run
+		const drawRegionPicture = () => {
+			let seed = 20261216;
+			const rand = () => {
+				seed = (seed + 0x6D2B79F5) | 0;
+				let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+				t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+				return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+			};
+			const w = 1600;
+			const h = 1100;
+			const canvas = document.createElement('canvas');
+			canvas.width = w;
+			canvas.height = h;
+			const ctx = canvas.getContext('2d');
+
+			// Parchment, darker towards the edges
+			ctx.fillStyle = '#eadfbf';
+			ctx.fillRect(0, 0, w, h);
+			const vignette = ctx.createRadialGradient(w / 2, h / 2, h * 0.3, w / 2, h / 2, w * 0.7);
+			vignette.addColorStop(0, 'rgba(120, 90, 40, 0)');
+			vignette.addColorStop(1, 'rgba(120, 90, 40, 0.35)');
+			ctx.fillStyle = vignette;
+			ctx.fillRect(0, 0, w, h);
+
+			// The sea, to the west and south, behind a ragged coastline
+			const coast = [];
+			for (let y = -20; y <= h + 20; y += 20) {
+				const x = 260 + (Math.sin(y / 140) * 90) + (Math.sin(y / 37) * 18) + (rand() * 14) + (y > 750 ? (y - 750) * 0.9 : 0);
+				coast.push([ x, y ]);
+			}
+			for (let x = 600; x <= w + 20; x += 20) {
+				const y = 980 + (Math.sin(x / 120) * 40) + (Math.sin(x / 31) * 12) + (rand() * 12);
+				coast.push([ x, y ]);
+			}
+			const sea = () => {
+				ctx.beginPath();
+				ctx.moveTo(-20, -20);
+				coast.forEach(([ x, y ]) => ctx.lineTo(x, y));
+				ctx.lineTo(w + 20, h + 20);
+				ctx.lineTo(-20, h + 20);
+				ctx.closePath();
+			};
+			sea();
+			ctx.fillStyle = '#a9c8cc';
+			ctx.fill();
+			// Shallows along the shore, then the shoreline itself
+			ctx.save();
+			sea();
+			ctx.clip();
+			ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+			[ 26, 14 ].forEach(width => {
+				ctx.lineWidth = width;
+				ctx.beginPath();
+				coast.forEach(([ x, y ], n) => n === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y));
+				ctx.stroke();
+			});
+			ctx.restore();
+			ctx.strokeStyle = '#5b4a2e';
+			ctx.lineWidth = 3;
+			ctx.beginPath();
+			coast.forEach(([ x, y ], n) => n === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y));
+			ctx.stroke();
+			// Waves
+			ctx.strokeStyle = 'rgba(70, 110, 120, 0.5)';
+			ctx.lineWidth = 2;
+			for (let n = 0; n < 40; n++) {
+				const x = rand() * w;
+				const y = rand() * h;
+				ctx.save();
+				sea();
+				ctx.clip();
+				ctx.beginPath();
+				ctx.arc(x, y, 10, Math.PI * 1.15, Math.PI * 1.85);
+				ctx.arc(x + 18, y, 10, Math.PI * 1.15, Math.PI * 1.85);
+				ctx.stroke();
+				ctx.restore();
+			}
+
+			// A lake
+			ctx.beginPath();
+			ctx.ellipse(1010, 560, 95, 55, -0.3, 0, Math.PI * 2);
+			ctx.fillStyle = '#a9c8cc';
+			ctx.fill();
+			ctx.strokeStyle = '#5b4a2e';
+			ctx.lineWidth = 3;
+			ctx.stroke();
+
+			// A river from the mountains, through the lake, down to the sea
+			ctx.strokeStyle = '#6f9aa3';
+			ctx.lineCap = 'round';
+			ctx.lineWidth = 7;
+			ctx.beginPath();
+			ctx.moveTo(1240, 260);
+			ctx.bezierCurveTo(1160, 360, 1120, 420, 1060, 520);
+			ctx.stroke();
+			ctx.lineWidth = 9;
+			ctx.beginPath();
+			ctx.moveTo(960, 600);
+			ctx.bezierCurveTo(880, 700, 760, 760, 700, 860);
+			ctx.bezierCurveTo(660, 920, 640, 960, 625, 1000);
+			ctx.stroke();
+
+			// Roads between the places pinned on the map, below
+			ctx.strokeStyle = '#8a6a3c';
+			ctx.lineWidth = 4;
+			ctx.setLineDash([ 14, 10 ]);
+			const road = points => {
+				ctx.beginPath();
+				points.forEach(([ x, y ], n) => n === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y));
+				ctx.stroke();
+			};
+			road([ [ 500, 640 ], [ 640, 600 ], [ 800, 620 ], [ 900, 700 ] ]);
+			road([ [ 800, 620 ], [ 820, 480 ], [ 760, 330 ] ]);
+			road([ [ 900, 700 ], [ 1100, 760 ], [ 1300, 720 ] ]);
+			ctx.setLineDash([]);
+
+			// Mountains to the north-east, drawn back to front
+			const mountains = [];
+			for (let n = 0; n < 34; n++) {
+				mountains.push([ 1060 + (rand() * 480), 90 + (rand() * 260), 40 + (rand() * 40) ]);
+			}
+			mountains.sort((a, b) => a[1] - b[1]).forEach(([ x, y, size ]) => {
+				ctx.beginPath();
+				ctx.moveTo(x - size, y + size * 0.6);
+				ctx.lineTo(x, y - size);
+				ctx.lineTo(x + size, y + size * 0.6);
+				ctx.closePath();
+				ctx.fillStyle = '#d6c9a4';
+				ctx.fill();
+				ctx.beginPath();
+				ctx.moveTo(x, y - size);
+				ctx.lineTo(x + size, y + size * 0.6);
+				ctx.lineTo(x + size * 0.15, y + size * 0.6);
+				ctx.closePath();
+				ctx.fillStyle = 'rgba(110, 90, 55, 0.35)';
+				ctx.fill();
+				ctx.strokeStyle = '#5b4a2e';
+				ctx.lineWidth = 2.5;
+				ctx.beginPath();
+				ctx.moveTo(x - size, y + size * 0.6);
+				ctx.lineTo(x, y - size);
+				ctx.lineTo(x + size, y + size * 0.6);
+				ctx.stroke();
+			});
+
+			// Forests: one to the west, one in the south-east
+			const forest = (cx, cy, rx, ry, count) => {
+				const trees = [];
+				for (let n = 0; n < count; n++) {
+					const angle = rand() * Math.PI * 2;
+					const r = Math.sqrt(rand());
+					trees.push([ cx + (Math.cos(angle) * r * rx), cy + (Math.sin(angle) * r * ry), 10 + (rand() * 6) ]);
+				}
+				trees.sort((a, b) => a[1] - b[1]).forEach(([ x, y, size ]) => {
+					ctx.fillStyle = '#5b4a2e';
+					ctx.fillRect(x - 1.5, y, 3, size * 0.8);
+					ctx.beginPath();
+					ctx.arc(x, y, size, 0, Math.PI * 2);
+					ctx.fillStyle = '#7f9a5a';
+					ctx.fill();
+					ctx.strokeStyle = '#4a5a32';
+					ctx.lineWidth = 2;
+					ctx.stroke();
+				});
+			};
+			forest(560, 400, 150, 120, 110);
+			forest(1260, 880, 170, 70, 80);
+
+			// A compass rose
+			ctx.save();
+			ctx.translate(1460, 980);
+			ctx.strokeStyle = '#5b4a2e';
+			ctx.fillStyle = '#5b4a2e';
+			ctx.lineWidth = 2;
+			ctx.beginPath();
+			ctx.arc(0, 0, 46, 0, Math.PI * 2);
+			ctx.stroke();
+			for (let n = 0; n < 4; n++) {
+				ctx.rotate(Math.PI / 2);
+				ctx.beginPath();
+				ctx.moveTo(0, -60);
+				ctx.lineTo(10, 0);
+				ctx.lineTo(-10, 0);
+				ctx.closePath();
+				ctx.fill();
+			}
+			ctx.font = 'bold 26px serif';
+			ctx.textAlign = 'center';
+			ctx.fillText('N', 0, -68);
+			ctx.restore();
+
+			// A border
+			ctx.strokeStyle = '#5b4a2e';
+			ctx.lineWidth = 6;
+			ctx.strokeRect(12, 12, w - 24, h - 24);
+
+			return { imageData: canvas.toDataURL('image/jpeg', 0.85), w: w, h: h };
+		};
+		const regionPicture = drawRegionPicture();
+		const regionPin = (n, name, kind, x, y, notes, links = [], hidden = false) => ({
+			...FactoryLogic.createRegionMapPin(x / regionPicture.w, y / regionPicture.h),
+			id: `screenshot-region-pin-${n}`,
+			name: name,
+			kind: kind,
+			notes: notes,
+			hidden: hidden,
+			links: links.map((l, i) => ({ id: `screenshot-region-pin-${n}-link-${i + 1}`, ...l }))
+		});
+		const regionMap = {
+			...FactoryLogic.createRegionMap(),
+			id: 'screenshot-library-region-map',
+			name: 'The Saltmarch',
+			description: 'The coast and hills around the city, where the adventure takes place.',
+			imageData: regionPicture.imageData,
+			pins: [
+				regionPin(1, 'Harrowgate', 'city', 800, 620, 'The lower city, and the docks where the body was found.', [
+					{ kind: 'plot-point', contentID: 'screenshot-plot-1', adventureID: 'screenshot-library-adventure' }
+				]),
+				regionPin(2, 'Thornwick', 'settlement', 500, 640, 'A fishing village. The informant has family here.', [
+					{ kind: 'negotiation', contentID: 'screenshot-library-negotiation' }
+				]),
+				regionPin(3, 'Greyspire Keep', 'castle', 760, 330, 'Seat of the Lamplighters\' guildmaster.'),
+				regionPin(4, 'The Old Warehouse', 'dungeon', 900, 700, 'Where the smugglers keep their goods.', [
+					{ kind: 'tactical-map', contentID: 'screenshot-library-map' },
+					{ kind: 'encounter', contentID: 'screenshot-library-encounter' }
+				]),
+				regionPin(5, 'Wyrmfang Peaks', 'landmark', 1300, 200, 'Nobody who climbs past the snow line comes back.'),
+				regionPin(6, 'Lakeside Ruins', 'ruin', 1120, 520, 'An old shrine, half sunk in the lake.'),
+				regionPin(7, 'Smugglers\' Camp', 'camp', 1300, 720, 'Hidden in the trees, off the east road.', [], true)
+			]
+		};
+
 		const adventure = {
 			...FactoryLogic.createAdventure(),
 			id: 'screenshot-library-adventure',
@@ -219,6 +454,7 @@ export const buildSeedState = async (page, keys = StorageKeys, heroes = heroPick
 			description: 'Custom content for my campaign.',
 			adventures: [ adventure ],
 			tacticalMaps: [ tacticalMap ],
+			regionMaps: [ regionMap ],
 			// Re-IDed so they don't collide with the built-in copies they were taken from -
 			// a collision resolves to the built-in one, which isn't editable
 			encounters: [ { ...Utils.copy(EncounterData.goblinAmbush), id: 'screenshot-library-encounter' } ],
@@ -263,7 +499,8 @@ export const buildSeedState = async (page, keys = StorageKeys, heroes = heroPick
 				item: homebrew.items[0].id,
 				terrain: homebrew.terrain[0].id,
 				adventure: homebrew.adventures[0].id,
-				map: homebrew.tacticalMaps[0].id
+				map: homebrew.tacticalMaps[0].id,
+				regionMap: homebrew.regionMaps[0].id
 			},
 			storage: {
 				[keys.Options]: options,

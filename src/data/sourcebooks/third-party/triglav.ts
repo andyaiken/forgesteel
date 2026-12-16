@@ -1794,6 +1794,7 @@ export const triglav: Sourcebook = {
 	],
 	projects: [],
 	subclasses: [],
+	regionMaps: [],
 	tacticalMaps: [],
 	terrain: [],
 	titles: [],

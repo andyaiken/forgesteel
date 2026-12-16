@@ -161,6 +161,34 @@ describe('PlayerHostLogic', () => {
 		expect(again.state.chatLog[0].request?.results).toHaveLength(1);
 	});
 
+	test('a poll is answered once by each player asked, and the director can end it', () => {
+		const world = createWorld();
+		const asked = PlayerHostLogic.requestPoll(createJoined(world), world, 'Left or right?', [ 'Left', 'Right' ], false, [ 'ann', 'bob' ]);
+		expect(kinds(asked.outbox)).toEqual([ 'chat', 'chat' ]);
+		const entry = asked.state.chatLog[0];
+		expect(entry.poll?.players.map(p => p.id)).toEqual([ 'ann', 'bob' ]);
+
+		const vote: PlayerMessage = { kind: 'poll-vote', entryID: entry.id, option: 1 };
+		const answered = PlayerHostLogic.receive(asked.state, world, vote, 'p-ann');
+		expect(answered.state.chatLog[0].poll?.votes.map(v => [ v.player?.id, v.option ])).toEqual([ [ 'ann', 1 ] ]);
+		expect(kinds(answered.outbox)).toEqual([ 'chat-update', 'chat-update' ]);
+
+		// A second answer from the same player is ignored
+		expect(PlayerHostLogic.receive(answered.state, world, { ...vote, option: 0 }, 'p-ann').outbox).toEqual([]);
+
+		const ended = PlayerHostLogic.closePoll(answered.state, world, entry.id);
+		expect(ended.state.chatLog[0].poll?.closed).toBe(true);
+		expect(PlayerHostLogic.receive(ended.state, world, vote, 'p-bob').outbox).toEqual([]);
+	});
+
+	test('in an anonymous poll, players aren\'t told who answered what', () => {
+		const world = createWorld();
+		const asked = PlayerHostLogic.requestPoll(createJoined(world), world, 'Comfortable?', [ 'Yes', 'No' ], true, [ 'ann', 'bob' ]);
+		const answered = PlayerHostLogic.receive(asked.state, world, { kind: 'poll-vote', entryID: asked.state.chatLog[0].id, option: 1 }, 'p-ann');
+		const toBob = answered.outbox.find(o => o.to === 'p-bob')!.message;
+		expect(toBob.kind === 'chat-update' && toBob.entry.poll?.votes).toEqual([ { player: null, option: -1 } ]);
+	});
+
 	test('a roll nobody asked for is checked, then added to the chat', () => {
 		const world = createWorld();
 		const state = createJoined(world);
@@ -730,6 +758,29 @@ describe('PlayerHostLogic', () => {
 		const alone = PlayerHostLogic.sendPing(createState(), world, map.id, 1, 1);
 		expect(alone.pings[0].label).toBe('Director');
 		expect(alone.outbox).toEqual([]);
+	});
+
+	test('a ping on a shared regional map can be anywhere on the picture, but not off it or on a level', () => {
+		const world = createWorld();
+		const regionMap = FactoryLogic.createRegionMap();
+		world.session.regionMaps.push(regionMap);
+		world.session.playerViewID = regionMap.id;
+		const state = createJoined(world);
+		const ping = (x: unknown, y: unknown, z?: unknown) => PlayerHostLogic.receive(state, { ...world, now: 2000 }, { kind: 'map-ping-send', mapID: regionMap.id, x: x, y: y, z: z } as PlayerMessage, 'p-ann').pings;
+
+		expect(ping(0.25, 0.75)[0]).toMatchObject({ mapID: regionMap.id, x: 0.25, y: 0.75, label: 'Keth' });
+		expect(ping(0, 1)).toHaveLength(1);
+		expect(ping(1.5, 0.5)).toEqual([]);
+		expect(ping(-0.1, 0.5)).toEqual([]);
+		expect(ping('0.5', 0.5)).toEqual([]);
+		expect(ping(0.5, 0.5, 1)).toEqual([]);
+
+		// The director too
+		expect(PlayerHostLogic.sendPing(createState(), world, regionMap.id, 0.5, 0.5).pings).toHaveLength(1);
+
+		// Only while it's the map being shared
+		world.session.playerViewID = null;
+		expect(PlayerHostLogic.sendPing(createState(), world, regionMap.id, 0.5, 0.5).pings).toEqual([]);
 	});
 
 	test('each player is given a colour as they join: the free one least like those in use', () => {

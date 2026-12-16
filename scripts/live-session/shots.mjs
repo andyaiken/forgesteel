@@ -12,10 +12,13 @@ import {
 	COMPANION_MINI,
 	KETH_MINI,
 	MAP,
+	answerPoll,
 	answerRoll,
 	askForRoll,
+	askPoll,
 	claimHero,
 	closeDialog,
+	heroButton,
 	longPressMap,
 	openTurnScreen,
 	sendChat,
@@ -93,7 +96,7 @@ export const shots = [
 		run: async ({ director, players: { Ann, Bob } }, shoot) => {
 			await claimHero(Ann, 'Keth');
 			await claimHero(Bob, 'Lliarion');
-			await director.locator('.app-header').getByRole('button', { name: /^Hosting/ }).click();
+			await director.locator('.app-header').getByRole('button', { name: /Hosting/ }).click();
 			await director.locator('.hosting-modal').getByText('Playing Lliarion').waitFor();
 			await shoot(director, 'connected-hosting', drawer);
 		}
@@ -103,7 +106,7 @@ export const shots = [
 		run: async ({ players: { Ann, Bob } }, shoot) => {
 			await claimHero(Bob, 'Lliarion');
 			await claimHero(Ann, 'Keth');
-			await Ann.locator('.app-header button:has(.anticon-user)').click();
+			await heroButton(Ann).click();
 			await Ann.locator('.ant-drawer-open').getByText('Played by Bob').waitFor();
 			await shoot(Ann, 'connected-joining', drawer);
 		}
@@ -115,14 +118,20 @@ export const shots = [
 			await claimHero(Bob, 'Lliarion');
 			await sendChat(director, 'You reach a fork in the tunnel.');
 			await waitForChat(Bob, 'fork');
+			// A poll Bob has answered and Ann hasn't yet
+			await askPoll(director, 'Which way do you go?', [ 'Left', 'Right' ]);
+			await waitForChat(Bob, 'Which way');
 			await sendChat(Bob, 'Left looks drier.');
 			await waitForChat(Ann, 'drier');
+			await answerPoll(Bob, 'Left');
+			await waitForChat(Bob, 'Waiting for Keth');
 			await sendChat(Ann, 'Trust me on this one', 'Bob');
 			await waitForChat(Bob, 'Trust me');
 			// Bob's hero doesn't know the language, so he sees gibberish: wait for the fourth message, whatever it says
 			await speakInLanguage(Ann, Bob, 'I smell goblins down the left.');
 			await Bob.locator('.player-chat-entry-text').nth(3).waitFor({ timeout: 10000 });
-			await shoot(Bob, 'connected-chat', chat);
+			// Taller than the other chat shots, to fit the poll as well as the messages
+			await shoot(Bob, 'connected-chat', { ...chat, viewport: { width: 1200, height: 810 } });
 		}
 	},
 	{

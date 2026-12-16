@@ -12,7 +12,7 @@ const welcome: HelpTopic = {
 **FORGE STEEL** is a companion app for **DRAW STEEL**. It's useful whichever side of the table you're on:
 
 * **Players** build heroes step by step, then use them at the table - tracking stamina, resources and conditions, rolling dice, and managing equipment and projects.
-* **Directors** prepare encounters, montages, negotiations, tactical maps and whole adventures, and then run them during the session.
+* **Directors** prepare encounters, montages, negotiations, tactical and regional maps, and whole adventures, and then run them during the session.
 * **Content creators** browse every official element of the game, and build their own homebrew - from a single item to an entire class.
 
 Where to start depends on your role:

@@ -31,6 +31,7 @@ export type PlayerMessage =
 	| AbilityUseMessage
 	| EndTurnMessage
 	| InitiativeRollMessage
+	| PollVoteMessage
 	| MiniMoveMessage
 	| MapPingSendMessage
 	| MapPingMessage
@@ -221,11 +222,12 @@ export interface MiniMoveMessage {
 }
 
 /**
- * Sent by a player to the director: ping this square on the shared map.
+ * Sent by a player to the director: ping this square on the shared map (or, on a regional map, this spot).
  */
 export interface MapPingSendMessage {
 	kind: 'map-ping-send';
 	mapID: string;
+	// On a regional map, fractions (0 to 1) of the picture's width and height
 	x: number;
 	y: number;
 	// The level (missing, from older apps, shows on every level)
@@ -321,6 +323,15 @@ export interface EndTurnMessage {
 export interface InitiativeRollMessage {
 	kind: 'initiative-roll';
 	entryID: string;
+}
+
+/**
+ * Sent by a player: their answer (an option, by index) to a poll the director asked them (by its chat entry).
+ */
+export interface PollVoteMessage {
+	kind: 'poll-vote';
+	entryID: string;
+	option: number;
 }
 
 /**

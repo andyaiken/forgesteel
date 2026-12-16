@@ -1,0 +1,17 @@
+.player-poll-modal {
+	padding: 0 20px 20px 20px;
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+
+	.player-poll-option {
+		display: flex;
+		gap: 6px;
+	}
+
+	.player-poll-players {
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+	}
+}

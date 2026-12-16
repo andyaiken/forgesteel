@@ -9,8 +9,10 @@ import {
 	KETH_MINI,
 	KETH_RESOURCE,
 	MAP,
+	answerPoll,
 	answerRoll,
 	askForRoll,
+	askPoll,
 	claimHero,
 	clickButton,
 	closeDialog,
@@ -22,6 +24,7 @@ import {
 	getSavedMiniPosition,
 	getSavedTurnState,
 	getStatus,
+	heroButton,
 	inHostingDialog,
 	joinPlayer,
 	longPressMap,
@@ -54,15 +57,17 @@ export const checks = [
 		name: 'share-map',
 		description: 'A map the director shares is shown to every player; stopping shows nothing',
 		run: async ({ director, players: { Ann, Bob } }) => {
+			// With nothing shared, players see no map (the party, if there is one, or a note that nothing is shared)
 			for (const player of [ Ann, Bob ]) {
-				await player.locator('.session-join-content', { hasText: 'not currently sharing a map' }).waitFor();
+				await player.locator('.session-join-content').waitFor();
+				assert.equal(await player.locator('.session-join-content .tactical-map-panel').count(), 0, 'A player sees a map before one is shared');
 			}
 			await shareMap(director, MAP);
 			for (const player of [ Ann, Bob ]) {
 				await player.locator('.session-join-content .tactical-map-panel').waitFor({ timeout: 15000 });
 			}
 			await shareMap(director, null);
-			await Ann.locator('.session-join-content', { hasText: 'not currently sharing a map' }).waitFor({ timeout: 15000 });
+			await Ann.locator('.session-join-content .tactical-map-panel').waitFor({ state: 'detached', timeout: 15000 });
 		}
 	},
 	{
@@ -161,7 +166,7 @@ export const checks = [
 			}, 'only Keth to be active');
 
 			// Bob sees that Ann has Keth
-			await Bob.locator('.app-header button:has(.anticon-user)').click();
+			await heroButton(Bob).click();
 			await Bob.locator('.choose-hero-row', { hasText: 'Played by Ann' }).waitFor();
 		}
 	},
@@ -217,6 +222,34 @@ export const checks = [
 			assert.match(card, /Keth \(Ann\).*Intuition.*Edge/);
 			assert.match(card, /Bob.*\+ Reason/);
 			assert.equal((await getChat(Ann)).filter(c => c.includes('asked for a roll')).length, 1);
+		}
+	},
+	{
+		name: 'poll',
+		description: 'A poll is one card, answered once by each player; an anonymous one shows only counts',
+		run: async ({ director, players: { Ann, Bob } }) => {
+			await askPoll(director, 'Left or right?', [ 'Left', 'Right', 'Back' ]);
+			await waitForChat(Ann, 'Left or right?');
+			await waitForChat(Bob, 'Left or right?');
+			await answerPoll(Ann, 'Right');
+			await answerPoll(Bob, 'Back');
+			const card = await waitUntil(async () => {
+				const cards = (await getChat(Ann)).filter(c => c.includes('Left or right?'));
+				return (cards.length === 1) && cards[0].includes('Ended') ? cards[0] : null;
+			}, 'the poll ended on Ann\'s card');
+			assert.match(card, /Right \| 1 \| You/);
+			assert.match(card, /Back \| 1 \| Bob/);
+
+			await askPoll(director, 'Comfortable?', [ 'Yes', 'No' ], { anonymous: true });
+			await waitForChat(Bob, 'Comfortable?');
+			await answerPoll(Ann, 'No');
+			await waitUntil(async () => (await getChat(Bob)).some(c => c.includes('Comfortable?') && c.includes('1 of 2 answered')), 'Bob sees one answer');
+			const open = (await getChat(Bob)).find(c => c.includes('Comfortable?'));
+			assert.ok(!open.includes('Ann'), 'Bob saw who answered an anonymous poll');
+			await director.locator('.player-chat-panel .player-chat-poll', { hasText: 'Comfortable?' }).getByRole('button', { name: 'End Poll' }).click();
+			const ended = await waitUntil(async () => (await getChat(Bob)).find(c => c.includes('Comfortable?') && c.includes('Ended')) ?? null, 'the anonymous poll ended');
+			assert.match(ended, /No \| 1/);
+			assert.ok(!ended.includes('Ann'), 'Bob saw who answered an anonymous poll');
 		}
 	},
 	{
@@ -467,7 +500,7 @@ export const checks = [
 
 			await Ann.reload({ waitUntil: 'networkidle' });
 			await waitForStatus(Ann, 'Connected', 90000);
-			await Ann.locator('.app-header button:has(.anticon-user)', { hasText: 'Keth' }).waitFor({ timeout: 15000 });
+			await heroButton(Ann).filter({ hasText: 'Keth' }).waitFor({ timeout: 15000 });
 			assert.match(await hostingText(director), /Ann[\s\S]*Keth/);
 
 			// As an installed app does, the app opens at its start page: the player is taken back to the table

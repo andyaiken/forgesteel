@@ -283,6 +283,7 @@ export const ratcatcher: Sourcebook = {
 	perks: [],
 	projects: [],
 	subclasses: [],
+	regionMaps: [],
 	tacticalMaps: [],
 	terrain: [],
 	titles: [],

@@ -4,6 +4,8 @@ import { useEffect, useState } from 'react';
 import { Empty } from '@/components/controls/empty/empty';
 import { MapPing } from '@/models/map-ping';
 import { PanelMode } from '@/enums/panel-mode';
+import { PlayerParty } from '@/components/panels/player-party/player-party';
+import { RegionMapPanel } from '@/components/panels/elements/region-map-panel/region-map-panel';
 import { Sourcebook } from '@/models/sourcebook';
 import { TacticalMapDisplayType } from '@/enums/tactical-map-display-type';
 import { TacticalMapLogic } from '@/logic/tactical-map-logic';
@@ -20,7 +22,8 @@ interface Props {
 	onMoveMini?: (mapID: string, miniID: string, x: number, y: number, z?: number, path?: { x: number, y: number }[], free?: boolean) => void;
 	// Pings showing on the map, and (for a connected player) how to send one
 	pings?: MapPing[];
-	onPing?: (mapID: string, x: number, y: number, z: number) => void;
+	// (z is the level on a tactical map; a regional map has no levels)
+	onPing?: (mapID: string, x: number, y: number, z?: number) => void;
 	// What other people are measuring on the map, and (for a connected player) how to share what they're measuring
 	measures?: SharedMapMeasure[];
 	onMeasure?: (measure: MapMeasure | null) => void;
@@ -34,7 +37,8 @@ interface Props {
 }
 
 /**
- * What players see: the tactical map or file (an image or PDF) the director is sharing, read-only.
+ * What players see: the tactical map, regional map or file (an image or PDF) the director is sharing, read-only;
+ * or, while they're not sharing anything, the party.
  */
 export const PlayerViewContent = (props: Props) => {
 	const session = props.session;
@@ -65,9 +69,29 @@ export const PlayerViewContent = (props: Props) => {
 		);
 	}
 
+	const regionMap = (session.regionMaps ?? []).find(rm => rm.id === session.playerViewID);
+	if (regionMap) {
+		return (
+			<div className='player-view-region-map'>
+				<RegionMapPanel
+					key={regionMap.id}
+					map={regionMap}
+					display='player'
+					pings={props.pings}
+					onPing={props.onPing ? (x, y) => props.onPing!(regionMap.id, x, y) : undefined}
+				/>
+			</div>
+		);
+	}
+
 	const file = session.file;
 	if (file && (file.id === session.playerViewID)) {
 		return <SharedFileView key={file.id} file={file} />;
+	}
+
+	// The party, or just its name if it has no heroes yet (while hosting, before anyone has claimed one)
+	if (session.party && ((session.party.heroes.length > 0) || (session.party.name !== ''))) {
+		return <PlayerParty party={session.party} />;
 	}
 
 	return <Empty text='Your director is not currently sharing anything with you.' />;

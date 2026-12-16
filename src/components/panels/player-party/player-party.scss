@@ -1,0 +1,133 @@
+.player-party {
+	min-height: 100%;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 48px;
+	padding: 48px;
+	background: radial-gradient(ellipse at 50% 30%, var(--fs-accent-wash), var(--fs-canvas) 70%);
+	animation: player-party-in 1.2s ease-out;
+
+	.player-party-name {
+		font-size: 44px;
+		font-weight: 700;
+		color: var(--fs-text-strong);
+		text-align: center;
+	}
+
+	.player-party-heroes {
+		width: 100%;
+		display: grid;
+		grid-template-columns: repeat(auto-fit, 220px);
+		gap: 24px;
+		justify-content: center;
+
+		// Each card spans the same four rows, so the parts of every card line up, however long a hero's name is
+		.player-party-hero {
+			display: grid;
+			grid-row: span 4;
+			grid-template-rows: subgrid;
+			row-gap: 0;
+			justify-items: center;
+			padding: 20px 16px 16px;
+			border-radius: 12px;
+			background: var(--fs-surface-raised);
+			box-shadow: var(--fs-shadow-raised);
+			outline: 1px solid var(--fs-card-outline);
+
+			.player-party-hero-name {
+				align-self: end;
+				margin-top: 10px;
+				font-size: 18px;
+				font-weight: 600;
+				line-height: 1.25;
+				text-align: center;
+				// At most two lines, so one long name can't push everything else down
+				display: -webkit-box;
+				-webkit-line-clamp: 2;
+				-webkit-box-orient: vertical;
+				overflow: hidden;
+			}
+
+			.player-party-hero-description {
+				margin-bottom: 12px;
+				font-size: 13px;
+				color: var(--fs-text-muted);
+				text-align: center;
+			}
+
+			// Like the boxes on an ability card
+			.player-party-hero-stats {
+				width: 100%;
+				display: grid;
+				grid-template-columns: 1fr 1fr;
+				gap: 6px;
+
+				.player-party-hero-stat {
+					border: 1px solid var(--fs-border);
+					border-top-color: var(--fs-sunken-edge-top);
+					border-bottom-color: var(--fs-sunken-edge-bottom);
+					border-radius: 6px;
+					padding: 5px 10px 6px 10px;
+					background-color: var(--fs-surface-sunken);
+					box-shadow: var(--fs-sunken-shadow);
+
+					&.full-width {
+						grid-column: 1 / -1;
+					}
+
+					.player-party-hero-stat-label {
+						font-size: 10px;
+						font-weight: 600;
+						letter-spacing: 0.1em;
+						text-transform: uppercase;
+						color: var(--fs-text-muted);
+					}
+
+					.player-party-hero-stat-value {
+						font-size: 14px;
+						color: var(--fs-text-muted);
+
+						b {
+							font-size: 18px;
+							color: var(--fs-text-strong);
+						}
+					}
+
+					.player-party-hero-stamina {
+						margin-top: 4px;
+						height: 6px;
+						border-radius: 3px;
+						background: var(--fs-control-surface);
+						overflow: hidden;
+
+						div {
+							height: 100%;
+							background: rgb(56, 158, 13);
+
+							&.winded {
+								background: rgb(212, 107, 8);
+							}
+
+							&.dying,
+							&.dead {
+								background: rgb(207, 19, 34);
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+}
+
+@keyframes player-party-in {
+	from {
+		opacity: 0;
+	}
+
+	to {
+		opacity: 1;
+	}
+}

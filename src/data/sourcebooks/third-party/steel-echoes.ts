@@ -980,6 +980,7 @@ export const steelEchoes: Sourcebook = {
 	perks: [],
 	projects: [],
 	subclasses: [],
+	regionMaps: [],
 	tacticalMaps: [],
 	terrain: [],
 	titles: [],

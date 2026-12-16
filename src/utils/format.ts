@@ -7,6 +7,17 @@ export class Format {
 			.join(' ');
 	};
 
+	/**
+	 * The display name of an element kind, such as 'monster-group' → 'Monster Group'.
+	 * 'region-map' (kept as the saved name) is shown as 'Regional Map'.
+	 */
+	static elementKind = (kind: string) => {
+		if (kind === 'region-map') {
+			return 'Regional Map';
+		}
+		return Format.capitalize(kind.split('-').join(' '));
+	};
+
 	static startsWithVowel = (text: string) => {
 		const vowels = [ 'a', 'e', 'i', 'o', 'u' ];
 		return vowels.some(v => text.toLowerCase().startsWith(v));

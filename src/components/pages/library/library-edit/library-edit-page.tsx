@@ -46,6 +46,8 @@ import { PanelMode } from '@/enums/panel-mode';
 import { Perk } from '@/models/perk';
 import { Project } from '@/models/project';
 import { ProjectEditPanel } from '@/components/panels/edit/project-edit/project-edit';
+import { RegionMap } from '@/models/region-map';
+import { RegionMapPanel } from '@/components/panels/elements/region-map-panel/region-map-panel';
 import { SubClass } from '@/models/subclass';
 import { SubClassEditPanel } from '@/components/panels/edit/subclass-edit/subclass-edit-panel';
 import { TacticalMap } from '@/models/tactical-map';
@@ -125,6 +127,8 @@ export const LibraryEditPage = (props: Props) => {
 				return sourcebook.perks.find(e => e.id === elementID);
 			case 'project':
 				return sourcebook.projects.find(e => e.id === elementID);
+			case 'region-map':
+				return sourcebook.regionMaps.find(e => e.id === elementID);
 			case 'subclass':
 				return sourcebook.subclasses.find(e => e.id === elementID);
 			case 'tactical-map':
@@ -171,7 +175,7 @@ export const LibraryEditPage = (props: Props) => {
 	}, [ location.pathname, locationState, routerNavigate ]);
 
 	const getSubheader = () => {
-		return `${Format.capitalize(kind!.split('-').join(' '))} Builder`;
+		return `${Format.elementKind(kind!)} Builder`;
 	};
 
 	useTitle(getSubheader());
@@ -359,6 +363,19 @@ export const LibraryEditPage = (props: Props) => {
 						mode={PanelMode.Full}
 						onChange={applyChanges}
 					/>
+				);
+			case 'region-map':
+				return (
+					<div className='region-map-container'>
+						<RegionMapPanel
+							key={element.id}
+							map={element as RegionMap}
+							display='edit'
+							sourcebooks={directorSourcebooks}
+							preview={true}
+							onChange={applyChanges}
+						/>
+					</div>
 				);
 			case 'subclass':
 				return (

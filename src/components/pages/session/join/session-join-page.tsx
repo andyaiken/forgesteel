@@ -386,6 +386,7 @@ const Joined = (props: JoinedProps) => {
 							onSend={sendChat}
 							onRoll={sendRoll}
 							onRollInitiative={props.connection.sendInitiativeRoll}
+							onVote={props.connection.sendPollVote}
 							heroes={hero ? [ hero ] : []}
 						/>
 					</div>

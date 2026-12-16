@@ -1190,6 +1190,7 @@ export const lookOut: Sourcebook = {
 	],
 	projects: [],
 	subclasses: [],
+	regionMaps: [],
 	tacticalMaps: [],
 	terrain: [],
 	titles: [],

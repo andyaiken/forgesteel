@@ -581,6 +581,16 @@ export const shots = [
 		}
 	},
 	{
+		// A place selected, so its details (and links) show alongside the map
+		name: 'region-maps',
+		route: state => `/library/edit/region-map/${state.homebrew.id}/${state.homebrew.regionMap}`,
+		prepare: async (page, settle) => {
+			await page.locator('.region-map-pin', { hasText: 'Harrowgate' }).locator('.region-map-pin-marker').click();
+			await settle();
+			await moveMouseAway(page);
+		}
+	},
+	{
 		name: 'adventures',
 		route: state => `/library/adventure/${state.homebrew.adventure}`
 	},

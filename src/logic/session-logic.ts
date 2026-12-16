@@ -15,6 +15,7 @@ import { Montage } from '@/models/montage';
 import { Negotiation } from '@/models/negotiation';
 import { Options } from '@/models/options';
 import { OptionsLogic } from '@/logic/options-logic';
+import { RegionMap } from '@/models/region-map';
 import { Session } from '@/models/session';
 import { Sourcebook } from '@/models/sourcebook';
 import { SourcebookLogic } from '@/logic/sourcebook-logic';
@@ -307,6 +308,13 @@ export class SessionLogic {
 	};
 
 	static startMap = (map: TacticalMap) => {
+		const copy = Utils.copy(map);
+		copy.id = Utils.guid();
+
+		return copy;
+	};
+
+	static startRegionMap = (map: RegionMap) => {
 		const copy = Utils.copy(map);
 		copy.id = Utils.guid();
 

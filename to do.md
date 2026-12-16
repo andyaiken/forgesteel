@@ -4,7 +4,6 @@
 
 * Encounter Builder:
   * Set number of squares for per-square terrain
-* Regional Maps
 * Have ability to create handout sheets with items, followers, etc
 
 ### Session

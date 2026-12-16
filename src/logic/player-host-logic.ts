@@ -22,6 +22,7 @@ import { Monster } from '@/models/monster';
 import { MonsterLogic } from '@/logic/monster-logic';
 import { PlayerChatLogic } from '@/logic/player-chat-logic';
 import { PlayerMessage } from '@/models/player-message';
+import { PlayerPollLogic } from '@/logic/player-poll-logic';
 import { PlayerProtocolLogic } from '@/logic/player-protocol-logic';
 import { PlayerRollLogic } from '@/logic/player-roll-logic';
 import { PlayerSyncLogic } from '@/logic/player-sync-logic';
@@ -335,6 +336,16 @@ export class PlayerHostLogic {
 				PlayerHostLogic.rollForInitiative(result, world, message.entryID, self);
 				break;
 			}
+			case 'poll-vote': {
+				const participants = PlayerHostLogic.getParticipants(result.state.players, result.state.claims, world.campaignHeroes);
+				const self = participants.find(p => p.id === player.clientID) ?? { id: player.clientID, name: player.name };
+				const entry = result.state.chatLog.find(e => e.id === message.entryID);
+				const voted = entry ? PlayerPollLogic.addVote(entry, self, message.option) : null;
+				if (voted) {
+					PlayerHostLogic.deliver(result, world, voted, true);
+				}
+				break;
+			}
 			case 'mini-move':
 				PlayerHostLogic.receiveMiniMove(result, world, player, message.mapID, message.miniID, message.x, message.y, message.z, message.path, message.free === true);
 				break;
@@ -532,7 +543,7 @@ export class PlayerHostLogic {
 	};
 
 	/**
-	 * A player pings a square: allowed only on the map being shared, and not more than once a second.
+	 * A player pings a square (or, on a regional map, a spot): allowed only on the map being shared, and not more than once a second.
 	 */
 	private static receiveMapPing = (result: HostResult, world: HostWorld, player: ConnectedPlayer, mapID: unknown, x: unknown, y: unknown, z?: unknown) => {
 		const last = result.state.pingTimes[player.clientID];
@@ -549,10 +560,21 @@ export class PlayerHostLogic {
 	 * Sends a ping to every player, and shows it on the director's own screens. Returns false if it isn't a ping on the shared map.
 	 */
 	private static ping = (result: HostResult, world: HostWorld, senderID: string, label: string, mapID: unknown, x: unknown, y: unknown, z?: unknown) => {
-		if ((typeof mapID !== 'string') || (world.session.playerViewID !== mapID) || !world.session.tacticalMaps.some(tm => tm.id === mapID)) {
+		if ((typeof mapID !== 'string') || (world.session.playerViewID !== mapID)) {
 			return false;
 		}
-		if (!Number.isInteger(x) || !Number.isInteger(y) || ((z !== undefined) && !Number.isInteger(z))) {
+		if (world.session.tacticalMaps.some(tm => tm.id === mapID)) {
+			// On a tactical map, a ping is on a square (and a level)
+			if (!Number.isInteger(x) || !Number.isInteger(y) || ((z !== undefined) && !Number.isInteger(z))) {
+				return false;
+			}
+		} else if ((world.session.regionMaps ?? []).some(rm => rm.id === mapID)) {
+			// On a regional map, a ping is anywhere on the picture, as fractions of its width and height
+			const isFraction = (value: unknown) => (typeof value === 'number') && Number.isFinite(value) && (value >= 0) && (value <= 1);
+			if (!isFraction(x) || !isFraction(y) || (z !== undefined)) {
+				return false;
+			}
+		} else {
 			return false;
 		}
 		const ping: MapPing = {
@@ -1024,6 +1046,31 @@ export class PlayerHostLogic {
 			if (entry) {
 				PlayerHostLogic.deliver(result, world, entry, false);
 			}
+		}
+		return result;
+	};
+
+	/**
+	 * The director asks some players (by client ID) a question, with options to choose from.
+	 */
+	static requestPoll = (state: HostState, world: HostWorld, question: string, options: string[], anonymous: boolean, playerIDs: string[]): HostResult => {
+		const result = PlayerHostLogic.result(state);
+		const participants = PlayerHostLogic.getParticipants(state.players, state.claims, world.campaignHeroes);
+		const entry = PlayerPollLogic.createPollEntry(DIRECTOR_PARTICIPANT, question, options, anonymous, playerIDs, participants, world.now);
+		if (entry) {
+			PlayerHostLogic.deliver(result, world, entry, false);
+		}
+		return result;
+	};
+
+	/**
+	 * The director ends a poll (by its chat entry): no more answers, and everyone sees how it came out.
+	 */
+	static closePoll = (state: HostState, world: HostWorld, entryID: string): HostResult => {
+		const result = PlayerHostLogic.result(state);
+		const entry = state.chatLog.find(e => e.id === entryID);
+		if (entry && entry.poll && !entry.poll.closed) {
+			PlayerHostLogic.deliver(result, world, PlayerPollLogic.close(entry), true);
 		}
 		return result;
 	};

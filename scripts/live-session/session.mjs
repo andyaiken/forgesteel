@@ -139,7 +139,7 @@ export const startHosting = async page => {
  * Runs something in the director's hosting dialog, then closes it.
  */
 export const inHostingDialog = async (page, action) => {
-	await page.locator('.app-header').getByRole('button', { name: /^Hosting/ }).click();
+	await page.locator('.app-header').getByRole('button', { name: /Hosting/ }).click();
 	const modal = page.locator('.hosting-modal');
 	await modal.waitFor();
 	const result = await action(modal);
@@ -255,9 +255,14 @@ export const waitForStatus = async (page, text, timeout = CONNECT_MS) => {
 /**
  * A player claims one of the campaign's heroes, and waits until they're playing it.
  */
+/**
+ * The player's hero button in the header (labelled with the hero being played, or 'Choose a hero').
+ * Its icon is the player's colour once they have one, and a person until then.
+ */
+export const heroButton = page => page.locator('.app-header button:has(.anticon-user, .group-color-dot)');
+
 export const claimHero = async (page, heroName) => {
-	// The header's hero button (labelled with the hero being played, or 'Choose a hero')
-	await page.locator('.app-header button:has(.anticon-user)').click();
+	await heroButton(page).click();
 	// The chooser closes itself once the claim is made
 	await page.locator('.choose-hero-row', { hasText: heroName }).first().getByRole('button', { name: 'Play' }).click();
 	await page.locator('.app-footer').getByRole('button', { name: heroName }).waitFor({ timeout: CONNECT_MS });
@@ -293,10 +298,26 @@ export const waitForChat = async (page, text, timeout = 10000) => {
 };
 
 /**
+ * Does one of the things beside the chat's send button: a player's one button (Roll), or an item in the director's menu.
+ */
+const openChatAction = async (page, item) => {
+	const panel = chatPanel(page);
+	const menu = panel.locator('.player-chat-actions');
+	if (await menu.count() > 0) {
+		await menu.click();
+		// In the director's menu, making a roll yourself is 'Send a Roll'
+		const name = item === 'Roll' ? 'Send a Roll' : item;
+		await page.locator('.player-chat-actions-menu:not(.ant-dropdown-hidden)').getByRole('menuitem', { name: name, exact: true }).click();
+	} else {
+		await panel.getByRole('button', { name: item, exact: true }).last().click();
+	}
+};
+
+/**
  * Opens the roll dialog from the chat panel.
  */
-const openRoll = async page => {
-	await chatPanel(page).getByRole('button', { name: 'Roll', exact: true }).last().click();
+const openRoll = async (page, item = null) => {
+	await openChatAction(page, item ?? 'Roll');
 	const modal = page.locator('.ant-drawer-open .player-roll-modal');
 	await modal.waitFor();
 	return modal;
@@ -306,8 +327,7 @@ const openRoll = async page => {
  * The director asks players (by the names shown in the dialog) for a power roll, with these characteristics and edges or banes.
  */
 export const askForRoll = async (page, { characteristics = [], rollState = 'Standard', players = null } = {}) => {
-	const modal = await openRoll(page);
-	await page.locator('.ant-drawer-open .modal-toolbar').getByText('Ask Players', { exact: true }).click();
+	const modal = await openRoll(page, 'Ask for a Roll');
 	for (const ch of characteristics) {
 		await modal.locator('.player-roll-characteristics').getByText(ch, { exact: true }).click();
 	}
@@ -341,6 +361,33 @@ export const answerRoll = async (page, { characteristic = null, rollState = null
 		await modal.locator('.ant-segmented-item', { hasText: new RegExp(`^${rollState}$`) }).click();
 	}
 	await modal.getByRole('button', { name: /^Roll/ }).click();
+};
+
+/**
+ * The director asks every connected player a question, with these answers to choose from.
+ */
+export const askPoll = async (page, question, options, { anonymous = false } = {}) => {
+	await openChatAction(page, 'Ask a Question');
+	const modal = page.locator('.ant-drawer-open .player-poll-modal');
+	await modal.waitFor();
+	await modal.getByPlaceholder('Question').fill(question);
+	for (let n = 0; n < options.length; n++) {
+		if (n >= 2) {
+			await modal.getByRole('button', { name: 'Add an Answer' }).click();
+		}
+		await modal.getByPlaceholder(`Answer ${n + 1}`).fill(options[n]);
+	}
+	if (anonymous) {
+		await modal.getByText(/^Anonymous/).click();
+	}
+	await modal.getByRole('button', { name: 'Ask', exact: true }).click();
+};
+
+/**
+ * A player chooses one of a poll's answers, on its card in the chat.
+ */
+export const answerPoll = async (page, option) => {
+	await chatPanel(page).locator('.player-chat-poll-option', { hasText: option }).getByRole('button', { name: 'Choose' }).click();
 };
 
 /**

@@ -574,6 +574,7 @@ export const core: Sourcebook = {
 		ProjectData.spendTimeWithLovedOnes
 	],
 	subclasses: [],
+	regionMaps: [],
 	tacticalMaps: [],
 	terrain: [
 		TerrainData.angryBeehive,

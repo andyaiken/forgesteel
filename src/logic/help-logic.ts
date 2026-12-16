@@ -50,6 +50,8 @@ export class HelpLogic {
 						return 'negotiations';
 					case 'tactical-map':
 						return 'maps';
+					case 'region-map':
+						return 'region-maps';
 				}
 				return 'library';
 			case 'session':

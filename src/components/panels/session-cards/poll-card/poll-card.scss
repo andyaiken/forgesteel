@@ -1,0 +1,40 @@
+// One option of a poll: a bar behind it showing its share of the answers
+.player-chat-poll .player-chat-poll-option {
+	position: relative;
+	overflow: hidden;
+	padding: 4px 8px;
+	border-radius: 6px;
+	border: 1px solid var(--fs-border);
+
+	&[data-mine] {
+		border-color: var(--fs-accent);
+	}
+
+	.player-chat-poll-bar {
+		position: absolute;
+		inset: 0 auto 0 0;
+		background-color: var(--fs-accent-wash);
+		transition: width 0.3s;
+	}
+
+	.player-chat-poll-option-main {
+		position: relative;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 10px;
+	}
+
+	.player-chat-poll-option-text {
+		overflow-wrap: anywhere;
+	}
+
+	.player-chat-poll-count {
+		font-weight: 600;
+	}
+
+	.player-chat-poll-voters {
+		position: relative;
+		font-size: 12px;
+	}
+}

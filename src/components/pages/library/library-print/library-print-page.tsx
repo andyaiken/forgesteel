@@ -53,6 +53,8 @@ export const LibraryPrintPage = (props: Props) => {
 				return sourcebook.perks.find(e => e.id === elementID)!;
 			case 'project':
 				return sourcebook.projects.find(e => e.id === elementID)!;
+			case 'region-map':
+				return sourcebook.regionMaps.find(e => e.id === elementID)!;
 			case 'subclass':
 				return sourcebook.subclasses.find(e => e.id === elementID)!;
 			case 'tactical-map':

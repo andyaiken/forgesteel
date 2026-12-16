@@ -6,6 +6,7 @@ import { Encounter } from '@/models/encounter';
 import { Hero } from '@/models/hero';
 import { Montage } from '@/models/montage';
 import { Negotiation } from '@/models/negotiation';
+import { RegionMap } from '@/models/region-map';
 import { Session } from '@/models/session';
 import { SessionLogic } from '@/logic/session-logic';
 import { TacticalMap } from '@/models/tactical-map';
@@ -120,6 +121,17 @@ export const useSessionActions = (props: Props) => {
 		return copy.id;
 	};
 
+	const startRegionMap = async (map: RegionMap) => {
+		const copy = SessionLogic.startRegionMap(map);
+
+		const sessionCopy = Utils.copy(session);
+		sessionCopy.regionMaps.push(copy);
+
+		await persistSession(sessionCopy);
+		await navigation.goToSession();
+		return copy.id;
+	};
+
 	const startCounter = async (counter: Counter) => {
 		const copy = SessionLogic.startCounter(counter);
 
@@ -183,6 +195,17 @@ export const useSessionActions = (props: Props) => {
 		persistSession(copy);
 	};
 
+	const updateRegionMap = (map: RegionMap) => {
+		const copy = Utils.copy(session);
+
+		const index = copy.regionMaps.findIndex(rm => rm.id === map.id);
+		if (index !== -1) {
+			copy.regionMaps[index] = map;
+		}
+
+		persistSession(copy);
+	};
+
 	const updateCounter = (counter: Counter) => {
 		const copy = Utils.copy(session);
 
@@ -201,6 +224,7 @@ export const useSessionActions = (props: Props) => {
 		copy.montages = copy.montages.filter(m => m.id !== id);
 		copy.negotiations = copy.negotiations.filter(n => n.id !== id);
 		copy.tacticalMaps = copy.tacticalMaps.filter(tm => tm.id !== id);
+		copy.regionMaps = copy.regionMaps.filter(rm => rm.id !== id);
 		copy.counters = copy.counters.filter(c => c.id !== id);
 
 		if (copy.playerViewID === id) {
@@ -218,11 +242,13 @@ export const useSessionActions = (props: Props) => {
 		startMontage,
 		startNegotiation,
 		startMap,
+		startRegionMap,
 		startCounter,
 		updateEncounter,
 		updateMontage,
 		updateNegotiation,
 		updateMap,
+		updateRegionMap,
 		updateCounter,
 		finishSessionElement
 	};

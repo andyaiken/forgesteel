@@ -1,6 +1,6 @@
-import { Button, Drawer, Input, Select } from 'antd';
+import { Button, Drawer, Dropdown, Input, Select } from 'antd';
 import { ChatEntry, ChatParticipant, ChatRollRequest, ChatVoice, DIRECTOR_CHAT_ID, RollSpec } from '@/models/player-chat';
-import { LockOutlined, SendOutlined } from '@ant-design/icons';
+import { LockOutlined, PlusOutlined, SendOutlined } from '@ant-design/icons';
 import { useEffect, useRef, useState } from 'react';
 import { AbilityCard } from '@/components/panels/session-cards/ability-card/ability-card';
 import { Characteristic } from '@/enums/characteristic';
@@ -8,8 +8,11 @@ import { Empty } from '@/components/controls/empty/empty';
 import { Hero } from '@/models/hero';
 import { InitiativeCard } from '@/components/panels/session-cards/initiative-card/initiative-card';
 import { PlayerChatLogic } from '@/logic/player-chat-logic';
+import { PlayerPollLogic } from '@/logic/player-poll-logic';
+import { PlayerPollModal } from '@/components/modals/player-poll/player-poll-modal';
 import { PlayerRollLogic } from '@/logic/player-roll-logic';
 import { PlayerRollModal } from '@/components/modals/player-roll/player-roll-modal';
+import { PollCard } from '@/components/panels/session-cards/poll-card/poll-card';
 import { RollCard } from '@/components/panels/session-cards/roll-card/roll-card';
 import { RollRequestCard } from '@/components/panels/session-cards/roll-request-card/roll-request-card';
 import { RollState } from '@/enums/roll-state';
@@ -39,6 +42,12 @@ interface Props {
 	onResolveOutcome?: (entryID: string, miniID: string | null, part: number | null, accept: boolean) => void;
 	/** Roll the initiative the director asked for (by chat entry); anyone can */
 	onRollInitiative?: (entryID: string) => void;
+	/** Ask some players a question with options to choose from; only the director can */
+	onRequestPoll?: (question: string, options: string[], anonymous: boolean, playerIDs: string[]) => void;
+	/** Answer a poll (by chat entry) with one of its options (by index) */
+	onVote?: (entryID: string, option: number) => void;
+	/** End a poll (by chat entry); only the director can */
+	onClosePoll?: (entryID: string) => void;
 }
 
 // Messages from the same speaker this close together are shown as one run
@@ -60,7 +69,9 @@ export const PlayerChatPanel = (props: Props) => {
 	const [ voice, setVoice ] = useState<string | null>(null);
 	const listRef = useRef<HTMLDivElement>(null);
 	// The roll dialog: open to roll (answering a request, if there is one), or closed
-	const [ rolling, setRolling ] = useState<{ request: ChatRollRequest | null } | null>(null);
+	const [ rolling, setRolling ] = useState<{ request: ChatRollRequest | null, mode?: 'roll' | 'ask' } | null>(null);
+	// The director's dialog for asking a question
+	const [ polling, setPolling ] = useState(false);
 
 	// If the person being talked to leaves, go back to everyone
 	const recipient = props.recipients.some(r => r.id === to) ? to : EVERYONE;
@@ -93,6 +104,20 @@ export const PlayerChatPanel = (props: Props) => {
 
 	// Requests for a roll this user hasn't answered yet
 	const pending = props.onRoll ? PlayerRollLogic.getPending(props.entries, props.selfID) : [];
+	// Polls this user hasn't answered yet
+	const pendingPolls = props.onVote ? PlayerPollLogic.getPending(props.entries, props.selfID) : [];
+
+	// What can be done beside sending a message
+	const actions: { key: string, label: string, onClick: () => void }[] = [];
+	if (props.onRoll) {
+		actions.push({ key: 'roll', label: props.onRequestRoll ? 'Send a Roll' : 'Roll', onClick: () => setRolling({ request: null, mode: 'roll' }) });
+	}
+	if (props.onRoll && props.onRequestRoll) {
+		actions.push({ key: 'ask', label: 'Ask for a Roll', onClick: () => setRolling({ request: null, mode: 'ask' }) });
+	}
+	if (props.onRequestPoll) {
+		actions.push({ key: 'poll', label: 'Ask a Question', onClick: () => setPolling(true) });
+	}
 
 	// Rolls, requests for them, abilities and initiative are game items: cards across the whole width rather than speech
 	const getCard = (entry: ChatEntry) => {
@@ -104,6 +129,18 @@ export const PlayerChatPanel = (props: Props) => {
 					selfID={props.selfID}
 					disabled={props.disabled}
 					onRoll={props.onRollInitiative ? () => props.onRollInitiative!(entry.id) : undefined}
+				/>
+			);
+		}
+		if (entry.poll) {
+			return (
+				<PollCard
+					entry={entry}
+					poll={entry.poll}
+					selfID={props.selfID}
+					disabled={props.disabled}
+					onVote={props.onVote ? option => props.onVote!(entry.id, option) : undefined}
+					onClose={props.onClosePoll ? () => props.onClosePoll!(entry.id) : undefined}
 				/>
 			);
 		}
@@ -136,7 +173,7 @@ export const PlayerChatPanel = (props: Props) => {
 	};
 
 	// A message someone said (not a game item)
-	const isMessage = (entry: ChatEntry | undefined) => !!entry && !entry.notice && !entry.roll && !entry.request && !entry.ability && !entry.initiative;
+	const isMessage = (entry: ChatEntry | undefined) => !!entry && !entry.notice && !entry.roll && !entry.request && !entry.ability && !entry.initiative && !entry.poll;
 
 	// Whether two messages in a row are from the same speaker, to the same people, in the same language, within a few minutes:
 	// if so they're shown as one run of bubbles, with the speaker named once and the tail only on the last
@@ -187,7 +224,7 @@ export const PlayerChatPanel = (props: Props) => {
 						props.entries.map((entry, n) => entry.notice
 							// Something that happened in the game: a line across the chat, not a speech bubble
 							? <div key={entry.id} className='player-chat-notice'>{entry.notice} <span className='player-chat-entry-time'>{PlayerChatLogic.formatTime(entry.sentAt)}</span></div>
-							: (entry.roll || entry.request || entry.ability || entry.initiative)
+							: (entry.roll || entry.request || entry.ability || entry.initiative || entry.poll)
 								? <div key={entry.id}>{getCard(entry)}</div>
 								: getMessage(entry, n))
 				}
@@ -197,6 +234,20 @@ export const PlayerChatPanel = (props: Props) => {
 					<div key={request.id} className='player-chat-request'>
 						<div>The director asks you for a <b>{PlayerRollLogic.describe(request.spec)}</b></div>
 						<Button type='primary' disabled={props.disabled} onClick={() => setRolling({ request: request })}>Roll</Button>
+					</div>
+				))
+			}
+			{
+				pendingPolls.map(entry => (
+					<div key={entry.id} className='player-chat-request player-chat-request-poll'>
+						<div>The director asks: <b>{entry.poll!.question}</b></div>
+						<div className='player-chat-request-options'>
+							{
+								entry.poll!.options.map((option, n) => (
+									<Button key={n} size='small' type='primary' disabled={props.disabled} onClick={() => props.onVote!(entry.id, n)}>{option}</Button>
+								))
+							}
+						</div>
 					</div>
 				))
 			}
@@ -236,8 +287,25 @@ export const PlayerChatPanel = (props: Props) => {
 					/>
 					<Button type='primary' icon={<SendOutlined />} title='Send' disabled={props.disabled || !text.trim()} onClick={send} />
 					{
-						props.onRoll ?
-							<Button title={props.onRequestRoll ? 'Roll, or ask players for a roll' : 'Roll'} disabled={props.disabled} onClick={() => setRolling({ request: null })}>Roll</Button>
+						// With only a roll to make (as a player), a button for it; with more to do (as the director), a menu
+						actions.length === 1 ?
+							<Button disabled={props.disabled} onClick={actions[0].onClick}>{actions[0].label}</Button>
+							: null
+					}
+					{
+						actions.length > 1 ?
+							<Dropdown
+								menu={{
+									items: actions.map(a => ({ key: a.key, label: a.label })),
+									onClick: e => actions.find(a => a.key === e.key)?.onClick()
+								}}
+								trigger={[ 'click' ]}
+								placement='topRight'
+								rootClassName='player-chat-actions-menu'
+								disabled={props.disabled}
+							>
+								<Button className='player-chat-actions' icon={<PlusOutlined />} title='Roll, ask for a roll, or ask a question' />
+							</Dropdown>
 							: null
 					}
 				</div>
@@ -251,7 +319,19 @@ export const PlayerChatPanel = (props: Props) => {
 							players={props.recipients.filter(r => r.id !== DIRECTOR_CHAT_ID)}
 							onRoll={props.onRoll}
 							onRequest={props.onRequestRoll}
+							mode={rolling?.mode}
 							onClose={() => setRolling(null)}
+						/>
+					</Drawer>
+					: null
+			}
+			{
+				props.onRequestPoll ?
+					<Drawer open={polling} onClose={() => setPolling(false)} closeIcon={null} size={500} destroyOnHidden={true}>
+						<PlayerPollModal
+							players={props.recipients.filter(r => r.id !== DIRECTOR_CHAT_ID)}
+							onAsk={props.onRequestPoll}
+							onClose={() => setPolling(false)}
 						/>
 					</Drawer>
 					: null

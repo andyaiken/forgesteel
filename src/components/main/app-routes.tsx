@@ -86,11 +86,13 @@ export const AppRoutes = (props: Props) => {
 		startMontage,
 		startNegotiation,
 		startMap,
+		startRegionMap,
 		startCounter,
 		updateEncounter,
 		updateMontage,
 		updateNegotiation,
 		updateMap,
+		updateRegionMap,
 		updateCounter,
 		finishSessionElement
 	} = props.sessionActions;
@@ -235,6 +237,7 @@ export const AppRoutes = (props: Props) => {
 									startMontage={startMontage}
 									startNegotiation={startNegotiation}
 									startMap={startMap}
+									startRegionMap={startRegionMap}
 								/>
 							}
 						/>
@@ -279,12 +282,14 @@ export const AppRoutes = (props: Props) => {
 									startMontage={startMontage}
 									startNegotiation={startNegotiation}
 									startMap={startMap}
+									startRegionMap={startRegionMap}
 									startCounter={startCounter}
 									updateHero={persistHero}
 									updateEncounter={updateEncounter}
 									updateMontage={updateMontage}
 									updateNegotiation={updateNegotiation}
 									updateMap={updateMap}
+									updateRegionMap={updateRegionMap}
 									updateCounter={updateCounter}
 									finishSessionElement={finishSessionElement}
 									showEncounterTools={showEncounterTools}

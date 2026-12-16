@@ -5344,6 +5344,7 @@ You are a member of the Hospitallers, and are trained in the field medicine of T
 			selected: false
 		}
 	],
+	regionMaps: [],
 	tacticalMaps: [],
 	terrain: [
 		{

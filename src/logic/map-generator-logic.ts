@@ -1,4 +1,4 @@
-import { MapFurniture, MapFurnitureKind, MapStickerKind, MapTexture, MapTile, MapWallTexture, TacticalMap } from '@/models/tactical-map';
+import { MapFurniture, MapFurnitureKind, MapStickerKind, MapTexture, MapTile, MapTileShape, MapWallTexture, TacticalMap } from '@/models/tactical-map';
 import { Collections } from '@/utils/collections';
 import { FactoryLogic } from '@/logic/factory-logic';
 import { Random } from '@/utils/random';
@@ -14,7 +14,8 @@ export interface MapGenerator {
 	description: string;
 	sizeLabel: string;
 	// Optional flavours of the same generator; the first is the default
-	variants?: { value: string, label: string }[];
+	// The word a variant puts in a generated map's name is its label, unless it says otherwise ('' for none)
+	variants?: { value: string, label: string, name?: string }[];
 	generate: (size: number, map: TacticalMap, variant?: string) => void;
 }
 
@@ -131,6 +132,266 @@ const partition = (length: number, count: number, min: number) => {
 const rotationForSide: Record<Side, number> = { top: 0, right: 90, bottom: 180, left: 270 };
 
 /**
+ * The outline of a rectangle with some of its corners rounded off: radii are for the top left, top right, bottom right and
+ * bottom left corners (0 for a square corner). Whole-number radii keep each curve's ends on grid corners, so walls can follow them.
+ */
+const roundedRectShape = (width: number, height: number, radii: [ number, number, number, number ]): MapTileShape => {
+	const [ tl, tr, br, bl ] = radii;
+	const points: MapTileShape['points'] = [];
+	points.push(tl > 0 ? { x: tl, y: 0, control: { x: 0, y: 0 } } : { x: 0, y: 0 });
+	if (tr > 0) {
+		points.push({ x: width - tr, y: 0 }, { x: width, y: tr, control: { x: width, y: 0 } });
+	} else {
+		points.push({ x: width, y: 0 });
+	}
+	if (br > 0) {
+		points.push({ x: width, y: height - br }, { x: width - br, y: height, control: { x: width, y: height } });
+	} else {
+		points.push({ x: width, y: height });
+	}
+	if (bl > 0) {
+		points.push({ x: bl, y: height }, { x: 0, y: height - bl, control: { x: 0, y: height } });
+	} else {
+		points.push({ x: 0, y: height });
+	}
+	if (tl > 0) {
+		points.push({ x: 0, y: tl });
+	}
+	return { points: points };
+};
+
+type Point = { x: number, y: number };
+
+/**
+ * The corners of the outline of a set of squares, going clockwise round the outside (holes are left out).
+ * Each corner has the directions of the outline coming in and going out, the lengths of the sides either side of it,
+ * and whether it's convex (the outline turns towards the squares) or concave.
+ * Where squares touch only at a corner, the outline pinches in to that point, rather than leaving a gap.
+ */
+const traceOutline = (squares: ReadonlySet<string>) => {
+	const has = (x: number, y: number) => squares.has(key(x, y));
+	const outgoing = new Map<string, { from: Point, to: Point }[]>();
+	const add = (from: Point, to: Point) => {
+		const k = key(from.x, from.y);
+		outgoing.set(k, [ ...(outgoing.get(k) ?? []), { from: from, to: to } ]);
+	};
+	// Edges with the squares on their right
+	squares.forEach(k => {
+		const [ x, y ] = k.split(',').map(n => parseInt(n));
+		if (!has(x, y - 1)) {
+			add({ x: x, y: y }, { x: x + 1, y: y });
+		}
+		if (!has(x + 1, y)) {
+			add({ x: x + 1, y: y }, { x: x + 1, y: y + 1 });
+		}
+		if (!has(x, y + 1)) {
+			add({ x: x + 1, y: y + 1 }, { x: x, y: y + 1 });
+		}
+		if (!has(x - 1, y)) {
+			add({ x: x, y: y + 1 }, { x: x, y: y });
+		}
+	});
+
+	// Start from the top edge of the top left square, which must be on the outside
+	const all = [ ...squares ].map(k => k.split(',').map(n => parseInt(n)));
+	const top = Math.min(...all.map(([ , y ]) => y));
+	const left = Math.min(...all.filter(([ , y ]) => y === top).map(([ x ]) => x));
+	const start = outgoing.get(key(left, top))!.find(e => e.to.y === top)!;
+
+	const edges: { from: Point, to: Point }[] = [];
+	let current = start;
+	do {
+		edges.push(current);
+		const dir = { x: current.to.x - current.from.x, y: current.to.y - current.from.y };
+		// Turn as far right as possible, hugging the squares
+		current = outgoing.get(key(current.to.x, current.to.y))!
+			.map(e => ({ e: e, turn: (dir.x * (e.to.y - e.from.y)) - (dir.y * (e.to.x - e.from.x)) }))
+			.sort((a, b) => b.turn - a.turn)[0].e;
+	} while ((current !== start) && (edges.length <= (squares.size * 4)));
+
+	const dirOf = (e: { from: Point, to: Point }) => ({ x: e.to.x - e.from.x, y: e.to.y - e.from.y });
+	const corners: { at: Point, in: Point, out: Point, convex: boolean, before: number, after: number }[] = [];
+	edges.forEach((e, n) => {
+		const prev = dirOf(edges[(n + edges.length - 1) % edges.length]);
+		const next = dirOf(e);
+		if ((prev.x !== next.x) || (prev.y !== next.y)) {
+			corners.push({ at: e.from, in: prev, out: next, convex: ((prev.x * next.y) - (prev.y * next.x)) > 0, before: 0, after: 0 });
+		}
+	});
+	corners.forEach((c, n) => {
+		const next = corners[(n + 1) % corners.length];
+		const length = Math.abs(next.at.x - c.at.x) + Math.abs(next.at.y - c.at.y);
+		c.after = length;
+		next.before = length;
+	});
+	return corners;
+};
+
+/**
+ * Smooths a closed outline: runs of corners that stray less than a square from a straight line are straightened into it
+ * (so a staircase of single steps becomes one slanting side), then each remaining corner is rounded off, along up to half of
+ * each side beside it (two and a half squares at most). Corners the keep function picks stay exactly where they are, and sharp.
+ */
+const smoothOutline = (outline: Point[], keep: (p: Point) => boolean, rect: Rect): MapTileShape => {
+	const distance = (p: Point, a: Point, b: Point) => {
+		const dx = b.x - a.x;
+		const dy = b.y - a.y;
+		const length = Math.hypot(dx, dy);
+		return length === 0 ? Math.hypot(p.x - a.x, p.y - a.y) : Math.abs((dx * (a.y - p.y)) - (dy * (a.x - p.x))) / length;
+	};
+	// Douglas-Peucker: keep the corner furthest from the line between the ends, if it's far enough off it, and do the same either side of it
+	const simplify = (chain: Point[]): Point[] => {
+		if (chain.length <= 2) {
+			return chain;
+		}
+		let furthest = 0;
+		let index = 0;
+		for (let i = 1; i < chain.length - 1; ++i) {
+			const d = distance(chain[i], chain[0], chain[chain.length - 1]);
+			if (d > furthest) {
+				furthest = d;
+				index = i;
+			}
+		}
+		if (furthest <= 0.8) {
+			return [ chain[0], chain[chain.length - 1] ];
+		}
+		return [ ...simplify(chain.slice(0, index + 1)).slice(0, -1), ...simplify(chain.slice(index)) ];
+	};
+
+	// Split the outline into chains between corners that must stay: those to keep, or else the two corners furthest apart
+	let anchors = outline.map((p, n) => (keep(p) ? n : -1)).filter(n => n !== -1);
+	if (anchors.length < 2) {
+		const far = outline.reduce((best, p, n) => (Math.hypot(p.x - outline[0].x, p.y - outline[0].y) > Math.hypot(outline[best].x - outline[0].x, outline[best].y - outline[0].y) ? n : best), 0);
+		anchors = [ ...new Set([ ...anchors, 0, far ]) ].sort((a, b) => a - b);
+	}
+	const simple: Point[] = [];
+	anchors.forEach((from, n) => {
+		const to = anchors[(n + 1) % anchors.length];
+		const chain = to > from ? outline.slice(from, to + 1) : [ ...outline.slice(from), ...outline.slice(0, to + 1) ];
+		simple.push(...simplify(chain).slice(0, -1));
+	});
+
+	const points: MapTileShape['points'] = [];
+	const local = (p: Point) => ({ x: p.x - rect.x, y: p.y - rect.y });
+	const towards = (from: Point, to: Point, most: number) => {
+		const length = Math.hypot(to.x - from.x, to.y - from.y);
+		const t = Math.min(0.5, most / length);
+		return { x: from.x + ((to.x - from.x) * t), y: from.y + ((to.y - from.y) * t) };
+	};
+	simple.forEach((p, n) => {
+		if (keep(p)) {
+			points.push(local(p));
+			return;
+		}
+		const prev = simple[(n + simple.length - 1) % simple.length];
+		const next = simple[(n + 1) % simple.length];
+		points.push(local(towards(p, prev, 2.5)));
+		points.push({ ...local(towards(p, next, 2.5)), control: local(p) });
+	});
+	return { points: points };
+};
+
+/**
+ * A shape following the outline of a set of squares, with its corners rounded off; and the rectangle it goes in.
+ * With 'whole' rounding, each curve runs between grid corners (cutting a corner by one or two squares where its sides are long enough),
+ * so walls can follow it. With 'free' rounding (for ground with no walls, like a river), the outline is first straightened out,
+ * so a staircase of steps becomes one slanting line, and then its corners are rounded off.
+ * Corners the keep function picks are left sharp (where the squares run off the edge of the map, say).
+ */
+const roundedOutline = (squares: ReadonlySet<string>, rounding: 'whole' | 'free', keep: (p: Point) => boolean = () => false) => {
+	const corners = traceOutline(squares);
+	const all = [ ...squares ].map(k => k.split(',').map(n => parseInt(n)));
+	const rect: Rect = {
+		x: Math.min(...all.map(([ x ]) => x)),
+		y: Math.min(...all.map(([ , y ]) => y)),
+		width: Math.max(...all.map(([ x ]) => x)) - Math.min(...all.map(([ x ]) => x)) + 1,
+		height: Math.max(...all.map(([ , y ]) => y)) - Math.min(...all.map(([ , y ]) => y)) + 1
+	};
+
+	// How far back along each side a corner's curve starts, and how far on it ends
+	const cut = corners.map(() => 0);
+	const prevOf = (n: number) => (n + corners.length - 1) % corners.length;
+	const nextOf = (n: number) => (n + 1) % corners.length;
+	if (rounding === 'free') {
+		return { rect: rect, shape: smoothOutline(corners.map(c => c.at), keep, rect) };
+	} else {
+		// Each side can be shared out between the corners at its ends; convex corners get the first share
+		const fits = (n: number, amount: number) => (amount <= corners[n].before - cut[prevOf(n)]) && (amount <= corners[n].after - cut[nextOf(n)]);
+		const pass = (amount: number, wanted: (n: number) => boolean) => {
+			corners.forEach((c, n) => {
+				if (!keep(c.at) && wanted(n) && (cut[n] === amount - 1) && fits(n, amount)) {
+					cut[n] = amount;
+				}
+			});
+		};
+		pass(1, n => corners[n].convex);
+		pass(1, n => !corners[n].convex);
+		pass(2, n => (corners[n].before >= 4) && (corners[n].after >= 4));
+	}
+
+	const points: MapTileShape['points'] = [];
+	const push = (p: MapTileShape['points'][number]) => {
+		const last = points[points.length - 1];
+		if (!last || (last.x !== p.x) || (last.y !== p.y)) {
+			points.push(p);
+		}
+	};
+	const local = (p: Point) => ({ x: p.x - rect.x, y: p.y - rect.y });
+	corners.forEach((c, n) => {
+		const d = cut[n];
+		if (d === 0) {
+			push(local(c.at));
+		} else {
+			push(local({ x: c.at.x - (c.in.x * d), y: c.at.y - (c.in.y * d) }));
+			push({ ...local({ x: c.at.x + (c.out.x * d), y: c.at.y + (c.out.y * d) }), control: local(c.at) });
+		}
+	});
+	const first = points[0];
+	const last = points[points.length - 1];
+	if ((points.length > 1) && (first.x === last.x) && (first.y === last.y) && !first.control) {
+		points.shift();
+	}
+
+	return { rect: rect, shape: { points: points } as MapTileShape };
+};
+
+/**
+ * The hull of a boat lying along the y axis: pointed at the bow, with a rounded stern.
+ */
+const boatShape = (width: number, length: number, bowAtTop: boolean): MapTileShape => {
+	const flip = (p: { x: number, y: number }) => bowAtTop ? p : { x: p.x, y: length - p.y };
+	const point = (x: number, y: number, control?: { x: number, y: number }) => ({ ...flip({ x: x, y: y }), ...(control ? { control: flip(control) } : {}) });
+	const bow = Math.min(length / 2, width);
+	const points = [
+		point(width / 2, 0, { x: 0, y: bow * 0.35 }),
+		point(width, bow, { x: width, y: bow * 0.35 }),
+		point(width, length - 1),
+		point(width - 1, length, { x: width, y: length }),
+		point(1, length),
+		point(0, length - 1, { x: 0, y: length }),
+		point(0, bow)
+	];
+	// Flipped end to end, the outline runs the other way round; that doesn't matter to how it's drawn or measured
+	return { points: points };
+};
+
+/**
+ * The hull of a small boat lying along the y axis, pointed at both ends.
+ */
+const rowingBoatShape = (width: number, length: number): MapTileShape => {
+	const end = length / 8;
+	return {
+		points: [
+			{ x: width / 2, y: 0, control: { x: 0, y: end } },
+			{ x: width, y: length / 2, control: { x: width, y: end } },
+			{ x: width / 2, y: length, control: { x: width, y: length - end } },
+			{ x: 0, y: length / 2, control: { x: 0, y: length - end } }
+		]
+	};
+};
+
+/**
  * Accumulates the items of a generated map, tracks which region each square belongs to (so walls can be drawn between regions),
  * and which squares are taken (so furniture does not pile up or block doorways).
  */
@@ -139,6 +400,10 @@ class MapBuilder {
 	cells = new Map<string, string>();
 	openings = new Map<string, MapWallTexture | null>();
 	occupied = new Set<string>();
+	// Grid edges already walled by walls at an angle or curved, which addWalls leaves alone
+	walled = new Set<string>();
+	// The angled or curved sides of shaped tiles that are regions, to be walled (following the curve) when addWalls is called
+	steppedSides: { a: { x: number, y: number }, b: { x: number, y: number }, control?: { x: number, y: number }, region: string, texture?: MapWallTexture }[] = [];
 
 	constructor(map: TacticalMap) {
 		this.map = map;
@@ -155,6 +420,54 @@ class MapBuilder {
 		this.map.items.push(tile);
 		return tile;
 	};
+
+	/**
+	 * A tile with an outline. Squares in its rectangle that it doesn't cover are kept clear of furniture, unless keepUncoveredFree is set
+	 * (for a long winding shape, like a river, whose rectangle takes in a lot of ground beside it).
+	 * If a region is given, the squares the tile covers (not its whole rectangle) join it, and when addWalls is called, the outline's
+	 * angled and curved sides (a side along a grid line that bows out counts too) are walled with walls that follow them (in the
+	 * given texture, or else as addWalls would choose); for that, those sides must run between grid corners, and a bowed side's
+	 * control point must lie between its ends, out from it by no more than its length. The squares in its rectangle that it doesn't cover leave whatever region
+	 * they were in, unless keepSurroundings is set (for something standing inside another region, like a pillar in a cave).
+	 */
+	addShapedTile = (r: Rect, shape: MapTileShape, texture: MapTexture, notes = '', region?: string, options: { sideTexture?: MapWallTexture, keepSurroundings?: boolean, keepUncoveredFree?: boolean } = {}) => {
+		const tile = this.addTile(r, texture, 'square', notes);
+		tile.shape = shape;
+		const covered = new Set(TacticalMapLogic.getTileSquares(tile).map(sq => key(sq.x, sq.y)));
+		for (let x = r.x; x < (options.keepUncoveredFree ? r.x : r.x + r.width); ++x) {
+			for (let y = r.y; y < r.y + r.height; ++y) {
+				if (!covered.has(key(x, y))) {
+					this.occupied.add(key(x, y));
+				}
+			}
+		}
+		if (region) {
+			// The squares it doesn't cover are outside it, whatever region they were in before (unless it stands within a region, like a pillar)
+			for (let x = r.x; x < (options.keepSurroundings ? r.x : r.x + r.width); ++x) {
+				for (let y = r.y; y < r.y + r.height; ++y) {
+					if (!covered.has(key(x, y))) {
+						this.cells.delete(key(x, y));
+					}
+				}
+			}
+			covered.forEach(k => this.cells.set(k, region));
+			shape.points.forEach((pt, n) => {
+				const prev = shape.points[(n + shape.points.length - 1) % shape.points.length];
+				if (((prev.x !== pt.x) && (prev.y !== pt.y)) || pt.control) {
+					this.steppedSides.push({
+						a: { x: r.x + prev.x, y: r.y + prev.y },
+						b: { x: r.x + pt.x, y: r.y + pt.y },
+						control: pt.control ? { x: r.x + pt.control.x, y: r.y + pt.control.y } : undefined,
+						region: region,
+						texture: options.sideTexture
+					});
+				}
+			});
+		}
+		return tile;
+	};
+
+	isInRegion = (x: number, y: number, region: string) => this.cells.get(key(x, y)) === region;
 
 	addColorTile = (r: Rect, color: string, notes = '') => {
 		const tile = this.addTile(r, 'metal', 'square', notes);
@@ -197,8 +510,55 @@ class MapBuilder {
 		}
 	};
 
+	/**
+	 * A wall that runs at an angle from one grid corner to another, curving towards the control point if there is one.
+	 * The grid edges it blocks (the steps beside the curve) are left out when addWalls is called.
+	 */
+	addCurvedWall = (a: { x: number, y: number }, b: { x: number, y: number }, control: { x: number, y: number } | undefined, texture: MapWallTexture) => {
+		const wall = FactoryLogic.createMapWall();
+		wall.texture = texture;
+		wall.pointA = { x: a.x, y: a.y, z: 0 };
+		wall.pointB = { x: b.x, y: b.y, z: 0 };
+		if (control) {
+			wall.control = control;
+		}
+		wall.blocksLineOfSight = TacticalMapLogic.wallBlocksLineOfSight(texture);
+		wall.blocksMovement = TacticalMapLogic.wallBlocksMovement(texture);
+		this.map.items.push(wall);
+		TacticalMapLogic.getWallEdges(wall).forEach(e => {
+			const edge: Edge = e.a.y === e.b.y
+				? { orientation: 'h', x: Math.min(e.a.x, e.b.x), y: e.a.y }
+				: { orientation: 'v', x: e.a.x, y: Math.min(e.a.y, e.b.y) };
+			this.walled.add(edgeKey(edge));
+		});
+		return wall;
+	};
+
 	// Draws walls wherever two regions meet (a square in no region counts as the outside)
 	addWalls = (getTexture: (a: string | undefined, b: string | undefined) => MapWallTexture | null) => {
+		// The angled and curved sides of shaped regions first: each is one wall following its line, chosen by what lies beyond most of it
+		this.steppedSides.forEach(side => {
+			const probe = FactoryLogic.createMapWall();
+			probe.pointA = { x: side.a.x, y: side.a.y, z: 0 };
+			probe.pointB = { x: side.b.x, y: side.b.y, z: 0 };
+			if (side.control) {
+				probe.control = side.control;
+			}
+			const beyond = TacticalMapLogic.getWallEdges(probe)
+				.flatMap(e => e.a.y === e.b.y ? [ { x: Math.min(e.a.x, e.b.x), y: e.a.y - 1 }, { x: Math.min(e.a.x, e.b.x), y: e.a.y } ] : [ { x: e.a.x - 1, y: Math.min(e.a.y, e.b.y) }, { x: e.a.x, y: Math.min(e.a.y, e.b.y) } ])
+				.map(c => this.cells.get(key(c.x, c.y)))
+				.filter(id => id !== side.region);
+			// What lies beyond most of its length
+			const counts = new Map<string | undefined, number>();
+			beyond.forEach(id => counts.set(id, (counts.get(id) ?? 0) + 1));
+			const mostly = [ ...counts.entries() ].sort((a, b) => b[1] - a[1])[0]?.[0];
+			const texture = side.texture ?? getTexture(side.region, mostly);
+			if (texture) {
+				this.addCurvedWall(side.a, side.b, side.control, texture);
+			}
+		});
+		this.steppedSides = [];
+
 		const edges = new Map<string, Edge>();
 		this.cells.forEach((_, k) => {
 			const [ x, y ] = k.split(',').map(n => parseInt(n));
@@ -215,7 +575,7 @@ class MapBuilder {
 			const [ cellA, cellB ] = edgeCells(edge);
 			const a = this.cells.get(key(cellA.x, cellA.y));
 			const b = this.cells.get(key(cellB.x, cellB.y));
-			if (a === b) {
+			if ((a === b) || this.walled.has(k)) {
 				return;
 			}
 			const texture = this.openings.has(k) ? this.openings.get(k)! : getTexture(a, b);
@@ -386,7 +746,7 @@ export class MapGeneratorLogic {
 			description: 'A sprawling natural cave, with crystals growing in it.',
 			sizeLabel: 'Size',
 			generate: (size, map) => {
-				TacticalMapLogic.generateCavern(size * 50, map);
+				MapGeneratorLogic.generateCavern(size * 50, map);
 				MapGeneratorLogic.addCrystals(map);
 			}
 		},
@@ -456,7 +816,7 @@ export class MapGeneratorLogic {
 		{
 			type: 'fortress',
 			label: 'Fortress',
-			description: 'A castle: corner towers and a gatehouse in a battlemented wall, a keep with a great hall, and stables and barracks round the courtyard.',
+			description: 'A castle: round corner towers and a gatehouse in a battlemented wall, a keep with a great hall, and stables and barracks round the courtyard.',
 			sizeLabel: 'Size',
 			generate: (size, map) => MapGeneratorLogic.generateFortress(size, map)
 		},
@@ -494,7 +854,7 @@ export class MapGeneratorLogic {
 			description: 'A starship deck: a corridor from the bridge to the engine room, with crew quarters, a medbay, cargo hold and airlocks.',
 			sizeLabel: 'Rooms',
 			variants: [
-				{ value: 'intact', label: 'Intact' },
+				{ value: 'intact', label: 'Intact', name: '' },
 				{ value: 'derelict', label: 'Derelict' }
 			],
 			generate: (size, map, variant) => MapGeneratorLogic.generateStarship(size, map, variant === 'derelict')
@@ -510,15 +870,162 @@ export class MapGeneratorLogic {
 
 	// Grows clusters of crystals in the open parts of a cave (one large crystal ringed by smaller ones, all the same colour),
 	// sometimes around a chasm
-	static addCrystals = (map: TacticalMap) => {
-		const floor = new Set<string>();
-		map.items.filter(i => i.type === 'tile').forEach(t => {
-			for (let x = t.position.x; x < t.position.x + t.dimensions.width; ++x) {
-				for (let y = t.position.y; y < t.position.y + t.dimensions.height; ++y) {
-					floor.add(key(x, y));
+	// #region Cavern
+
+	/**
+	 * A natural cave: grown at random a square at a time, then tidied (no one-square spurs or notches, and no squares touching only
+	 * at their corners) and given a rounded outline, with rock walls that follow its curves. Gaps enclosed by the cave are rock pillars.
+	 */
+	static generateCavern = (size: number, map: TacticalMap) => {
+		// Grow the cave roughly, as squares
+		const rough = FactoryLogic.createTacticalMap();
+		while (TacticalMapLogic.getMapSize(rough) < size) {
+			TacticalMapLogic.addBlob(rough);
+		}
+		const squares = MapGeneratorLogic.tidySquares(new Set(rough.items.filter(i => i.type === 'tile').flatMap(TacticalMapLogic.getTileSquares).map(sq => key(sq.x, sq.y))));
+
+		// The cave's outline goes round any gaps inside it, which become pillars
+		const { filled, holes } = MapGeneratorLogic.findHoles(squares);
+		const b = new MapBuilder(map);
+		const cave = roundedOutline(filled, 'whole');
+		b.addShapedTile(cave.rect, cave.shape, 'cave', '', 'cave');
+		holes.forEach(hole => {
+			const pillar = roundedOutline(hole, 'whole');
+			const tile = b.addShapedTile(pillar.rect, pillar.shape, 'cave', 'Rock pillar', 'pillar', { keepSurroundings: true });
+			tile.content = { type: 'color', color: '2E2924' };
+		});
+		b.addWalls(() => 'rock');
+	};
+
+	/**
+	 * Smooths a connected set of squares: squares sticking out on their own are taken away, and gaps with squares on three sides filled in;
+	 * then where squares touch only at their corners, one of the gaps beside them is filled, so the outline never pinches to a point.
+	 * Only the biggest connected piece is kept.
+	 */
+	static tidySquares = (input: ReadonlySet<string>) => {
+		const squares = new Set(input);
+		const has = (x: number, y: number) => squares.has(key(x, y));
+		const parse = (k: string) => k.split(',').map(n => parseInt(n));
+		const neighbours = (x: number, y: number) => [ has(x, y - 1), has(x + 1, y), has(x, y + 1), has(x - 1, y) ].filter(Boolean).length;
+
+		for (let pass = 0; pass < 3; ++pass) {
+			if (squares.size > 8) {
+				[ ...squares ].filter(k => neighbours(parse(k)[0], parse(k)[1]) <= 1).forEach(k => squares.delete(k));
+			}
+			const gaps = new Set<string>();
+			squares.forEach(k => {
+				const [ x, y ] = parse(k);
+				[ [ x, y - 1 ], [ x + 1, y ], [ x, y + 1 ], [ x - 1, y ] ].forEach(([ gx, gy ]) => {
+					if (!has(gx, gy) && (neighbours(gx, gy) >= 3)) {
+						gaps.add(key(gx, gy));
+					}
+				});
+			});
+			gaps.forEach(k => squares.add(k));
+		}
+
+		let pinched = true;
+		while (pinched) {
+			pinched = false;
+			[ ...squares ].forEach(k => {
+				const [ x, y ] = parse(k);
+				// This square and the one diagonally below and to its right (or left), with neither square between them
+				[ 1, -1 ].forEach(dx => {
+					if (has(x + dx, y + 1) && !has(x + dx, y) && !has(x, y + 1)) {
+						squares.add(key(x + dx, y));
+						pinched = true;
+					}
+				});
+			});
+		}
+
+		// Keep the biggest piece
+		const pieces: Set<string>[] = [];
+		const seen = new Set<string>();
+		squares.forEach(k => {
+			if (seen.has(k)) {
+				return;
+			}
+			const piece = new Set<string>();
+			const queue = [ k ];
+			seen.add(k);
+			while (queue.length > 0) {
+				const [ x, y ] = parse(queue.pop()!);
+				piece.add(key(x, y));
+				[ [ x, y - 1 ], [ x + 1, y ], [ x, y + 1 ], [ x - 1, y ] ].forEach(([ nx, ny ]) => {
+					const nk = key(nx, ny);
+					if (squares.has(nk) && !seen.has(nk)) {
+						seen.add(nk);
+						queue.push(nk);
+					}
+				});
+			}
+			pieces.push(piece);
+		});
+		return pieces.sort((a, b) => b.size - a.size)[0] ?? squares;
+	};
+
+	/**
+	 * The squares, with any gaps they surround filled in; and those gaps, each as a separate set of squares.
+	 */
+	static findHoles = (squares: ReadonlySet<string>) => {
+		const all = [ ...squares ].map(k => k.split(',').map(n => parseInt(n)));
+		const minX = Math.min(...all.map(([ x ]) => x)) - 1;
+		const maxX = Math.max(...all.map(([ x ]) => x)) + 1;
+		const minY = Math.min(...all.map(([ , y ]) => y)) - 1;
+		const maxY = Math.max(...all.map(([ , y ]) => y)) + 1;
+		const inBounds = (x: number, y: number) => (x >= minX) && (x <= maxX) && (y >= minY) && (y <= maxY);
+
+		// Everything that can be reached from outside without crossing a square
+		const flood = (from: Point, within: (x: number, y: number) => boolean) => {
+			const found = new Set<string>([ key(from.x, from.y) ]);
+			const queue = [ from ];
+			while (queue.length > 0) {
+				const p = queue.pop()!;
+				[ [ p.x, p.y - 1 ], [ p.x + 1, p.y ], [ p.x, p.y + 1 ], [ p.x - 1, p.y ] ].forEach(([ x, y ]) => {
+					if (within(x, y) && !found.has(key(x, y))) {
+						found.add(key(x, y));
+						queue.push({ x: x, y: y });
+					}
+				});
+			}
+			return found;
+		};
+		const outside = flood({ x: minX, y: minY }, (x, y) => inBounds(x, y) && !squares.has(key(x, y)));
+
+		const filled = new Set(squares);
+		const enclosed = new Set<string>();
+		for (let x = minX; x <= maxX; ++x) {
+			for (let y = minY; y <= maxY; ++y) {
+				if (!squares.has(key(x, y)) && !outside.has(key(x, y))) {
+					filled.add(key(x, y));
+					enclosed.add(key(x, y));
 				}
 			}
+		}
+
+		const holes: Set<string>[] = [];
+		const seen = new Set<string>();
+		enclosed.forEach(k => {
+			if (!seen.has(k)) {
+				const [ x, y ] = k.split(',').map(n => parseInt(n));
+				const hole = flood({ x: x, y: y }, (hx, hy) => enclosed.has(key(hx, hy)));
+				hole.forEach(h => seen.add(h));
+				holes.push(hole);
+			}
 		});
+
+		return { filled: filled, holes: holes };
+	};
+
+	// #endregion
+
+	static addCrystals = (map: TacticalMap) => {
+		// The floor of the cave, leaving out its rock pillars
+		const tiles = map.items.filter(i => i.type === 'tile');
+		const floor = new Set<string>();
+		tiles.filter(t => t.notes !== 'Rock pillar').forEach(t => TacticalMapLogic.getTileSquares(t).forEach(sq => floor.add(key(sq.x, sq.y))));
+		tiles.filter(t => t.notes === 'Rock pillar').forEach(t => TacticalMapLogic.getTileSquares(t).forEach(sq => floor.delete(key(sq.x, sq.y))));
 		const used = new Set<string>();
 		// A square is open if it and everything around it is floor, so a crystal never plugs a passage
 		const open = (x: number, y: number, size: number) => {
@@ -819,10 +1326,29 @@ export class MapGeneratorLogic {
 		b.addTile({ x: -4, y: -3, width: length + 7, height: totalHeight + 6 }, 'grass');
 		b.addTile({ x: -4, y: hallway.y, width: 4, height: 2 }, 'dirt');
 
+		// The hall may have a glazed bay window, three or four squares wide, bowing out of the middle of its outside wall, if it has one
+		const hall = rooms.find(r => r.type === 'hall')!;
+		const bay = (hall.rect.width >= 5) && !rooms.some(r => r.parent === hall) && (Random.randomNumber(3) > 0)
+			? { width: Math.min(4, hall.rect.width - 2), side: hall.side }
+			: null;
+
 		b.addTile(hallway, 'flagstone', 'square', 'Hallway');
 		b.addRegion('hallway', hallway);
 		rooms.forEach(room => {
 			const texture = (room.type === 'kitchen') || (room.type === 'storeroom') ? 'flagstone' : floor;
+			if ((room === hall) && bay) {
+				// The bay bows out by a square at its middle; its wall is all window
+				const { width, height } = room.rect;
+				const from = Math.floor((width - bay.width) / 2);
+				const to = from + bay.width;
+				const middle = from + (bay.width / 2);
+				const shape: MapTileShape = bay.side === 'top'
+					? { points: [ { x: 0, y: 1 }, { x: from, y: 1 }, { x: to, y: 1, control: { x: middle, y: -1 } }, { x: width, y: 1 }, { x: width, y: height + 1 }, { x: 0, y: height + 1 } ] }
+					: { points: [ { x: 0, y: 0 }, { x: width, y: 0 }, { x: width, y: height }, { x: to, y: height }, { x: from, y: height, control: { x: middle, y: height + 2 } }, { x: 0, y: height } ] };
+				const rect: Rect = { ...room.rect, y: bay.side === 'top' ? room.rect.y - 1 : room.rect.y, height: height + 1 };
+				b.addShapedTile(rect, shape, texture, roomLabels[room.type!], room.id, { sideTexture: 'window' });
+				return;
+			}
 			b.addTile(room.rect, texture, 'square', roomLabels[room.type!]);
 			b.addRegion(room.id, room.rect);
 		});
@@ -848,9 +1374,9 @@ export class MapGeneratorLogic {
 			b.addOpening(Collections.draw(sideEdges(hallway, 'right')), 'door');
 		}
 
-		// Windows on outside walls
+		// Windows on outside walls (but not the side with the bay, which is window enough)
 		rooms.forEach(room => {
-			([ 'top', 'right', 'bottom', 'left' ] as Side[]).forEach(side => {
+			([ 'top', 'right', 'bottom', 'left' ] as Side[]).filter(side => !((room === hall) && bay && (side === bay.side))).forEach(side => {
 				const edges = sideEdges(room.rect, side).filter(e => edgeCells(e).some(c => !b.cells.has(key(c.x, c.y))));
 				if ((edges.length >= 3) && (Random.randomNumber(10) < 7)) {
 					b.addOpening(middleEdge(edges), 'window');
@@ -1168,7 +1694,8 @@ export class MapGeneratorLogic {
 					width: boatWidth,
 					height: boatLength
 				};
-				b.addTile(hull, 'wood', 'rounded', `Boat ${i + 1}`);
+				// Bow out to sea
+				b.addShapedTile(hull, boatShape(boatWidth, boatLength, false), 'wood', `Boat ${i + 1}`);
 				b.placeAt('pillar', hull.x + 1, hull.y + Math.floor(boatLength / 2), 0, { color: '5A3D22', notes: 'Mast' });
 				b.place(Random.randomBoolean() ? 'crate' : 'barrel', hull);
 				if (Random.randomBoolean()) {
@@ -1181,7 +1708,7 @@ export class MapGeneratorLogic {
 		if (Random.randomBoolean()) {
 			const free = Array.from({ length: width - 3 }, (_, x) => x).filter(x => piers.every(p => (x + 2 < p.rect.x - 4) || (x > p.rect.x + p.rect.width + 4)));
 			if (free.length > 0) {
-				b.addTile({ x: Collections.draw(free), y: waterY + 1, width: 2, height: 3 }, 'wood', 'rounded', 'Rowing boat');
+				b.addShapedTile({ x: Collections.draw(free), y: waterY + 1, width: 2, height: 3 }, rowingBoatShape(2, 3), 'wood', 'Rowing boat');
 			}
 		}
 
@@ -1536,8 +2063,11 @@ export class MapGeneratorLogic {
 		const corridor: Rect = { x: engineWidth, y: depth, width: length, height: 2 };
 		const engine: Rect = { x: 0, y: 0, width: engineWidth, height: hullHeight };
 		const bridgeWidth = 6 + Random.randomNumber(2);
-		const bridge: Rect = { x: engineWidth + length, y: 1, width: bridgeWidth, height: hullHeight - 2 };
-		const nose: Rect = { x: bridge.x + bridge.width, y: depth - 1, width: 2, height: 4 };
+		// The bridge narrows to a curved nose, with the viewport following the curve; furniture goes in its straight part
+		const noseLength = 5;
+		const bridgeArea: Rect = { x: engineWidth + length, y: 1, width: bridgeWidth, height: hullHeight - 2 };
+		const bridge: Rect = { ...bridgeArea, width: bridgeWidth + noseLength - 3 };
+		const fore = bridgeArea.x + bridge.width;
 
 		const metalLight = derelict ? 'FF5A40' : 'BFD8FF';
 		const lightChance = derelict ? 4 : 10;
@@ -1545,15 +2075,21 @@ export class MapGeneratorLogic {
 		const door = (edge: Edge) => b.addOpening(edge, derelict && (Random.randomNumber(4) === 0) ? null : 'metal-door');
 
 		// Space, then the hull
-		b.addColorTile({ x: -6, y: -6, width: nose.x + nose.width + 12, height: hullHeight + 12 }, '070A14FF', 'Space');
-		b.addTile(engine, 'metal', 'square', 'Engine room');
-		b.addRegion('engine', engine);
+		b.addColorTile({ x: -6, y: -6, width: fore + 12, height: hullHeight + 12 }, '070A14FF', 'Space');
+		// The engine room's outer corners are rounded off
+		b.addShapedTile(engine, roundedRectShape(engine.width, engine.height, [ 2, 0, 0, 2 ]), 'metal', 'Engine room', 'engine');
 		b.addTile(corridor, 'metal', 'square', 'Corridor');
 		b.addRegion('corridor', corridor);
-		b.addTile(bridge, 'metal', 'square', 'Bridge');
-		b.addRegion('bridge', bridge);
-		b.addTile(nose, 'metal', 'square', 'Bridge');
-		b.addRegion('bridge', nose);
+		const straight = bridge.width - noseLength;
+		b.addShapedTile(bridge, {
+			points: [
+				{ x: 0, y: 0 },
+				{ x: straight, y: 0 },
+				{ x: bridge.width, y: bridge.height / 2, control: { x: bridge.width - 2, y: 0 } },
+				{ x: straight, y: bridge.height, control: { x: bridge.width - 2, y: bridge.height } },
+				{ x: 0, y: bridge.height }
+			]
+		}, 'metal', 'Bridge', 'bridge', { sideTexture: 'window' });
 
 		// Matching rows of rooms; one of them, at least, is an airlock
 		type ShipRoom = 'airlock' | 'quarters' | 'medbay' | 'cargo' | 'armoury' | 'galley' | 'lab' | 'teleporter';
@@ -1592,17 +2128,12 @@ export class MapGeneratorLogic {
 		sideEdges(corridor, 'left').forEach(e => door(e));
 		sideEdges(corridor, 'right').forEach(e => door(e));
 
-		// The bridge: viewports at the front, consoles along the walls, and the command chair
-		sideEdges(nose, 'right').forEach(e => b.addOpening(e, 'window'));
-		[ 'top', 'bottom' ].forEach(side => {
-			const edges = sideEdges(bridge, side as Side);
-			edges.slice(edges.length - 3).forEach(e => b.addOpening(e, 'window'));
-		});
+		// The bridge: the curved viewport at the front, consoles along the walls, and the command chair
 		for (let n = 0; n < 4; ++n) {
-			b.place('console', bridge, { wall: true, color: derelict ? 'FF6040' : '', notes: 'Console' });
+			b.place('console', bridgeArea, { wall: true, rotation: n % 2 === 0 ? 0 : 180, color: derelict ? 'FF6040' : '', notes: 'Console' });
 		}
-		b.placeAt('chair', bridge.x + Math.floor(bridge.width / 2), corridor.y, 90, { color: '8A1F2B', notes: 'Command chair' });
-		b.place('holo-table', bridge, { center: true, color: derelict ? 'FF6040' : '', notes: 'Tactical display' });
+		b.placeAt('chair', bridgeArea.x + Math.floor(bridgeArea.width / 2), corridor.y, 90, { color: '8A1F2B', notes: 'Command chair' });
+		b.place('holo-table', bridgeArea, { center: true, color: derelict ? 'FF6040' : '', notes: 'Tactical display' });
 		b.place('chair', bridge, { center: true, color: '4A5568', notes: 'Helm' });
 
 		// The engine room: the reactor, glowing, with conduits around it
@@ -1682,7 +2213,7 @@ export class MapGeneratorLogic {
 				b.addLight(lx, corridor.y, 4, { color: metalLight, flicker: flicker });
 			}
 		}
-		b.addLight(bridge.x + Math.floor(bridge.width / 2), bridge.y + 1, 6, { color: derelict ? 'FF5A40' : '9FE8FF', flicker: flicker });
+		b.addLight(bridgeArea.x + Math.floor(bridgeArea.width / 2), bridge.y + 1, 6, { color: derelict ? 'FF5A40' : '9FE8FF', flicker: flicker });
 
 		// Battle damage and worse
 		if (derelict) {
@@ -1715,11 +2246,29 @@ export class MapGeneratorLogic {
 		const pairs = Math.max(1, Math.ceil(chapelCount / 2));
 		const width = Random.randomBoolean() ? 8 : 10;
 		const mid = width / 2;
-		const sacristy: Rect = { x: 1, y: 0, width: width - 2, height: 4 };
-		const sanctuaryTop = sacristy.height;
+		const sanctuaryTop = 4;
 		const sanctuaryHeight = 5;
 		const bayTop = sanctuaryTop + sanctuaryHeight;
 		const nave: Rect = { x: 0, y: sanctuaryTop, width: width, height: sanctuaryHeight + (pairs * 5) + 1 };
+		// Either the sacristy is behind the sanctuary, or the sanctuary ends in a rounded apse (bowing out by half the nave's
+		// width) with the altar in it, and the sacristy is off to one side
+		const apse = Random.randomBoolean();
+		const apseDepth = width / 2;
+		const sacristySide: Side = Random.randomBoolean() ? 'left' : 'right';
+		const sacristy: Rect = apse
+			? { x: sacristySide === 'left' ? -4 : width, y: sanctuaryTop, width: 4, height: sanctuaryHeight }
+			: { x: 1, y: 0, width: width - 2, height: sanctuaryTop };
+		const withApse = (r: Rect): { rect: Rect, shape: MapTileShape } => ({
+			rect: { ...r, y: r.y - apseDepth, height: r.height + apseDepth },
+			shape: {
+				points: [
+					{ x: 0, y: apseDepth },
+					{ x: width, y: apseDepth, control: { x: mid, y: -apseDepth } },
+					{ x: width, y: apseDepth + r.height },
+					{ x: 0, y: apseDepth + r.height }
+				]
+			}
+		});
 		const narthex: Rect = { x: 0, y: nave.y + nave.height, width: width, height: 3 };
 		const ruined = Random.randomNumber(3) === 0;
 
@@ -1727,9 +2276,17 @@ export class MapGeneratorLogic {
 		b.addTile({ x: -8, y: -3, width: width + 16, height: narthex.y + narthex.height + 7 }, 'grass');
 		b.addTile({ x: mid - 1, y: narthex.y + narthex.height, width: 2, height: 4 }, 'dirt');
 
-		b.addTile(nave, 'flagstone', 'square', 'Nave');
-		b.addTile({ x: 0, y: sanctuaryTop, width: width, height: sanctuaryHeight }, 'marble', 'square', 'Sanctuary');
-		b.addRegion('nave', nave);
+		const sanctuary: Rect = { x: 0, y: sanctuaryTop, width: width, height: sanctuaryHeight };
+		if (apse) {
+			const n = withApse(nave);
+			b.addShapedTile(n.rect, n.shape, 'flagstone', 'Nave', 'nave');
+			const s = withApse(sanctuary);
+			b.addShapedTile(s.rect, s.shape, 'marble', 'Sanctuary');
+		} else {
+			b.addTile(nave, 'flagstone', 'square', 'Nave');
+			b.addTile(sanctuary, 'marble', 'square', 'Sanctuary');
+			b.addRegion('nave', nave);
+		}
 		b.addTile(narthex, 'flagstone', 'square', 'Entrance hall');
 		b.addRegion('narthex', narthex);
 		b.addTile(sacristy, 'wood', 'square', 'Sacristy');
@@ -1738,18 +2295,23 @@ export class MapGeneratorLogic {
 		// Doors: in through the entrance hall, and from the sanctuary into the sacristy
 		sideEdges(narthex, 'bottom').filter(e => (e.x === mid - 1) || (e.x === mid)).forEach(e => b.addOpening(e, 'door'));
 		sideEdges(narthex, 'top').filter(e => (e.x === mid - 1) || (e.x === mid)).forEach(e => b.addOpening(e, 'door'));
-		// Stained glass either side of the sanctuary
-		[ 'left', 'right' ].forEach(side => {
-			sideEdges(nave, side as Side).filter(e => (e.y > sanctuaryTop) && (e.y < bayTop - 1)).forEach(e => b.addOpening(e, 'stained-glass'));
+		// Stained glass either side of the sanctuary (but not into the sacristy)
+		([ 'left', 'right' ] as Side[]).filter(side => !(apse && (side === sacristySide))).forEach(side => {
+			sideEdges(nave, side).filter(e => (e.y > sanctuaryTop) && (e.y < bayTop - 1)).forEach(e => b.addOpening(e, 'stained-glass'));
 		});
-		const sacristyDoorX = Random.randomBoolean() ? sacristy.x : sacristy.x + sacristy.width - 1;
-		b.addOpening({ orientation: 'h', x: sacristyDoorX, y: sacristy.y + sacristy.height }, 'door');
+		if (apse) {
+			b.addOpening(middleEdge(sharedEdges(sacristy, nave)), 'door');
+		} else {
+			const sacristyDoorX = Random.randomBoolean() ? sacristy.x : sacristy.x + sacristy.width - 1;
+			b.addOpening({ orientation: 'h', x: sacristyDoorX, y: sacristy.y + sacristy.height }, 'door');
+		}
 
-		// The altar, flanked by braziers, with statues in the corners
-		b.placeAt('altar', mid - 1, sanctuaryTop + 1, 0, { notes: 'High altar' });
+		// The altar (in the apse, if there is one), flanked by braziers, with statues in the corners
+		const altarY = apse ? sanctuaryTop - 1 : sanctuaryTop + 1;
+		b.placeAt('altar', mid - 1, altarY, 0, { notes: 'High altar' });
 		[ mid - 2, mid + 1 ].forEach(x => {
-			if (b.placeAt('brazier', x, sanctuaryTop + 1)) {
-				b.addLight(x, sanctuaryTop + 1, 6, { color: 'FF9A40', flicker: 0.35 });
+			if (b.placeAt('brazier', x, altarY)) {
+				b.addLight(x, altarY, 6, { color: 'FF9A40', flicker: 0.35 });
 			}
 		});
 		const statueColor = Collections.draw([ '', 'C9B27A', '6E7F7A' ]);
@@ -1787,8 +2349,9 @@ export class MapGeneratorLogic {
 			[ { x: -4, facing: 'left' as Side }, { x: width, facing: 'right' as Side } ].forEach((side, s) => {
 				const chapel: Rect = { x: side.x, y: y, width: 4, height: 4 };
 				const id = `chapel-${i}-${s}`;
-				b.addTile(chapel, 'flagstone', 'square', kind === 'tomb' ? 'Tomb' : 'Chapel');
-				b.addRegion(id, chapel);
+				// Each chapel's far end is rounded, like an apse
+				const round: [ number, number, number, number ] = side.facing === 'left' ? [ 2, 0, 0, 2 ] : [ 0, 2, 2, 0 ];
+				b.addShapedTile(chapel, roundedRectShape(4, 4, round), 'flagstone', kind === 'tomb' ? 'Tomb' : 'Chapel', id);
 				sharedEdges(chapel, nave).filter(e => (e.y === y + 1) || (e.y === y + 2)).forEach(e => b.addOpening(e, null));
 
 				const backX = side.facing === 'left' ? chapel.x : chapel.x + chapel.width - 1;
@@ -2035,28 +2598,36 @@ export class MapGeneratorLogic {
 	/**
 	 * A sailing ship at sea: a railed deck with a raised quarterdeck and the wheel at the stern, masts amidships,
 	 * a cargo hatch, cannon along both sides, and a rowing boat trailing behind.
+	 * The hull is drawn curved, with a pointed bow; the deck is the squares more than half inside it, and the railing runs round those.
 	 */
 	static generateShip = (size: number, map: TacticalMap) => {
 		const b = new MapBuilder(map);
 
-		const beam = 7;
-		const length = 16 + (size * 2);
+		const beam = 8;
+		const length = 18 + (size * 2);
 		const stern = 4;
-		const bowInsets = [ 1, 1, 2, 3 ];
-		const bowX = length - bowInsets.length;
-		const deck: Rect = { x: stern, y: 0, width: bowX - stern, height: beam };
+		// The bow curves in over its last few squares to a point
+		const bowLength = 7;
+		const bowStart = length - bowLength;
+		const deck: Rect = { x: stern, y: 0, width: length - stern, height: beam };
 		const quarterdeck: Rect = { x: 0, y: 0, width: stern, height: beam };
 
 		b.addTile({ x: -7, y: -5, width: length + 12, height: beam + 10 }, 'water', 'square', 'Open sea');
-		b.addTile(quarterdeck, 'wood', 'square', 'Quarterdeck (raised)');
-		b.addRegion('quarterdeck', quarterdeck);
-		b.addTile(deck, 'wood', 'square', 'Main deck');
-		b.addRegion('deck', deck);
-		bowInsets.forEach((inset, i) => {
-			const column = { x: bowX + i, y: inset, width: 1, height: beam - (inset * 2) };
-			b.addTile(column, 'wood', 'square', 'Forecastle');
-			b.addRegion('deck', column);
-		});
+
+		// The hull: a rounded stern, straight sides, and a bow that curves to a point; the deck is the squares inside it,
+		// and the railing follows the curves
+		b.addShapedTile(quarterdeck, roundedRectShape(stern, beam, [ 2, 0, 0, 2 ]), 'wood', 'Quarterdeck (raised)', 'quarterdeck');
+		const bowX = bowStart - stern;
+		const centre = beam / 2;
+		b.addShapedTile(deck, {
+			points: [
+				{ x: 0, y: 0 },
+				{ x: bowX, y: 0 },
+				{ x: deck.width, y: centre, control: { x: deck.width - 3, y: 0 } },
+				{ x: bowX, y: beam, control: { x: deck.width - 3, y: beam } },
+				{ x: 0, y: beam }
+			]
+		}, 'wood', 'Main deck', 'deck');
 
 		// Steps up to the quarterdeck, near each rail
 		[ 1, beam - 2 ].forEach(y => {
@@ -2065,9 +2636,8 @@ export class MapGeneratorLogic {
 		});
 
 		// The wheel, and a lantern-less stern
-		const centre = Math.floor(beam / 2);
 		b.placeAt('ships-wheel', 1, centre, 90, { notes: 'The wheel' });
-		b.placeAt('chest', 0, 0, 0, { notes: 'Captain\'s chest' });
+		b.placeAt('chest', 1, 1, 0, { notes: 'Captain\'s chest' });
 
 		// Masts, with the cargo hatch between them
 		// Each is drawn across three squares so the yard and rigging span the deck; the rigging can be walked through,
@@ -2079,29 +2649,34 @@ export class MapGeneratorLogic {
 			}
 			b.reserve({ x: x - 1, y: centre - 1, width: 3, height: 3 });
 		};
-		const mainX = stern + Math.floor(deck.width / 2);
+		const waist = bowStart - stern;
+		const mainX = stern + Math.floor(waist / 2) + 1;
 		addMast(mainX, 'Mainmast');
-		addMast(bowX - 2, 'Foremast');
-		if (deck.width >= 18) {
+		addMast(length - 6, 'Foremast');
+		if (waist >= 18) {
 			addMast(stern + 3, 'Mizzenmast');
 		}
 		const hatch = { x: mainX - 3, y: centre - 1, width: 2, height: 3 };
 		b.addTile(hatch, 'grating', 'square', 'Cargo hatch');
 		b.reserve(hatch);
 
-		// Cannon along both sides, muzzles out over the rail
-		for (let x = stern + 3; x < bowX - 1; x += 3) {
-			b.placeAt('cannon', x, 0, 180);
-			b.placeAt('cannon', x, beam - 2, 0);
+		// Cannon along both sides, muzzles out over the rail, wherever the deck is wide enough
+		for (let x = stern + 3; x < length; x += 3) {
+			if (b.isInRegion(x, 0, 'deck') && b.isInRegion(x, 1, 'deck')) {
+				b.placeAt('cannon', x, 0, 180);
+			}
+			if (b.isInRegion(x, beam - 1, 'deck') && b.isInRegion(x, beam - 2, 'deck')) {
+				b.placeAt('cannon', x, beam - 2, 0);
+			}
 		}
 
 		// Cargo lashed down on deck
 		for (let n = 0; n < 3 + size; ++n) {
-			b.place(Collections.draw<MapFurnitureKind>([ 'barrel', 'barrel', 'crate' ]), { x: stern + 1, y: 2, width: deck.width - 2, height: beam - 4 });
+			b.place(Collections.draw<MapFurnitureKind>([ 'barrel', 'barrel', 'crate' ]), { x: stern + 1, y: 2, width: waist - 2, height: beam - 4 });
 		}
 
-		// A rowing boat on a line astern
-		b.addTile({ x: -4, y: centre - 1, width: 2, height: 3 }, 'wood', 'rounded', 'Rowing boat');
+		// A rowing boat on a line astern, pointed at both ends
+		b.addShapedTile({ x: -4, y: centre - 2, width: 2, height: 4 }, rowingBoatShape(2, 4), 'wood', 'Rowing boat');
 
 		b.addWalls(() => 'railing');
 	};
@@ -2147,8 +2722,10 @@ export class MapGeneratorLogic {
 			b.addRegion('mine', tunnel);
 			const kind = kinds[i % kinds.length];
 			const label = { vein: 'Ore vein', collapse: 'Cave-in', shaft: 'Shaft', store: 'Storeroom', flooded: 'Flooded working', rest: 'Miners\' rest' }[kind]!;
-			b.addTile(room, 'cave', 'rounded', label);
-			b.addRegion('mine', room);
+			// The chamber's corners are rounded, with its walls following them, except where that would narrow the tunnel's mouth
+			const offset = bx - room.x;
+			const mouth: [ number, number ] = [ Math.min(2, offset), Math.min(2, room.width - offset - 2) ];
+			b.addShapedTile(room, roundedRectShape(room.width, room.height, up ? [ 2, 2, mouth[1], mouth[0] ] : [ mouth[0], mouth[1], 2, 2 ]), 'cave', label, 'mine');
 			// Keep the way in clear
 			b.reserve(up ? { x: bx, y: room.y + room.height - 1, width: 2, height: 1 } : { x: bx, y: room.y, width: 2, height: 1 });
 
@@ -2225,7 +2802,7 @@ export class MapGeneratorLogic {
 	// #region Fortress
 
 	/**
-	 * A castle: a battlemented curtain wall with a tower at each corner and a gatehouse with portcullises.
+	 * A castle: a battlemented curtain wall with a round tower at each corner and a gatehouse with portcullises.
 	 * The keep stands against the back wall (a great hall with a throne, flanked by a kitchen and an armoury);
 	 * stables and a barracks line the sides of the courtyard, which has a well in the middle.
 	 */
@@ -2243,19 +2820,35 @@ export class MapGeneratorLogic {
 		b.addTile(bailey, 'cobblestone', 'square', 'Courtyard');
 		b.addRegion('bailey', bailey);
 
-		// Corner towers, each with a door into the courtyard and stairs up to the wall walk
-		const towers: { rect: Rect, door: Side }[] = [
-			{ rect: { x: 0, y: 0, width: tower, height: tower }, door: 'bottom' },
-			{ rect: { x: width - tower, y: 0, width: tower, height: tower }, door: 'bottom' },
-			{ rect: { x: 0, y: height - tower, width: tower, height: tower }, door: 'top' },
-			{ rect: { x: width - tower, y: height - tower, width: tower, height: tower }, door: 'top' }
+		// Round corner towers, each filling a corner of the courtyard and standing out past the curtain wall. Each is drawn as the top
+		// left one (centred on the grid corner a square in from the courtyard's corner) and mirrored into place. The quarter facing
+		// into the courtyard is square, so the door into the courtyard can go in a straight wall
+		const span = tower + 2;
+		const towers = [
+			{ x: -2, y: -2, flipX: false, flipY: false },
+			{ x: width - tower, y: -2, flipX: true, flipY: false },
+			{ x: -2, y: height - tower, flipX: false, flipY: true },
+			{ x: width - tower, y: height - tower, flipX: true, flipY: true }
 		];
 		towers.forEach((t, i) => {
-			b.addTile(t.rect, 'flagstone', 'square', 'Tower');
-			b.addRegion(`tower-${i}`, t.rect);
-			b.addOpening(middleEdge(sideEdges(t.rect, t.door)), 'door');
-			b.placeAt('stairs', t.rect.x + 1, t.rect.y + 1, 0, { width: 2, height: 2, occupy: true, notes: 'Spiral stairs up to the wall walk' });
-			b.place(Collections.draw<MapFurnitureKind>([ 'crate', 'barrel', 'weapon-rack' ]), t.rect, { wall: true });
+			const flip = (p: { x: number, y: number }) => ({ x: t.flipX ? span - p.x : p.x, y: t.flipY ? span - p.y : p.y });
+			const point = (x: number, y: number, control?: { x: number, y: number }) => ({ ...flip({ x: x, y: y }), ...(control ? { control: flip(control) } : {}) });
+			const rect: Rect = { x: t.x, y: t.y, width: span, height: span };
+			const c = span / 2;
+			b.addShapedTile(rect, {
+				points: [
+					point(c, 0, { x: 0, y: 0 }),
+					point(span, c, { x: span, y: 0 }),
+					point(span, span),
+					point(c, span),
+					point(0, c, { x: 0, y: span })
+				]
+			}, 'flagstone', 'Tower', `tower-${i}`);
+			// The door, in the middle of its straight side that faces into the courtyard
+			const doorX = t.flipX ? rect.x + span - (c + 2) : rect.x + c + 1;
+			b.addOpening({ orientation: 'h', x: doorX, y: t.flipY ? rect.y : rect.y + span }, 'door');
+			b.placeAt('stairs', rect.x + c - 1, rect.y + c - 1, 0, { width: 2, height: 2, occupy: true, notes: 'Spiral stairs up to the wall walk' });
+			b.place(Collections.draw<MapFurnitureKind>([ 'crate', 'barrel', 'weapon-rack' ]), rect);
 		});
 
 		// The gatehouse, with a portcullis at each end of the passage
@@ -2751,8 +3344,10 @@ export class MapGeneratorLogic {
 			});
 			return result;
 		};
+		// The path's bends are smoothed; where it runs off the map it stays square
+		const track = roundedOutline(new Set(path.flatMap((y, x) => [ key(x, y), key(x, y + 1) ])), 'free', p => (p.x === 0) || (p.x === width));
+		b.addShapedTile(track.rect, track.shape, style.path.texture, style.path.notes, undefined, { keepUncoveredFree: true });
 		runs(path, (a, c) => a === c).forEach(run => {
-			b.addTile({ x: run.start, y: run.value, width: run.length, height: 2 }, style.path.texture, 'square', style.path.notes);
 			// Earth tracks are rutted by cart wheels
 			if (style.path.texture === 'dirt') {
 				for (let x = run.start + 1; x < run.start + run.length - 1; x += 4) {
@@ -2773,12 +3368,15 @@ export class MapGeneratorLogic {
 		}
 
 		if (style.river) {
-			// Draw the river, with its banks
-			const riverRuns = runs(river, (a, c) => (a.x === c.x) && (a.width === c.width));
+			// Draw the river, with its banks, smoothing its bends; where it runs off the map it stays square
+			const atMapEdge = (p: Point) => (p.y === 0) || (p.y === height);
+			const riverSquares = (margin: number) => new Set(river.flatMap((r, y) => Array.from({ length: r.width + (margin * 2) }, (_, i) => key(r.x - margin + i, y))));
 			if (style.river.bank) {
-				riverRuns.forEach(run => b.addTile({ x: run.value.x - 1, y: run.start, width: run.value.width + 2, height: run.length }, style.river!.bank!));
+				const bank = roundedOutline(riverSquares(1), 'free', atMapEdge);
+				b.addShapedTile(bank.rect, bank.shape, style.river.bank, '', undefined, { keepUncoveredFree: true });
 			}
-			riverRuns.forEach(run => b.addTile({ x: run.value.x, y: run.start, width: run.value.width, height: run.length }, style.river!.liquid, 'square', style.river!.notes));
+			const water = roundedOutline(riverSquares(0), 'free', atMapEdge);
+			b.addShapedTile(water.rect, water.shape, style.river.liquid, style.river.notes, undefined, { keepUncoveredFree: true });
 			river.forEach((r, y) => b.reserve({ x: r.x - 2, y: y, width: r.width + 4, height: 1 }));
 
 			// The bridge, perhaps with railings that block movement but not sight

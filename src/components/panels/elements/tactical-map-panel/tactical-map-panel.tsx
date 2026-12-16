@@ -1,4 +1,4 @@
-import { BarsOutlined, BlockOutlined, CloseOutlined, DownOutlined, DownloadOutlined, DragOutlined, ExpandOutlined, FileTextOutlined, InfoCircleOutlined, LinkOutlined, RotateRightOutlined } from '@ant-design/icons';
+import { BarsOutlined, BlockOutlined, CloseOutlined, DownOutlined, DownloadOutlined, DragOutlined, ExpandOutlined, FileTextOutlined, InfoCircleOutlined, LinkOutlined, RotateRightOutlined, SwapOutlined } from '@ant-design/icons';
 import { Button, ColorPicker, Divider, Drawer, Popover, Segmented, Select, Slider, Space, Upload } from 'antd';
 import { CSSProperties, MouseEvent, PointerEvent, ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { HeroToken, MonsterToken } from '@/components/panels/token/token';
@@ -181,6 +181,13 @@ export const TacticalMapPanel = (props: Props) => {
 	const [ selectionEndSquare, setSelectionEndSquare ] = useState<MapPosition | null>(null);
 	const [ wallStartVertex, setWallStartVertex ] = useState<MapPosition | null>(null);
 	const [ wallEndVertex, setWallEndVertex ] = useState<MapPosition | null>(null);
+	// Whether a wall drawn between corners that aren't in line curves, or runs straight at an angle
+	const [ wallCurved, setWallCurved ] = useState<boolean>(false);
+	// New tiles are dragged out as rectangles, or drawn as outlines by clicking their corners one at a time
+	const [ tileDrawMode, setTileDrawMode ] = useState<'rectangle' | 'outline'>('rectangle');
+	const [ tileOutline, setTileOutline ] = useState<MapPosition[]>([]);
+	const [ tileOutlineHover, setTileOutlineHover ] = useState<MapPosition | null>(null);
+	const drawingOutline = (editMode === TacticalMapEditMode.Tiles) && editAdding && !destroying && (tileDrawMode === 'outline');
 	const [ selectedMapItemID, setSelectedMapItemID ] = useState<string | null>(null);
 	const [ miniSource, setMiniSource ] = useState<string | null>(() => {
 		// The newest encounter: the one most likely to be about to be fought here
@@ -392,7 +399,11 @@ export const TacticalMapPanel = (props: Props) => {
 		};
 	}, [ levelBelow, zLevel, size, props.display ]);
 
-	// Picks the largest square size at which the whole map fits in the space around the panel
+	// In the editor (whatever's being edited, so the map doesn't move when switching between them) the map has a border of empty
+	// squares round it, with room to add things round the edge; elsewhere it doesn't, so it doesn't change size as it's edited
+	const paddingSquares = props.display === TacticalMapDisplayType.DirectorEdit ? 5 : 0;
+
+	// Picks the largest square size at which the whole map (and its border, in the editor) fits in the space around the panel
 	const zoomToFit = () => {
 		// The panel and its toolbars sit in a wrapper, which sits in the scrolling container
 		const panel = panelRef.current;
@@ -403,13 +414,14 @@ export const TacticalMapPanel = (props: Props) => {
 		}
 
 		const bounds = TacticalMapLogic.getMapBoundaries(map) || { minX: 0, minY: 0, maxX: 15, maxY: 15 };
-		const widthInSquares = 1 + bounds.maxX - bounds.minX;
-		const heightInSquares = 1 + bounds.maxY - bounds.minY;
+		const widthInSquares = 1 + bounds.maxX - bounds.minX + (paddingSquares * 2);
+		const heightInSquares = 1 + bounds.maxY - bounds.minY + (paddingSquares * 2);
 
 		const containerStyle = getComputedStyle(container);
 		const panelStyle = getComputedStyle(panel);
 		let availableWidth = container.clientWidth - parseFloat(containerStyle.paddingLeft) - parseFloat(containerStyle.paddingRight);
 		let availableHeight = container.clientHeight - parseFloat(containerStyle.paddingTop) - parseFloat(containerStyle.paddingBottom);
+		availableWidth -= parseFloat(panelStyle.marginLeft) + parseFloat(panelStyle.marginRight);
 		availableHeight -= parseFloat(panelStyle.marginTop) + parseFloat(panelStyle.marginBottom);
 		// The toolbars sit alongside the panel, so they take space away from it
 		// (but not the bottom toolbar's top margin: that's auto, taking up whatever space the map leaves, so it would count against the map)
@@ -459,6 +471,9 @@ export const TacticalMapPanel = (props: Props) => {
 			item.pointA.y += dy;
 			item.pointB.x += dx;
 			item.pointB.y += dy;
+			if (item.control) {
+				item.control = { x: item.control.x + dx, y: item.control.y + dy };
+			}
 		} else if (item.type === 'mini') {
 			const to = { ...item.position, x: item.position.x + dx, y: item.position.y + dy };
 			const encounter = countMiniMove(item, to, squares);
@@ -673,41 +688,108 @@ export const TacticalMapPanel = (props: Props) => {
 
 	// #endregion
 
+	// An outline being drawn is dropped when the tool changes; while drawing, Enter finishes it, Backspace takes back its last corner and Escape drops it
+	useEffect(() => {
+		if (!drawingOutline) {
+			setTileOutline([]);
+			setTileOutlineHover(null);
+		}
+	}, [ drawingOutline, zLevel ]);
+
+	useEffect(() => {
+		if (!drawingOutline || (tileOutline.length === 0)) {
+			return;
+		}
+		const onKeyDown = (e: KeyboardEvent) => {
+			if (e.target instanceof HTMLElement && e.target.closest('input, textarea')) {
+				return;
+			}
+			switch (e.key) {
+				case 'Enter':
+					finishTileOutline(tileOutline);
+					break;
+				case 'Backspace':
+					setTileOutline(tileOutline.slice(0, -1));
+					break;
+				case 'Escape':
+					setTileOutline([]);
+					break;
+				default:
+					return;
+			}
+			e.preventDefault();
+		};
+		window.addEventListener('keydown', onKeyDown);
+		return () => window.removeEventListener('keydown', onKeyDown);
+	});
+
 	// #region Vertices
 
+	// Finishes the outline being drawn, making it into a tile (if it has an inside)
+	const finishTileOutline = (points: MapPosition[]) => {
+		const outline = { points: points.map(p => ({ x: p.x, y: p.y })) };
+		if (TacticalMapLogic.isValidOutline(outline)) {
+			const tile = FactoryLogic.createMapTile();
+			tile.position = { x: 0, y: 0, z: zLevel };
+			TacticalMapLogic.setTileOutline(tile, outline);
+			const copy = Utils.copy(map) as TacticalMap;
+			copy.items.push(tile);
+			updateMap(copy);
+		}
+		setTileOutline([]);
+	};
+
 	const vertexMouseDown = (pos: MapPosition) => {
+		if (drawingOutline) {
+			// Clicking the first corner again closes the outline; clicking the last one again takes it back off
+			const first = tileOutline[0];
+			const last = tileOutline[tileOutline.length - 1];
+			if (first && (tileOutline.length >= 3) && (first.x === pos.x) && (first.y === pos.y)) {
+				finishTileOutline(tileOutline);
+			} else if (last && (last.x === pos.x) && (last.y === pos.y)) {
+				setTileOutline(tileOutline.slice(0, -1));
+			} else {
+				setTileOutline([ ...tileOutline, pos ]);
+			}
+			return;
+		}
 		setWallStartVertex(pos);
 		setWallEndVertex(null);
 	};
 
 	const vertexEntered = (pos: MapPosition) => {
+		if (drawingOutline) {
+			setTileOutlineHover(pos);
+		}
 		if (wallStartVertex) {
 			setWallEndVertex(pos);
 		}
 	};
 
+	// The wall that dragging from one corner to another makes: along a grid line, it runs from its top or left end;
+	// otherwise it runs at an angle (or curves) from the corner the drag started at to the one it ended at
+	const getDrawnWall = (from: MapPosition, to: MapPosition) => {
+		const wall = FactoryLogic.createMapWall();
+		if ((from.x === to.x) || (from.y === to.y)) {
+			wall.pointA = { x: Math.min(from.x, to.x), y: Math.min(from.y, to.y), z: zLevel };
+			wall.pointB = { x: Math.max(from.x, to.x), y: Math.max(from.y, to.y), z: zLevel };
+		} else {
+			wall.pointA = { x: from.x, y: from.y, z: zLevel };
+			wall.pointB = { x: to.x, y: to.y, z: zLevel };
+		}
+		TacticalMapLogic.setWallCurved(wall, wallCurved);
+		return wall;
+	};
+
 	const vertexMouseUp = (pos: MapPosition) => {
-		const addWall = (points: MapPosition[]) => {
-			const minX = Math.min(...points.map(pt => pt.x));
-			const minY = Math.min(...points.map(pt => pt.y));
-			const maxX = Math.max(...points.map(pt => pt.x));
-			const maxY = Math.max(...points.map(pt => pt.y));
-
-			const wall = FactoryLogic.createMapWall();
-			wall.pointA = { x: minX, y: minY, z: zLevel };
-			wall.pointB = { x: maxX, y: maxY, z: zLevel };
-
-			const copy = Utils.copy(map) as TacticalMap;
-			copy.items.push(wall);
-			updateMap(copy);
-		};
-
 		if (wallStartVertex) {
 			if ((editMode === TacticalMapEditMode.Walls) && editAdding) {
 				if ((wallStartVertex.x === pos.x) && (wallStartVertex.y === pos.y)) {
 					// Can't have a wall that's 0 long
 				} else {
-					addWall([ wallStartVertex, pos ]);
+					const copy = Utils.copy(map) as TacticalMap;
+					copy.items.push(getDrawnWall(wallStartVertex, pos));
+					updateMap(copy);
 				}
 			}
 
@@ -717,8 +799,16 @@ export const TacticalMapPanel = (props: Props) => {
 	};
 
 	const isVertexSelected = (pos: MapPosition) => {
+		if (drawingOutline) {
+			return tileOutline.some(p => (p.x === pos.x) && (p.y === pos.y));
+		}
 		if (wallStartVertex) {
 			if ((pos.x === wallStartVertex.x) && (pos.y === wallStartVertex.y)) {
+				return true;
+			}
+		}
+		if (wallEndVertex) {
+			if ((pos.x === wallEndVertex.x) && (pos.y === wallEndVertex.y)) {
 				return true;
 			}
 		}
@@ -1200,6 +1290,50 @@ export const TacticalMapPanel = (props: Props) => {
 			);
 		}
 
+		if ((editMode === TacticalMapEditMode.Tiles) && editAdding && !destroying) {
+			return (
+				<div className='tactical-map-toolbar bottom-toolbar'>
+					<Segmented
+						options={[
+							{ value: 'rectangle', label: 'Rectangle' },
+							{ value: 'outline', label: 'Outline' }
+						]}
+						value={tileDrawMode}
+						onChange={value => setTileDrawMode(value as 'rectangle' | 'outline')}
+					/>
+					<div className='ds-text'>
+						{
+							tileDrawMode === 'rectangle' ?
+								'Click on a square and drag to create a tile.'
+								: (
+									tileOutline.length === 0 ?
+										'Click on corners, one after another, to draw the outline of a tile.'
+										: 'Click on the first corner again (or press Enter) to finish the tile. Backspace takes back the last corner; Escape starts again.'
+								)
+						}
+					</div>
+				</div>
+			);
+		}
+
+		if ((editMode === TacticalMapEditMode.Walls) && editAdding) {
+			return (
+				<div className='tactical-map-toolbar bottom-toolbar'>
+					<Segmented
+						options={[
+							{ value: 'straight', label: 'Straight' },
+							{ value: 'curved', label: 'Curved' }
+						]}
+						value={wallCurved ? 'curved' : 'straight'}
+						onChange={value => setWallCurved(value === 'curved')}
+					/>
+					<div className='ds-text'>
+						Click on a corner and drag to create a wall. Between corners that aren't in line, it runs at an angle, or curves.
+					</div>
+				</div>
+			);
+		}
+
 		if ((editMode === TacticalMapEditMode.Lights) && editAdding) {
 			return (
 				<div className='tactical-map-toolbar bottom-toolbar'>
@@ -1252,6 +1386,9 @@ export const TacticalMapPanel = (props: Props) => {
 					copy.pointB.y += dy;
 					copy.pointA.z += dz;
 					copy.pointB.z += dz;
+					if (copy.control) {
+						copy.control = { x: copy.control.x + dx, y: copy.control.y + dy };
+					}
 				} else if (copy.type === 'sticker') {
 					// Stickers nudge by a quarter of a square, but still go up and down by whole levels
 					copy.position.x += dx * 0.25;
@@ -1358,19 +1495,33 @@ export const TacticalMapPanel = (props: Props) => {
 
 			const setWidth = (value: number) => {
 				const copy = Utils.copy(item) as MapTile | MapZone | MapMini;
+				// A shaped tile's outline stretches with it
+				if ((copy.type === 'tile') && copy.shape) {
+					copy.shape = TacticalMapLogic.resizeShape(copy.shape, copy.dimensions.width, copy.dimensions.height, value, copy.dimensions.height);
+				}
 				copy.dimensions.width = value;
 				updateMapItem(copy);
 			};
 
 			const setHeight = (value: number) => {
 				const copy = Utils.copy(item) as MapTile | MapZone | MapMini;
+				if ((copy.type === 'tile') && copy.shape) {
+					copy.shape = TacticalMapLogic.resizeShape(copy.shape, copy.dimensions.width, copy.dimensions.height, copy.dimensions.width, value);
+				}
 				copy.dimensions.height = value;
 				updateMapItem(copy);
 			};
 
-			const setCorners = (value: 'square' | 'rounded' | 'circle') => {
+			const setCorners = (value: 'square' | 'rounded' | 'circle' | 'shaped') => {
+				if (value === 'shaped') {
+					return;
+				}
 				const copy = Utils.copy(item) as MapTile | MapZone;
 				copy.corners = value;
+				// Picking corners replaces a tile's outline
+				if (copy.type === 'tile') {
+					delete copy.shape;
+				}
 				updateMapItem(copy);
 			};
 
@@ -1453,6 +1604,18 @@ export const TacticalMapPanel = (props: Props) => {
 			const setEndY = (value: number) => {
 				const copy = Utils.copy(item) as MapWall;
 				copy.pointB.y = value;
+				updateMapItem(copy);
+			};
+
+			const setWallShape = (value: 'straight' | 'curved') => {
+				const copy = Utils.copy(item) as MapWall;
+				TacticalMapLogic.setWallCurved(copy, value === 'curved');
+				updateMapItem(copy);
+			};
+
+			const flipWallCurve = () => {
+				const copy = Utils.copy(item) as MapWall;
+				TacticalMapLogic.flipWallCurve(copy);
 				updateMapItem(copy);
 			};
 
@@ -1634,10 +1797,12 @@ export const TacticalMapPanel = (props: Props) => {
 									options={[
 										{ value: 'square', label: 'Square' },
 										{ value: 'rounded', label: 'Rounded' },
-										{ value: 'circle', label: 'Circle' }
+										{ value: 'circle', label: 'Circle' },
+										// Only generated maps make shaped tiles, so this is only here to show what a tile is
+										...(item.shape ? [ { value: 'shaped', label: 'Shaped' } ] : [])
 									]}
 									optionRender={option => <div className='ds-text'>{option.data.label}</div>}
-									value={item.corners}
+									value={item.shape ? 'shaped' : item.corners}
 									onChange={setCorners}
 								/>
 								<Select
@@ -1754,15 +1919,26 @@ export const TacticalMapPanel = (props: Props) => {
 										<DragOutlined />
 									</Button>
 								</Popover>
+								<Segmented
+									options={[
+										{ value: 'straight', label: 'Straight' },
+										{ value: 'curved', label: 'Curved' }
+									]}
+									value={item.control ? 'curved' : 'straight'}
+									onChange={value => setWallShape(value as 'straight' | 'curved')}
+								/>
 								{
-									TacticalMapLogic.getWallOrientation(item) === 'vertical' ?
-										<NumberSpin min={item.pointA.y + 1} value={item.pointB.y} onChange={setEndY}>
-											<Field label='Length' value={item.pointB.y - item.pointA.y} />
-										</NumberSpin>
-										:
-										<NumberSpin min={item.pointA.x + 1} value={item.pointB.x} onChange={setEndX}>
-											<Field label='Length' value={item.pointB.x - item.pointA.x} />
-										</NumberSpin>
+									// A wall at an angle or curved has no length to change, but a curve can bend the other way
+									TacticalMapLogic.isSteppedWall(item) ?
+										<Button disabled={!item.control} title='Bend the other way' icon={<SwapOutlined />} onClick={flipWallCurve} />
+										: TacticalMapLogic.getWallOrientation(item) === 'vertical' ?
+											<NumberSpin min={item.pointA.y + 1} value={item.pointB.y} onChange={setEndY}>
+												<Field label='Length' value={item.pointB.y - item.pointA.y} />
+											</NumberSpin>
+											:
+											<NumberSpin min={item.pointA.x + 1} value={item.pointB.x} onChange={setEndX}>
+												<Field label='Length' value={item.pointB.x - item.pointA.x} />
+											</NumberSpin>
 								}
 								{getArtButton('wall', wallTextures, item.texture, value => setWallTexture(value as MapWallTexture), 170)}
 								<Popover
@@ -2237,10 +2413,10 @@ export const TacticalMapPanel = (props: Props) => {
 		let message: string | null = null;
 		switch (editMode) {
 			case TacticalMapEditMode.Tiles:
-				message = editAdding ? 'Click on a square and drag to create a tile.' : (destroying ? 'Click on a square of floor (or drag across several) to destroy it. Pictures and round floors can\'t be broken up.' : 'Click on a tile to select it.');
+				message = editAdding ? 'Click on a square and drag to create a tile.' : (destroying ? 'Click on a square of floor (or drag across several) to destroy it. Pictures, round floors and shaped floors can\'t be broken up.' : 'Click on a tile to select it. Drag a selected floor\'s handles to reshape it.');
 				break;
 			case TacticalMapEditMode.Walls:
-				message = editAdding ? 'Click on a corner and drag to create a wall.' : (destroying ? 'Click on a wall to destroy that square\'s length of it.' : 'Click on a wall to select it.');
+				message = destroying ? 'Click on a wall to destroy that square\'s length of it.' : 'Click on a wall to select it. Drag a selected curve\'s handle to bend it.';
 				break;
 			case TacticalMapEditMode.Zones:
 				message = editAdding ? 'Click on a square and drag to create an overlay.' : 'Click on an overlay to select it.';
@@ -2291,6 +2467,57 @@ export const TacticalMapPanel = (props: Props) => {
 		if (TacticalMapLogic.destroyWallSegment(copy, wall.id, index)) {
 			updateMap(copy);
 		}
+	};
+
+	// While a wall is being drawn between corners that aren't in line, where it'll go (one along a grid line shows by its corners lighting up)
+	const getWallPreview = (boundaries: MapBoundaries) => {
+		if ((editMode !== TacticalMapEditMode.Walls) || !editAdding || !wallStartVertex || !wallEndVertex) {
+			return null;
+		}
+		const wall = getDrawnWall(wallStartVertex, wallEndVertex);
+		if (!TacticalMapLogic.isSteppedWall(wall)) {
+			return null;
+		}
+		const x = Math.min(wall.pointA.x, wall.pointB.x);
+		const y = Math.min(wall.pointA.y, wall.pointB.y);
+		return (
+			<MapWallPanel
+				key='wall-preview'
+				wall={wall}
+				display={props.display}
+				selectable={false}
+				selected={true}
+				style={getMapItemStyle(x, y, Math.abs(wall.pointA.x - wall.pointB.x), Math.abs(wall.pointA.y - wall.pointB.y), 'wall', boundaries)}
+				selectWall={() => null}
+				squareSize={size}
+				moveWall={() => null}
+				updateWall={() => null}
+			/>
+		);
+	};
+
+	// The outline of a tile being drawn, so far: its corners joined up, and a line on to the corner under the mouse
+	const getTileOutlinePreview = (boundaries: MapBoundaries) => {
+		if (!drawingOutline || (tileOutline.length === 0)) {
+			return null;
+		}
+		const toPx = (p: MapPosition) => `${(p.x - boundaries.minX) * size},${(p.y - boundaries.minY) * size}`;
+		const points = [ ...tileOutline, ...(tileOutlineHover ? [ tileOutlineHover ] : []) ];
+		const closes = (tileOutline.length >= 3) && !!tileOutlineHover && (tileOutlineHover.x === tileOutline[0].x) && (tileOutlineHover.y === tileOutline[0].y);
+		return (
+			<svg
+				key='tile-outline-preview'
+				className='tile-outline-preview'
+				style={getMapItemStyle(boundaries.minX, boundaries.minY, boundaries.maxX - boundaries.minX + 2, boundaries.maxY - boundaries.minY + 2, 'square', boundaries)}
+			>
+				{
+					tileOutline.length >= 3 ?
+						<polygon className={closes ? 'closing' : ''} points={tileOutline.map(toPx).join(' ')} />
+						: null
+				}
+				<polyline points={points.map(toPx).join(' ')} />
+			</svg>
+		);
 	};
 
 	const getWalls = (boundaries: MapBoundaries) => {
@@ -2671,7 +2898,7 @@ export const TacticalMapPanel = (props: Props) => {
 		let showGrid = false;
 		switch (editMode) {
 			case TacticalMapEditMode.Tiles:
-				showGrid = editAdding || destroying;
+				showGrid = (editAdding && !drawingOutline) || destroying;
 				break;
 			case TacticalMapEditMode.Zones:
 				showGrid = editAdding;
@@ -2714,9 +2941,12 @@ export const TacticalMapPanel = (props: Props) => {
 	const getWallVertices = (boundaries: MapBoundaries) => {
 		const grid: ReactNode[] = [];
 
-		if ((editMode === TacticalMapEditMode.Walls) && editAdding) {
-			for (let x = boundaries.minX + 1; x !== boundaries.maxX + 1; ++x) {
-				for (let y = boundaries.minY + 1; y !== boundaries.maxY + 1; ++y) {
+		if (((editMode === TacticalMapEditMode.Walls) && editAdding) || drawingOutline) {
+			// An outline can go round the edge of the map, to make it bigger; a wall only goes between squares already on it
+			const first = drawingOutline ? 0 : 1;
+			const last = drawingOutline ? 1 : 0;
+			for (let x = boundaries.minX + first; x <= boundaries.maxX + last; ++x) {
+				for (let y = boundaries.minY + first; y <= boundaries.maxY + last; ++y) {
 					grid.push(
 						<MapWallVertexPanel
 							key={'vertex ' + x + ',' + y + ',' + zLevel}
@@ -2756,9 +2986,8 @@ export const TacticalMapPanel = (props: Props) => {
 		}
 	}
 
-	if (boundaries && (props.display === TacticalMapDisplayType.DirectorEdit) && (editMode === TacticalMapEditMode.Tiles) && editAdding) {
-		// Apply a border
-		const paddingSquares = 5;
+	if (boundaries && (paddingSquares > 0)) {
+		// Apply a border: room to add things round the edge, or to drag a selected floor's corners outwards
 		boundaries.minX -= paddingSquares;
 		boundaries.minY -= paddingSquares;
 		boundaries.maxX += paddingSquares;
@@ -2981,9 +3210,11 @@ export const TacticalMapPanel = (props: Props) => {
 								</div>
 								: null
 						}
-						{fitted ? <MapCanvas map={levelMap} boundaries={boundaries} size={size} display={props.display} otherLights={TacticalMapLogic.getLightFromOtherLevels(map, zLevel)} /> : null}
+						{fitted ? <MapCanvas map={levelMap} boundaries={boundaries} size={size} display={props.display} otherLights={TacticalMapLogic.getLightFromOtherLevels(map, zLevel)} gridHints={options.mapGridHints} /> : null}
 						{getTiles(boundaries)}
 						{getWalls(boundaries)}
+						{getWallPreview(boundaries)}
+						{getTileOutlinePreview(boundaries)}
 						{getZones(boundaries)}
 						{getMinis(boundaries)}
 						{getLights(boundaries)}

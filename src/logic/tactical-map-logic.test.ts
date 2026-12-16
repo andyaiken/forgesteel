@@ -887,3 +887,325 @@ describe('putting encounters on maps', () => {
 		expect(TacticalMapLogic.getListHeroes(map, [ encounter ], [ keth, bob, ana ]).map(h => h.id)).toEqual([ 'bob' ]);
 	});
 });
+
+describe('shaped tiles', () => {
+	// A 3x3 room with its top left corner cut off on the diagonal, from (0, 1) to (1, 0): that corner square is only half inside
+	const chamfered = () => {
+		const tile = texturedTile('flagstone', 0, 0, 3, 3);
+		tile.shape = { points: [ { x: 1, y: 0 }, { x: 3, y: 0 }, { x: 3, y: 3 }, { x: 0, y: 3 }, { x: 0, y: 1 } ] };
+		return tile;
+	};
+
+	test('a square is part of the tile only if more than half of it is inside the outline', () => {
+		const tile = chamfered();
+		expect(TacticalMapLogic.getTileSquares(tile)).toHaveLength(8);
+		expect(TacticalMapLogic.tileCoversSquare(tile, 0, 0)).toBe(false);
+		expect(TacticalMapLogic.tileCoversSquare(tile, 1, 0)).toBe(true);
+		expect(TacticalMapLogic.tileCoversSquare(tile, 0, 1)).toBe(true);
+
+		// Cut a little further in, and the corner square is mostly outside; cut less, and it's mostly inside
+		tile.shape = { points: [ { x: 1.2, y: 0 }, { x: 3, y: 0 }, { x: 3, y: 3 }, { x: 0, y: 3 }, { x: 0, y: 1.2 } ] };
+		expect(TacticalMapLogic.tileCoversSquare(tile, 0, 0)).toBe(false);
+		tile.shape = { points: [ { x: 0.8, y: 0 }, { x: 3, y: 0 }, { x: 3, y: 3 }, { x: 0, y: 3 }, { x: 0, y: 0.8 } ] };
+		expect(TacticalMapLogic.tileCoversSquare(tile, 0, 0)).toBe(true);
+	});
+
+	test('a curve bulges towards its control point', () => {
+		const tile = texturedTile('flagstone', 0, 0, 2, 2);
+		// Straight, the diagonal from (2, 0) to (0, 2) leaves only the top left square more than half inside;
+		// curving out towards (2, 2), it takes in the squares either side of it too
+		tile.shape = { points: [ { x: 0, y: 0 }, { x: 2, y: 0 }, { x: 0, y: 2 } ] };
+		expect(TacticalMapLogic.getTileSquares(tile)).toHaveLength(1);
+		tile.shape = { points: [ { x: 0, y: 0 }, { x: 2, y: 0 }, { x: 0, y: 2, control: { x: 2, y: 2 } } ] };
+		expect(TacticalMapLogic.getTileSquares(tile)).toEqual([ { x: 0, y: 0 }, { x: 0, y: 1 }, { x: 1, y: 0 } ]);
+	});
+
+	test('only the squares the tile covers can be moved onto, or count towards its size', () => {
+		const map = FactoryLogic.createTacticalMap();
+		map.items.push(chamfered());
+		const mini = { ...FactoryLogic.createMapMini(), position: { x: 1, y: 1, z: 0 }, dimensions: { width: 1, height: 1, depth: 1 } };
+		map.items.push(mini);
+		expect(TacticalMapLogic.canPlayerMoveMini(map, mini, mini.position, { x: 0, y: 0 })).toBe(false);
+		expect(TacticalMapLogic.canPlayerMoveMini(map, mini, mini.position, { x: 0, y: 1 })).toBe(true);
+		expect(TacticalMapLogic.itemsAt(map, 0, 0).some(i => i.type === 'tile')).toBe(false);
+		expect(TacticalMapLogic.getMapSize(map)).toBe(8);
+	});
+
+	test('a shaped tile turns with the map', () => {
+		const map = FactoryLogic.createTacticalMap();
+		const tile = chamfered();
+		map.items.push(tile);
+		TacticalMapLogic.rotateMap(map);
+		// A quarter turn clockwise: the tile now runs from x = -2 to x = 0, and the cut corner is at its top right
+		expect(tile.position).toEqual({ x: -2, y: 0, z: 0 });
+		expect(TacticalMapLogic.getTileSquares(tile)).toHaveLength(8);
+		expect(TacticalMapLogic.tileCoversSquare(tile, 0, 0)).toBe(false);
+		expect(TacticalMapLogic.tileCoversSquare(tile, -2, 0)).toBe(true);
+	});
+
+	test('its outline stretches when it is resized', () => {
+		const shape = TacticalMapLogic.resizeShape(chamfered().shape!, 3, 3, 6, 3);
+		expect(shape.points[0]).toEqual({ x: 2, y: 0 });
+		expect(shape.points[1]).toEqual({ x: 6, y: 0 });
+	});
+
+	test('its walls run round the squares it covers, not its outline', () => {
+		const map = FactoryLogic.createTacticalMap();
+		map.items.push(chamfered());
+		TacticalMapLogic.addWalls(map, true, false);
+		const walls = map.items.filter(i => i.type === 'wall');
+		// The eight squares have twelve edges on the outside
+		expect(walls.reduce((total, w) => total + TacticalMapLogic.getWallLength(w), 0)).toBe(12);
+		expect(walls.some(w => (w.pointA.y === 1) && (w.pointB.y === 1) && (Math.min(w.pointA.x, w.pointB.x) === 0))).toBe(true);
+		expect(walls.some(w => (w.pointA.x === 1) && (w.pointB.x === 1) && (Math.min(w.pointA.y, w.pointB.y) === 0))).toBe(true);
+	});
+
+	test('it can\'t be knocked apart', () => {
+		expect(TacticalMapLogic.canDestroyTile(chamfered())).toBe(false);
+	});
+});
+
+describe('curved walls', () => {
+	// A wall rounding off the top left corner of a room: from (0, 2) to (2, 0), bending towards the corner (0, 0)
+	const rounded = () => {
+		const wall = FactoryLogic.createMapWall();
+		wall.pointA = { x: 0, y: 2, z: 0 };
+		wall.pointB = { x: 2, y: 0, z: 0 };
+		wall.control = { x: 0, y: 0 };
+		return wall;
+	};
+	const edgeKeys = (edges: { a: { x: number, y: number }, b: { x: number, y: number } }[]) => edges
+		.map(e => `${Math.min(e.a.x, e.b.x)},${Math.min(e.a.y, e.b.y)}-${Math.max(e.a.x, e.b.x)},${Math.max(e.a.y, e.b.y)}`)
+		.sort();
+
+	test('it blocks the grid edges that step along beside it', () => {
+		// The corner square is mostly outside the curve; the steps go round it
+		expect(edgeKeys(TacticalMapLogic.getWallEdges(rounded()))).toEqual([ '0,1-0,2', '0,1-1,1', '1,0-1,1', '1,0-2,0' ]);
+	});
+
+	test('a straight wall at an angle steps too', () => {
+		const wall = FactoryLogic.createMapWall();
+		wall.pointA = { x: 0, y: 0, z: 0 };
+		wall.pointB = { x: 2, y: 2, z: 0 };
+		const edges = TacticalMapLogic.getWallEdges(wall);
+		// Four unit edges make a staircase from one end to the other
+		expect(edges).toHaveLength(4);
+		expect(edges.every(e => (e.a.x === e.b.x) || (e.a.y === e.b.y))).toBe(true);
+	});
+
+	const bulgingWall = () => {
+		const wall = FactoryLogic.createMapWall();
+		wall.pointA = { x: 0, y: 3, z: 0 };
+		wall.pointB = { x: 4, y: 3, z: 0 };
+		// Bulges up by one square at its middle
+		wall.control = { x: 2, y: 1 };
+		return wall;
+	};
+
+	test('a wall along a grid line without a control point is just that line', () => {
+		const wall = bulgingWall();
+		delete wall.control;
+		expect(TacticalMapLogic.isSteppedWall(wall)).toBe(false);
+		expect(TacticalMapLogic.getWallEdges(wall)).toEqual([ { a: wall.pointA, b: wall.pointB } ]);
+		expect(TacticalMapLogic.getWallPath(wall)).toHaveLength(2);
+	});
+
+	test('a wall along a grid line can bulge, blocking the outline of the squares mostly inside the bulge', () => {
+		const wall = bulgingWall();
+		expect(TacticalMapLogic.isSteppedWall(wall)).toBe(true);
+		expect(TacticalMapLogic.getWallPath(wall).length).toBeGreaterThan(2);
+		// The middle two squares of the row above are mostly inside; the end ones aren't
+		expect(edgeKeys(TacticalMapLogic.getWallEdges(wall))).toEqual(edgeKeys([
+			{ a: { x: 0, y: 3 }, b: { x: 1, y: 3 } },
+			{ a: { x: 1, y: 3 }, b: { x: 1, y: 2 } },
+			{ a: { x: 1, y: 2 }, b: { x: 2, y: 2 } },
+			{ a: { x: 2, y: 2 }, b: { x: 3, y: 2 } },
+			{ a: { x: 3, y: 2 }, b: { x: 3, y: 3 } },
+			{ a: { x: 3, y: 3 }, b: { x: 4, y: 3 } }
+		]));
+	});
+
+	test('a bulge that is turned the other way blocks the mirror image', () => {
+		const wall = bulgingWall();
+		TacticalMapLogic.flipWallCurve(wall);
+		expect(wall.control).toEqual({ x: 2, y: 5 });
+		expect(edgeKeys(TacticalMapLogic.getWallEdges(wall))).toEqual(edgeKeys([
+			{ a: { x: 0, y: 3 }, b: { x: 1, y: 3 } },
+			{ a: { x: 1, y: 3 }, b: { x: 1, y: 4 } },
+			{ a: { x: 1, y: 4 }, b: { x: 3, y: 4 } },
+			{ a: { x: 3, y: 4 }, b: { x: 3, y: 3 } },
+			{ a: { x: 3, y: 3 }, b: { x: 4, y: 3 } }
+		].flatMap(e => e.a.x + 2 === e.b.x ? [ { a: e.a, b: { x: e.a.x + 1, y: e.a.y } }, { a: { x: e.a.x + 1, y: e.a.y }, b: e.b } ] : [ e ])));
+	});
+
+	test('an upright wall bulges the same way, turned', () => {
+		const map = FactoryLogic.createTacticalMap();
+		const wall = bulgingWall();
+		map.items.push(wall);
+		const before = TacticalMapLogic.getWallEdges(wall).length;
+		TacticalMapLogic.rotateMap(map);
+		expect(wall.pointA.x).toBe(wall.pointB.x);
+		expect(TacticalMapLogic.isSteppedWall(wall)).toBe(true);
+		expect(TacticalMapLogic.getWallEdges(wall)).toHaveLength(before);
+	});
+
+	test('curving a wall along a grid line bulges it from its middle, by a quarter of its length, and can be straightened', () => {
+		const wall = bulgingWall();
+		delete wall.control;
+		TacticalMapLogic.setWallCurved(wall, true);
+		expect(wall.control).toEqual({ x: 2, y: 1 });
+		TacticalMapLogic.setWallCurved(wall, false);
+		expect(wall.control).toBeUndefined();
+	});
+
+	test('a bulging wall\'s handle stays between its ends, and bulges by no more than half its length', () => {
+		const wall = bulgingWall();
+		expect(TacticalMapLogic.snapWallControl(wall, 9, -9)).toEqual({ x: 4, y: -1 });
+		expect(TacticalMapLogic.snapWallControl(wall, 1.3, 4.8)).toEqual({ x: 1.5, y: 5 });
+	});
+
+	test('a bulging wall can\'t have pieces knocked out of it', () => {
+		const map = FactoryLogic.createTacticalMap();
+		const wall = bulgingWall();
+		map.items.push(wall);
+		expect(TacticalMapLogic.destroyWallSegment(map, wall.id, 1)).toBe(false);
+	});
+
+	test('it stops movement along its steps, and nowhere else', () => {
+		const map = FactoryLogic.createTacticalMap();
+		map.items.push(texturedTile('flagstone', 0, 0, 3, 3), rounded());
+		const mini = { ...FactoryLogic.createMapMini(), position: { x: 1, y: 1, z: 0 }, dimensions: { width: 1, height: 1, depth: 1 } };
+		map.items.push(mini);
+		expect(TacticalMapLogic.canPlayerMoveMini(map, mini, mini.position, { x: 0, y: 0 })).toBe(false);
+		expect(TacticalMapLogic.canPlayerMoveMini(map, mini, mini.position, { x: 0, y: 1 })).toBe(true);
+		expect(TacticalMapLogic.canPlayerMoveMini(map, mini, mini.position, { x: 1, y: 0 })).toBe(true);
+		expect(TacticalMapLogic.canPlayerMoveMini(map, mini, mini.position, { x: 2, y: 2 })).toBe(true);
+	});
+
+	test('it hides what is behind its steps', () => {
+		const map = FactoryLogic.createTacticalMap();
+		map.items.push(texturedTile('flagstone', 0, 0, 3, 3), rounded());
+		const mini = { ...FactoryLogic.createMapMini(), position: { x: 2, y: 2, z: 0 }, dimensions: { width: 1, height: 1, depth: 1 } };
+		map.items.push(mini);
+		const visible = TacticalMapLogic.getVisibleSquares(map, mini, TacticalMapLogic.getMapBoundaries(map)!);
+		expect(visible.has('0,0')).toBe(false);
+		expect(visible.has('1,1')).toBe(true);
+	});
+
+	test('it turns with the map, and still blocks the same steps', () => {
+		const map = FactoryLogic.createTacticalMap();
+		const wall = rounded();
+		map.items.push(wall);
+		TacticalMapLogic.rotateMap(map);
+		// A quarter turn clockwise takes the grid corner (x, y) to (1 - y, x)
+		expect(wall.pointA).toEqual({ x: -1, y: 0, z: 0 });
+		expect(wall.pointB).toEqual({ x: 1, y: 2, z: 0 });
+		expect(wall.control).toEqual({ x: 1, y: 0 });
+		expect(edgeKeys(TacticalMapLogic.getWallEdges(wall))).toEqual([ '-1,0-0,0', '0,0-0,1', '0,1-1,1', '1,1-1,2' ]);
+	});
+
+	test('it can\'t have a piece knocked out of it', () => {
+		const map = FactoryLogic.createTacticalMap();
+		const wall = rounded();
+		map.items.push(wall);
+		expect(TacticalMapLogic.destroyWallSegment(map, wall.id, 0)).toBe(false);
+	});
+});
+
+describe('drawing shaped tiles', () => {
+	const outline = (...points: [ number, number ][]) => ({ points: points.map(([ x, y ]) => ({ x: x, y: y })) });
+
+	test('an outline needs three corners and something inside it', () => {
+		expect(TacticalMapLogic.isValidOutline(outline([ 0, 0 ], [ 2, 0 ]))).toBe(false);
+		expect(TacticalMapLogic.isValidOutline(outline([ 0, 0 ], [ 1, 1 ], [ 2, 2 ]))).toBe(false);
+		expect(TacticalMapLogic.isValidOutline(outline([ 0, 0 ], [ 2, 0 ], [ 0, 2 ]))).toBe(true);
+	});
+
+	test('a tile fits the squares its outline spans, wherever it\'s drawn', () => {
+		const tile = FactoryLogic.createMapTile();
+		TacticalMapLogic.setTileOutline(tile, outline([ 3, 5 ], [ 7, 5 ], [ 3, 8 ]));
+		expect(tile.position).toMatchObject({ x: 3, y: 5 });
+		expect(tile.dimensions).toMatchObject({ width: 4, height: 3 });
+		expect(tile.shape!.points).toEqual([ { x: 0, y: 0 }, { x: 4, y: 0 }, { x: 0, y: 3 } ]);
+		expect(TacticalMapLogic.tileCoversSquare(tile, 3, 5)).toBe(true);
+		expect(TacticalMapLogic.tileCoversSquare(tile, 6, 7)).toBe(false);
+	});
+
+	test('a curve bulging past the corners makes the tile bigger', () => {
+		const tile = FactoryLogic.createMapTile();
+		const o = outline([ 0, 0 ], [ 4, 0 ], [ 4, 2 ], [ 0, 2 ]);
+		// The bottom side bows down, halfway to a control point 4 below it: 2 squares
+		o.points[3] = { x: 0, y: 2, control: { x: 2, y: 6 } } as typeof o.points[number];
+		TacticalMapLogic.setTileOutline(tile, o);
+		expect(tile.dimensions).toMatchObject({ width: 4, height: 4 });
+		expect(TacticalMapLogic.tileCoversSquare(tile, 1, 3)).toBe(true);
+	});
+
+	test('an outline that\'s just a rectangle makes a plain tile', () => {
+		const tile = FactoryLogic.createMapTile();
+		TacticalMapLogic.setTileOutline(tile, outline([ 1, 1 ], [ 1, 3 ], [ 4, 3 ], [ 4, 1 ]));
+		expect(tile.shape).toBeUndefined();
+		expect(tile.position).toMatchObject({ x: 1, y: 1 });
+		expect(tile.dimensions).toMatchObject({ width: 3, height: 2 });
+	});
+
+	test('a plain tile\'s outline is its rectangle, and a shaped tile\'s is its shape moved to where it is', () => {
+		const tile = FactoryLogic.createMapTile();
+		tile.position = { x: 2, y: 3, z: 0 };
+		tile.dimensions = { width: 2, height: 1, depth: 1 };
+		expect(TacticalMapLogic.getTileOutline(tile).points).toEqual([ { x: 2, y: 3 }, { x: 4, y: 3 }, { x: 4, y: 4 }, { x: 2, y: 4 } ]);
+
+		const shaped = FactoryLogic.createMapTile();
+		const drawn = outline([ 5, 5 ], [ 8, 5 ], [ 5, 7 ]);
+		TacticalMapLogic.setTileOutline(shaped, drawn);
+		expect(TacticalMapLogic.getTileOutline(shaped)).toEqual(drawn);
+	});
+});
+
+describe('drawing curved walls', () => {
+	const wall = (ax: number, ay: number, bx: number, by: number) => {
+		const w = FactoryLogic.createMapWall();
+		w.pointA = { x: ax, y: ay, z: 0 };
+		w.pointB = { x: bx, y: by, z: 0 };
+		return w;
+	};
+
+	test('a wall at an angle curves towards the corner level with its first end', () => {
+		const w = wall(0, 2, 2, 0);
+		TacticalMapLogic.setWallCurved(w, true);
+		expect(w.control).toEqual({ x: 2, y: 2 });
+		TacticalMapLogic.setWallCurved(w, false);
+		expect(w.control).toBeUndefined();
+	});
+
+	test('an upright wall along a grid line curves out to the left', () => {
+		const w = wall(2, 0, 2, 3);
+		TacticalMapLogic.setWallCurved(w, true);
+		expect(w.control).toEqual({ x: 0.5, y: 1.5 });
+	});
+
+	test('a curve keeps its bend when it\'s set curved again', () => {
+		const w = wall(0, 2, 2, 0);
+		w.control = { x: 0, y: 0 };
+		TacticalMapLogic.setWallCurved(w, true);
+		expect(w.control).toEqual({ x: 0, y: 0 });
+	});
+
+	test('flipping a curve bends it the other way, and flipping it back restores it', () => {
+		const w = wall(0, 2, 2, 0);
+		TacticalMapLogic.setWallCurved(w, true);
+		const before = TacticalMapLogic.getWallEdges(w).map(e => `${e.a.x},${e.a.y}-${e.b.x},${e.b.y}`).sort();
+		TacticalMapLogic.flipWallCurve(w);
+		expect(w.control).toEqual({ x: 0, y: 0 });
+		expect(TacticalMapLogic.getWallEdges(w).map(e => `${e.a.x},${e.a.y}-${e.b.x},${e.b.y}`).sort()).not.toEqual(before);
+		TacticalMapLogic.flipWallCurve(w);
+		expect(TacticalMapLogic.getWallEdges(w).map(e => `${e.a.x},${e.a.y}-${e.b.x},${e.b.y}`).sort()).toEqual(before);
+	});
+
+	test('a dragged handle snaps to half squares within the wall\'s rectangle', () => {
+		const w = wall(1, 4, 5, 1);
+		expect(TacticalMapLogic.snapWallControl(w, 2.3, 2.8)).toEqual({ x: 2.5, y: 3 });
+		expect(TacticalMapLogic.snapWallControl(w, -3, 9)).toEqual({ x: 1, y: 4 });
+		expect(TacticalMapLogic.snapWallControl(w, 7.2, -1)).toEqual({ x: 5, y: 1 });
+	});
+});

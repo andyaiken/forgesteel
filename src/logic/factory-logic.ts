@@ -1250,6 +1250,7 @@ export class FactoryLogic {
 			showDefeatedCombatants: false,
 			// Tactical Maps
 			mapDistance: 'none',
+			mapGridHints: false,
 			// Encounter / Montage Difficulty
 			heroParty: '',
 			heroCount: 4,

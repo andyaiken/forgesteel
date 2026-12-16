@@ -39,9 +39,8 @@ Click **Settings** at the bottom right of any screen. Settings are grouped into 
 * **Classic View** - page size, orientation, color scheme and text contrast for all printable sheets.
 * **Monster Builder** - what counts as a "similar" monster.
 * **Encounter Runner** - whether defeated combatants are shown, and how encounters start.
-* **Tactical Maps** - **Measure from the selected mini**: **Off**; **Distance**, to show how many squares the square under the pointer is from the mini you've selected, in a straight line; or **Route**, to show the shortest way the mini could walk there and how long it is.
+* **Tactical Maps** - **Measure from the selected mini**: **Off**; **Distance**, to show how many squares the square under the pointer is from the mini you've selected, in a straight line; or **Route**, to show the shortest way the mini could walk there and how long it is. **Show which squares curved floors and walls take in** draws faint dashed lines along the grid edges that curved and angled floors and walls actually use for movement and line of effect.
 * **Encounter / Montage Difficulty** - the party to calculate difficulty for: your active heroes, or a number, level and victory count of your choosing.
-* **Tactical Maps** - square size, for the director's view and the second screen.
 * **Homebrewing** - clipboard buttons for copying features and abilities.
 * **Connections** - Patreon, cloud storage and Dropbox. See [Cloud storage](#/help/cloud) and [Storing your data in Dropbox](#/help/dropbox).
 

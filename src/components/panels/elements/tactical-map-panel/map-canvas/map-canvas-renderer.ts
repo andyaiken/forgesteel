@@ -51,8 +51,9 @@ export class MapCanvasRenderer {
 	private readonly height: number;
 	private readonly detailed: boolean;
 	private readonly otherLights: LightFromLevel[];
+	private readonly gridHints: boolean;
 
-	constructor(ctx: CanvasRenderingContext2D, map: TacticalMap, bounds: MapBoundaries, size: number, display: TacticalMapDisplayType, otherLights: LightFromLevel[] = []) {
+	constructor(ctx: CanvasRenderingContext2D, map: TacticalMap, bounds: MapBoundaries, size: number, display: TacticalMapDisplayType, otherLights: LightFromLevel[] = [], gridHints = false) {
 		this.ctx = ctx;
 		this.map = map;
 		this.bounds = bounds;
@@ -62,6 +63,7 @@ export class MapCanvasRenderer {
 		this.height = (bounds.maxY - bounds.minY + 1) * size;
 		this.detailed = size >= 16;
 		this.otherLights = otherLights;
+		this.gridHints = gridHints;
 	}
 
 	private px = (x: number) => (x - this.bounds.minX) * this.size;
@@ -130,6 +132,9 @@ export class MapCanvasRenderer {
 		ctx.clearRect(0, 0, this.width, this.height);
 
 		this.tiles.forEach(this.drawFloor);
+		if (this.detailed && this.gridHints) {
+			this.drawGridEdgeHints();
+		}
 		this.map.items.filter(i => i.type === 'sticker').forEach(this.drawSticker);
 		this.furniture.filter(f => isFlatFurniture(f.kind)).forEach(this.drawFurniture);
 		this.furniture.filter(f => !isFlatFurniture(f.kind)).forEach(this.drawFurniture);
@@ -170,6 +175,23 @@ export class MapCanvasRenderer {
 		const w = tile.dimensions.width * this.size;
 		const h = tile.dimensions.height * this.size;
 		const path = new Path2D();
+		if (tile.shape && (tile.shape.points.length > 2)) {
+			// The outline, straight or curving from point to point
+			const points = tile.shape.points;
+			const sx = (v: number) => x + (v * this.size);
+			const sy = (v: number) => y + (v * this.size);
+			const last = points[points.length - 1];
+			path.moveTo(sx(last.x), sy(last.y));
+			points.forEach(pt => {
+				if (pt.control) {
+					path.quadraticCurveTo(sx(pt.control.x), sy(pt.control.y), sx(pt.x), sy(pt.y));
+				} else {
+					path.lineTo(sx(pt.x), sy(pt.y));
+				}
+			});
+			path.closePath();
+			return path;
+		}
 		switch (tile.corners) {
 			case 'square':
 				path.rect(x, y, w, h);
@@ -182,6 +204,75 @@ export class MapCanvasRenderer {
 				break;
 		}
 		return path;
+	};
+
+	/**
+	 * Curved and angled shapes are only how things look: the grid decides the rest. So a faint dashed line marks the grid edges
+	 * that matter where the drawing doesn't show them: round the squares a shaped tile covers (where the floor doesn't carry on
+	 * past them, ignoring any tile underneath, such as the sea under a ship), and along the steps a wall at an angle or curved blocks.
+	 */
+	private drawGridEdgeHints = () => {
+		const allTiles = this.map.items.filter(i => i.type === 'tile');
+		const shaped = allTiles.filter(t => !!t.shape);
+		const stepped = this.walls.filter(w => TacticalMapLogic.isSteppedWall(w));
+		if ((shaped.length === 0) && (stepped.length === 0)) {
+			return;
+		}
+
+		// Unit grid edges: 'h' along line y from x to x + 1, 'v' along line x from y to y + 1
+		const edges = new Set<string>();
+
+		shaped.forEach(tile => {
+			const index = allTiles.indexOf(tile);
+			const r = { x: tile.position.x, y: tile.position.y, w: tile.dimensions.width, h: tile.dimensions.height };
+			// Tiles drawn before this one that it lies on top of don't count as the floor carrying on
+			const beside = allTiles.filter((t, n) => {
+				if ((t === tile) || (t.position.z !== tile.position.z)) {
+					return false;
+				}
+				const overlaps = (t.position.x < r.x + r.w) && (r.x < t.position.x + t.dimensions.width) && (t.position.y < r.y + r.h) && (r.y < t.position.y + t.dimensions.height);
+				return !((n < index) && overlaps);
+			});
+			const own = new Set(TacticalMapLogic.getTileSquares(tile).map(sq => TacticalMapLogic.getSquareKey(sq.x, sq.y)));
+			const carriesOn = (x: number, y: number) => own.has(TacticalMapLogic.getSquareKey(x, y)) || beside.some(t => TacticalMapLogic.tileCoversSquare(t, x, y));
+			TacticalMapLogic.getTileSquares(tile).forEach(sq => {
+				if (!carriesOn(sq.x, sq.y - 1)) {
+					edges.add(`h:${sq.x},${sq.y}`);
+				}
+				if (!carriesOn(sq.x, sq.y + 1)) {
+					edges.add(`h:${sq.x},${sq.y + 1}`);
+				}
+				if (!carriesOn(sq.x - 1, sq.y)) {
+					edges.add(`v:${sq.x},${sq.y}`);
+				}
+				if (!carriesOn(sq.x + 1, sq.y)) {
+					edges.add(`v:${sq.x + 1},${sq.y}`);
+				}
+			});
+		});
+
+		stepped.forEach(wall => {
+			TacticalMapLogic.getWallEdges(wall).forEach(e => {
+				edges.add(e.a.y === e.b.y ? `h:${Math.min(e.a.x, e.b.x)},${e.a.y}` : `v:${e.a.x},${Math.min(e.a.y, e.b.y)}`);
+			});
+		});
+
+		const ctx = this.ctx;
+		const s = this.size;
+		ctx.save();
+		ctx.lineWidth = Math.max(1, s * 0.03);
+		ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+		ctx.setLineDash([ s * 0.14, s * 0.1 ]);
+		ctx.lineCap = 'butt';
+		ctx.beginPath();
+		edges.forEach(e => {
+			const [ kind, rest ] = e.split(':');
+			const [ x, y ] = rest.split(',').map(n => parseInt(n));
+			ctx.moveTo(this.px(x), this.py(y));
+			ctx.lineTo(kind === 'h' ? this.px(x + 1) : this.px(x), kind === 'h' ? this.py(y) : this.py(y + 1));
+		});
+		ctx.stroke();
+		ctx.restore();
 	};
 
 	private drawFloor = (tile: MapTile) => {
@@ -617,7 +708,7 @@ export class MapCanvasRenderer {
 		ctx.stroke(path);
 		ctx.restore();
 		// The lip: broken rocks along each edge
-		if (tile.corners === 'square') {
+		if ((tile.corners === 'square') && !tile.shape) {
 			const x0 = tile.position.x;
 			const y0 = tile.position.y;
 			const x1 = x0 + tile.dimensions.width;
@@ -1515,6 +1606,35 @@ export class MapCanvasRenderer {
 		b: { x: this.px(wall.pointB.x), y: this.py(wall.pointB.y) }
 	});
 
+	/**
+	 * The straight pieces a wall is drawn in: one for a wall along a grid line; for one at an angle or curved,
+	 * pieces about a square long that follow its line (they're drawn as if each were a short straight wall, turned to fit).
+	 */
+	private wallPieces = (wall: MapWall): Segment[] => {
+		if (!TacticalMapLogic.isSteppedWall(wall)) {
+			return [ this.wallSegment(wall) ];
+		}
+		const path = TacticalMapLogic.getWallPath(wall).map(p => ({ x: this.px(p.x), y: this.py(p.y) }));
+		// Measure along the line, then cut it into equal pieces
+		const lengths = [ 0 ];
+		for (let i = 1; i < path.length; ++i) {
+			lengths.push(lengths[i - 1] + Math.hypot(path[i].x - path[i - 1].x, path[i].y - path[i - 1].y));
+		}
+		const total = lengths[lengths.length - 1];
+		const count = Math.max(1, Math.round(total / this.size));
+		const at = (d: number): Point => {
+			const i = Math.max(1, lengths.findIndex(l => l >= d));
+			const span = lengths[i] - lengths[i - 1];
+			const f = span > 0 ? (d - lengths[i - 1]) / span : 0;
+			return { x: path[i - 1].x + ((path[i].x - path[i - 1].x) * f), y: path[i - 1].y + ((path[i].y - path[i - 1].y) * f) };
+		};
+		const pieces: Segment[] = [];
+		for (let n = 0; n < count; ++n) {
+			pieces.push({ a: at((total * n) / count), b: at((total * (n + 1)) / count) });
+		}
+		return pieces;
+	};
+
 	// How this wall looks to the current viewer: a concealed door shows as plain masonry to players, until it's drawn open
 	private wallLook = (wall: MapWall): MapWallTexture => {
 		const look = wall.texture || 'masonry';
@@ -1540,8 +1660,7 @@ export class MapCanvasRenderer {
 		ctx.shadowBlur = this.size * 0.6;
 		ctx.shadowOffsetX = offset;
 		ctx.beginPath();
-		this.walls.filter(wall => !(wall.drawOpen && TacticalMapLogic.isDoor(this.wallLook(wall)))).forEach(wall => {
-			const seg = this.wallSegment(wall);
+		this.walls.filter(wall => !(wall.drawOpen && TacticalMapLogic.isDoor(this.wallLook(wall)))).flatMap(this.wallPieces).forEach(seg => {
 			ctx.moveTo(seg.a.x - offset, seg.a.y);
 			ctx.lineTo(seg.b.x - offset, seg.b.y);
 		});
@@ -1550,8 +1669,24 @@ export class MapCanvasRenderer {
 	};
 
 	private drawWall = (wall: MapWall) => {
+		if (TacticalMapLogic.isSteppedWall(wall)) {
+			// Each piece is drawn as a short wall along the x axis, turned and moved into place
+			const ctx = this.ctx;
+			this.wallPieces(wall).forEach(piece => {
+				const length = Math.hypot(piece.b.x - piece.a.x, piece.b.y - piece.a.y);
+				ctx.save();
+				ctx.translate(piece.a.x, piece.a.y);
+				ctx.rotate(Math.atan2(piece.b.y - piece.a.y, piece.b.x - piece.a.x));
+				this.drawWallSegment(wall, { a: { x: 0, y: 0 }, b: { x: length, y: 0 } });
+				ctx.restore();
+			});
+			return;
+		}
+		this.drawWallSegment(wall, this.wallSegment(wall));
+	};
+
+	private drawWallSegment = (wall: MapWall, seg: Segment) => {
 		const ctx = this.ctx;
-		const seg = this.wallSegment(wall);
 		const t = this.wallThickness();
 		const horizontal = seg.a.y === seg.b.y;
 		const look = this.wallLook(wall);
@@ -2803,8 +2938,8 @@ export class MapCanvasRenderer {
 		ctx.beginPath();
 		this.walls
 			.filter(wall => !MapCanvasRenderer.lumpyWalls.includes(this.wallLook(wall)))
-			.forEach(wall => {
-				const seg = this.wallSegment(wall);
+			.flatMap(this.wallPieces)
+			.forEach(seg => {
 				ctx.moveTo(seg.a.x, seg.a.y);
 				ctx.lineTo(seg.b.x, seg.b.y);
 			});
@@ -2813,6 +2948,17 @@ export class MapCanvasRenderer {
 		this.walls
 			.filter(wall => MapCanvasRenderer.lumpyWalls.includes(this.wallLook(wall)))
 			.forEach(wall => {
+				if (TacticalMapLogic.isSteppedWall(wall)) {
+					// Lumps follow the grid, so for a wall at an angle the mask is just a thick line along it
+					ctx.lineWidth = this.wallThickness() * 1.6;
+					ctx.beginPath();
+					this.wallPieces(wall).forEach(seg => {
+						ctx.moveTo(seg.a.x, seg.a.y);
+						ctx.lineTo(seg.b.x, seg.b.y);
+					});
+					ctx.stroke();
+					return;
+				}
 				const seg = this.wallSegment(wall);
 				this.rockLumps(seg, this.wallThickness(), seg.a.y === seg.b.y).lumps.forEach(l => ctx.fill(l));
 			});
@@ -2863,7 +3009,7 @@ export class MapCanvasRenderer {
 	private getShadowSegments = (walls: MapWall[], furniture: MapFurniture[]) => {
 		const segments = walls
 			.filter(w => w.blocksLineOfSight)
-			.map(this.wallSegment);
+			.flatMap(this.wallPieces);
 		furniture
 			.filter(f => f.blocksLineOfSight)
 			.forEach(f => {

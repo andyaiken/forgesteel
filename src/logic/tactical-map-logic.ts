@@ -1,4 +1,4 @@
-import { MapBoundaries, MapFurniture, MapFurnitureKind, MapItem, MapLight, MapMini, MapPosition, MapSticker, MapStickerKind, MapTile, MapWall, MapWallTexture, TacticalMap } from '@/models/tactical-map';
+import { MapBoundaries, MapFurniture, MapFurnitureKind, MapItem, MapLight, MapMini, MapPosition, MapSticker, MapStickerKind, MapTile, MapTileShape, MapWall, MapWallTexture, TacticalMap } from '@/models/tactical-map';
 import { Collections } from '@/utils/collections';
 import { Encounter } from '@/models/encounter';
 import { EncounterLogic } from '@/logic/encounter-logic';
@@ -184,7 +184,8 @@ export class TacticalMapLogic {
 		// The top (or bottom) of stairs from another level counts as floor here, even if there's no tile under it
 		const landings = TacticalMapLogic.getLevelLinks(map).filter(l => l.to === level).map(l => l.furniture);
 		const floor = new Set<string>();
-		[ ...tiles, ...landings ].forEach(tile => {
+		tiles.forEach(tile => TacticalMapLogic.getTileSquares(tile).forEach(sq => floor.add(TacticalMapLogic.getSquareKey(sq.x, sq.y))));
+		landings.forEach(tile => {
 			for (let x = tile.position.x; x < tile.position.x + tile.dimensions.width; ++x) {
 				for (let y = tile.position.y; y < tile.position.y + tile.dimensions.height; ++y) {
 					floor.add(TacticalMapLogic.getSquareKey(x, y));
@@ -192,17 +193,18 @@ export class TacticalMapLogic {
 			}
 		});
 
-		// Each wall is listed against every square it touches (edges and corners included),
-		// so a move need only check the walls listed against the squares it crosses
-		const walls = new Map<string, MapWall[]>();
+		// Each line a wall blocks is listed against every square it touches (edges and corners included),
+		// so a move need only check the lines listed against the squares it crosses
+		const walls = new Map<string, { a: { x: number, y: number }, b: { x: number, y: number } }[]>();
 		map.items
 			.filter(item => item.type === 'wall')
 			.filter(wall => wall.blocksMovement && (wall.pointA.z === level))
-			.forEach(wall => {
-				for (let x = Math.ceil(Math.min(wall.pointA.x, wall.pointB.x)) - 1; x <= Math.floor(Math.max(wall.pointA.x, wall.pointB.x)); ++x) {
-					for (let y = Math.ceil(Math.min(wall.pointA.y, wall.pointB.y)) - 1; y <= Math.floor(Math.max(wall.pointA.y, wall.pointB.y)); ++y) {
+			.flatMap(wall => TacticalMapLogic.getWallEdges(wall))
+			.forEach(edge => {
+				for (let x = Math.ceil(Math.min(edge.a.x, edge.b.x)) - 1; x <= Math.floor(Math.max(edge.a.x, edge.b.x)); ++x) {
+					for (let y = Math.ceil(Math.min(edge.a.y, edge.b.y)) - 1; y <= Math.floor(Math.max(edge.a.y, edge.b.y)); ++y) {
 						const key = TacticalMapLogic.getSquareKey(x, y);
-						walls.set(key, [ ...(walls.get(key) ?? []), wall ]);
+						walls.set(key, [ ...(walls.get(key) ?? []), edge ]);
 					}
 				}
 			});
@@ -231,13 +233,13 @@ export class TacticalMapLogic {
 				const start = { x: sx + 0.5, y: sy + 0.5 };
 				const end = { x: x + 0.5, y: y + 0.5 };
 				// The squares between the two (just those two, for a step to the next square) list every wall the path could touch
-				const walls = new Set<MapWall>();
+				const walls = new Set<{ a: { x: number, y: number }, b: { x: number, y: number } }>();
 				for (let wx = Math.min(sx, x); wx <= Math.max(sx, x); ++wx) {
 					for (let wy = Math.min(sy, y); wy <= Math.max(sy, y); ++wy) {
-						rules.wallsNear(wx, wy).forEach(wall => walls.add(wall));
+						rules.wallsNear(wx, wy).forEach(edge => walls.add(edge));
 					}
 				}
-				if ([ ...walls ].some(wall => TacticalMapLogic.segmentsTouch(start, end, wall.pointA, wall.pointB))) {
+				if ([ ...walls ].some(edge => TacticalMapLogic.segmentsTouch(start, end, edge.a, edge.b))) {
 					return false;
 				}
 			}
@@ -545,9 +547,204 @@ export class TacticalMapLogic {
 
 	// #endregion
 
+	// #region Tile shapes
+
+	/**
+	 * The outline of a shaped tile, as a polygon (curves are broken into short straight lines), in squares from the tile's top left corner.
+	 */
+	static getShapePolygon = (shape: MapTileShape): { x: number, y: number }[] => {
+		const polygon: { x: number, y: number }[] = [];
+		shape.points.forEach((pt, n) => {
+			const prev = shape.points[(n + shape.points.length - 1) % shape.points.length];
+			if (pt.control && (shape.points.length > 1)) {
+				polygon.push(...TacticalMapLogic.sampleCurve(prev, pt.control, pt));
+			} else {
+				polygon.push({ x: pt.x, y: pt.y });
+			}
+		});
+		return polygon;
+	};
+
+	/**
+	 * Points along a quadratic curve, after its start and up to and including its end.
+	 * Tile outlines and curved walls both use this, so a wall that follows a tile's edge divides the squares exactly as the tile does.
+	 */
+	private static sampleCurve = (from: { x: number, y: number }, control: { x: number, y: number }, to: { x: number, y: number }) => {
+		const STEPS = 32;
+		const points: { x: number, y: number }[] = [];
+		for (let i = 1; i <= STEPS; ++i) {
+			const t = i / STEPS;
+			const a = (1 - t) * (1 - t);
+			const b = 2 * t * (1 - t);
+			const c = t * t;
+			points.push({ x: (a * from.x) + (b * control.x) + (c * to.x), y: (a * from.y) + (b * control.y) + (c * to.y) });
+		}
+		return points;
+	};
+
+	// How much of the unit square at (x, y) lies inside the polygon, from 0 to 1
+	private static getCoverage = (polygon: { x: number, y: number }[], x: number, y: number) => {
+		// Clip the polygon to each side of the square in turn, then measure what's left
+		const clip = (points: { x: number, y: number }[], isInside: (p: { x: number, y: number }) => boolean, cross: (a: { x: number, y: number }, b: { x: number, y: number }) => { x: number, y: number }) => {
+			const result: { x: number, y: number }[] = [];
+			points.forEach((current, n) => {
+				const prev = points[(n + points.length - 1) % points.length];
+				if (isInside(current)) {
+					if (!isInside(prev)) {
+						result.push(cross(prev, current));
+					}
+					result.push(current);
+				} else if (isInside(prev)) {
+					result.push(cross(prev, current));
+				}
+			});
+			return result;
+		};
+		const atX = (edge: number) => (a: { x: number, y: number }, b: { x: number, y: number }) => ({ x: edge, y: a.y + ((b.y - a.y) * (edge - a.x) / (b.x - a.x)) });
+		const atY = (edge: number) => (a: { x: number, y: number }, b: { x: number, y: number }) => ({ x: a.x + ((b.x - a.x) * (edge - a.y) / (b.y - a.y)), y: edge });
+
+		let points = polygon;
+		points = clip(points, p => p.x >= x, atX(x));
+		points = clip(points, p => p.x <= x + 1, atX(x + 1));
+		points = clip(points, p => p.y >= y, atY(y));
+		points = clip(points, p => p.y <= y + 1, atY(y + 1));
+
+		let area = 0;
+		points.forEach((current, n) => {
+			const next = points[(n + 1) % points.length];
+			area += (current.x * next.y) - (next.x * current.y);
+		});
+		return Math.abs(area) / 2;
+	};
+
+	// Shapes don't change once made (an edit makes a new one), so the squares each covers are worked out once
+	private static shapeSquares = new WeakMap<MapTileShape, Map<string, Set<string>>>();
+
+	/**
+	 * The squares (from the tile's top left corner) inside a shape: those more than half inside its outline, within the tile's width and height.
+	 */
+	private static getShapeSquares = (shape: MapTileShape, width: number, height: number): ReadonlySet<string> => {
+		const sizeKey = `${width}x${height}`;
+		const cached = TacticalMapLogic.shapeSquares.get(shape) ?? new Map<string, Set<string>>();
+		TacticalMapLogic.shapeSquares.set(shape, cached);
+		if (!cached.has(sizeKey)) {
+			const polygon = TacticalMapLogic.getShapePolygon(shape);
+			const squares = new Set<string>();
+			for (let x = 0; x < width; ++x) {
+				for (let y = 0; y < height; ++y) {
+					if (TacticalMapLogic.getCoverage(polygon, x, y) > 0.5) {
+						squares.add(TacticalMapLogic.getSquareKey(x, y));
+					}
+				}
+			}
+			cached.set(sizeKey, squares);
+		}
+		return cached.get(sizeKey)!;
+	};
+
+	/**
+	 * The squares a tile covers: all of its rectangle, or for a shaped tile only those more than half inside its outline.
+	 */
+	static getTileSquares = (tile: MapTile): { x: number, y: number }[] => {
+		const squares: { x: number, y: number }[] = [];
+		const inShape = tile.shape ? TacticalMapLogic.getShapeSquares(tile.shape, tile.dimensions.width, tile.dimensions.height) : null;
+		for (let dx = 0; dx < tile.dimensions.width; ++dx) {
+			for (let dy = 0; dy < tile.dimensions.height; ++dy) {
+				if (!inShape || inShape.has(TacticalMapLogic.getSquareKey(dx, dy))) {
+					squares.push({ x: tile.position.x + dx, y: tile.position.y + dy });
+				}
+			}
+		}
+		return squares;
+	};
+
+	// Whether a tile covers a square (see getTileSquares)
+	static tileCoversSquare = (tile: MapTile, x: number, y: number) => {
+		const dx = x - tile.position.x;
+		const dy = y - tile.position.y;
+		if ((dx < 0) || (dy < 0) || (dx >= tile.dimensions.width) || (dy >= tile.dimensions.height)) {
+			return false;
+		}
+		return !tile.shape || TacticalMapLogic.getShapeSquares(tile.shape, tile.dimensions.width, tile.dimensions.height).has(TacticalMapLogic.getSquareKey(dx, dy));
+	};
+
+	/**
+	 * A tile's outline in map squares: its shape moved to where the tile is, or for a plain tile the four corners of its rectangle.
+	 */
+	static getTileOutline = (tile: MapTile): MapTileShape => {
+		const move = (p: { x: number, y: number }) => ({ x: p.x + tile.position.x, y: p.y + tile.position.y });
+		if (tile.shape) {
+			return { points: tile.shape.points.map(p => ({ ...move(p), ...(p.control ? { control: move(p.control) } : {}) })) };
+		}
+		const w = tile.dimensions.width;
+		const h = tile.dimensions.height;
+		return { points: [ move({ x: 0, y: 0 }), move({ x: w, y: 0 }), move({ x: w, y: h }), move({ x: 0, y: h }) ] };
+	};
+
+	// Twice the area inside an outline: zero when its points all lie on one line
+	private static getOutlineArea = (outline: MapTileShape) => {
+		const polygon = TacticalMapLogic.getShapePolygon(outline);
+		let area = 0;
+		polygon.forEach((current, n) => {
+			const next = polygon[(n + 1) % polygon.length];
+			area += (current.x * next.y) - (next.x * current.y);
+		});
+		return Math.abs(area);
+	};
+
+	/**
+	 * Whether an outline (in map squares) can be a tile: it needs at least three corners, and some area inside it.
+	 */
+	static isValidOutline = (outline: MapTileShape) => {
+		return (outline.points.length >= 3) && (TacticalMapLogic.getOutlineArea(outline) > 0);
+	};
+
+	/**
+	 * Fits a tile to an outline drawn in map squares: the tile's rectangle becomes the smallest run of whole squares the outline
+	 * (curves included) fits in, and its shape the outline measured from that rectangle's top left corner.
+	 * An outline that's just the rectangle's four corners makes a plain tile, with no shape.
+	 */
+	static setTileOutline = (tile: MapTile, outline: MapTileShape) => {
+		const polygon = TacticalMapLogic.getShapePolygon(outline);
+		// Round off tiny errors from sampling curves, so a curve that just touches a grid line doesn't reach into the next square
+		const tidy = (v: number) => Math.round(v * 1000) / 1000;
+		const minX = Math.floor(tidy(Math.min(...polygon.map(p => p.x))));
+		const minY = Math.floor(tidy(Math.min(...polygon.map(p => p.y))));
+		const maxX = Math.ceil(tidy(Math.max(...polygon.map(p => p.x))));
+		const maxY = Math.ceil(tidy(Math.max(...polygon.map(p => p.y))));
+
+		tile.position = { ...tile.position, x: minX, y: minY };
+		tile.dimensions = { ...tile.dimensions, width: Math.max(1, maxX - minX), height: Math.max(1, maxY - minY) };
+
+		const move = (p: { x: number, y: number }) => ({ x: p.x - minX, y: p.y - minY });
+		const shape: MapTileShape = { points: outline.points.map(p => ({ ...move(p), ...(p.control ? { control: move(p.control) } : {}) })) };
+
+		const w = tile.dimensions.width;
+		const h = tile.dimensions.height;
+		const isRect = (shape.points.length === 4)
+			&& shape.points.every(p => !p.control && ((p.x === 0) || (p.x === w)) && ((p.y === 0) || (p.y === h)))
+			&& (TacticalMapLogic.getOutlineArea(shape) === 2 * w * h);
+		if (isRect) {
+			delete tile.shape;
+		} else {
+			tile.shape = shape;
+			tile.corners = 'square';
+		}
+	};
+
+	// A shape stretched to fit a tile of a new size
+	static resizeShape = (shape: MapTileShape, fromWidth: number, fromHeight: number, toWidth: number, toHeight: number): MapTileShape => {
+		const scale = (p: { x: number, y: number }) => ({ x: p.x * toWidth / fromWidth, y: p.y * toHeight / fromHeight });
+		return {
+			points: shape.points.map(p => ({ ...scale(p), ...(p.control ? { control: scale(p.control) } : {}) }))
+		};
+	};
+
+	// #endregion
+
 	static getMapSize = (map: TacticalMap) => {
 		const tiles = map.items.filter(item => item.type === 'tile');
-		return Collections.sum(tiles, tile => tile.dimensions.width * tile.dimensions.height);
+		return Collections.sum(tiles, tile => TacticalMapLogic.getTileSquares(tile).length);
 	};
 
 	static getMapBoundaries = (map: TacticalMap): MapBoundaries | null => {
@@ -659,7 +856,7 @@ export class TacticalMapLogic {
 		const walls = map.items
 			.filter(i => i.type === 'wall')
 			.filter(w => w.blocksMovement && (w.pointA.z === 0))
-			.map(w => ({ a: w.pointA, b: w.pointB }));
+			.flatMap(w => TacticalMapLogic.getWallEdges(w));
 
 		// How many empty squares lie between two minis (0 if they're next to each other)
 		const getGap = (a: { x: number, y: number }, aSize: number, b: { x: number, y: number }, bSize: number) => {
@@ -762,7 +959,7 @@ export class TacticalMapLogic {
 		const walls = map.items
 			.filter(i => i.type === 'wall')
 			.filter(w => w.blocksLineOfSight && (w.pointA.z === level))
-			.map(w => ({ a: w.pointA, b: w.pointB }));
+			.flatMap(w => TacticalMapLogic.getWallEdges(w));
 
 		const furniture = map.items
 			.filter(i => i.type === 'furniture')
@@ -814,13 +1011,7 @@ export class TacticalMapLogic {
 
 		map.items
 			.filter(item => item.type === 'tile')
-			.filter(item => {
-				const left = item.position.x;
-				const right = item.position.x + item.dimensions.width - 1;
-				const top = item.position.y;
-				const bottom = item.position.y + item.dimensions.height - 1;
-				return (x >= left) && (x <= right) && (y >= top) && (y <= bottom);
-			})
+			.filter(item => TacticalMapLogic.tileCoversSquare(item, x, y))
 			.forEach(item => items.push(item));
 
 		map.items
@@ -894,6 +1085,14 @@ export class TacticalMapLogic {
 				const newWidth = item.dimensions.height;
 				const newHeight = item.dimensions.width;
 
+				// A quarter turn clockwise: a point (x, y) in the tile ends up at (height - y, x)
+				if (item.shape) {
+					const turn = (p: { x: number, y: number }) => ({ x: item.dimensions.height - p.y, y: p.x });
+					item.shape = {
+						points: item.shape.points.map(p => ({ ...turn(p), ...(p.control ? { control: turn(p.control) } : {}) }))
+					};
+				}
+
 				item.position.x = newX;
 				item.position.y = newY;
 				item.dimensions.width = newWidth;
@@ -903,6 +1102,17 @@ export class TacticalMapLogic {
 		map.items
 			.filter(item => item.type === 'wall')
 			.forEach(wall => {
+				if (TacticalMapLogic.isSteppedWall(wall)) {
+					// A quarter turn clockwise takes the grid corner (x, y) to (1 - y, x)
+					const turn = <T extends { x: number, y: number }>(p: T): T => ({ ...p, x: 1 - p.y, y: p.x });
+					wall.pointA = turn(wall.pointA);
+					wall.pointB = turn(wall.pointB);
+					if (wall.control) {
+						wall.control = turn(wall.control);
+					}
+					return;
+				}
+
 				const x = Math.min(wall.pointA.x, wall.pointB.x);
 				const y = Math.min(wall.pointA.y, wall.pointB.y);
 				const width = Math.max(wall.pointA.x, wall.pointB.x) - x + 1;
@@ -994,16 +1204,6 @@ export class TacticalMapLogic {
 				map.items.push(light);
 			});
 	}
-
-	static generateCavern = (size: number, map: TacticalMap) => {
-		map.items = [];
-
-		while (TacticalMapLogic.getMapSize(map) < size) {
-			this.addBlob(map);
-		}
-
-		this.addWalls(map, true, false);
-	};
 
 	static addBlob = (map: TacticalMap) => {
 		const blob: MapTile[] = [];
@@ -1247,6 +1447,230 @@ export class TacticalMapLogic {
 		return texture !== 'curtain';
 	}
 
+	// #region Wall shapes
+
+	// Whether a wall's ends are in the same row or column of grid corners
+	private static isAlignedWall = (wall: MapWall) => {
+		return (wall.pointA.x === wall.pointB.x) || (wall.pointA.y === wall.pointB.y);
+	};
+
+	/**
+	 * Whether a wall runs at an angle or curves, rather than running straight along a grid line: it does if its ends aren't in
+	 * line, or if it bulges out from the grid line between them.
+	 */
+	static isSteppedWall = (wall: MapWall) => {
+		return !TacticalMapLogic.isAlignedWall(wall) || !!wall.control;
+	};
+
+	private static clamp = (v: number, a: number, b: number) => Math.max(Math.min(a, b), Math.min(Math.max(a, b), v));
+
+	/**
+	 * Where a wall's control point may go. For a wall at an angle, within the rectangle its ends make. For one along a grid line,
+	 * between its ends, and out to either side by no more than its length (so it bulges by at most half its length).
+	 */
+	private static clampWallControl = (wall: MapWall, p: { x: number, y: number }) => {
+		const clamp = TacticalMapLogic.clamp;
+		const { pointA: a, pointB: b } = wall;
+		if (a.y === b.y) {
+			const length = Math.abs(b.x - a.x);
+			return { x: clamp(p.x, a.x, b.x), y: clamp(p.y, a.y - length, a.y + length) };
+		}
+		if (a.x === b.x) {
+			const length = Math.abs(b.y - a.y);
+			return { x: clamp(p.x, a.x - length, a.x + length), y: clamp(p.y, a.y, b.y) };
+		}
+		return { x: clamp(p.x, a.x, b.x), y: clamp(p.y, a.y, b.y) };
+	};
+
+	// A wall's control point, if it has one, kept where it may go
+	private static getWallControl = (wall: MapWall) => {
+		return wall.control ? TacticalMapLogic.clampWallControl(wall, wall.control) : null;
+	};
+
+	/**
+	 * Bends a wall into a curve, or (with curved false) straightens it. A new curve on a wall at an angle bends towards the corner
+	 * of the rectangle its ends make that's level with its first end and in line with its second; one on a wall along a grid line
+	 * bulges up (or left) from its middle, by a quarter of its length.
+	 */
+	static setWallCurved = (wall: MapWall, curved: boolean) => {
+		if (!curved) {
+			delete wall.control;
+			return;
+		}
+		if (wall.control) {
+			return;
+		}
+		const { pointA: a, pointB: b } = wall;
+		if (!TacticalMapLogic.isAlignedWall(wall)) {
+			wall.control = { x: b.x, y: a.y };
+			return;
+		}
+		const half = (v: number) => Math.round(v * 2) / 2;
+		const length = Math.abs(b.x - a.x) + Math.abs(b.y - a.y);
+		const offset = Math.max(1, half(length / 2));
+		wall.control = a.y === b.y
+			? { x: half((a.x + b.x) / 2), y: a.y - offset }
+			: { x: a.x - offset, y: half((a.y + b.y) / 2) };
+	};
+
+	// Turns a curve the other way: its control point is mirrored through the middle of the rectangle its ends make
+	static flipWallCurve = (wall: MapWall) => {
+		if (wall.control) {
+			wall.control = {
+				x: wall.pointA.x + wall.pointB.x - wall.control.x,
+				y: wall.pointA.y + wall.pointB.y - wall.control.y
+			};
+		}
+	};
+
+	/**
+	 * Where a curve's control point goes when it's dragged to (x, y): to the nearest half square, kept where it may go (see clampWallControl).
+	 */
+	static snapWallControl = (wall: MapWall, x: number, y: number) => {
+		return TacticalMapLogic.clampWallControl(wall, { x: Math.round(x * 2) / 2, y: Math.round(y * 2) / 2 });
+	};
+
+	/**
+	 * The line a wall is drawn along, from one end to the other: its two ends, or for a curved wall, points along the curve.
+	 */
+	static getWallPath = (wall: MapWall): { x: number, y: number }[] => {
+		const control = TacticalMapLogic.getWallControl(wall);
+		if (!control) {
+			return [ { x: wall.pointA.x, y: wall.pointA.y }, { x: wall.pointB.x, y: wall.pointB.y } ];
+		}
+		return [ { x: wall.pointA.x, y: wall.pointA.y }, ...TacticalMapLogic.sampleCurve(wall.pointA, control, wall.pointB) ];
+	};
+
+	/**
+	 * The lines along which a wall stops movement and sight. A wall along a grid line is just that line.
+	 * A wall at an angle, or curved, is the run of grid edges that steps from one end to the other beside it: each square in the
+	 * rectangle its ends make is on whichever side of the wall more than half of it is, and the steps run between the two sides.
+	 * A wall that bulges out from a grid line is the outline of the squares more than half inside the bulge, with the grid line
+	 * itself wherever no such square lies beside it.
+	 */
+	static getWallEdges = (wall: MapWall): { a: { x: number, y: number }, b: { x: number, y: number } }[] => {
+		if (!TacticalMapLogic.isSteppedWall(wall)) {
+			return [ { a: wall.pointA, b: wall.pointB } ];
+		}
+		if (TacticalMapLogic.isAlignedWall(wall)) {
+			return TacticalMapLogic.getBulgingWallEdges(wall);
+		}
+
+		const ax = Math.round(wall.pointA.x);
+		const ay = Math.round(wall.pointA.y);
+		const bx = Math.round(wall.pointB.x);
+		const by = Math.round(wall.pointB.y);
+		const minX = Math.min(ax, bx);
+		const maxX = Math.max(ax, bx);
+		const minY = Math.min(ay, by);
+		const maxY = Math.max(ay, by);
+		// The corner of the rectangle level with one end and in line with the other; the squares on its side of the wall
+		// are measured by closing the wall's line off through it
+		const corner = { x: bx, y: ay };
+		const region = [ ...TacticalMapLogic.getWallPath(wall), corner ];
+		const onCornerSide = new Set<string>();
+		for (let x = minX; x < maxX; ++x) {
+			for (let y = minY; y < maxY; ++y) {
+				if (TacticalMapLogic.getCoverage(region, x, y) > 0.5) {
+					onCornerSide.add(TacticalMapLogic.getSquareKey(x, y));
+				}
+			}
+		}
+		const side = (x: number, y: number) => onCornerSide.has(TacticalMapLogic.getSquareKey(x, y));
+
+		const edges: { a: { x: number, y: number }, b: { x: number, y: number } }[] = [];
+		const h = (x: number, y: number) => edges.push({ a: { x: x, y: y }, b: { x: x + 1, y: y } });
+		const v = (x: number, y: number) => edges.push({ a: { x: x, y: y }, b: { x: x, y: y + 1 } });
+		for (let x = minX; x < maxX; ++x) {
+			for (let y = minY; y < maxY; ++y) {
+				// Between squares on different sides
+				if ((x + 1 < maxX) && (side(x, y) !== side(x + 1, y))) {
+					v(x + 1, y);
+				}
+				if ((y + 1 < maxY) && (side(x, y) !== side(x, y + 1))) {
+					h(x, y + 1);
+				}
+				// Along the rectangle's edge: where the squares on the far side reach the corner's two sides, and where those
+				// on the corner's side reach the other two
+				[ { line: minX, at: x, vertical: true }, { line: maxX, at: x + 1, vertical: true }, { line: minY, at: y, vertical: false }, { line: maxY, at: y + 1, vertical: false } ]
+					.filter(e => e.at === e.line)
+					.forEach(e => {
+						const isCornerSide = e.vertical ? (e.line === corner.x) : (e.line === corner.y);
+						if (side(x, y) !== isCornerSide) {
+							if (e.vertical) {
+								v(e.line, y);
+							} else {
+								h(x, e.line);
+							}
+						}
+					});
+			}
+		}
+		return edges;
+	};
+
+	// The grid edges a wall bulging out from a grid line blocks (see getWallEdges)
+	private static getBulgingWallEdges = (wall: MapWall): { a: { x: number, y: number }, b: { x: number, y: number } }[] => {
+		// Worked out as if the wall ran across from left to right along v = 0 (u along it, v out from it), then turned back
+		const vertical = wall.pointA.x === wall.pointB.x;
+		const toUV = (p: { x: number, y: number }) => vertical ? { u: p.y, v: p.x } : { u: p.x, v: p.y };
+		const toXY = (u: number, v: number) => vertical ? { x: v, y: u } : { x: u, y: v };
+		const a = toUV(wall.pointA);
+		const b = toUV(wall.pointB);
+		const line = a.v;
+		const start = Math.min(a.u, b.u);
+		const end = Math.max(a.u, b.u);
+		const control = TacticalMapLogic.getWallControl(wall);
+		const out = control ? Math.sign(toUV(control).v - line) : 0;
+
+		// The bulge, closed off along the grid line, and the squares (in u, v) more than half inside it
+		const inside = new Set<string>();
+		if (control && (out !== 0)) {
+			const depth = Math.ceil(Math.abs(toUV(control).v - line) / 2);
+			const region = TacticalMapLogic.getWallPath(wall);
+			for (let u = start; u < end; ++u) {
+				for (let n = 0; n < depth; ++n) {
+					const v = out > 0 ? line + n : line - n - 1;
+					const sq = toXY(u, v);
+					if (TacticalMapLogic.getCoverage(region, sq.x, sq.y) > 0.5) {
+						inside.add(`${u},${v}`);
+					}
+				}
+			}
+		}
+		const isInside = (u: number, v: number) => inside.has(`${u},${v}`);
+		// The square just over the grid line, on the bulge's side
+		const firstRow = out > 0 ? line : line - 1;
+
+		const edges: { a: { x: number, y: number }, b: { x: number, y: number } }[] = [];
+		// An edge from (u1, v1) to (u2, v2), in grid corners
+		const add = (u1: number, v1: number, u2: number, v2: number) => edges.push({ a: toXY(u1, v1), b: toXY(u2, v2) });
+		for (let u = start; u < end; ++u) {
+			// The grid line, where the bulge takes in no square beside it
+			if (!isInside(u, firstRow)) {
+				add(u, line, u + 1, line);
+			}
+		}
+		inside.forEach(k => {
+			const [ u, v ] = k.split(',').map(Number);
+			// Across the bulge, away from the grid line
+			const outer = out > 0 ? v + 1 : v;
+			if (!isInside(u, v + out)) {
+				add(u, outer, u + 1, outer);
+			}
+			// Along it, at either end of a run of squares
+			if (!isInside(u - 1, v)) {
+				add(u, v, u, v + 1);
+			}
+			if (!isInside(u + 1, v)) {
+				add(u + 1, v, u + 1, v + 1);
+			}
+		});
+		return edges;
+	};
+
+	// #endregion
+
 	static getWallOrientation(wall: MapWall) {
 		if (wall.pointA.x === wall.pointB.x) {
 			return 'vertical';
@@ -1269,10 +1693,10 @@ export class TacticalMapLogic {
 
 	/**
 	 * Whether a tile can have squares knocked out of it: only floors the map paints (textured or coloured) with square corners,
-	 * since cutting up a picture, a video or a round floor would spoil it.
+	 * since cutting up a picture, a video, a round floor or a shaped one would spoil it.
 	 */
 	static canDestroyTile = (tile: MapTile) => {
-		return ((tile.content.type === 'texture') || (tile.content.type === 'color')) && (tile.corners === 'square');
+		return ((tile.content.type === 'texture') || (tile.content.type === 'color')) && (tile.corners === 'square') && !tile.shape;
 	};
 
 	/**
@@ -1360,7 +1784,7 @@ export class TacticalMapLogic {
 		}
 		const orientation = TacticalMapLogic.getWallOrientation(wall);
 		const length = TacticalMapLogic.getWallLength(wall);
-		if (!orientation || !Number.isInteger(index) || (index < 0) || (index >= length)) {
+		if (!orientation || TacticalMapLogic.isSteppedWall(wall) || !Number.isInteger(index) || (index < 0) || (index >= length)) {
 			return false;
 		}
 
@@ -1451,6 +1875,14 @@ export class TacticalMapLogic {
 
 		const tiles = map.items.filter(i => i.type === 'tile');
 		tiles.forEach(tile => {
+			if (tile.shape) {
+				// A shaped tile is walled round the edge of the squares it covers, wherever no other tile carries on past it
+				if (addWalls) {
+					walls.push(...this.getShapedTileWalls(map, tile));
+				}
+				return;
+			}
+
 			const top = tile.position.y;
 			const right = tile.position.x + tile.dimensions.width - 1;
 			const bottom = tile.position.y + tile.dimensions.height - 1;
@@ -1595,6 +2027,57 @@ export class TacticalMapLogic {
 			})
 			.forEach(wall => map.items.push(wall));
 	}
+
+	// Walls along the edge of the squares a tile covers, where the square beyond isn't on any tile; straight runs are joined into one wall
+	private static getShapedTileWalls = (map: TacticalMap, tile: MapTile) => {
+		const tiles = map.items.filter(i => i.type === 'tile').filter(t => t.position.z === tile.position.z);
+		const onFloor = (x: number, y: number) => tiles.some(t => TacticalMapLogic.tileCoversSquare(t, x, y));
+		const own = new Set(TacticalMapLogic.getTileSquares(tile).map(sq => TacticalMapLogic.getSquareKey(sq.x, sq.y)));
+
+		// Each edge as a unit length of wall: 'h' runs along line y from x to x + 1, 'v' along line x from y to y + 1
+		const edges: { orientation: 'h' | 'v', x: number, y: number }[] = [];
+		TacticalMapLogic.getTileSquares(tile).forEach(sq => {
+			const check = (nx: number, ny: number, edge: { orientation: 'h' | 'v', x: number, y: number }) => {
+				if (!own.has(TacticalMapLogic.getSquareKey(nx, ny)) && !onFloor(nx, ny)) {
+					edges.push(edge);
+				}
+			};
+			check(sq.x, sq.y - 1, { orientation: 'h', x: sq.x, y: sq.y });
+			check(sq.x, sq.y + 1, { orientation: 'h', x: sq.x, y: sq.y + 1 });
+			check(sq.x - 1, sq.y, { orientation: 'v', x: sq.x, y: sq.y });
+			check(sq.x + 1, sq.y, { orientation: 'v', x: sq.x + 1, y: sq.y });
+		});
+
+		const line = (e: { orientation: 'h' | 'v', x: number, y: number }) => e.orientation === 'h' ? e.y : e.x;
+		const pos = (e: { orientation: 'h' | 'v', x: number, y: number }) => e.orientation === 'h' ? e.x : e.y;
+		edges.sort((a, b) => a.orientation.localeCompare(b.orientation) || (line(a) - line(b)) || (pos(a) - pos(b)));
+
+		const walls: MapWall[] = [];
+		let run: { edge: { orientation: 'h' | 'v', x: number, y: number }, length: number } | null = null;
+		const flush = () => {
+			if (run) {
+				const wall = FactoryLogic.createMapWall();
+				wall.texture = this.getMatchingWallTexture(tile);
+				wall.pointA = { x: run.edge.x, y: run.edge.y, z: tile.position.z };
+				wall.pointB = run.edge.orientation === 'h'
+					? { x: run.edge.x + run.length, y: run.edge.y, z: tile.position.z }
+					: { x: run.edge.x, y: run.edge.y + run.length, z: tile.position.z };
+				walls.push(wall);
+			}
+			run = null;
+		};
+		edges.forEach(e => {
+			if (run && (run.edge.orientation === e.orientation) && (line(run.edge) === line(e)) && (pos(run.edge) + run.length === pos(e))) {
+				run.length += 1;
+			} else {
+				flush();
+				run = { edge: e, length: 1 };
+			}
+		});
+		flush();
+
+		return walls;
+	};
 
 	/**
 	 * Hero minis that were put on the map outside any encounter (or for an encounter that has since finished) stand for that

@@ -58,7 +58,9 @@ export const useLibraryActions = (props: Props) => {
 	const builtInSourcebooks = useBuiltInSourcebooks();
 	const sourcebooks = useSourcebooks();
 
-	const createLibraryElement = (kind: SourcebookElementKind, sourcebookID: string, original: Element | null) => {
+	// Adds a new element (a copy of the original, if there is one) to a homebrew sourcebook, then opens it in the editor,
+	// or (with then set to 'show', for something already complete, like a generated map or a premade encounter) just shows it
+	const createLibraryElement = (kind: SourcebookElementKind, sourcebookID: string, original: Element | null, then: 'edit' | 'show' = 'edit') => {
 		const createAdventure = (original: Adventure | null, sourcebook: Sourcebook) => {
 			let adventure: Adventure;
 			if (original) {
@@ -557,7 +559,7 @@ export const useLibraryActions = (props: Props) => {
 		}
 
 		persistHomebrewSourcebook(sourcebook)
-			.then(() => navigation.goToLibraryEdit(kind, sourcebook.id, id));
+			.then(() => then === 'show' ? navigation.goToLibrary(kind, id) : navigation.goToLibraryEdit(kind, sourcebook.id, id));
 	};
 
 	// Heroes keep their own copy of the elements they use, so they need refreshing when a sourcebook they use changes

@@ -127,7 +127,7 @@ export const AppRoutes = (props: Props) => {
 								params={footerParams}
 								addHero={newHero}
 								importHero={importHero}
-								createElement={(kind, sourcebookID, element) => createLibraryElement(kind, sourcebookID, element)}
+								createElement={(kind, sourcebookID, element, then) => createLibraryElement(kind, sourcebookID, element, then)}
 							/>
 						}
 					/>
@@ -223,7 +223,7 @@ export const AppRoutes = (props: Props) => {
 									deleteHomebrewSourcebook={deleteHomebrewSourcebook}
 									showMonster={monster => onSelectMonster(undefined, monster, undefined, undefined)}
 									showEncounterTools={showEncounterTools}
-									createElement={(kind, sourcebookID, element) => createLibraryElement(kind, sourcebookID, element)}
+									createElement={(kind, sourcebookID, element, then) => createLibraryElement(kind, sourcebookID, element, then)}
 									importElement={importLibraryElement}
 									moveElement={moveLibraryElement}
 									deleteElement={deleteLibraryElement}

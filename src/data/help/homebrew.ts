@@ -27,6 +27,8 @@ You can create homebrew versions of anything in the Library. Pick a category and
 * **Paste a Share Code** someone has sent you; see [Exporting and share codes](#/help/share-codes).
 * For some categories, **use a premade example**, or have the app generate something for you.
 
+Something you create from scratch opens in the editor. Something premade or generated is just added to your list and selected, ready to use; click **Edit** to change it.
+
 To start from something that already exists, open it and click **Homebrew**, then **Create Homebrew Version**. You get a copy that you can change as much as you like, while the original stays as it was.
 
 Homebrew always lives in one of your own sourcebooks. If you already have one, you'll be asked **Where do you want it to live?** - pick a sourcebook, or **In a new sourcebook**. Your last selected sourcebook is remembered on this device, and its name is bold in the homebrew sourcebook toolbar. If you don't have one yet, one is created for you.

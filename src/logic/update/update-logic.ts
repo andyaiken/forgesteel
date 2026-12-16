@@ -882,6 +882,10 @@ export class UpdateLogic {
 			options.mapDistance = 'none';
 		}
 
+		if (options.mapGridHints === undefined) {
+			options.mapGridHints = false;
+		}
+
 		if (options.shownStandardAbilities === undefined) {
 			options.shownStandardAbilities = [];
 		}

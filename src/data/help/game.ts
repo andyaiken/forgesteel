@@ -276,7 +276,7 @@ On the map you're sharing, while you're hosting players or have a second screen 
 
 **Using abilities**: double-click a mini (or select it and click its ⓘ button) to open its panel. For a monster, click an ability on its **Stat Block**; for a hero, on their **Abilities** tab. Then click **Use on the map**. A bar appears under the map: click minis to choose the targets, choose any edges or banes, and click **Use and roll**. If you're hosting connected players, the result goes into the chat; if not, it opens in a window, where you can apply its damage and conditions to the targets. See [Applying ability results](#/help/connected-outcomes).
 
-To show the map to your players, use the [second screen](#/help/second-screen). Each square's size on screen can be set separately for your view and theirs, under **Tactical Maps** in [Settings](#/help/settings).
+To show the map to your players, use the [second screen](#/help/second-screen). Each screen sizes the map to fit the space it has.
 `
 };
 

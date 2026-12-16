@@ -32,3 +32,65 @@
 		}
 	}
 }
+
+// A wall at an angle or curved: the box is just a frame for the line, which is what takes clicks
+.map-wall-panel.curved {
+	pointer-events: none;
+
+	&.selectable:hover,
+	&.selected {
+		outline: none;
+	}
+
+	.curved-wall-line {
+		width: 100%;
+		height: 100%;
+		overflow: visible;
+
+		path {
+			fill: none;
+			stroke: transparent;
+			stroke-linecap: round;
+			pointer-events: none;
+			transition: stroke ease-in-out 0.2s;
+		}
+	}
+
+	&.selectable .curved-wall-line path {
+		cursor: pointer;
+		pointer-events: stroke;
+
+		&:hover {
+			stroke: var(--fs-accent-light);
+			opacity: 0.6;
+		}
+	}
+
+	// A selected curve sits above the rest of the map, so nothing standing on it (furniture, a light, a mini) catches the pointer
+	// before its handle does; it stays below pings and measurements
+	&.selected {
+		z-index: 150;
+	}
+
+	&.selected .curved-wall-line path {
+		stroke: var(--fs-accent-light);
+		opacity: 0.6;
+	}
+
+	// The handle that bends a selected curve, with lines from it to the wall's ends
+	.curved-wall-line .curve-guide {
+		fill: none;
+		stroke: var(--fs-accent-light);
+		stroke-width: 1.5;
+		stroke-dasharray: 4 4;
+		pointer-events: none;
+	}
+
+	.curved-wall-line .curve-handle {
+		fill: var(--fs-accent-light);
+		stroke: white;
+		stroke-width: 2;
+		cursor: move;
+		pointer-events: all;
+	}
+}

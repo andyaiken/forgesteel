@@ -100,7 +100,7 @@ interface Props {
 	deleteHomebrewSourcebook: (sourcebook: Sourcebook) => Promise<void>;
 	showMonster: (monster: Monster) => void;
 	showEncounterTools: (encounter: Encounter, tool: string) => void;
-	createElement: (kind: SourcebookElementKind, sourcebookID: string, element: Element | null) => void;
+	createElement: (kind: SourcebookElementKind, sourcebookID: string, element: Element | null, then?: 'edit' | 'show') => void;
 	importElement: (kind: SourcebookElementKind, sourcebookID: string, element: Element) => void;
 	moveElement: (kind: SourcebookElementKind, sourcebookID: string, element: Element) => void;
 	deleteElement: (kind: SourcebookElementKind, sourcebookID: string, element: Element) => void;

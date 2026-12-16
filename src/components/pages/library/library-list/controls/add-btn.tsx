@@ -23,19 +23,21 @@ interface Props {
 	sourcebookID: string;
 	setShowMonsters: (value: boolean) => void;
 	setSourcebookID: (value: string) => void;
-	createElement: (kind: SourcebookElementKind, sourcebookID: string, element: Element | null) => void;
+	createElement: (kind: SourcebookElementKind, sourcebookID: string, element: Element | null, then?: 'edit' | 'show') => void;
 	importElement: (kind: SourcebookElementKind, sourcebookID: string, element: Element) => void;
 }
 
 export const AddBtn = (props: Props) => {
 	const [ mapImportType, setMapImportType ] = useState<'image' | 'video'>('image');
 	const [ mapImportData, setMapImportData ] = useState<string>('');
+	const [ mapImportName, setMapImportName ] = useState<string>('');
 	const [ mapImportWidth, setMapImportWidth ] = useState<number>(10);
 	const [ mapImportHeight, setMapImportHeight ] = useState<number>(5);
 	const [ mapGenerateType, setMapGenerateType ] = useState<MapGeneratorType>('dungeon');
 	const [ mapGenerateSize, setMapGenerateSize ] = useState<number>(5);
 	const [ mapGenerateVariant, setMapGenerateVariant ] = useState<string | undefined>(undefined);
 	const [ codeVisible, setCodeVisible ] = useState<boolean>(false);
+	const [ open, setOpen ] = useState<boolean>(false);
 	const hiddenSourcebookIDs = useHiddenSourcebookIDs();
 	const visibleSourcebooks = props.sourcebooks.filter(sb => !hiddenSourcebookIDs.includes(sb.id));
 
@@ -65,8 +67,14 @@ export const AddBtn = (props: Props) => {
 		EncounterData.dragonAttack
 	];
 
+	// Something that's ready to use (premade or generated) is just shown once it's added; anything else opens in the editor
+	const create = (element: Element | null, then: 'edit' | 'show' = 'edit') => {
+		setOpen(false);
+		props.createElement(props.category, props.sourcebookID, element, then);
+	};
+
 	const generateEncounter = (enc: Encounter) => {
-		props.createElement(props.category, props.sourcebookID, enc);
+		create(enc, 'show');
 	};
 
 	const createImageMap = () => {
@@ -82,7 +90,8 @@ export const AddBtn = (props: Props) => {
 				tile.content = { type: 'video', videoData: mapImportData };
 		}
 		map.items.push(tile);
-		props.createElement(props.category, props.sourcebookID, map);
+		map.name = mapImportName;
+		create(map);
 	};
 
 	const mapGenerator = MapGeneratorLogic.generators.find(g => g.type === mapGenerateType);
@@ -95,7 +104,11 @@ export const AddBtn = (props: Props) => {
 	const generateMap = () => {
 		const map = FactoryLogic.createTacticalMap();
 		MapGeneratorLogic.generate(mapGenerateType, mapGenerateSize, map, mapGenerateVariant);
-		props.createElement(props.category, props.sourcebookID, map);
+		// Named for the kind of map it is, such as "Dungeon Map" or "Snow Wilderness Map"
+		const variant = mapGenerator?.variants?.find(v => v.value === mapGenerateVariant);
+		const variantName = variant ? (variant.name ?? variant.label) : '';
+		map.name = [ variantName, mapGenerator?.label ?? 'Random', 'Map' ].filter(w => !!w).join(' ');
+		create(map, 'show');
 	};
 
 	const getOptions = () => {
@@ -106,7 +119,7 @@ export const AddBtn = (props: Props) => {
 						<div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(100px, 1fr))', gap: '10px' }}>
 							{
 								exampleEncounters.map(e => (
-									<Button key={e.id} block={true} onClick={() => props.createElement(props.category, props.sourcebookID, e)}>{e.name}</Button>
+									<Button key={e.id} block={true} onClick={() => create(e, 'show')}>{e.name}</Button>
 								))
 							}
 						</div>
@@ -134,6 +147,8 @@ export const AddBtn = (props: Props) => {
 								accept={mapImportType === 'image' ? '.png,.webp,.gif,.jpg,.jpeg,.svg' : '.mp4,.webm'}
 								showUploadList={false}
 								beforeUpload={file => {
+									// The map is named after the file: "goblin_cave-2.png" becomes "goblin cave 2"
+									setMapImportName(file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim());
 									const reader = new FileReader();
 									reader.onload = progress => {
 										if (progress.target) {
@@ -217,11 +232,13 @@ export const AddBtn = (props: Props) => {
 		<>
 			<Popover
 				trigger='click'
+				open={open}
+				onOpenChange={setOpen}
 				content={(
 					<div style={{ display: 'flex', flexDirection: 'column', gap: '10px', minWidth: '400px' }}>
 						<DestinationSelector sourcebooks={props.sourcebooks} sourcebookID={props.sourcebookID} setSourcebookID={props.setSourcebookID} />
 						<Space orientation='vertical' style={{ width: '100%' }}>
-							<Button type='primary' block={true} icon={<PlusOutlined />} onClick={() => props.createElement(props.category, props.sourcebookID, null)}>Create</Button>
+							<Button type='primary' block={true} icon={<PlusOutlined />} onClick={() => create(null)}>Create</Button>
 							<Upload
 								style={{ width: '100%' }}
 								accept={`.drawsteel-${props.category.toLowerCase()},.ds-${props.category.toLowerCase()}`}

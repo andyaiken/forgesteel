@@ -541,9 +541,17 @@ export const SettingsModal = (props: Props) => {
 			saveOptions(copy);
 		};
 
+		const setMapGridHints = (value: boolean) => {
+			const copy = Utils.copy(options);
+			copy.mapGridHints = value;
+			setOptions(copy);
+			saveOptions(copy);
+		};
+
 		return (
 			<Expander title='Tactical Maps'>
 				<Space orientation='vertical' style={{ width: '100%' }}>
+					<Toggle label='Show which squares curved floors and walls take in' value={options.mapGridHints} onChange={setMapGridHints} />
 					<LabelControl
 						label='Measure from the selected mini'
 						control={

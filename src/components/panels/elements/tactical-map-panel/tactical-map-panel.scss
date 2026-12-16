@@ -79,12 +79,42 @@
 		margin: 15px 0;
 	}
 
+	// Outside the editor (which has its border of empty squares), a gap so the map doesn't run right up to the edges round it
+	&.director-view,
+	&.player {
+		margin: 20px;
+	}
+
 	.grid {
 		position: relative;
 		margin: 0 auto;
 		width: 100%;
 		height: 100%;
 		overflow: hidden;
+	}
+
+	// The outline of a tile being drawn
+	.tile-outline-preview {
+		position: absolute;
+		pointer-events: none;
+		overflow: visible;
+
+		polygon {
+			fill: var(--fs-accent-light);
+			fill-opacity: 0.15;
+			stroke: none;
+
+			&.closing {
+				fill-opacity: 0.35;
+			}
+		}
+
+		polyline {
+			fill: none;
+			stroke: var(--fs-accent-light);
+			stroke-width: 3;
+			stroke-linejoin: round;
+		}
 	}
 
 	// The level below the one being shown, seen faintly through gaps in its floor

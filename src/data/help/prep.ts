@@ -71,9 +71,9 @@ If you need an encounter right now, the app can make one for you.
 
 In the **Encounters** category of the Library, click **Add** and expand **Generate a random encounter**. Choose **Easy**, **Standard** or **Hard** and, optionally, one or more monster keywords - "undead", "goblin", "beast" and so on - to say what sort of monsters it should use. Click **Generate**.
 
-The new encounter is built for your party, as set under **Encounter / Montage Difficulty** in [Settings](#/help/settings). You can then edit it like any other encounter.
+The new encounter is built for your party, as set under **Encounter / Montage Difficulty** in [Settings](#/help/settings). It's added to your list, ready to run; click **Edit** to change it like any other encounter.
 
-You can also start from one of the **premade examples** in the same menu.
+You can also start from one of the **premade examples** in the same menu, which is added in the same way.
 
 To fill an encounter you've already started with random monsters, use the **Generate** button on the Monsters tab of the [encounter builder](#/help/encounter-builder).
 `
@@ -130,14 +130,14 @@ Open the **Tactical Maps** category of the Library to see your maps. To make a n
 
 * **Create** a blank map and draw it yourself.
 * **Use a battlemap** - upload an image, or an animated video, and set how many squares wide and high it is. A grid is laid over it.
-* **Generate a random map** - choose a kind of map: a dungeon, cavern, building, town streets, harbour, sewers, temple, graveyard, war camp, ship, mine, fortress, ruins, farmstead, wilderness (forest, snow, desert, swamp or volcanic) or starship (intact or derelict). Set its size, and you get a finished map - furnished, lit and decorated - ready to edit.
+* **Generate a random map** - choose a kind of map: a dungeon, cavern, building, town streets, harbour, sewers, temple, graveyard, war camp, ship, mine, fortress, ruins, farmstead, wilderness (forest, snow, desert, swamp or volcanic) or starship (intact or derelict). Set its size, and you get a finished map - furnished, lit and decorated - added to your list and ready to use; click **Edit** to change it.
 
 Maps are drawn in an illustrated style, with textured floors, walls and lighting.
 
-In the map builder, the toolbar has a mode for each kind of thing you can add:
+In the map builder, the map has a border of empty squares round it, so you can add to it past its edges. The toolbar has a mode for each kind of thing you can add:
 
 * **Map** - the map as a whole: rotate it, or clear it.
-* **Tiles** - floors of different kinds: flagstones, grass, water, ice, and so on. Choose **Destroy**, then click a square of floor (or drag across several), to knock a hole in it, leaving rubble behind. Pictures and round floors can't be broken up.
+* **Tiles** - floors of different kinds: flagstones, grass, water, ice, and so on. Choose **Add**, then drag across squares to make a rectangle of floor; or choose **Outline** at the bottom of the map, then click corners one after another to draw a floor of any shape, finishing by clicking the first corner again. A selected floor has handles for reshaping it: drag a square handle to move a corner, or a round one to bend that side into a curve. Double-click a corner to take it away, or the round handle on a straight side to add a corner there (on a curved side, it straightens it). A shaped floor covers each square more than half inside its outline. Choose **Destroy**, then click a square of floor (or drag across several), to knock a hole in it, leaving rubble behind. Pictures, round floors and shaped floors can't be broken up.
 * **Walls** - walls, doors, windows, bars and hedges. Select a wall and click its options button to set:
     * **Blocks movement** - whether connected players can move their minis through it. A curtain can be walked through; most other walls can't.
     * **Blocks line-of-sight** - whether light passes through it. Windows, bars and fences let light through; most other walls don't.
@@ -146,6 +146,8 @@ In the map builder, the toolbar has a mode for each kind of thing you can add:
     * **Draw as broken** - for windows and stained glass: the glass is drawn smashed, with shards on the floor.
 
     Choosing a wall's type sets whether it blocks movement and line of sight to suit it, so change these after choosing the type. **Draw as open** and **Draw as broken** only change how the wall looks: to let players through an open door, or light through it, turn off **Blocks movement** or **Blocks line-of-sight** as well.
+
+    To draw a wall, choose **Add** and drag from one corner of a square to another. Dragging between corners that aren't in line draws a wall at an angle; choose **Curved** at the bottom of the map first to draw a curve instead (between corners that are in line, the curve bulges out from the grid line). A selected wall can be switched between straight and curved, and a curve can be turned to bend the other way, or bent further by dragging its round handle. However they're drawn, walls at an angle and curves block movement along the edges of the squares they pass through (a bulge blocks the outline of the squares more than half inside it), so the grid still works as normal. To see these edges, and which squares a curved floor takes in, as faint dashed lines, turn them on in **Settings**, under **Tactical Maps**.
 
     To smash through a wall, choose **Destroy**, then click it: a square's length of it is knocked out, leaving a gap strewn with rubble (or broken glass, for a window). Only straight walls can be cut.
 * **Overlays** - zones such as difficult terrain, hazards and areas of effect.
@@ -157,7 +159,7 @@ Select an item, then drag it on the map to move it. You can also change its prop
 
 Click **Start** to add the map to the session. There you get two more modes: **Minis**, to place tokens for the heroes, monsters and terrain from your encounters, and **Fog**, to hide parts of the map from your players and reveal it as they explore. See [The second screen](#/help/second-screen).
 
-How big the squares are drawn is set under **Tactical Maps** in [Settings](#/help/settings), separately for your view and the second screen.
+In the map builder, **Zoom** (in **Map** mode) sets how big the squares are drawn, or fits the map to the window. Everywhere else, the map is sized to fit the space it has.
 `
 };
 

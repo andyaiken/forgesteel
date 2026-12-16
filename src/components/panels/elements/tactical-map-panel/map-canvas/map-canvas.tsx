@@ -14,6 +14,8 @@ interface Props {
 	display: TacticalMapDisplayType;
 	// Lights on other levels that shine through gaps in the floor
 	otherLights?: LightFromLevel[];
+	// Whether to mark which squares curved and slanted floors and walls take in (off unless turned on)
+	gridHints?: boolean;
 }
 
 // Keep the backing store under ~16 megapixels, which every browser can allocate
@@ -30,9 +32,9 @@ export const MapCanvas = (props: Props) => {
 	const paintKey = JSON.stringify(props.map.items.map(i => {
 		switch (i.type) {
 			case 'tile':
-				return [ i.id, i.position, i.dimensions, i.corners, i.content.type, i.content.type === 'texture' ? i.content.texture : i.content.type === 'color' ? i.content.color : '' ];
+				return [ i.id, i.position, i.dimensions, i.corners, i.shape, i.content.type, i.content.type === 'texture' ? i.content.texture : i.content.type === 'color' ? i.content.color : '' ];
 			case 'wall':
-				return [ i.id, i.pointA, i.pointB, i.texture, i.isConcealed, i.drawOpen, i.drawBroken, i.blocksLineOfSight ];
+				return [ i.id, i.pointA, i.pointB, i.control, i.texture, i.isConcealed, i.drawOpen, i.drawBroken, i.blocksLineOfSight ];
 			case 'light':
 				return [ i.id, i.position, i.radius, i.color, i.flicker ];
 			case 'furniture':
@@ -42,7 +44,7 @@ export const MapCanvas = (props: Props) => {
 			default:
 				return null;
 		}
-	}).filter(i => !!i)) + JSON.stringify(props.otherLights || []);
+	}).filter(i => !!i)) + JSON.stringify(props.otherLights || []) + String(props.gridHints ?? false);
 
 	const width = (props.boundaries.maxX - props.boundaries.minX + 1) * props.size;
 	const height = (props.boundaries.maxY - props.boundaries.minY + 1) * props.size;
@@ -64,7 +66,7 @@ export const MapCanvas = (props: Props) => {
 		}
 		ctx.setTransform(scale, 0, 0, scale, 0, 0);
 
-		const renderer = new MapCanvasRenderer(ctx, props.map, props.boundaries, props.size, props.display, props.otherLights);
+		const renderer = new MapCanvasRenderer(ctx, props.map, props.boundaries, props.size, props.display, props.otherLights, props.gridHints ?? false);
 
 		// Flicker only animates in the live map, never in thumbnails, and not if the user prefers reduced motion
 		const animate = renderer.hasFlicker && (props.display !== TacticalMapDisplayType.Thumbnail) && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;

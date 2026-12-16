@@ -48,12 +48,26 @@ export interface MapTile {
 	position: MapPosition;
 	dimensions: MapDimensions;
 	corners: 'square' | 'rounded' | 'circle';
+	// An outline in place of the corners (missing, for most tiles, is the whole rectangle)
+	shape?: MapTileShape;
 	content:
 		{ type: 'texture', texture: MapTexture } |
 		{ type: 'color', color: string } |
 		{ type: 'image', imageData: string } |
 		{ type: 'video', videoData: string } |
 		{ type: 'link', url: string, isVideo: boolean };
+}
+
+/**
+ * The outline of a tile that isn't a plain rectangle, such as a ship's hull.
+ * The outline is only how the tile is drawn: the grid still decides everything else. A square is part of the tile
+ * (for movement, placing minis and so on) if more than half of it is inside the outline.
+ */
+export interface MapTileShape {
+	// The outline's corners, in order, in (fractional) squares from the tile's top left corner; it closes back to the first point.
+	// Each runs to the next in a straight line, unless the next has a control point: then it curves towards that on the way
+	// (a quadratic curve, so it never strays outside the triangle the three points make)
+	points: { x: number, y: number, control?: { x: number, y: number } }[];
 }
 
 export type MapWallTexture = 'masonry' | 'brick' | 'rock' | 'wood' | 'earth' | 'hedge' | 'ice' | 'metal' | 'door' | 'metal-door' | 'window' | 'bars'
@@ -65,6 +79,10 @@ export interface MapWall {
 	notes: string;
 	pointA: MapPosition;
 	pointB: MapPosition;
+	// A curve: the wall bends towards this point on its way from one end to the other (missing, for most walls, is straight).
+	// It's only how the wall is drawn: the wall stops movement and sight along the grid edges that step along beside the curve.
+	// Only for walls whose ends aren't in line; it's kept within the rectangle the two ends make
+	control?: { x: number, y: number };
 	texture: MapWallTexture;
 	blocksLineOfSight: boolean;
 	blocksMovement: boolean;

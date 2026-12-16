@@ -19,7 +19,7 @@ interface Props {
 	params: FooterParams;
 	addHero: (folder: string) => void;
 	importHero: (hero: Hero, folder: string) => void;
-	createElement: (kind: SourcebookElementKind, sourcebookID: string, element: Element | null) => void;
+	createElement: (kind: SourcebookElementKind, sourcebookID: string, element: Element | null, then?: 'edit' | 'show') => void;
 }
 
 export const WelcomePage = (props: Props) => {

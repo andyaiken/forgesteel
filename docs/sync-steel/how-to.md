@@ -12,6 +12,7 @@ You need the room's **join code** from the GM (it looks like `ABCDE-12345`).
    1. Enter the join code and tap **Find room**.
    2. Pick **A new seat** and type your name. If you've joined before on another device, pick **your own seat** instead.
    3. Tap **Join**. The app reloads, connected to the room.
+   4. **Heroes you made on syncsteel.app before joining** are listed under **Heroes on this device**. Tick the ones to bring into the room and tap **Bring … to the room**. The ones you leave out stay in this browser, and come back if you disconnect. The list stays on the Sync Steel page, so you can bring the rest in later.
 4. **Import your heroes:** **Heroes → Add → Import Hero Files**, and pick your `.ds-hero` files. They save to the room straight away.
 5. **Import homebrew:** **Library → Sourcebooks → Import a sourcebook**. Homebrew is shared by the whole room, so only one person needs to import each sourcebook.
 6. **On iPad or iPhone:** in Safari, tap **Share → Add to Home Screen**. Use that icon from then on. The installed app and Safari keep separate storage, so join once more inside the installed app (same seat).

@@ -1,4 +1,4 @@
-import { LIVE_PANELS, livePanelFiles, redirectFor } from '@/sync-steel/build/live-panels';
+import { LIVE_PANELS, livePanelFiles, mightRedirect, redirectFor } from '@/sync-steel/build/live-panels';
 import { LIVE_PANEL_COPIES, liveCopy } from '@/sync-steel/panels/live-copy';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LivePanels } from '@/sync-steel/panels/live-panels';
@@ -86,7 +86,17 @@ describe('the branded build\'s redirect', () => {
 			'src/sync-steel/panels/hero-vitals-modal.tsx',
 			'src/sync-steel/panels/hero-inventory-modal.tsx'
 		]);
-		expect(livePanelFiles()).toHaveLength(6);
+		expect(livePanelFiles()).toHaveLength(8);
+	});
+
+	it('swaps a hero\'s sourcebook choices for the wrapper that hides turned-off sourcebooks, which imports the original', () => {
+		const upstream = '/repo/src/components/panels/hero-sourcebooks/hero-sourcebooks-panel.tsx';
+
+		expect(redirectFor(root, upstream, '/repo/src/components/modals/hero-settings/hero-settings-modal.tsx')).toBe('/repo/src/sync-steel/panels/room-sourcebooks-panel.tsx');
+		expect(redirectFor(root, upstream, '/repo/src/sync-steel/panels/room-sourcebooks-panel.tsx')).toBeNull();
+		expect(mightRedirect('@/components/panels/hero-sourcebooks/hero-sourcebooks-panel')).toBe(true);
+		expect(mightRedirect('../hero-vitals/hero-vitals-modal')).toBe(true);
+		expect(mightRedirect('@/components/panels/hero-panel/hero-panel')).toBe(false);
 	});
 });
 

@@ -1,5 +1,6 @@
 import { type LiveStatus, PONG_TIMEOUT_MS, type SocketLike, type StampedHero, SyncSteelSocket, liveUrl } from '@/sync-steel/live/sync-steel-socket';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { RoomSourcebooks } from '@/sync-steel/logic/room-sourcebooks';
 import { sameHeroContent } from '@/sync-steel/live/sync-steel-heroes';
 
 class FakeSocket implements SocketLike {
@@ -46,6 +47,7 @@ let sockets: FakeSocket[];
 let statuses: LiveStatus[];
 let heroes: StampedHero[];
 let deleted: string[];
+let rules: RoomSourcebooks[];
 
 const create = () => new SyncSteelSocket({
 	host: 'https://api.example/',
@@ -53,6 +55,7 @@ const create = () => new SyncSteelSocket({
 	onHero: h => heroes.push(h),
 	onDeleted: id => deleted.push(id),
 	onStatus: status => statuses.push(status),
+	onSourcebooks: r => rules.push(r),
 	createSocket: url => {
 		const socket = new FakeSocket(url);
 		sockets.push(socket);
@@ -69,6 +72,7 @@ beforeEach(() => {
 	statuses = [];
 	heroes = [];
 	deleted = [];
+	rules = [];
 });
 
 afterEach(() => {
@@ -100,6 +104,28 @@ describe('SyncSteelSocket', () => {
 		expect(heroes.map(h => h.id)).toEqual([ 'a' ]);
 		expect(deleted).toEqual([ 'c' ]);
 		expect(socket.knownRevs()).toEqual({ a: 4, b: 7 });
+	});
+
+	it('passes on the sourcebooks the GM has turned off, on welcome and when they change', () => {
+		const socket = create();
+		socket.start();
+		last().open();
+		last().receive({ type: 'welcome', seat: { id: 'alice', isGm: false }, disabledSourcebooks: [ { id: 'steel-echoes', name: 'Steel Echoes' }, 'junk' ] });
+		last().receive({ type: 'sourcebooks', disabledSourcebooks: [] });
+
+		expect(rules).toEqual([
+			{ isGm: false, disabled: [ { id: 'steel-echoes', name: 'Steel Echoes' } ] },
+			{ isGm: false, disabled: [] }
+		]);
+	});
+
+	it('says the GM\'s devices aren\'t limited, and copes with an older server that sends no list', () => {
+		const socket = create();
+		socket.start();
+		last().open();
+		last().receive({ type: 'welcome', seat: { id: 'gm', isGm: true } });
+
+		expect(rules).toEqual([ { isGm: true, disabled: [] } ]);
 	});
 
 	it('reconnects with growing backoff, and catches up with what it has seen', () => {

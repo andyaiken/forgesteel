@@ -94,6 +94,9 @@ export interface SaveHeroInput {
 	data: JsonObject;
 	stampRev: number | null;
 	writer: HeroWriter;
+	// Runs on the hero as it will be stored (after any merge), with the live hero before it (none for a new
+	// hero). If it throws, the save changes nothing and the error reaches the caller.
+	check?: (data: JsonObject, previous: JsonObject | undefined) => void;
 }
 
 export interface SaveHeroResult {
@@ -409,6 +412,7 @@ export const createHeroStore = (
 			conflicts = result.conflicts;
 			warning = null;
 		}
+		input.check?.(data, live ? JSON.parse(live.data) as JsonObject : undefined);
 		const sentHash = hashOf(input.data);
 		const hash = data === input.data ? sentHash : hashOf(data);
 		const merged = hash !== sentHash;

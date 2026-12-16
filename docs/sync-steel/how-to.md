@@ -68,6 +68,7 @@ They're on the **Sync Steel** page on any GM device. The GM sees every player's 
 - **Backups → Restore from an export:** pick an export file. You'll see what would change before anything does. A restore never deletes anything, and heroes added since the export stay.
 - **Snapshots:** the server copies the whole database once nothing has changed for 6 hours, or at least about once a day during nonstop play. It keeps the newest 3, plus one from each of 2 earlier weeks. Each is named for the day its play started, so a game that runs past midnight is under the first day. **Restore…** works like restoring an export.
   - Snapshots are on the same server as your room, so they can't replace a downloaded export. If you want to keep one for longer, use **Download**.
+- **Sourcebooks for players:** turn a third-party, community or homebrew sourcebook off, and players can't use it. It leaves their Library and their heroes' sourcebook choices, and the server refuses a save that adds it to a hero. Heroes that already use it keep it; the section lists them. Your GM devices still see every sourcebook. A player's Library catches up the next time their app loads.
 - **Restore a hero:** go back to an earlier version of one hero. See [below](#restoring-a-hero).
 - **Join code → New join code:** if the code was lost or shared too widely. Devices that already joined stay signed in.
 - **Seats and devices:**

@@ -2,6 +2,7 @@ import { type AppEnv, type Principal, type Services } from '../services.ts';
 import { DATA_KEYS, requireDevice } from './auth.ts';
 import { HistoryError, type HistoryProblem, type SaveHeroResult } from '../store/heroes.ts';
 import { type JsonObject, isObject } from '../json.ts';
+import { SourcebookRuleError, describeRefusal, hiddenIdsForPlayer, hiddenIdsToStore, newlyAdded } from '../sourcebook-rules.ts';
 import { fail, readJson } from '../http.ts';
 import { Hono } from 'hono';
 import type { SeatDataKey } from '../store/seat-data.ts';
@@ -111,6 +112,8 @@ export const warehouseRoutes = (s: Services) => {
 		}
 
 		const ownerSeatId = existing ? existing.seat_id : principal.seatId;
+		// A player can't add a sourcebook the GM has turned off; a hero that already has one keeps it
+		const disabled = principal.isGm ? [] : s.rooms.getDisabledSourcebooks(principal.roomId);
 		let result: SaveHeroResult;
 		try {
 			result = s.heroes.save({
@@ -119,11 +122,21 @@ export const warehouseRoutes = (s: Services) => {
 				ownerSeatId: ownerSeatId,
 				data: data,
 				stampRev: stampRev,
-				writer: { seatId: principal.seatId, deviceId: principal.deviceId, sid: principal.sid, source: 'device' }
+				writer: { seatId: principal.seatId, deviceId: principal.deviceId, sid: principal.sid, source: 'device' },
+				check: (stored, previous) => {
+					const added = newlyAdded(disabled, stored, previous);
+					if (added.length > 0) {
+						throw new SourcebookRuleError(added);
+					}
+				}
 			});
 		} catch (error) {
 			if (error instanceof HistoryError) {
 				throw rejectSave(principal, id, data, error);
+			}
+			if (error instanceof SourcebookRuleError) {
+				s.log(`  hero ${id} not saved: it adds turned-off sourcebooks ${error.books.map(book => book.id).join(', ')}`);
+				throw fail(403, describeRefusal(error.books));
 			}
 			throw error;
 		}
@@ -156,15 +169,22 @@ export const warehouseRoutes = (s: Services) => {
 		return c.body(null, 204);
 	});
 
-	// Homebrew is shared by the whole room, because heroes depend on it
+	// Homebrew is shared by the whole room, because heroes depend on it, except what the GM turned off for players
+	const hiddenFrom = (principal: Principal) => {
+		return new Set(principal.isGm ? [] : s.rooms.getDisabledSourcebooks(principal.roomId).map(book => book.id));
+	};
+
 	app.get('/data/forgesteel-homebrew-settings', device, c => {
-		const rows = s.homebrew.list(c.get('principal').roomId);
+		const principal = c.get('principal');
+		const hidden = hiddenFrom(principal);
+		const rows = s.homebrew.list(principal.roomId).filter(row => !hidden.has(row.id));
 		return c.json({ data: rows.map(row => JSON.parse(row.data) as unknown) });
 	});
 
 	app.get('/data/forgesteel-homebrew-settings/:id', device, c => {
-		const row = s.homebrew.get(c.get('principal').roomId, c.req.param('id'));
-		if (!row || (row.deleted_at !== null)) {
+		const principal = c.get('principal');
+		const row = s.homebrew.get(principal.roomId, c.req.param('id'));
+		if (!row || (row.deleted_at !== null) || hiddenFrom(principal).has(row.id)) {
 			throw fail(404, 'Not found');
 		}
 		return c.json({ data: JSON.parse(row.data) as unknown });
@@ -184,7 +204,7 @@ export const warehouseRoutes = (s: Services) => {
 	app.delete('/data/forgesteel-homebrew-settings/:id', device, c => {
 		const principal = c.get('principal');
 		const row = s.homebrew.get(principal.roomId, c.req.param('id'));
-		if (!row || !s.homebrew.softDelete(principal.roomId, row.id)) {
+		if (!row || hiddenFrom(principal).has(row.id) || !s.homebrew.softDelete(principal.roomId, row.id)) {
 			throw fail(404, 'Not found');
 		}
 		const name = (JSON.parse(row.data) as JsonObject).name;
@@ -201,7 +221,25 @@ export const warehouseRoutes = (s: Services) => {
 		});
 	};
 	seatValue('/data/forgesteel-session', 'session');
-	seatValue('/data/forgesteel-hidden-setting-ids', 'hidden-setting-ids');
+
+	// A player's app also hides the sourcebooks the GM turned off (sourcebook-rules.ts)
+	app.get('/data/forgesteel-hidden-setting-ids', device, c => {
+		const principal = c.get('principal');
+		const stored = s.seatData.get(principal.seatId, 'hidden-setting-ids');
+		if (principal.isGm) {
+			return c.json({ data: stored });
+		}
+		return c.json({ data: hiddenIdsForPlayer(stored, s.rooms.getDisabledSourcebooks(principal.roomId)) });
+	});
+	app.put('/data/forgesteel-hidden-setting-ids', device, limitBody(s.bodyLimits.seatData), async c => {
+		const principal = c.get('principal');
+		const sent = await readJson(c);
+		const value = principal.isGm
+			? sent
+			: hiddenIdsToStore(sent, s.seatData.get(principal.seatId, 'hidden-setting-ids'), s.rooms.getDisabledSourcebooks(principal.roomId));
+		s.seatData.put(principal.seatId, 'hidden-setting-ids', value);
+		return c.body(null, 204);
+	});
 
 	const unmatched = (key: string) => {
 		if (DATA_KEYS.includes(key)) {

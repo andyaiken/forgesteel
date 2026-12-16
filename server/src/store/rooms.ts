@@ -1,4 +1,5 @@
 import type { DatabaseSync, SQLInputValue, StatementSync } from 'node:sqlite';
+import { type DisabledSourcebook, readDisabledSourcebooks } from '../sourcebook-rules.ts';
 import { transaction } from '../db/database.ts';
 
 export interface RoomRow {
@@ -9,6 +10,8 @@ export interface RoomRow {
 	created_at: string;
 	code_rotated_at: string;
 	last_export_at: string | null;
+	// JSON: DisabledSourcebook[] (migration 008)
+	disabled_sourcebooks: string;
 }
 
 export interface SeatRow {
@@ -61,6 +64,8 @@ export const createRoomStore = (db: DatabaseSync, nowIso: () => string, recordCh
 		findRoomByGmKey: db.prepare('SELECT * FROM rooms WHERE gm_key_hash = ?'),
 		setJoinCode: db.prepare('UPDATE rooms SET join_code_hash = ?, code_rotated_at = ? WHERE id = ?'),
 		setLastExport: db.prepare('UPDATE rooms SET last_export_at = ? WHERE id = ?'),
+		getDisabledSourcebooks: db.prepare('SELECT disabled_sourcebooks FROM rooms WHERE id = ?'),
+		setDisabledSourcebooks: db.prepare('UPDATE rooms SET disabled_sourcebooks = ?1 WHERE id = ?2 AND disabled_sourcebooks != ?1'),
 		insertSeat: db.prepare('INSERT INTO seats (id, room_id, name, is_gm, created_at) VALUES (?, ?, ?, ?, ?)'),
 		getSeat: db.prepare('SELECT * FROM seats WHERE id = ?'),
 		listSeats: db.prepare('SELECT * FROM seats WHERE room_id = ? ORDER BY is_gm DESC, name COLLATE NOCASE'),
@@ -102,6 +107,13 @@ export const createRoomStore = (db: DatabaseSync, nowIso: () => string, recordCh
 		markExported: (roomId: string) => {
 			sql.setLastExport.run(nowIso(), roomId);
 		},
+		// The sourcebooks the GM has turned off for players (sourcebook-rules.ts)
+		getDisabledSourcebooks: (roomId: string): DisabledSourcebook[] => {
+			const row = sql.getDisabledSourcebooks.get(roomId) as { disabled_sourcebooks: string } | undefined;
+			return row ? readDisabledSourcebooks(row.disabled_sourcebooks) : [];
+		},
+		// Whether that changed the list
+		setDisabledSourcebooks: (roomId: string, books: DisabledSourcebook[]) => change(sql.setDisabledSourcebooks, JSON.stringify(books), roomId),
 
 		createSeat: (seat: { id: string, roomId: string, name: string, isGm: boolean }) => {
 			change(sql.insertSeat, seat.id, seat.roomId, seat.name, seat.isGm ? 1 : 0, nowIso());

@@ -1,4 +1,5 @@
 import axios, { AxiosError, AxiosInstance, AxiosRequestConfig } from 'axios';
+import type { DisabledSourcebook } from '@/sync-steel/logic/room-sourcebooks';
 
 // A client for the Sync Steel api's own routes (server/README.md#api): creating and joining rooms,
 // and the GM's tools. Heroes and homebrew don't go through here: Forge Steel's own WarehouseService
@@ -56,11 +57,12 @@ export interface GmDevice {
 export interface GmSeat extends SeatSummary {
 	createdAt: string;
 	devices: GmDevice[];
-	heroes: { id: string, name: string, rev: number, updatedAt: string }[];
+	// disabledSourcebookIds: the turned-off sourcebooks the hero already used, which it keeps
+	heroes: { id: string, name: string, rev: number, updatedAt: string, disabledSourcebookIds: string[] }[];
 }
 
 export interface GmRoom {
-	room: { id: string, name: string, createdAt: string, codeRotatedAt: string | null, lastExportAt: string | null };
+	room: { id: string, name: string, createdAt: string, codeRotatedAt: string | null, lastExportAt: string | null, disabledSourcebooks: DisabledSourcebook[] };
 	seats: GmSeat[];
 }
 
@@ -243,6 +245,11 @@ export class SyncSteelDeviceApi {
 	createOwlbearToken = async () => (await this.request<{ deviceId: string, token: string }>({ method: 'POST', url: '/gm/owlbear', data: {} })).data;
 
 	getHost = () => this.host;
+
+	// Replaces the list of sourcebooks turned off for players
+	setDisabledSourcebooks = async (disabled: DisabledSourcebook[]) => {
+		return (await this.request<{ disabled: DisabledSourcebook[] }>({ method: 'PUT', url: '/gm/sourcebooks', data: { disabled: disabled } })).data.disabled;
+	};
 
 	rotateJoinCode = async () => (await this.request<{ joinCode: string }>({ method: 'POST', url: '/gm/join-code' })).data.joinCode;
 

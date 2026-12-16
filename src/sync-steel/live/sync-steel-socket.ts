@@ -1,3 +1,4 @@
+import { type RoomSourcebooks, RoomSourcebooksLogic } from '@/sync-steel/logic/room-sourcebooks';
 import { Hero } from '@/models/hero';
 
 // The live-sync connection to the Sync Steel api's hub (server/src/hub.ts). Plain TypeScript, no React,
@@ -25,6 +26,8 @@ export interface SyncSteelSocketOptions {
 	onHero: (hero: StampedHero) => void;
 	onDeleted: (heroId: string) => void;
 	onStatus: (status: LiveStatus, detail?: string) => void;
+	// The sourcebooks the GM has turned off for players, on welcome and whenever the GM changes them
+	onSourcebooks?: (rules: RoomSourcebooks) => void;
 	createSocket?: (url: string) => SocketLike;
 	random?: () => number;
 }
@@ -49,6 +52,7 @@ export class SyncSteelSocket {
 	private readonly revs = new Map<string, number>();
 	private socket: SocketLike | null = null;
 	private welcomed = false;
+	private isGm = false;
 	private stopped = true;
 	private attempts = 0;
 	private retryTimer: ReturnType<typeof setTimeout> | null = null;
@@ -158,10 +162,17 @@ export class SyncSteelSocket {
 			return;
 		}
 		switch (message.type) {
-			case 'welcome':
+			case 'welcome': {
 				this.welcomed = true;
 				this.attempts = 0;
+				const seat = message.seat as { isGm?: unknown } | undefined;
+				this.isGm = seat?.isGm === true;
+				this.options.onSourcebooks?.({ isGm: this.isGm, disabled: RoomSourcebooksLogic.parse(message.disabledSourcebooks) });
 				this.options.onStatus('live');
+				break;
+			}
+			case 'sourcebooks':
+				this.options.onSourcebooks?.({ isGm: this.isGm, disabled: RoomSourcebooksLogic.parse(message.disabledSourcebooks) });
 				break;
 			case 'hero': {
 				const hero = message.hero as StampedHero;

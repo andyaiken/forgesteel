@@ -2,6 +2,22 @@
 
 Decisions that change or refine the [research report](./forgesteel-owlbear-sync-report.md), newest first. Each says what was decided, why, and what it replaced. Setup and current state are in [SETUP.md](./SETUP.md).
 
+## Sourcebooks the GM turns off for players (15 Dec 2026)
+
+**Problem:** the GM added a paid Scion sourcebook to the room. Upstream Forge Steel also ships a free Scion class, in its *Steel Echoes* sourcebook, so players saw two Scions. The GM wanted players to use only the paid one, and to stop heroes being built from sourcebooks the table doesn't use.
+
+**Decision:** the GM panel has **Sourcebooks for players**, with a switch for each third-party, community and homebrew sourcebook. Official sourcebooks aren't offered: every new hero starts with them, so turning one off would refuse every new hero. The rules apply to players only, so the GM's devices still see and use everything. The room keeps the list (`rooms.disabled_sourcebooks`, migration 008) as `{ id, name }` pairs. The name is there because the server doesn't have the built-in sourcebooks, but its refusal message has to name them. `server/src/sourcebook-rules.ts` holds the rules:
+- **Homebrew:** the server doesn't send a turned-off homebrew sourcebook to players. It isn't in their list, and a GET or DELETE of it gets `404`.
+- **Built-in sourcebooks** are part of the app, so the server can't hold them back. Instead, a player's `forgesteel-hidden-setting-ids` reads with the turned-off ids added, and Forge Steel's Library hides them. When the app saves that list back, the server takes out the added ids again, unless the player had hidden one before. So turning a sourcebook back on brings it back.
+- **A hero's sourcebook choices:** the branded build swaps upstream's `HeroSourcebooksPanel` for a wrapper (`src/sync-steel/panels/room-sourcebooks-panel.tsx`), the same way it swaps the live drawers. The wrapper leaves turned-off sourcebooks out and says which ones the GM turned off. It gets the list from the live hub: in `welcome`, and as a `sourcebooks` message when the GM changes it. So a hero's choices change at once, but the Library changes only when the app next loads.
+- **Hero saves:** a player's save is refused with `403` if it adds a turned-off sourcebook to the hero's `sourcebookIDs`. The message names the sourcebook and tells the player to turn it off for the hero. The check runs on the hero as it will be stored, after the three-way merge. So a stale copy that still lists a sourcebook another device removed isn't refused. A refused save changes nothing.
+
+**Heroes that already use a turned-off sourcebook keep it.** Only a sourcebook the save adds is refused, and the wrapper still shows a sourcebook the hero uses, so the player can turn it off. The GM panel lists these heroes.
+
+**Room exports** carry the list. An import sets it only in a room that has no list yet, because an import never removes anything.
+
+**Limits:** the check is on `sourcebookIDs`, the sourcebooks a hero may use, not on its content. A hero file edited to drop the id but keep the class would get through. Players can still import their own copy of a sourcebook under a new id; this is about keeping the table's choices clear, not about security. `npm start` keeps upstream's panel, so only the branded build hides turned-off sourcebooks in a hero's choices.
+
 ## Local heroes after joining: copied on request (15 Dec 2026)
 
 **Problem:** a player who made a hero on syncsteel.app before joining a room didn't see it after joining. Joining switches Forge Steel to the room's Warehouse, so the hero list comes only from the room. The browser's own heroes stay in local storage, unseen.

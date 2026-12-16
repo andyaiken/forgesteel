@@ -32,6 +32,7 @@ export type PlayerMessage =
 	| EndTurnMessage
 	| InitiativeRollMessage
 	| PollVoteMessage
+	| ItemTakeMessage
 	| MiniMoveMessage
 	| MapPingSendMessage
 	| MapPingMessage
@@ -323,6 +324,15 @@ export interface EndTurnMessage {
 export interface InitiativeRollMessage {
 	kind: 'initiative-roll';
 	entryID: string;
+}
+
+/**
+ * Sent by a player: they take one of the items (by lot ID) the director offered (by its chat entry), for their hero.
+ */
+export interface ItemTakeMessage {
+	kind: 'item-take';
+	entryID: string;
+	lotID: string;
 }
 
 /**

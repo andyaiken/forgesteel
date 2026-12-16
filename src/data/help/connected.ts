@@ -28,7 +28,7 @@ const connectedPlayers: HelpTopic = {
 With **connected players**, each player joins your session from their own phone, tablet or computer. Once they've joined, they can:
 
 * Play a hero from your campaign's party, or bring one of their own; see [Joining a session](#/help/connected-joining).
-* Chat with you and with each other, in or out of character, and answer your polls; see [Chat](#/help/connected-chat).
+* Chat with you and with each other, in or out of character, answer your polls, and take items you offer; see [Chat](#/help/connected-chat).
 * Make rolls, and answer the rolls you ask for; see [Rolls](#/help/connected-rolls).
 * See the map you're sharing, move their own hero's mini, and ping squares; see [The shared map](#/help/connected-map).
 * Use their hero's abilities, choosing targets on the map; see [Using abilities](#/help/connected-abilities). You apply the results; see [Applying ability results](#/help/connected-outcomes).
@@ -133,7 +133,7 @@ If you can't connect at all, see [A player can't connect](#/help/faq-connected-p
 const connectedChat: HelpTopic = {
 	id: 'connected-chat',
 	title: 'Chat',
-	summary: 'Talking to the table, privately, or in character; and polls.',
+	summary: 'Talking to the table, privately, or in character; polls; and offering items.',
 	image: connectedChatImage,
 	featureFlag: FeatureFlags.connectedPlayers.code,
 	content: `
@@ -144,11 +144,13 @@ While you're [hosting](#/help/connected-hosting), the chat shows alongside the S
 * **To everyone** or **To** someone in particular - a message to one person is only seen by them and by whoever sent it, and has a padlock beside it. The director doesn't see messages between players.
 * **As yourself** or **As** your hero, in a language they know - for players who are playing a hero. A message in a language shows as gibberish to anyone whose hero doesn't know it. (The director understands every language.)
 
-Messages show as speech bubbles - yours on the right - with a run of messages from the same person grouped together. Game items appear in the chat too, as boxed cards: rolls and requests for rolls (see [Rolls](#/help/connected-rolls)), abilities that have been used (see [Using abilities](#/help/connected-abilities)), initiative (see [Rolling initiative](#/help/connected-initiative)), polls, and things that happen, such as a hero ending their turn.
+Messages show as speech bubbles - yours on the right - with a run of messages from the same person grouped together. Game items appear in the chat too, as boxed cards: rolls and requests for rolls (see [Rolls](#/help/connected-rolls)), abilities that have been used (see [Using abilities](#/help/connected-abilities)), initiative (see [Rolling initiative](#/help/connected-initiative)), polls, item offers, and things that happen, such as a hero ending their turn.
 
 **Polls** (directors): click **+** beside the chat, then **Ask a Question**, to ask players a question, such as which way the party goes or when to play next. Write the question and between two and eight answers, and choose which players to ask. Each player you ask chooses one answer, once, by clicking it on the poll's card (or under the chat). Everyone sees how many chose each answer, and who, as the answers come in. Tick **Anonymous** to show only how many chose each answer, never who; players then see the results once the poll ends. A poll ends when everyone you asked has answered, or when you click **End Poll**.
 
-The chat lasts as long as you're hosting. It's cleared when you stop, and it keeps the last 200 messages - though a roll someone hasn't answered yet, initiative no one has rolled, or a poll that hasn't ended, is never dropped.
+**Offering items** (directors): click **+** beside the chat, then **Offer Items**, to hand out treasure, such as three healing potions found in a chest. Add each item and how many of it there are, write a note if you like, and choose which players can take them (only players playing a hero can). Players decide between them who gets what: each clicks **Take** on an item's card to take one, and it goes straight into their hero's inventory, ready to use. Everyone sees how many are left and who has taken what. An offer ends when everything has been taken, or when you click **End Offer**.
+
+The chat lasts as long as you're hosting. It's cleared when you stop, and it keeps the last 200 messages - though a roll someone hasn't answered yet, initiative no one has rolled, or a poll or item offer that hasn't ended, is never dropped.
 `
 };
 

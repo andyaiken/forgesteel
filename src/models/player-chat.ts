@@ -1,6 +1,7 @@
 import { ConditionEndType, ConditionType } from '@/enums/condition-type';
 import { Ability } from '@/models/ability';
 import { Characteristic } from '@/enums/characteristic';
+import { Item } from '@/models/item';
 import { RollState } from '@/enums/roll-state';
 
 /**
@@ -48,6 +49,39 @@ export interface ChatEntry {
 	initiative?: ChatInitiative | null;
 	/** If this is the director asking players a question: the question, its answers, and how players have answered */
 	poll?: ChatPoll | null;
+	/** If this is the director offering items to players: the items, and who has taken which */
+	offer?: ChatItemOffer | null;
+}
+
+/**
+ * The director offering some items to players, such as three healing potions found in a chest: each player asked can take
+ * one at a time, while any are left, and it goes into their hero's inventory.
+ * It ends when every item has been taken, or when the director ends it.
+ */
+export interface ChatItemOffer {
+	lots: ChatItemLot[];
+	/** The players who can take them */
+	players: ChatParticipant[];
+	/** What's been taken so far, in the order it was taken */
+	takes: ChatItemTake[];
+	closed: boolean;
+}
+
+/**
+ * One kind of item on offer, and how many of it.
+ */
+export interface ChatItemLot {
+	id: string;
+	item: Item;
+	count: number;
+}
+
+/**
+ * One item taken from an offer (by lot ID), and by whom.
+ */
+export interface ChatItemTake {
+	lotID: string;
+	player: ChatParticipant;
 }
 
 /**

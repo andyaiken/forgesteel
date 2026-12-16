@@ -1,0 +1,24 @@
+.player-item-offer-modal {
+	padding: 0 20px 20px 20px;
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+
+	.player-item-offer-lot {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+
+		.player-item-offer-lot-name {
+			flex: 1 1 0;
+			min-width: 0;
+			overflow-wrap: anywhere;
+		}
+	}
+
+	.player-item-offer-players {
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+	}
+}

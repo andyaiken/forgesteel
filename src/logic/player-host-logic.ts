@@ -16,11 +16,13 @@ import { HeroLiveLogic } from '@/logic/hero-live-logic';
 import { HeroLogic } from '@/logic/hero-logic';
 import { HeroSubmitLogic } from '@/logic/hero-submit-logic';
 import { HeroSyncLogic } from '@/logic/hero-sync-logic';
+import { Item } from '@/models/item';
 import { MapMini } from '@/models/tactical-map';
 import { MapPing } from '@/models/map-ping';
 import { Monster } from '@/models/monster';
 import { MonsterLogic } from '@/logic/monster-logic';
 import { PlayerChatLogic } from '@/logic/player-chat-logic';
+import { PlayerItemLogic } from '@/logic/player-item-logic';
 import { PlayerMessage } from '@/models/player-message';
 import { PlayerPollLogic } from '@/logic/player-poll-logic';
 import { PlayerProtocolLogic } from '@/logic/player-protocol-logic';
@@ -346,6 +348,12 @@ export class PlayerHostLogic {
 				}
 				break;
 			}
+			case 'item-take': {
+				const participants = PlayerHostLogic.getParticipants(result.state.players, result.state.claims, world.campaignHeroes);
+				const self = participants.find(p => p.id === player.clientID) ?? { id: player.clientID, name: player.name };
+				PlayerHostLogic.takeItem(result, world, player, self, message.entryID, message.lotID);
+				break;
+			}
 			case 'mini-move':
 				PlayerHostLogic.receiveMiniMove(result, world, player, message.mapID, message.miniID, message.x, message.y, message.z, message.path, message.free === true);
 				break;
@@ -461,6 +469,33 @@ export class PlayerHostLogic {
 		// The claim is kept even before the hero list catches up, so it isn't tidied away meanwhile
 		result.state = { ...state, claims: next };
 		return [];
+	};
+
+	/**
+	 * A player takes one of the items the director offered: it goes into the inventory of the hero they're playing,
+	 * wherever that hero is live, and everyone sees who took it. A player who isn't playing a hero can't take anything.
+	 */
+	private static takeItem = (result: HostResult, world: HostWorld, player: ConnectedPlayer, self: ChatParticipant, entryID: unknown, lotID: unknown) => {
+		const entry = result.state.chatLog.find(e => e.id === entryID);
+		const hero = PlayerHostLogic.getPlayerHero(result.state, world, player.clientID);
+		if (!entry || !hero) {
+			return;
+		}
+		const taken = PlayerItemLogic.addTake(entry, self, lotID);
+		const lot = entry.offer?.lots.find(l => l.id === lotID);
+		if (!taken || !lot) {
+			return;
+		}
+		PlayerHostLogic.deliver(result, world, taken, true);
+		PlayerHostLogic.saveHero(result, world, PlayerItemLogic.giveItem(hero, lot.item));
+	};
+
+	/**
+	 * Save a change to a hero wherever it's live: the encounter's copy if it's in one, otherwise the hero list.
+	 */
+	private static saveHero = (result: HostResult, world: HostWorld, hero: Hero) => {
+		const session = HeroLiveLogic.setLiveEncounterHero(hero, world.session, world.selectedElementID);
+		result.saves.push(session ? { kind: 'session', session: session } : { kind: 'hero', hero: hero });
 	};
 
 	/**
@@ -1071,6 +1106,31 @@ export class PlayerHostLogic {
 		const entry = state.chatLog.find(e => e.id === entryID);
 		if (entry && entry.poll && !entry.poll.closed) {
 			PlayerHostLogic.deliver(result, world, PlayerPollLogic.close(entry), true);
+		}
+		return result;
+	};
+
+	/**
+	 * The director offers some items to some players (by client ID), with a note; each player can take them one at a time.
+	 */
+	static offerItems = (state: HostState, world: HostWorld, note: string, lots: { item: Item, count: number }[], playerIDs: string[]): HostResult => {
+		const result = PlayerHostLogic.result(state);
+		const participants = PlayerHostLogic.getParticipants(state.players, state.claims, world.campaignHeroes);
+		const entry = PlayerItemLogic.createOfferEntry(DIRECTOR_PARTICIPANT, note, lots, playerIDs, participants, world.now);
+		if (entry) {
+			PlayerHostLogic.deliver(result, world, entry, false);
+		}
+		return result;
+	};
+
+	/**
+	 * The director ends an item offer (by its chat entry): nothing more can be taken.
+	 */
+	static closeOffer = (state: HostState, world: HostWorld, entryID: string): HostResult => {
+		const result = PlayerHostLogic.result(state);
+		const entry = state.chatLog.find(e => e.id === entryID);
+		if (entry && entry.offer && !entry.offer.closed) {
+			PlayerHostLogic.deliver(result, world, PlayerItemLogic.close(entry), true);
 		}
 		return result;
 	};

@@ -7,7 +7,10 @@ import { Characteristic } from '@/enums/characteristic';
 import { Empty } from '@/components/controls/empty/empty';
 import { Hero } from '@/models/hero';
 import { InitiativeCard } from '@/components/panels/session-cards/initiative-card/initiative-card';
+import { Item } from '@/models/item';
+import { OfferCard } from '@/components/panels/session-cards/offer-card/offer-card';
 import { PlayerChatLogic } from '@/logic/player-chat-logic';
+import { PlayerItemOfferModal } from '@/components/modals/player-item-offer/player-item-offer-modal';
 import { PlayerPollLogic } from '@/logic/player-poll-logic';
 import { PlayerPollModal } from '@/components/modals/player-poll/player-poll-modal';
 import { PlayerRollLogic } from '@/logic/player-roll-logic';
@@ -16,6 +19,7 @@ import { PollCard } from '@/components/panels/session-cards/poll-card/poll-card'
 import { RollCard } from '@/components/panels/session-cards/roll-card/roll-card';
 import { RollRequestCard } from '@/components/panels/session-cards/roll-request-card/roll-request-card';
 import { RollState } from '@/enums/roll-state';
+import { Sourcebook } from '@/models/sourcebook';
 
 import './player-chat-panel.scss';
 
@@ -48,6 +52,14 @@ interface Props {
 	onVote?: (entryID: string, option: number) => void;
 	/** End a poll (by chat entry); only the director can */
 	onClosePoll?: (entryID: string) => void;
+	/** For showing items, and (for the director) choosing them to offer */
+	sourcebooks?: Sourcebook[];
+	/** Offer some items to some players, with a note; only the director can */
+	onOfferItems?: (note: string, lots: { item: Item, count: number }[], playerIDs: string[]) => void;
+	/** Take one of an offer's items (by chat entry and lot) for your hero */
+	onTakeItem?: (entryID: string, lotID: string) => void;
+	/** End an item offer (by chat entry); only the director can */
+	onCloseOffer?: (entryID: string) => void;
 }
 
 // Messages from the same speaker this close together are shown as one run
@@ -72,6 +84,8 @@ export const PlayerChatPanel = (props: Props) => {
 	const [ rolling, setRolling ] = useState<{ request: ChatRollRequest | null, mode?: 'roll' | 'ask' } | null>(null);
 	// The director's dialog for asking a question
 	const [ polling, setPolling ] = useState(false);
+	// The director's dialog for offering items
+	const [ offering, setOffering ] = useState(false);
 
 	// If the person being talked to leaves, go back to everyone
 	const recipient = props.recipients.some(r => r.id === to) ? to : EVERYONE;
@@ -118,6 +132,9 @@ export const PlayerChatPanel = (props: Props) => {
 	if (props.onRequestPoll) {
 		actions.push({ key: 'poll', label: 'Ask a Question', onClick: () => setPolling(true) });
 	}
+	if (props.onOfferItems) {
+		actions.push({ key: 'offer', label: 'Offer Items', onClick: () => setOffering(true) });
+	}
 
 	// Rolls, requests for them, abilities and initiative are game items: cards across the whole width rather than speech
 	const getCard = (entry: ChatEntry) => {
@@ -141,6 +158,19 @@ export const PlayerChatPanel = (props: Props) => {
 					disabled={props.disabled}
 					onVote={props.onVote ? option => props.onVote!(entry.id, option) : undefined}
 					onClose={props.onClosePoll ? () => props.onClosePoll!(entry.id) : undefined}
+				/>
+			);
+		}
+		if (entry.offer) {
+			return (
+				<OfferCard
+					entry={entry}
+					offer={entry.offer}
+					selfID={props.selfID}
+					sourcebooks={props.sourcebooks ?? []}
+					disabled={props.disabled}
+					onTake={props.onTakeItem ? lotID => props.onTakeItem!(entry.id, lotID) : undefined}
+					onClose={props.onCloseOffer ? () => props.onCloseOffer!(entry.id) : undefined}
 				/>
 			);
 		}
@@ -173,7 +203,7 @@ export const PlayerChatPanel = (props: Props) => {
 	};
 
 	// A message someone said (not a game item)
-	const isMessage = (entry: ChatEntry | undefined) => !!entry && !entry.notice && !entry.roll && !entry.request && !entry.ability && !entry.initiative && !entry.poll;
+	const isMessage = (entry: ChatEntry | undefined) => !!entry && !entry.notice && !entry.roll && !entry.request && !entry.ability && !entry.initiative && !entry.poll && !entry.offer;
 
 	// Whether two messages in a row are from the same speaker, to the same people, in the same language, within a few minutes:
 	// if so they're shown as one run of bubbles, with the speaker named once and the tail only on the last
@@ -224,7 +254,7 @@ export const PlayerChatPanel = (props: Props) => {
 						props.entries.map((entry, n) => entry.notice
 							// Something that happened in the game: a line across the chat, not a speech bubble
 							? <div key={entry.id} className='player-chat-notice'>{entry.notice} <span className='player-chat-entry-time'>{PlayerChatLogic.formatTime(entry.sentAt)}</span></div>
-							: (entry.roll || entry.request || entry.ability || entry.initiative || entry.poll)
+							: (entry.roll || entry.request || entry.ability || entry.initiative || entry.poll || entry.offer)
 								? <div key={entry.id}>{getCard(entry)}</div>
 								: getMessage(entry, n))
 				}
@@ -304,7 +334,7 @@ export const PlayerChatPanel = (props: Props) => {
 								rootClassName='player-chat-actions-menu'
 								disabled={props.disabled}
 							>
-								<Button className='player-chat-actions' icon={<PlusOutlined />} title='Roll, ask for a roll, or ask a question' />
+								<Button className='player-chat-actions' icon={<PlusOutlined />} title='Roll, ask for a roll, ask a question, or offer items' />
 							</Dropdown>
 							: null
 					}
@@ -332,6 +362,18 @@ export const PlayerChatPanel = (props: Props) => {
 							players={props.recipients.filter(r => r.id !== DIRECTOR_CHAT_ID)}
 							onAsk={props.onRequestPoll}
 							onClose={() => setPolling(false)}
+						/>
+					</Drawer>
+					: null
+			}
+			{
+				props.onOfferItems ?
+					<Drawer open={offering} onClose={() => setOffering(false)} closeIcon={null} size={500} destroyOnHidden={true}>
+						<PlayerItemOfferModal
+							players={props.recipients.filter(r => r.id !== DIRECTOR_CHAT_ID)}
+							sourcebooks={props.sourcebooks ?? []}
+							onOffer={props.onOfferItems}
+							onClose={() => setOffering(false)}
 						/>
 					</Drawer>
 					: null

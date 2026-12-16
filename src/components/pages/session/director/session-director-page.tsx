@@ -829,6 +829,9 @@ export const SessionDirectorPage = (props: Props) => {
 										onRollInitiative={playerHost.rollInitiative}
 										onRequestPoll={playerHost.requestPoll}
 										onClosePoll={playerHost.closePoll}
+										sourcebooks={props.sourcebooks}
+										onOfferItems={playerHost.offerItems}
+										onCloseOffer={playerHost.closeOffer}
 										heroes={[ ...(session.encounters.flatMap(e => e.heroes)), ...heroes ]}
 									/>
 								</div>

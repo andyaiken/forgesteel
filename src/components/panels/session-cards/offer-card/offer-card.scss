@@ -1,0 +1,12 @@
+.player-chat-offer {
+	.player-chat-offer-lot {
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+	}
+
+	.player-chat-offer-takers {
+		font-size: 12px;
+		padding-left: 4px;
+	}
+}

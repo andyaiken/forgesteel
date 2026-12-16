@@ -9,6 +9,7 @@ import { Campaign } from '@/models/campaign';
 import { CampaignHeroSync } from '@/logic/campaign-hero-sync';
 import { FeatureFlags } from '@/utils/feature-flags';
 import { Hero } from '@/models/hero';
+import { Item } from '@/models/item';
 import { MapPing } from '@/models/map-ping';
 import { PlayerChatLogic } from '@/logic/player-chat-logic';
 import { PlayerSyncLogic } from '@/logic/player-sync-logic';
@@ -92,6 +93,10 @@ export interface PlayerHost {
 	requestPoll: (question: string, options: string[], anonymous: boolean, playerIDs: string[]) => void;
 	/** End a poll (by its chat entry): no more answers */
 	closePoll: (entryID: string) => void;
+	/** Offer some items to some players (by client ID), with a note: each can take them one at a time, into their hero's inventory */
+	offerItems: (note: string, lots: { item: Item, count: number }[], playerIDs: string[]) => void;
+	/** End an item offer (by its chat entry): nothing more can be taken */
+	closeOffer: (entryID: string) => void;
 	/** Deal with what an ability did: one part of one target's (by its mini), all of one target's, or all of them; accepting, or skipping */
 	resolveOutcome: (entryID: string, miniID: string | null, part: number | null, accept: boolean) => void;
 	/** Ask for initiative to be rolled for an encounter (by ID): anyone can roll it */
@@ -139,10 +144,21 @@ export const usePlayerHost = (active: boolean, files: SharedFile[], onPing?: (pi
 	onMeasureRef.current = onMeasure;
 	const session = useSession();
 	const heroes = useHeroes();
+	// What messages are handled against: the saved session and heroes, along with any changes hosting has saved that haven't come back yet
+	// (so two messages close together, such as a player taking two items, don't both start from the same hero);
+	// they're replaced by what's saved whenever it changes
 	const sessionRef = useRef(session);
-	sessionRef.current = session;
+	const savedSessionRef = useRef(session);
+	if (savedSessionRef.current !== session) {
+		savedSessionRef.current = session;
+		sessionRef.current = session;
+	}
 	const heroesRef = useRef(heroes);
-	heroesRef.current = heroes;
+	const savedHeroesRef = useRef(heroes);
+	if (savedHeroesRef.current !== heroes) {
+		savedHeroesRef.current = heroes;
+		heroesRef.current = heroes;
+	}
 	const sourcebooks = useSourcebooks();
 	const sourcebooksRef = useRef(sourcebooks);
 	sourcebooksRef.current = sourcebooks;
@@ -222,6 +238,11 @@ export const usePlayerHost = (active: boolean, files: SharedFile[], onPing?: (pi
 			result.outbox.forEach(o => transport.send(o.message, o.to));
 		}
 		result.saves.forEach(save => {
+			if (save.kind === 'hero') {
+				heroesRef.current = heroesRef.current.map(h => h.id === save.hero.id ? save.hero : h);
+			} else {
+				sessionRef.current = save.session;
+			}
 			const saved = save.kind === 'hero' ? dataManagerRef.current.saveHero(save.hero) : dataManagerRef.current.saveSession(save.session);
 			saved.catch(err => console.error(err));
 		});
@@ -489,6 +510,18 @@ export const usePlayerHost = (active: boolean, files: SharedFile[], onPing?: (pi
 		}
 	};
 
+	const offerItems = (note: string, lots: { item: Item, count: number }[], playerIDs: string[]) => {
+		if (transportRef.current) {
+			apply(PlayerHostLogic.offerItems(getState(), getWorld(), note, lots, playerIDs));
+		}
+	};
+
+	const closeOffer = (entryID: string) => {
+		if (transportRef.current) {
+			apply(PlayerHostLogic.closeOffer(getState(), getWorld(), entryID));
+		}
+	};
+
 	// The director applies (or dismisses) what an ability did to one of its targets (an ability they used themselves can be dealt with without hosting)
 	const resolveOutcome = (entryID: string, miniID: string | null, part: number | null, accept: boolean) => {
 		apply(PlayerHostLogic.resolveOutcome(getState(), getWorld(), entryID, miniID, part, accept));
@@ -528,6 +561,8 @@ export const usePlayerHost = (active: boolean, files: SharedFile[], onPing?: (pi
 		requestRoll: requestRoll,
 		requestPoll: requestPoll,
 		closePoll: closePoll,
+		offerItems: offerItems,
+		closeOffer: closeOffer,
 		resolveOutcome: resolveOutcome,
 		requestInitiative: requestInitiative,
 		rollInitiative: rollInitiative,

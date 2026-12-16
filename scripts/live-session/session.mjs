@@ -391,6 +391,52 @@ export const answerPoll = async (page, option) => {
 };
 
 /**
+ * The director offers items (each { name, count }, found by searching the item list) to every connected player playing a hero, with a note.
+ */
+export const offerItems = async (page, note, items) => {
+	await openChatAction(page, 'Offer Items');
+	const modal = page.locator('.ant-drawer-open .player-item-offer-modal');
+	await modal.waitFor();
+	await modal.getByPlaceholder(/^Note/).fill(note);
+	for (const { name, count } of items) {
+		await modal.getByRole('button', { name: 'Add an Item' }).click();
+		const picker = page.locator('.ant-drawer-open .item-select-modal');
+		await picker.waitFor();
+		const search = page.locator('.ant-drawer-open').last().getByPlaceholder('Search');
+		await search.fill(name);
+		// The search applies once the box loses focus
+		await search.press('Tab');
+		const row = picker.locator('.ant-collapse-item', { hasText: name }).first();
+		await waitUntil(async () => (await picker.locator('.ant-collapse-item').count()) <= 5, 'the item list to be searched');
+		await row.locator('button[title="Select"]').click();
+		await picker.waitFor({ state: 'detached' });
+		const lot = modal.locator('.player-item-offer-lot', { hasText: name });
+		for (let n = 1; n < count; n++) {
+			await lot.locator('.number-spin .spin-button').last().click();
+		}
+	}
+	await modal.getByRole('button', { name: 'Offer', exact: true }).click();
+};
+
+/**
+ * A player takes one of an item (by name) from an offer in the chat.
+ */
+export const takeItem = async (page, name) => {
+	const button = chatPanel(page).locator('.player-chat-offer .ant-collapse-item', { hasText: name }).first().getByRole('button', { name: 'Take', exact: true });
+	// While a take is on its way the button is disabled, so this waits for the last one to land
+	await button.click();
+};
+
+/**
+ * The names of the items in a hero's inventory, as this device has saved them.
+ */
+export const getSavedInventory = (page, heroName) => page.evaluate(async name => {
+	const lf = (await import('/node_modules/.vite/deps/localforage.js')).default;
+	const heroes = (await lf.getItem('forgesteel-heroes')) ?? [];
+	return heroes.find(h => h.name === name)?.state.inventory.map(i => i.name) ?? null;
+}, heroName);
+
+/**
  * Makes a roll nobody asked for: plain dice.
  */
 export const rollDice = async page => {

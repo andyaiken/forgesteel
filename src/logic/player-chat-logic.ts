@@ -134,7 +134,7 @@ export class PlayerChatLogic {
 	};
 
 	/**
-	 * Whether an entry is still in play: a request for a roll that someone it asked hasn't answered, initiative no one has rolled, or a poll that hasn't ended.
+	 * Whether an entry is still in play: a request for a roll that someone it asked hasn't answered, initiative no one has rolled, or a poll or item offer that hasn't ended.
 	 */
 	static isOpen = (entry: ChatEntry) => {
 		if (entry.initiative) {
@@ -142,6 +142,9 @@ export class PlayerChatLogic {
 		}
 		if (entry.poll) {
 			return !entry.poll.closed;
+		}
+		if (entry.offer) {
+			return !entry.offer.closed;
 		}
 		const request = entry.request;
 		return !!request && request.players.some(p => !(request.results ?? []).some(r => r.player.id === p.id));

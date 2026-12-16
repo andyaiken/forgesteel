@@ -6,6 +6,7 @@ import { CaptainBonusType } from '@/enums/captain-bonus-type';
 import { CaptainLogic } from '@/logic/captain-logic';
 import { Characteristic } from '@/enums/characteristic';
 import { ConditionType } from '@/enums/condition-type';
+import { ConsumableData } from '@/data/items/consumable-data';
 import { DIRECTOR_CHAT_ID } from '@/models/player-chat';
 import { EncounterLogic } from '@/logic/encounter-logic';
 import { FactoryLogic } from '@/logic/factory-logic';
@@ -179,6 +180,36 @@ describe('PlayerHostLogic', () => {
 		const ended = PlayerHostLogic.closePoll(answered.state, world, entry.id);
 		expect(ended.state.chatLog[0].poll?.closed).toBe(true);
 		expect(PlayerHostLogic.receive(ended.state, world, vote, 'p-bob').outbox).toEqual([]);
+	});
+
+	test('offered items go into the inventory of the hero a player is playing, wherever it\'s live', () => {
+		const world = createWorld();
+		const offered = PlayerHostLogic.offerItems(createJoined(world), world, 'In the chest', [ { item: ConsumableData.healingPotion, count: 2 } ], [ 'ann', 'bob' ]);
+		expect(kinds(offered.outbox)).toEqual([ 'chat', 'chat' ]);
+		const entry = offered.state.chatLog[0];
+		const take: PlayerMessage = { kind: 'item-take', entryID: entry.id, lotID: entry.offer!.lots[0].id };
+
+		const taken = PlayerHostLogic.receive(offered.state, world, take, 'p-ann');
+		expect(taken.state.chatLog[0].offer?.takes.map(t => t.player.id)).toEqual([ 'ann' ]);
+		expect(kinds(taken.outbox)).toEqual([ 'chat-update', 'chat-update' ]);
+		const save = taken.saves[0];
+		expect(save.kind === 'hero' && save.hero.id).toBe('keth');
+		expect(save.kind === 'hero' && save.hero.state.inventory.map(i => i.name)).toEqual([ 'Healing Potion' ]);
+
+		// Bob isn't playing a hero, so has nowhere to put it
+		expect(PlayerHostLogic.receive(taken.state, world, take, 'p-bob').outbox).toEqual([]);
+
+		// In an encounter, the encounter's copy of the hero gets it
+		const encounter = { ...FactoryLogic.createEncounter(), heroes: [ Utils.copy(world.heroes[0]) ] };
+		const inEncounter = { ...world, session: { ...world.session, encounters: [ encounter ] } };
+		const fought = PlayerHostLogic.receive(taken.state, inEncounter, take, 'p-ann');
+		const sessionSave = fought.saves[0];
+		expect(sessionSave.kind === 'session' && sessionSave.session.encounters[0].heroes[0].state.inventory).toHaveLength(1);
+		expect(fought.state.chatLog[0].offer?.closed).toBe(true);
+
+		const ended = PlayerHostLogic.closeOffer(offered.state, world, entry.id);
+		expect(ended.state.chatLog[0].offer?.closed).toBe(true);
+		expect(PlayerHostLogic.receive(ended.state, world, take, 'p-ann').outbox).toEqual([]);
 	});
 
 	test('in an anonymous poll, players aren\'t told who answered what', () => {

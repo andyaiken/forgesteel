@@ -23,7 +23,8 @@ import './item-select-modal.scss';
 interface Props {
 	types: ItemType[];
 	sourcebooks: Sourcebook[];
-	hero: Hero;
+	/** The hero choosing, if any; without one, every item is shown, whoever can use it */
+	hero?: Hero;
 	onClose: () => void;
 	onSelect: (item: Item) => void;
 	onCustomize?: () => void;
@@ -55,7 +56,7 @@ export const ItemSelectModal = (props: Props) => {
 
 	const items = [ ...SourcebookLogic.getItems(props.sourcebooks), ImbuedItemData.imbuedArmor, ImbuedItemData.imbuedImplement, ImbuedItemData.imbuedWeapon ]
 		.filter(item => props.types.includes(item.type))
-		.filter(item => !showUsableOnly || HeroLogic.canUseItem(props.hero, item))
+		.filter(item => !showUsableOnly || !props.hero || HeroLogic.canUseItem(props.hero, item))
 		.filter(item => showTypes[item.type])
 		.filter(item => Utils.textMatches([
 			item.name,
@@ -97,7 +98,11 @@ export const ItemSelectModal = (props: Props) => {
 										</>
 										: null
 								}
-								<Toggle label='Only show items you can use' value={showUsableOnly} onChange={setShowUsableOnly} />
+								{
+									props.hero ?
+										<Toggle label='Only show items you can use' value={showUsableOnly} onChange={setShowUsableOnly} />
+										: null
+								}
 							</div>
 						</Expander>
 						<Divider />

@@ -21,6 +21,7 @@ import {
 	getChat,
 	getSavedHeroes,
 	getSavedInitiative,
+	getSavedInventory,
 	getSavedMiniPosition,
 	getSavedTurnState,
 	getStatus,
@@ -28,12 +29,14 @@ import {
 	inHostingDialog,
 	joinPlayer,
 	longPressMap,
+	offerItems,
 	openTurnScreen,
 	rollDice,
 	sendChat,
 	shareMap,
 	startHeroTurn,
 	stopHosting,
+	takeItem,
 	waitForChat,
 	waitForStatus,
 	useAbility,
@@ -250,6 +253,28 @@ export const checks = [
 			const ended = await waitUntil(async () => (await getChat(Bob)).find(c => c.includes('Comfortable?') && c.includes('Ended')) ?? null, 'the anonymous poll ended');
 			assert.match(ended, /No \| 1/);
 			assert.ok(!ended.includes('Ann'), 'Bob saw who answered an anonymous poll');
+		}
+	},
+	{
+		name: 'offer-items',
+		description: 'The director offers three healing potions; players playing heroes take them, and each lands in that hero\'s inventory',
+		run: async ({ director, players: { Ann, Bob } }) => {
+			await claimHero(Ann, 'Keth');
+			await claimHero(Bob, 'Lliarion');
+			await offerItems(director, 'In the chest', [ { name: 'Healing Potion', count: 3 } ]);
+			await waitForChat(Ann, 'In the chest');
+			await waitForChat(Bob, 'In the chest');
+
+			await takeItem(Ann, 'Healing Potion');
+			await waitUntil(async () => (await getChat(Ann)).some(c => c.includes('2 of 3 left')), 'Ann\'s take arrives');
+			await takeItem(Ann, 'Healing Potion');
+			await takeItem(Bob, 'Healing Potion');
+			const card = await waitUntil(async () => (await getChat(Bob)).find(c => c.includes('In the chest') && c.includes('Ended')) ?? null, 'the offer ended on Bob\'s card');
+			assert.match(card, /Taken by Keth \(Ann\) ×2, You|Taken by You, Keth \(Ann\) ×2/);
+
+			// Taken one after the other, each potion is added to the hero as the last one left it
+			const potions = async heroName => ((await getSavedInventory(director, heroName)) ?? []).filter(i => i === 'Healing Potion').length;
+			await waitUntil(async () => (await potions('Keth') === 2) && (await potions('Lliarion') === 1), 'two potions for Keth and one for Lliarion');
 		}
 	},
 	{

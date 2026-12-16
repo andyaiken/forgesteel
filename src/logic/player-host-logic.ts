@@ -1,6 +1,8 @@
 import { ChatEntry, ChatParticipant, DIRECTOR_CHAT_ID, RollSpec } from '@/models/player-chat';
 import { HeroClaimLogic, HeroClaims } from '@/logic/hero-claim-logic';
+import { HeroTokenLogic, HeroTokenSpend } from '@/logic/hero-token-logic';
 import { MapMeasure, SharedMapMeasure } from '@/models/map-measure';
+import { TableActor, TableHero, TableItem } from '@/models/table';
 import { Ability } from '@/models/ability';
 import { AbilityData } from '@/data/ability-data';
 import { AbilityLogic } from '@/logic/ability-logic';
@@ -31,6 +33,7 @@ import { PlayerSyncLogic } from '@/logic/player-sync-logic';
 import { RollState } from '@/enums/roll-state';
 import { Session } from '@/models/session';
 import { Sourcebook } from '@/models/sourcebook';
+import { TableLogic } from '@/logic/table-logic';
 import { TacticalMapLogic } from '@/logic/tactical-map-logic';
 import { Utils } from '@/utils/utils';
 
@@ -74,6 +77,8 @@ export interface HostState {
 	peerAssets: Record<string, string[]>;
 	/** What each player (by client ID) was last sent as their hero, so it's only sent again when it changes */
 	sentHeroes: Record<string, string>;
+	/** What each player (by client ID) was last sent of the table, so it's only sent again when it changes */
+	sentTables: Record<string, string>;
 	/** Large files from the heroes sent (such as portraits), in case a player asks for them again */
 	heroAssets: Record<string, string>;
 	/** What players were last sent of the session */
@@ -154,6 +159,7 @@ export class PlayerHostLogic {
 			blockedClientIDs: [],
 			peerAssets: {},
 			sentHeroes: {},
+			sentTables: {},
 			heroAssets: {},
 			sync: sync,
 			pingTimes: {},
@@ -278,9 +284,106 @@ export class PlayerHostLogic {
 		Object.values(result.state.players)
 			.filter(p => PlayerChatLogic.isVisibleTo(entry, p.clientID))
 			.forEach(p => {
-				const forReader = PlayerChatLogic.forReader(entry, p.clientID, PlayerHostLogic.getKnows(result.state, world, p.clientID));
+				const forReader = PlayerChatLogic.forReader(entry, p.clientID, PlayerHostLogic.getKnows(result.state, world, p.clientID), result.state.claims[p.clientID]?.heroID ?? null);
 				result.outbox.push({ message: replace ? { kind: 'chat-update', entry: forReader } : { kind: 'chat', entry: forReader }, to: p.peerID });
 			});
+	};
+
+	/**
+	 * Send a player what they can see of the table, if it has changed since they were last sent it (or always, with force).
+	 */
+	private static sendTable = (result: HostResult, world: HostWorld, peerID: string, clientID: string, force: boolean) => {
+		const items = TableLogic.getForPlayer(world.session.table, result.state.claims[clientID]?.heroID ?? null);
+		const heroTokens = world.session.heroTokens;
+		const json = JSON.stringify({ items, heroTokens });
+		if (!force && (result.state.sentTables[clientID] === json)) {
+			return;
+		}
+		result.state = { ...result.state, sentTables: { ...result.state.sentTables, [clientID]: json } };
+		result.outbox.push({ message: { kind: 'table', items: items, heroTokens: heroTokens }, to: peerID });
+	};
+
+	/**
+	 * The session as this result leaves it: with any change it has already made, so further changes build on it.
+	 */
+	private static getSession = (result: HostResult, world: HostWorld): Session => {
+		const saved = result.saves.filter(s => s.kind === 'session').pop();
+		return saved && (saved.kind === 'session') ? saved.session : world.session;
+	};
+
+	/**
+	 * Save the session, in place of any change this result has already made to it.
+	 */
+	private static setSession = (result: HostResult, session: Session) => {
+		result.saves = [ ...result.saves.filter(s => s.kind !== 'session'), { kind: 'session', session: session } ];
+	};
+
+	/**
+	 * Save a change to a hero wherever it's live: the encounter's copy if it's in one, otherwise the hero list.
+	 */
+	private static saveHero = (result: HostResult, world: HostWorld, hero: Hero) => {
+		const session = HeroLiveLogic.setLiveEncounterHero(hero, PlayerHostLogic.getSession(result, world), world.selectedElementID);
+		if (session) {
+			PlayerHostLogic.setSession(result, session);
+		} else {
+			result.saves.push({ kind: 'hero', hero: hero });
+		}
+	};
+
+	/**
+	 * An item on the table (by ID), as this result leaves it.
+	 */
+	private static getTableItem = (result: HostResult, world: HostWorld, itemID: unknown) => {
+		return PlayerHostLogic.getSession(result, world).table.find(i => i.id === itemID) ?? null;
+	};
+
+	/**
+	 * Put something on the table, and say so in the log.
+	 */
+	private static putOnTable = (result: HostResult, world: HostWorld, item: TableItem) => {
+		const session = PlayerHostLogic.getSession(result, world);
+		PlayerHostLogic.setSession(result, { ...session, table: TableLogic.add(session.table, item) });
+		const notice = TableLogic.describe(item);
+		if (notice) {
+			PlayerHostLogic.deliver(result, world, PlayerChatLogic.createNotice(DIRECTOR_PARTICIPANT, notice, world.now), false);
+		}
+	};
+
+	/**
+	 * Put a changed item back on the table; or, if it's been dealt with, take it off and put its record in the log.
+	 */
+	private static updateOnTable = (result: HostResult, world: HostWorld, item: TableItem) => {
+		if (TableLogic.isFinished(item)) {
+			PlayerHostLogic.takeOffTable(result, world, item);
+			return;
+		}
+		const session = PlayerHostLogic.getSession(result, world);
+		PlayerHostLogic.setSession(result, { ...session, table: TableLogic.replace(session.table, item) });
+	};
+
+	/**
+	 * Take an item off the table, as it is, and put its record in the log.
+	 */
+	private static takeOffTable = (result: HostResult, world: HostWorld, item: TableItem) => {
+		const session = PlayerHostLogic.getSession(result, world);
+		const finished = TableLogic.finish(session.table, item, world.now);
+		PlayerHostLogic.setSession(result, { ...session, table: finished.table });
+		PlayerHostLogic.deliver(result, world, finished.record, false);
+	};
+
+	/**
+	 * Who a player is, as the table keeps it: the hero they're playing (if any), and their name.
+	 */
+	private static getActor = (state: HostState, world: HostWorld, player: ConnectedPlayer): TableActor => {
+		const hero = PlayerHostLogic.getPlayerHero(state, world, player.clientID);
+		return { heroID: hero ? hero.id : null, heroName: hero ? (hero.name || 'Unnamed Hero') : null, playerName: player.name };
+	};
+
+	/**
+	 * The campaign's heroes with these IDs, as the table names them.
+	 */
+	private static getTableHeroes = (world: HostWorld, heroIDs: string[]): TableHero[] => {
+		return world.campaignHeroes.filter(h => heroIDs.includes(h.id)).map(h => ({ id: h.id, name: h.name || 'Unnamed Hero' }));
 	};
 
 	// #endregion
@@ -324,7 +427,7 @@ export class PlayerHostLogic {
 				PlayerHostLogic.receiveChat(result, world, player, message.to, message.text, message.asHero, message.language);
 				break;
 			case 'roll-send':
-				PlayerHostLogic.receiveRoll(result, world, player, message.spec, message.characteristic, message.rollState, message.modifier, message.requestID);
+				PlayerHostLogic.receiveRoll(result, world, player, message.spec, message.characteristic, message.rollState, message.modifier, message.itemID);
 				break;
 			case 'ability-use':
 				PlayerHostLogic.receiveAbilityUse(result, world, player, message.abilityID, message.rollState, message.targetIDs, message.actorID);
@@ -332,28 +435,27 @@ export class PlayerHostLogic {
 			case 'end-turn':
 				PlayerHostLogic.receiveEndTurn(result, world, player);
 				break;
-			case 'initiative-roll': {
-				const participants = PlayerHostLogic.getParticipants(result.state.players, result.state.claims, world.campaignHeroes);
-				const self = participants.find(p => p.id === player.clientID) ?? { id: player.clientID, name: player.name };
-				PlayerHostLogic.rollForInitiative(result, world, message.entryID, self);
-				break;
-			}
-			case 'poll-vote': {
-				const participants = PlayerHostLogic.getParticipants(result.state.players, result.state.claims, world.campaignHeroes);
-				const self = participants.find(p => p.id === player.clientID) ?? { id: player.clientID, name: player.name };
-				const entry = result.state.chatLog.find(e => e.id === message.entryID);
-				const voted = entry ? PlayerPollLogic.addVote(entry, self, message.option) : null;
-				if (voted) {
-					PlayerHostLogic.deliver(result, world, voted, true);
+			case 'hero-token-spend': {
+				const hero = PlayerHostLogic.getPlayerHero(state, world, player.clientID);
+				if (hero && HeroTokenLogic.isSpend(message.spend)) {
+					PlayerHostLogic.spendTokens(result, world, hero.id, message.spend);
 				}
 				break;
 			}
-			case 'item-take': {
-				const participants = PlayerHostLogic.getParticipants(result.state.players, result.state.claims, world.campaignHeroes);
-				const self = participants.find(p => p.id === player.clientID) ?? { id: player.clientID, name: player.name };
-				PlayerHostLogic.takeItem(result, world, player, self, message.entryID, message.lotID);
+			case 'initiative-roll':
+				PlayerHostLogic.rollForInitiative(result, world, message.itemID, PlayerHostLogic.getActor(state, world, player));
+				break;
+			case 'poll-vote': {
+				const item = PlayerHostLogic.getTableItem(result, world, message.itemID);
+				const voted = item ? PlayerPollLogic.addVote(item, PlayerHostLogic.getActor(state, world, player), message.option) : null;
+				if (voted) {
+					PlayerHostLogic.updateOnTable(result, world, voted);
+				}
 				break;
 			}
+			case 'item-take':
+				PlayerHostLogic.takeItem(result, world, player, message.itemID, message.lotID);
+				break;
 			case 'mini-move':
 				PlayerHostLogic.receiveMiniMove(result, world, player, message.mapID, message.miniID, message.x, message.y, message.z, message.path, message.free === true);
 				break;
@@ -420,12 +522,13 @@ export class PlayerHostLogic {
 				kind: 'chat-history',
 				entries: result.state.chatLog
 					.filter(e => PlayerChatLogic.isVisibleTo(e, clientID))
-					.map(e => PlayerChatLogic.forReader(e, clientID, knows))
+					.map(e => PlayerChatLogic.forReader(e, clientID, knows, result.state.claims[clientID]?.heroID ?? null))
 			},
 			to: from
 		});
 		PlayerHostLogic.sendHeroes(result, world, from, clientID);
 		PlayerHostLogic.sendHero(result, world, from, clientID, true);
+		PlayerHostLogic.sendTable(result, world, from, clientID, true);
 	};
 
 	/**
@@ -475,27 +578,19 @@ export class PlayerHostLogic {
 	 * A player takes one of the items the director offered: it goes into the inventory of the hero they're playing,
 	 * wherever that hero is live, and everyone sees who took it. A player who isn't playing a hero can't take anything.
 	 */
-	private static takeItem = (result: HostResult, world: HostWorld, player: ConnectedPlayer, self: ChatParticipant, entryID: unknown, lotID: unknown) => {
-		const entry = result.state.chatLog.find(e => e.id === entryID);
+	private static takeItem = (result: HostResult, world: HostWorld, player: ConnectedPlayer, itemID: unknown, lotID: unknown) => {
+		const item = PlayerHostLogic.getTableItem(result, world, itemID);
 		const hero = PlayerHostLogic.getPlayerHero(result.state, world, player.clientID);
-		if (!entry || !hero) {
+		if (!item || !hero) {
 			return;
 		}
-		const taken = PlayerItemLogic.addTake(entry, self, lotID);
-		const lot = entry.offer?.lots.find(l => l.id === lotID);
+		const taken = PlayerItemLogic.addTake(item, PlayerHostLogic.getActor(result.state, world, player), lotID);
+		const lot = item.offer?.lots.find(l => l.id === lotID);
 		if (!taken || !lot) {
 			return;
 		}
-		PlayerHostLogic.deliver(result, world, taken, true);
 		PlayerHostLogic.saveHero(result, world, PlayerItemLogic.giveItem(hero, lot.item));
-	};
-
-	/**
-	 * Save a change to a hero wherever it's live: the encounter's copy if it's in one, otherwise the hero list.
-	 */
-	private static saveHero = (result: HostResult, world: HostWorld, hero: Hero) => {
-		const session = HeroLiveLogic.setLiveEncounterHero(hero, world.session, world.selectedElementID);
-		result.saves.push(session ? { kind: 'session', session: session } : { kind: 'hero', hero: hero });
+		PlayerHostLogic.updateOnTable(result, world, taken);
 	};
 
 	/**
@@ -865,16 +960,27 @@ export class PlayerHostLogic {
 			session = PlayerHostLogic.setReactionUsed(session ?? world.session, actor.id, world.selectedElementID) ?? session;
 		}
 		if (session) {
-			result.saves.push({ kind: 'session', session: session });
+			PlayerHostLogic.setSession(result, session);
 		}
 
 		const entry = PlayerRollLogic.createAbilityEntry(self, ability, actor, roll, targets.map(t => t.name), payment ? payment.cost : null, world.now);
-		// What it does to each target, for the director to apply
+		PlayerHostLogic.deliver(result, world, entry, false);
+
+		// What it does to each target goes on the table, for the director to apply
 		if (entry.ability && entry.ability.effect) {
 			const effect = entry.ability.effect;
-			entry.ability.outcomes = targets.map(t => AbilityOutcomeLogic.getOutcome(effect, t.creature, t.miniID, t.name));
+			const outcomes = targets.map(t => AbilityOutcomeLogic.getOutcome(effect, t.creature, t.miniID, t.name));
+			if (AbilityOutcomeLogic.getPendingCount(outcomes) > 0) {
+				PlayerHostLogic.putOnTable(result, world, {
+					id: Utils.guid(),
+					createdAt: world.now,
+					from: { ...TableLogic.DIRECTOR_ACTOR },
+					heroes: [],
+					directorOnly: true,
+					outcomes: { entryID: entry.id, abilityName: entry.ability.ability.name, actorName: entry.hero ?? PlayerRollLogic.getActorName(actor), outcomes: outcomes }
+				});
+			}
 		}
-		PlayerHostLogic.deliver(result, world, entry, false);
 	};
 
 	/**
@@ -921,7 +1027,7 @@ export class PlayerHostLogic {
 		PlayerHostLogic.deliver(result, world, PlayerChatLogic.createNotice(self, `${hero.name || 'Unnamed Hero'} ended their turn`, world.now), false);
 	};
 
-	private static receiveRoll = (result: HostResult, world: HostWorld, player: ConnectedPlayer, spec: unknown, characteristic: unknown, rollState: unknown, modifier: unknown, requestID: string | null) => {
+	private static receiveRoll = (result: HostResult, world: HostWorld, player: ConnectedPlayer, spec: unknown, characteristic: unknown, rollState: unknown, modifier: unknown, itemID: string | null | undefined) => {
 		const state = result.state;
 		const hero = PlayerHostLogic.getPlayerHero(state, world, player.clientID);
 		const heroName = hero ? (hero.name || 'Unnamed Hero') : null;
@@ -930,15 +1036,15 @@ export class PlayerHostLogic {
 		const checkedState = PlayerRollLogic.sanitizeRollState(rollState);
 		const checkedModifier = PlayerRollLogic.sanitizeModifier(modifier);
 
-		if (requestID) {
-			// Answering a request: roll what was asked for, once, and add it to the request
-			const requestEntry = PlayerRollLogic.findPendingEntry(state.chatLog, requestID, player.clientID);
-			if (!requestEntry || !requestEntry.request) {
+		if (itemID) {
+			// Answering a request: roll what was asked for, once, by a hero it asks
+			const item = PlayerHostLogic.getTableItem(result, world, itemID);
+			if (!item || !item.request || !PlayerRollLogic.canAnswer(item, hero ? hero.id : null)) {
 				return;
 			}
-			const chosen = PlayerRollLogic.chooseCharacteristic(requestEntry.request.spec, characteristic);
-			const roll = PlayerRollLogic.roll(requestEntry.request.spec, chosen, checkedState, checkedModifier, hero, world.rng);
-			PlayerHostLogic.deliver(result, world, PlayerRollLogic.addResult(requestEntry, self, heroName, roll), true);
+			const chosen = PlayerRollLogic.chooseCharacteristic(item.request.spec, characteristic);
+			const roll = PlayerRollLogic.roll(item.request.spec, chosen, checkedState, checkedModifier, hero, world.rng);
+			PlayerHostLogic.updateOnTable(result, world, PlayerRollLogic.addResult(item, PlayerHostLogic.getActor(state, world, player), roll));
 		} else {
 			// A roll nobody asked for
 			const checked = PlayerRollLogic.sanitize(spec);
@@ -1070,90 +1176,112 @@ export class PlayerHostLogic {
 	};
 
 	/**
-	 * The director asks some players (by client ID) for a roll, which has these edges or banes.
+	 * The director asks some heroes (by ID) for a roll, which has these edges or banes.
 	 */
-	static requestRoll = (state: HostState, world: HostWorld, spec: RollSpec, rollState: RollState, playerIDs: string[]): HostResult => {
+	static requestRoll = (state: HostState, world: HostWorld, spec: RollSpec, rollState: RollState, heroIDs: string[]): HostResult => {
 		const result = PlayerHostLogic.result(state);
 		const checked = PlayerRollLogic.sanitize(spec);
-		if (checked) {
-			const participants = PlayerHostLogic.getParticipants(state.players, state.claims, world.campaignHeroes);
-			const entry = PlayerRollLogic.createRequestEntry(DIRECTOR_PARTICIPANT, checked, PlayerRollLogic.sanitizeRollState(rollState), playerIDs, participants, world.now);
-			if (entry) {
-				PlayerHostLogic.deliver(result, world, entry, false);
-			}
+		const item = checked ? PlayerRollLogic.createRequestItem(TableLogic.DIRECTOR_ACTOR, checked, PlayerRollLogic.sanitizeRollState(rollState), PlayerHostLogic.getTableHeroes(world, heroIDs), world.now) : null;
+		if (item) {
+			PlayerHostLogic.putOnTable(result, world, item);
 		}
 		return result;
 	};
 
 	/**
-	 * The director asks some players (by client ID) a question, with options to choose from.
+	 * The director asks some heroes (by ID) a question, with options to choose from.
 	 */
-	static requestPoll = (state: HostState, world: HostWorld, question: string, options: string[], anonymous: boolean, playerIDs: string[]): HostResult => {
+	static requestPoll = (state: HostState, world: HostWorld, question: string, options: string[], anonymous: boolean, heroIDs: string[]): HostResult => {
 		const result = PlayerHostLogic.result(state);
-		const participants = PlayerHostLogic.getParticipants(state.players, state.claims, world.campaignHeroes);
-		const entry = PlayerPollLogic.createPollEntry(DIRECTOR_PARTICIPANT, question, options, anonymous, playerIDs, participants, world.now);
-		if (entry) {
-			PlayerHostLogic.deliver(result, world, entry, false);
+		const item = PlayerPollLogic.createPollItem(TableLogic.DIRECTOR_ACTOR, question, options, anonymous, PlayerHostLogic.getTableHeroes(world, heroIDs), world.now);
+		if (item) {
+			PlayerHostLogic.putOnTable(result, world, item);
 		}
 		return result;
 	};
 
 	/**
-	 * The director ends a poll (by its chat entry): no more answers, and everyone sees how it came out.
+	 * The director offers some items to some heroes (by ID), with a note; each hero can take them one at a time.
 	 */
-	static closePoll = (state: HostState, world: HostWorld, entryID: string): HostResult => {
+	static offerItems = (state: HostState, world: HostWorld, note: string, lots: { item: Item, count: number }[], heroIDs: string[]): HostResult => {
 		const result = PlayerHostLogic.result(state);
-		const entry = state.chatLog.find(e => e.id === entryID);
-		if (entry && entry.poll && !entry.poll.closed) {
-			PlayerHostLogic.deliver(result, world, PlayerPollLogic.close(entry), true);
+		const item = PlayerItemLogic.createOfferItem(TableLogic.DIRECTOR_ACTOR, note, lots, PlayerHostLogic.getTableHeroes(world, heroIDs), world.now);
+		if (item) {
+			PlayerHostLogic.putOnTable(result, world, item);
 		}
 		return result;
 	};
 
 	/**
-	 * The director offers some items to some players (by client ID), with a note; each player can take them one at a time.
+	 * The director takes something off the table (by ID), as it is: a poll ends, an offer ends, a request stops waiting.
+	 * Its record goes in the log.
 	 */
-	static offerItems = (state: HostState, world: HostWorld, note: string, lots: { item: Item, count: number }[], playerIDs: string[]): HostResult => {
+	static removeTableItem = (state: HostState, world: HostWorld, itemID: string): HostResult => {
 		const result = PlayerHostLogic.result(state);
-		const participants = PlayerHostLogic.getParticipants(state.players, state.claims, world.campaignHeroes);
-		const entry = PlayerItemLogic.createOfferEntry(DIRECTOR_PARTICIPANT, note, lots, playerIDs, participants, world.now);
-		if (entry) {
-			PlayerHostLogic.deliver(result, world, entry, false);
+		const item = PlayerHostLogic.getTableItem(result, world, itemID);
+		if (item) {
+			PlayerHostLogic.takeOffTable(result, world, item);
 		}
 		return result;
 	};
 
 	/**
-	 * The director ends an item offer (by its chat entry): nothing more can be taken.
+	 * The director deals with what an ability did to its targets (by table item): one part of one target's (with miniID and part),
+	 * all of one target's (with miniID), or all of them (see AbilityOutcomeLogic.resolve). Once everything is dealt with, it leaves the table.
 	 */
-	static closeOffer = (state: HostState, world: HostWorld, entryID: string): HostResult => {
+	static resolveOutcome = (state: HostState, world: HostWorld, itemID: string, miniID: string | null, part: number | null, accept: boolean): HostResult => {
 		const result = PlayerHostLogic.result(state);
-		const entry = state.chatLog.find(e => e.id === entryID);
-		if (entry && entry.offer && !entry.offer.closed) {
-			PlayerHostLogic.deliver(result, world, PlayerItemLogic.close(entry), true);
-		}
-		return result;
-	};
-
-	/**
-	 * The director deals with what an ability did to its targets: one part of one target's (with miniID and part), all of one
-	 * target's (with miniID), or all of them (see AbilityOutcomeLogic.resolve). Everyone sees the card change.
-	 */
-	static resolveOutcome = (state: HostState, world: HostWorld, entryID: string, miniID: string | null, part: number | null, accept: boolean): HostResult => {
-		const result = PlayerHostLogic.result(state);
-		const entry = state.chatLog.find(e => e.id === entryID);
-		if (!entry || !entry.ability || !entry.ability.outcomes) {
+		const item = PlayerHostLogic.getTableItem(result, world, itemID);
+		if (!item || !item.outcomes) {
 			return result;
 		}
-		const resolved = AbilityOutcomeLogic.resolve(entry.ability.outcomes, miniID, part, accept, world.session, world.heroes);
+		const resolved = AbilityOutcomeLogic.resolve(item.outcomes.outcomes, miniID, part, accept, world.session, world.heroes);
 		if (!resolved) {
 			return result;
 		}
 		if (resolved.session) {
-			result.saves.push({ kind: 'session', session: resolved.session });
+			PlayerHostLogic.setSession(result, resolved.session);
 		}
 		resolved.heroes.forEach(hero => result.saves.push({ kind: 'hero', hero: hero }));
-		PlayerHostLogic.deliver(result, world, { ...entry, ability: { ...entry.ability, outcomes: resolved.outcomes } }, true);
+		PlayerHostLogic.updateOnTable(result, world, { ...item, outcomes: { ...item.outcomes, outcomes: resolved.outcomes } });
+		return result;
+	};
+
+	/**
+	 * A hero (by ID) spends some of the party's hero tokens: if there are enough, they're taken, the hero gains what they bought
+	 * (wherever it's live), and everyone is told. The director can spend them for any hero.
+	 */
+	static spendHeroTokens = (state: HostState, world: HostWorld, heroID: string, spend: HeroTokenSpend): HostResult => {
+		const result = PlayerHostLogic.result(state);
+		PlayerHostLogic.spendTokens(result, world, heroID, spend);
+		return result;
+	};
+
+	private static spendTokens = (result: HostResult, world: HostWorld, heroID: string, spend: HeroTokenSpend) => {
+		const hero = HeroLiveLogic.getLiveHero(heroID, world.heroes, PlayerHostLogic.getSession(result, world), world.selectedElementID);
+		if (!hero || !HeroTokenLogic.canSpend(PlayerHostLogic.getSession(result, world).heroTokens, spend, hero)) {
+			return;
+		}
+		const changed = HeroTokenLogic.apply(hero, spend);
+		if (changed !== hero) {
+			PlayerHostLogic.saveHero(result, world, changed);
+		}
+		const session = PlayerHostLogic.getSession(result, world);
+		PlayerHostLogic.setSession(result, { ...session, heroTokens: session.heroTokens - HeroTokenLogic.getCost(spend) });
+		PlayerHostLogic.deliver(result, world, PlayerChatLogic.createNotice(DIRECTOR_PARTICIPANT, HeroTokenLogic.describeSpent(hero.name || 'Unnamed Hero', spend, hero), world.now), false);
+	};
+
+	/**
+	 * The director sets how many hero tokens the party has. Refreshing them (to one per hero, as at the start of a game session) says so in the log.
+	 */
+	static setHeroTokens = (state: HostState, world: HostWorld, count: number, refreshed = false): HostResult => {
+		const result = PlayerHostLogic.result(state);
+		const heroTokens = HeroTokenLogic.sanitizeCount(count);
+		PlayerHostLogic.setSession(result, { ...world.session, heroTokens: heroTokens });
+		if (refreshed) {
+			const text = `The party's hero tokens were refreshed: ${heroTokens === 1 ? '1 token' : `${heroTokens} tokens`}`;
+			PlayerHostLogic.deliver(result, world, PlayerChatLogic.createNotice(DIRECTOR_PARTICIPANT, text, world.now), false);
+		}
 		return result;
 	};
 
@@ -1167,48 +1295,46 @@ export class PlayerHostLogic {
 		const result = PlayerHostLogic.result(state);
 		const encounter = world.session.encounters.find(e => e.id === encounterID);
 		if (encounter) {
-			PlayerHostLogic.deliver(result, world, {
+			PlayerHostLogic.putOnTable(result, world, {
 				id: Utils.guid(),
-				sentAt: world.now,
-				from: { ...DIRECTOR_PARTICIPANT },
-				to: null,
-				text: '',
+				createdAt: world.now,
+				from: { ...TableLogic.DIRECTOR_ACTOR },
+				heroes: [],
 				initiative: { encounterID: encounter.id, encounterName: encounter.name || 'Unnamed Encounter', roll: null, roller: null, side: null }
-			}, false);
+			});
 		}
 		return result;
 	};
 
 	/**
-	 * The director rolls the initiative they asked for themselves.
+	 * The director rolls the initiative they asked for (by table item) themselves.
 	 */
-	static rollInitiative = (state: HostState, world: HostWorld, entryID: string): HostResult => {
+	static rollInitiative = (state: HostState, world: HostWorld, itemID: string): HostResult => {
 		const result = PlayerHostLogic.result(state);
-		PlayerHostLogic.rollForInitiative(result, world, entryID, DIRECTOR_PARTICIPANT);
+		PlayerHostLogic.rollForInitiative(result, world, itemID, TableLogic.DIRECTOR_ACTOR);
 		return result;
 	};
 
 	// Roll a d10 for initiative, if no one has yet: on 6 or more the heroes act first, otherwise the monsters; the encounter is set to match
-	private static rollForInitiative = (result: HostResult, world: HostWorld, entryID: unknown, roller: ChatParticipant) => {
-		const entry = result.state.chatLog.find(e => e.id === entryID);
-		if (!entry || !entry.initiative || entry.initiative.roll) {
+	private static rollForInitiative = (result: HostResult, world: HostWorld, itemID: unknown, roller: TableActor) => {
+		const item = PlayerHostLogic.getTableItem(result, world, itemID);
+		if (!item || !item.initiative || item.initiative.roll) {
 			return;
 		}
 		const roll = PlayerRollLogic.roll(PlayerHostLogic.INITIATIVE_ROLL, null, RollState.Standard, 0, null, world.rng);
 		const side = roll.total >= 6 ? 'heroes' : 'monsters';
 
 		// As when the director chooses on the encounter's turn screen: everyone is ready for the first round
-		const session = Utils.copy(world.session);
-		const encounter = session.encounters.find(e => e.id === entry.initiative!.encounterID);
+		const session = Utils.copy(PlayerHostLogic.getSession(result, world));
+		const encounter = session.encounters.find(e => e.id === item.initiative!.encounterID);
 		if (encounter) {
 			encounter.initiative = side;
 			encounter.groups.forEach(g => g.encounterState = 'ready');
 			encounter.heroes.forEach(h => h.state.encounterState = 'ready');
-			result.saves.push({ kind: 'session', session: session });
+			PlayerHostLogic.setSession(result, session);
 		}
 
-		const initiative = { ...entry.initiative, roll: roll, roller: { ...roller }, side: side as 'heroes' | 'monsters' };
-		PlayerHostLogic.deliver(result, world, { ...entry, initiative: initiative }, true);
+		PlayerHostLogic.updateOnTable(result, world, { ...item, initiative: { ...item.initiative, roll: roll, roller: { ...roller }, side: side } });
 	};
 
 	// #endregion
@@ -1230,6 +1356,15 @@ export class PlayerHostLogic {
 	static sendHeroToAll = (state: HostState, world: HostWorld): HostResult => {
 		const result = PlayerHostLogic.result(state);
 		Object.values(state.players).forEach(p => PlayerHostLogic.sendHero(result, world, p.peerID, p.clientID, false));
+		return result;
+	};
+
+	/**
+	 * Send every player what they can see of the table, if it has changed since they were last sent it.
+	 */
+	static sendTableToAll = (state: HostState, world: HostWorld): HostResult => {
+		const result = PlayerHostLogic.result(state);
+		Object.values(state.players).forEach(p => PlayerHostLogic.sendTable(result, world, p.peerID, p.clientID, false));
 		return result;
 	};
 

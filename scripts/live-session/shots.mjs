@@ -20,18 +20,22 @@ import {
 	closeDialog,
 	heroButton,
 	longPressMap,
+	offerItems,
 	openTurnScreen,
 	sendChat,
 	shareMap,
 	startHeroTurn,
+	tablePanel,
+	takeItem,
 	useAbility,
-	waitForChat
+	waitForChat,
+	waitForTable
 } from './session.mjs';
 
 // The chat column, on a shorter screen so it isn't mostly empty
 const chat = { clip: '.session-join-chat', outputWidth: 500, viewport: { width: 1200, height: 640 } };
-// The director's chat, beside the session
-const directorChat = { clip: '.session-director-page-chat', outputWidth: 500, viewport: { width: 1400, height: 640 } };
+// A player's table column
+const table = { clip: '.session-join-table', outputWidth: 400, viewport: { width: 1400, height: 720 } };
 
 // Closes any notices at the top of a player's page (such as "Keth has been saved to your heroes")
 const closeNotices = async page => {
@@ -118,20 +122,36 @@ export const shots = [
 			await claimHero(Bob, 'Lliarion');
 			await sendChat(director, 'You reach a fork in the tunnel.');
 			await waitForChat(Bob, 'fork');
-			// A poll Bob has answered and Ann hasn't yet
-			await askPoll(director, 'Which way do you go?', [ 'Left', 'Right' ]);
-			await waitForChat(Bob, 'Which way');
 			await sendChat(Bob, 'Left looks drier.');
 			await waitForChat(Ann, 'drier');
-			await answerPoll(Bob, 'Left');
-			await waitForChat(Bob, 'Waiting for Keth');
 			await sendChat(Ann, 'Trust me on this one', 'Bob');
 			await waitForChat(Bob, 'Trust me');
 			// Bob's hero doesn't know the language, so he sees gibberish: wait for the fourth message, whatever it says
 			await speakInLanguage(Ann, Bob, 'I smell goblins down the left.');
 			await Bob.locator('.player-chat-entry-text').nth(3).waitFor({ timeout: 10000 });
-			// Taller than the other chat shots, to fit the poll as well as the messages
-			await shoot(Bob, 'connected-chat', { ...chat, viewport: { width: 1200, height: 810 } });
+			await shoot(Bob, 'connected-chat', chat);
+		}
+	},
+	{
+		name: 'connected-table',
+		run: async ({ director, players: { Ann, Bob } }, shoot) => {
+			await claimHero(Ann, 'Keth');
+			await claimHero(Bob, 'Lliarion');
+			await closeDialog(Ann);
+			await closeDialog(Bob);
+			// The party's hero tokens, a poll Ann has answered, and an offer Ann has taken from
+			await tablePanel(director).locator('.hero-token-pool button[title^="Refresh"]').click();
+			await offerItems(director, 'In the chest', [ { name: 'Healing Potion', count: 3 } ], { heroes: [ 'Keth', 'Lliarion' ] });
+			await askPoll(director, 'Which way do you go?', [ 'Left', 'Right' ], { heroes: [ 'Keth', 'Lliarion' ] });
+			await waitForTable(Ann, 'Which way');
+			await answerPoll(Ann, 'Left');
+			await waitForTable(Ann, 'In the chest');
+			await takeItem(Ann, 'Healing Potion');
+			await waitForTable(Bob, 'Keth');
+			await tablePanel(Bob).locator('.hero-token-pool-number', { hasText: /^3$/ }).waitFor({ timeout: 10000 });
+			await Bob.waitForTimeout(1000);
+			await closeNotices(Bob);
+			await shoot(Bob, 'connected-table', table);
 		}
 	},
 	{
@@ -139,11 +159,13 @@ export const shots = [
 		run: async ({ director, players: { Ann, Bob } }, shoot) => {
 			await claimHero(Ann, 'Keth');
 			await claimHero(Bob, 'Lliarion');
-			await askForRoll(director, { characteristics: [ 'Agility', 'Intuition' ], rollState: 'Edge' });
-			await waitForChat(Ann, 'Roll');
+			await askForRoll(director, { characteristics: [ 'Agility', 'Intuition' ], rollState: 'Edge', heroes: [ 'Keth', 'Lliarion' ] });
+			await waitForTable(Ann, 'Power roll');
 			await answerRoll(Ann);
-			await Bob.locator('.player-chat-card .player-chat-roll-result').first().waitFor({ timeout: 15000 });
-			await shoot(Bob, 'connected-rolls', chat);
+			// Ann has rolled; the request waits on Bob
+			await Bob.locator('.table-panel .player-chat-card .player-chat-roll-result').first().waitFor({ timeout: 15000 });
+			await closeNotices(Bob);
+			await shoot(Bob, 'connected-rolls', { ...table, viewport: { width: 1400, height: 480 } });
 		}
 	},
 	{
@@ -168,8 +190,8 @@ export const shots = [
 			await closeDialog(Ann);
 			const turns = await openTurnScreen(director, 'Keth');
 			await turns.getByRole('button', { name: 'Ask the players to roll' }).click();
-			await Ann.locator('.player-chat-initiative').getByRole('button', { name: 'Roll' }).click();
-			await Bob.locator('.player-chat-initiative[data-rolled]').waitFor({ timeout: 15000 });
+			await Ann.locator('.table-panel .player-chat-initiative').getByRole('button', { name: 'Roll' }).click();
+			await Bob.locator('.player-chat-panel .player-chat-initiative[data-rolled]').waitFor({ timeout: 15000 });
 			await closeNotices(Bob);
 			await shoot(Bob, 'connected-initiative', chat);
 		}
@@ -195,8 +217,9 @@ export const shots = [
 			await closeDialog(Ann);
 			await Ann.locator(`.session-join-content [data-mini-id="${COMPANION_MINI}"]`).waitFor({ timeout: 15000 });
 			await useAbility(Ann, 'Brutal Slam', [ COMPANION_MINI ]);
-			await director.locator('.player-chat-outcome button').first().waitFor({ timeout: 15000 });
-			await shoot(director, 'connected-outcomes', directorChat);
+			await director.locator('.table-panel .player-chat-outcome button').first().waitFor({ timeout: 15000 });
+			// The director's table, above the chat
+			await shoot(director, 'connected-outcomes', { clip: '.session-director-page-chat', outputWidth: 500, viewport: { width: 1400, height: 820 } });
 		}
 	},
 	{

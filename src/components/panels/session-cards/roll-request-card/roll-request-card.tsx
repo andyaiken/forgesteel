@@ -1,41 +1,44 @@
-import { ChatEntry, ChatRollRequest } from '@/models/player-chat';
+import { TableLogic, TableViewer } from '@/logic/table-logic';
 import { Button } from 'antd';
-import { PlayerChatLogic } from '@/logic/player-chat-logic';
 import { PlayerRollLogic } from '@/logic/player-roll-logic';
 import { RollResult } from '@/components/panels/session-cards/roll-result/roll-result';
 import { RollState } from '@/enums/roll-state';
 import { SessionCardHeader } from '@/components/panels/session-cards/session-card/session-card';
+import { TableItem } from '@/models/table';
 
 interface Props {
-	entry: ChatEntry;
-	request: ChatRollRequest;
-	/** The participant ID of whoever is looking */
-	selfID: string;
+	item: TableItem;
+	viewer: TableViewer;
+	/** When it was put on the table (or, as a record, when it left) */
+	sentAt: number;
+	/** True for its record in the log, once it has left the table */
+	record?: boolean;
 	disabled?: boolean;
 	/** Answer the request; without this, whoever is looking can't (such as the director) */
-	onRoll?: (request: ChatRollRequest) => void;
+	onRoll?: () => void;
+	/** Stop waiting for it; only the director can */
+	onRemove?: () => void;
 }
 
 /**
- * The director asking some players for a roll, in the session chat: a line for each player, with their result once they've rolled.
+ * The director asking some heroes for a roll: a line for each hero, with their result once they've rolled.
  */
 export const RollRequestCard = (props: Props) => {
-	const request = props.request;
-	const results = request.results ?? [];
+	const request = props.item.request!;
 	const edges = (request.spec.kind === 'power') && (request.rollState !== RollState.Standard) ? ` (${request.rollState.toLowerCase()})` : '';
 
 	return (
-		<div className='player-chat-card'>
-			<SessionCardHeader label={<><b>{PlayerChatLogic.getSpeaker(props.entry, props.selfID)}</b> asked for a roll</>} sentAt={props.entry.sentAt} />
+		<div className='player-chat-card' data-item-id={props.item.id}>
+			<SessionCardHeader label={<><b>{TableLogic.getActorName(props.item.from, props.viewer)}</b> asked for a roll</>} sentAt={props.sentAt} />
 			<div className='player-chat-card-title'>{PlayerRollLogic.describe(request.spec)}{edges}</div>
 			{
-				request.players.map(player => {
-					const result = results.find(r => r.player.id === player.id);
-					const pendingForMe = !result && (player.id === props.selfID) && !!props.onRoll;
+				props.item.heroes.map(hero => {
+					const result = request.results.find(r => r.actor.heroID === hero.id);
+					const mine = !props.viewer.director && (props.viewer.heroID === hero.id);
 					return (
-						<div key={player.id} className='player-chat-card-row'>
+						<div key={hero.id} className='player-chat-card-row'>
 							<div className='player-chat-card-roller'>
-								{player.id === props.selfID ? 'You' : (result && result.hero ? `${result.hero} (${result.player.name})` : PlayerChatLogic.getName(player, props.selfID))}
+								{result ? TableLogic.getActorName(result.actor, props.viewer) : TableLogic.getHeroName(hero, props.viewer)}
 							</div>
 							{
 								result ?
@@ -50,14 +53,21 @@ export const RollRequestCard = (props: Props) => {
 									</div>
 									:
 									(
-										pendingForMe ?
-											<Button size='small' type='primary' disabled={props.disabled} onClick={() => props.onRoll!(request)}>Roll</Button>
-											: <div className='ds-text dimmed-text'>Waiting...</div>
+										mine && props.onRoll ?
+											<Button size='small' type='primary' disabled={props.disabled} onClick={props.onRoll}>Roll</Button>
+											: <div className='ds-text dimmed-text'>{props.record ? 'Didn\'t roll' : 'Waiting...'}</div>
 									)
 							}
 						</div>
 					);
 				})
+			}
+			{
+				props.onRemove ?
+					<div className='player-chat-card-row player-chat-card-actions'>
+						<Button size='small' onClick={props.onRemove}>Stop Waiting</Button>
+					</div>
+					: null
 			}
 		</div>
 	);

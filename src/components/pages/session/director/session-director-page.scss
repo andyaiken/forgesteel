@@ -16,6 +16,26 @@
 			background-color: var(--fs-surface);
 			display: flex;
 			flex-direction: column;
+
+			// The table, above the chat: as tall as what's on it, up to half the column
+			.session-director-page-table {
+				flex: 0 1 auto;
+				max-height: 50%;
+				min-height: 0;
+				display: flex;
+				flex-direction: column;
+
+				// With nothing else in the column (not hosting), it can have it all
+				&:only-child {
+					max-height: none;
+				}
+			}
+
+			// The chat has what the table leaves (not the whole column, which would squeeze the table)
+			.player-chat-panel {
+				flex: 1 1 0;
+				height: auto;
+			}
 		}
 
 		// On a narrow screen, it goes underneath instead

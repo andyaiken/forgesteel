@@ -5,6 +5,7 @@ import { Hero } from '@/models/hero';
 import { Montage } from '@/models/montage';
 import { Negotiation } from '@/models/negotiation';
 import { RegionMap } from '@/models/region-map';
+import { TableItem } from '@/models/table';
 import { TacticalMap } from '@/models/tactical-map';
 
 /**
@@ -27,6 +28,10 @@ export interface Session {
 	negotiations: Negotiation[];
 	tacticalMaps: TacticalMap[];
 	regionMaps: RegionMap[];
+	/** What's in play: things on the table until they're dealt with (requests, polls, offers and the like) */
+	table: TableItem[];
+	/** The party's hero tokens, which any hero can spend */
+	heroTokens: number;
 	/** The tactical map, regional map or file being shown to players (on the second screen, and to connected players), if any */
 	playerViewID: string | null;
 	/**

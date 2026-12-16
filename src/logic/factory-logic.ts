@@ -121,7 +121,6 @@ export class FactoryLogic {
 			surges: 0,
 			victories: 0,
 			xp: 0,
-			heroTokens: 0,
 			renown: 0,
 			wealth: 1,
 			projectPoints: 0,
@@ -198,6 +197,8 @@ export class FactoryLogic {
 			negotiations: [],
 			tacticalMaps: [],
 			regionMaps: [],
+			table: [],
+			heroTokens: 0,
 			playerViewID: null,
 			campaigns: []
 		};

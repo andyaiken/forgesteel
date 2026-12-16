@@ -298,60 +298,85 @@ export const waitForChat = async (page, text, timeout = 10000) => {
 };
 
 /**
- * Does one of the things beside the chat's send button: a player's one button (Roll), or an item in the director's menu.
+ * The table panel: the director's (in the sidebar) or a player's (beside the map, while anything is on it).
  */
-const openChatAction = async (page, item) => {
-	const panel = chatPanel(page);
-	const menu = panel.locator('.player-chat-actions');
-	if (await menu.count() > 0) {
-		await menu.click();
-		// In the director's menu, making a roll yourself is 'Send a Roll'
-		const name = item === 'Roll' ? 'Send a Roll' : item;
-		await page.locator('.player-chat-actions-menu:not(.ant-dropdown-hidden)').getByRole('menuitem', { name: name, exact: true }).click();
-	} else {
-		await panel.getByRole('button', { name: item, exact: true }).last().click();
-	}
+export const tablePanel = page => page.locator('.table-panel').first();
+
+/**
+ * The cards on the table, as this page shows them.
+ */
+export const getTable = async page => {
+	return page.locator('.table-panel .player-chat-card').evaluateAll(elements => elements.map(e => e.innerText.replace(/\s*\n\s*/g, ' | ')));
+};
+
+export const waitForTable = async (page, text, timeout = 10000) => {
+	await tablePanel(page).locator('.player-chat-card', { hasText: text }).first().waitFor({ timeout: timeout });
 };
 
 /**
- * Opens the roll dialog from the chat panel.
+ * The button beside the chat's send button to make a roll.
+ */
+const openChatRoll = async page => {
+	await chatPanel(page).getByRole('button', { name: 'Roll', exact: true }).last().click();
+};
+
+/**
+ * The director puts something on the table, from the menu beside its header.
+ */
+const openTableAction = async (page, item) => {
+	await tablePanel(page).locator('.table-panel-add').click();
+	await page.locator('.table-panel-add-menu:not(.ant-dropdown-hidden)').getByRole('menuitem', { name: item, exact: true }).click();
+};
+
+/**
+ * Opens the roll dialog from the chat panel (or, to ask for one, from the table).
  */
 const openRoll = async (page, item = null) => {
-	await openChatAction(page, item ?? 'Roll');
+	if (item) {
+		await openTableAction(page, item);
+	} else {
+		await openChatRoll(page);
+	}
 	const modal = page.locator('.ant-drawer-open .player-roll-modal');
 	await modal.waitFor();
 	return modal;
 };
 
+// Choose which heroes (by name) something on the table is for; all the party, without a list
+const pickHeroes = async (modal, selector, heroes) => {
+	if (!heroes) {
+		return;
+	}
+	const labels = modal.locator(`${selector} label`);
+	for (const label of await labels.all()) {
+		const checked = await label.locator('input').isChecked();
+		const text = await label.innerText();
+		const wanted = heroes.some(h => text.trim() === h);
+		if (checked !== wanted) {
+			await label.click();
+		}
+	}
+};
+
 /**
- * The director asks players (by the names shown in the dialog) for a power roll, with these characteristics and edges or banes.
+ * The director asks heroes (by name; all the party, without a list) for a power roll, with these characteristics and edges or banes.
  */
-export const askForRoll = async (page, { characteristics = [], rollState = 'Standard', players = null } = {}) => {
+export const askForRoll = async (page, { characteristics = [], rollState = 'Standard', heroes = null } = {}) => {
 	const modal = await openRoll(page, 'Ask for a Roll');
 	for (const ch of characteristics) {
 		await modal.locator('.player-roll-characteristics').getByText(ch, { exact: true }).click();
 	}
 	await modal.locator('.ant-segmented-item', { hasText: new RegExp(`^${rollState}$`) }).click();
-	if (players) {
-		const labels = modal.locator('.player-roll-players label');
-		for (const label of await labels.all()) {
-			const checked = await label.locator('input').isChecked();
-			const text = await label.innerText();
-			const wanted = players.some(p => text.includes(p));
-			if (checked !== wanted) {
-				await label.click();
-			}
-		}
-	}
+	await pickHeroes(modal, '.player-roll-players', heroes);
 	await modal.getByRole('button', { name: /^Ask for/ }).click();
 };
 
 /**
- * A player answers the director's request for a roll, from its card in the chat;
+ * A player answers the director's request for a roll, from its card on the table;
  * optionally choosing a characteristic (when there's a choice) and changing the edges or banes.
  */
 export const answerRoll = async (page, { characteristic = null, rollState = null } = {}) => {
-	await chatPanel(page).locator('.player-chat-card').getByRole('button', { name: 'Roll' }).last().click();
+	await tablePanel(page).locator('.player-chat-card').getByRole('button', { name: 'Roll', exact: true }).first().click();
 	const modal = page.locator('.ant-drawer-open .player-roll-modal');
 	await modal.waitFor();
 	if (characteristic) {
@@ -364,10 +389,10 @@ export const answerRoll = async (page, { characteristic = null, rollState = null
 };
 
 /**
- * The director asks every connected player a question, with these answers to choose from.
+ * The director asks heroes (by name; all the party, without a list) a question, with these answers to choose from.
  */
-export const askPoll = async (page, question, options, { anonymous = false } = {}) => {
-	await openChatAction(page, 'Ask a Question');
+export const askPoll = async (page, question, options, { anonymous = false, heroes = null } = {}) => {
+	await openTableAction(page, 'Ask a Question');
 	const modal = page.locator('.ant-drawer-open .player-poll-modal');
 	await modal.waitFor();
 	await modal.getByPlaceholder('Question').fill(question);
@@ -380,21 +405,22 @@ export const askPoll = async (page, question, options, { anonymous = false } = {
 	if (anonymous) {
 		await modal.getByText(/^Anonymous/).click();
 	}
+	await pickHeroes(modal, '.player-poll-players', heroes);
 	await modal.getByRole('button', { name: 'Ask', exact: true }).click();
 };
 
 /**
- * A player chooses one of a poll's answers, on its card in the chat.
+ * A player chooses one of a poll's answers, on its card on the table.
  */
 export const answerPoll = async (page, option) => {
-	await chatPanel(page).locator('.player-chat-poll-option', { hasText: option }).getByRole('button', { name: 'Choose' }).click();
+	await tablePanel(page).locator('.player-chat-poll-option', { hasText: option }).getByRole('button', { name: 'Choose' }).click();
 };
 
 /**
- * The director offers items (each { name, count }, found by searching the item list) to every connected player playing a hero, with a note.
+ * The director offers items (each { name, count }, found by searching the item list) to heroes (by name; all the party, without a list), with a note.
  */
-export const offerItems = async (page, note, items) => {
-	await openChatAction(page, 'Offer Items');
+export const offerItems = async (page, note, items, { heroes = null } = {}) => {
+	await openTableAction(page, 'Offer Items');
 	const modal = page.locator('.ant-drawer-open .player-item-offer-modal');
 	await modal.waitFor();
 	await modal.getByPlaceholder(/^Note/).fill(note);
@@ -415,14 +441,15 @@ export const offerItems = async (page, note, items) => {
 			await lot.locator('.number-spin .spin-button').last().click();
 		}
 	}
+	await pickHeroes(modal, '.player-item-offer-players', heroes);
 	await modal.getByRole('button', { name: 'Offer', exact: true }).click();
 };
 
 /**
- * A player takes one of an item (by name) from an offer in the chat.
+ * A player takes one of an item (by name) from an offer on the table.
  */
 export const takeItem = async (page, name) => {
-	const button = chatPanel(page).locator('.player-chat-offer .ant-collapse-item', { hasText: name }).first().getByRole('button', { name: 'Take', exact: true });
+	const button = tablePanel(page).locator('.player-chat-offer .ant-collapse-item', { hasText: name }).first().getByRole('button', { name: 'Take', exact: true });
 	// While a take is on its way the button is disabled, so this waits for the last one to land
 	await button.click();
 };

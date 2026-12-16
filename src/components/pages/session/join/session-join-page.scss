@@ -44,6 +44,22 @@
 						}
 					}
 
+					// On a phone: what's on the table, with a button to open it
+					.session-join-table-bar {
+						flex: 0 0 auto;
+						padding: 6px 12px;
+						border-bottom: 1px solid var(--fs-border);
+						background-color: var(--fs-surface);
+						display: flex;
+						align-items: center;
+						justify-content: space-between;
+						gap: 8px;
+
+						&[data-waiting] {
+							background-color: var(--fs-accent-wash);
+						}
+					}
+
 					// It's the player's hero's turn: say so, with a button to end it
 					.session-join-turn-bar {
 						flex: 0 0 auto;
@@ -58,10 +74,21 @@
 					}
 				}
 
+				// The table sits between what's shared and the chat, while anything is on it
+				.session-join-table {
+					flex: 0 0 320px;
+					min-height: 0;
+					padding: 0 10px 10px 10px;
+					border-left: 1px solid var(--fs-border);
+					background-color: var(--fs-surface);
+					display: flex;
+					flex-direction: column;
+				}
+
 				// Chat sits to the right of what's shared, as on the director's Session screen
 				.session-join-chat {
 					flex: 0 0 320px;
-					padding: 10px;
+					padding: 0 10px 10px 10px;
 					border-left: 1px solid var(--fs-border);
 					background-color: var(--fs-surface);
 					display: flex;

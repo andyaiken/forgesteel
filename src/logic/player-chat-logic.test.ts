@@ -1,7 +1,6 @@
-import { ChatEntry, ChatParticipant, ChatRoll, DIRECTOR_CHAT_ID } from '@/models/player-chat';
+import { ChatEntry, ChatParticipant, DIRECTOR_CHAT_ID } from '@/models/player-chat';
 import { describe, expect, test } from 'vitest';
 import { PlayerChatLogic } from '@/logic/player-chat-logic';
-import { RollState } from '@/enums/roll-state';
 
 const director: ChatParticipant = { id: DIRECTOR_CHAT_ID, name: 'Director' };
 const ann: ChatParticipant = { id: 'ann', name: 'Ann' };
@@ -57,34 +56,12 @@ describe('PlayerChatLogic', () => {
 		expect(log[0].id).toBe('e5');
 	});
 
-	test('trimming never drops a request someone hasn\'t answered, however old', () => {
-		const spec = { kind: 'power' as const, characteristics: [], count: 2, sides: 10 };
-		const request = (id: string, answered: boolean): ChatEntry => ({
-			...entry(id, 0, director, null),
-			request: {
-				id: id,
-				spec: spec,
-				rollState: RollState.Standard,
-				players: [ ann ],
-				results: answered ? [ { player: ann, hero: null, roll: {} as ChatRoll } ] : []
-			}
-		});
-		let log = [ request('open', false), request('done', true) ];
-		for (let n = 1; n <= PlayerChatLogic.MAX_ENTRIES; n++) {
-			log = PlayerChatLogic.addEntry(log, entry(`e${n}`, n, ann, null));
-		}
-		// The finished request has gone; the open one stays, at the start
-		expect(log).toHaveLength(PlayerChatLogic.MAX_ENTRIES + 1);
-		expect(log[0].id).toBe('open');
-		expect(log.some(e => e.id === 'done')).toBe(false);
-
-		// Once answered, it counts like anything else, and as the oldest, it goes
-		const answered = PlayerChatLogic.replaceEntry(log, request('open', true));
-		expect(answered).toHaveLength(PlayerChatLogic.MAX_ENTRIES);
-		expect(answered.some(e => e.id === 'open')).toBe(false);
-
-		// The same goes for history sent on reconnecting
-		expect(PlayerChatLogic.mergeEntries([], log)[0].id).toBe('open');
+	test('entries from before the table (holding a request, initiative, a poll or an offer) are recognised, so they can be dropped', () => {
+		const old = { ...entry('old', 0, director, null), request: { id: 'r' } } as ChatEntry;
+		const offer = { ...entry('offer', 0, director, null), offer: { lots: [] } } as ChatEntry;
+		expect(PlayerChatLogic.isFromBeforeTable(old)).toBe(true);
+		expect(PlayerChatLogic.isFromBeforeTable(offer)).toBe(true);
+		expect(PlayerChatLogic.isFromBeforeTable(entry('new', 0, ann, null))).toBe(false);
 	});
 
 	test('mergeEntries removes duplicates and sorts by time', () => {

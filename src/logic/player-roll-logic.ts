@@ -1,4 +1,5 @@
-import { ChatAbilityCost, ChatEntry, ChatParticipant, ChatRoll, ChatRollRequest, RollSpec } from '@/models/player-chat';
+import { ChatAbilityCost, ChatEntry, ChatParticipant, ChatRoll, RollSpec } from '@/models/player-chat';
+import { TableActor, TableHero, TableItem, TableRollRequest } from '@/models/table';
 import { Ability } from '@/models/ability';
 import { AbilityData } from '@/data/ability-data';
 import { AbilityLogic } from '@/logic/ability-logic';
@@ -386,70 +387,53 @@ export class PlayerRollLogic {
 	};
 
 	/**
-	 * A chat entry for the director asking players for a roll, said to everyone; null if no one connected is asked.
-	 *
-	 * @param participants everyone connected
+	 * A table item for the director asking some heroes for a roll; null if no heroes are asked.
 	 */
-	static createRequestEntry = (from: ChatParticipant, spec: RollSpec, rollState: RollState, playerIDs: string[], participants: ChatParticipant[], now = Date.now()): ChatEntry | null => {
-		const players = participants.filter(p => playerIDs.includes(p.id) && (p.id !== from.id));
-		if (players.length === 0) {
+	static createRequestItem = (from: TableActor, spec: RollSpec, rollState: RollState, heroes: TableHero[], now = Date.now()): TableItem | null => {
+		if (heroes.length === 0) {
 			return null;
 		}
-		const request: ChatRollRequest = {
-			id: Utils.guid(),
-			spec: spec,
-			rollState: spec.kind === 'power' ? rollState : RollState.Standard,
-			players: players.map(p => ({ ...p })),
-			results: []
-		};
 		return {
 			id: Utils.guid(),
-			sentAt: now,
+			createdAt: now,
 			from: { ...from },
-			to: null,
-			text: '',
-			hero: null,
-			language: null,
-			request: request
-		};
-	};
-
-	/**
-	 * Whether a player has answered a request for a roll.
-	 */
-	static hasAnswered = (request: ChatRollRequest, participantID: string) => {
-		return (request.results ?? []).some(r => r.player.id === participantID);
-	};
-
-	/**
-	 * The requests for a roll a participant has been asked and not yet answered, oldest first.
-	 */
-	static getPending = (entries: ChatEntry[], participantID: string) => {
-		return entries
-			.map(e => e.request)
-			.filter((r): r is ChatRollRequest => !!r && r.players.some(p => p.id === participantID) && !PlayerRollLogic.hasAnswered(r, participantID));
-	};
-
-	/**
-	 * The chat entry holding a request this participant has been asked and not yet answered; null if there isn't one.
-	 */
-	static findPendingEntry = (entries: ChatEntry[], requestID: string, participantID: string) => {
-		return entries.find(e => e.request && (e.request.id === requestID) && e.request.players.some(p => p.id === participantID) && !PlayerRollLogic.hasAnswered(e.request, participantID)) ?? null;
-	};
-
-	/**
-	 * The request's entry with a player's roll added to it.
-	 */
-	static addResult = (entry: ChatEntry, player: ChatParticipant, hero: string | null, roll: ChatRoll): ChatEntry => {
-		if (!entry.request) {
-			return entry;
-		}
-		return {
-			...entry,
+			heroes: heroes.map(h => ({ ...h })),
 			request: {
-				...entry.request,
-				results: [ ...(entry.request.results ?? []), { player: { ...player }, hero: hero, roll: roll } ]
+				spec: spec,
+				rollState: spec.kind === 'power' ? rollState : RollState.Standard,
+				results: []
 			}
 		};
+	};
+
+	/**
+	 * Whether a hero has answered a request for a roll.
+	 */
+	static hasAnswered = (request: TableRollRequest, heroID: string) => {
+		return request.results.some(r => r.actor.heroID === heroID);
+	};
+
+	/**
+	 * Whether a hero has been asked for a roll, and hasn't made it yet.
+	 */
+	static canAnswer = (item: TableItem, heroID: string | null) => {
+		return !!item.request && !!heroID && item.heroes.some(h => h.id === heroID) && !PlayerRollLogic.hasAnswered(item.request, heroID);
+	};
+
+	/**
+	 * Whether every hero asked has rolled.
+	 */
+	static isFinished = (item: TableItem) => {
+		return !!item.request && item.heroes.every(h => PlayerRollLogic.hasAnswered(item.request!, h.id));
+	};
+
+	/**
+	 * The request with a hero's roll added to it.
+	 */
+	static addResult = (item: TableItem, actor: TableActor, roll: ChatRoll): TableItem => {
+		if (!item.request) {
+			return item;
+		}
+		return { ...item, request: { ...item.request, results: [ ...item.request.results, { actor: { ...actor }, roll: roll } ] } };
 	};
 }

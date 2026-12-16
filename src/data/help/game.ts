@@ -53,7 +53,7 @@ Everything you do can be undone and redone, with the buttons at the top right or
 
 **Objective**: if the encounter has one of the built-in objectives, a bar under the round counter shows what the heroes have to do and how it's going - "Designated foes: 1 of 2 standing", "Round 2 of 3", "Foes left: 5 of 12". The encounter counts as won or lost by the objective's rules, so a Defeat a Specific Foe encounter is won when the designated foes are down, whoever else is still standing. For the parts the app can't see - getting the thing off the map, the ward reaching safety - click **Mark achieved**; **Mark failed** ends any objective in failure. Hover over the ⓘ next to the objective's name for its success and failure conditions. Hold Them Off and Complete the Action have a counter for the creatures that got through, or the heroes' failures. In a Hold Them Off encounter the bar also works out the reinforcements due at the end of each round - the EV of the enemies killed plus one hero's worth, with anything unspent carried over - and offers to add a group of them, made from the kinds of enemy already in the fight, to join next round.
 
-**Finishing**: when one side has won, the round counter is replaced by a message saying so, with a button to finish the encounter; you can also click **Finish** at the top at any time. The **Encounter Rewards** panel shows how many victories the encounter was worth by its objective and difficulty, with a tick box for any bonus condition that would make it worth 2 (such as the ward arriving in fewer than 3 rounds), and lets you award victories, wealth, renown and hero tokens to the heroes before it closes.
+**Finishing**: when one side has won, the round counter is replaced by a message saying so, with a button to finish the encounter; you can also click **Finish** at the top at any time. The **Encounter Rewards** panel shows how many victories the encounter was worth by its objective and difficulty, with a tick box for any bonus condition that would make it worth 2 (such as the ward arriving in fewer than 3 rounds), and lets you award victories, wealth and renown to the heroes, and hero tokens to the party (they're added to the party's tokens on the table), before it closes.
 
 You can choose whether defeated combatants are shown, and how encounters begin, under **Encounter Runner** in [Settings](#/help/settings).
 `
@@ -161,7 +161,7 @@ Defeated monsters drop to the bottom of the list. If you'd rather not see them a
 Heroes have their own rows, too. Click a hero to open their panel, which has three tabs:
 
 * **Vitals** - their stamina, temporary stamina, recoveries and conditions, and whether they're hidden or defeated.
-* **Resources** - their heroic resource (with the gains they can claim), surges and hero tokens. Their heroic resource is set when the encounter's first round starts, and their once-a-round gains are freed up each round, so you don't need to do these yourself.
+* **Resources** - their heroic resource (with the gains they can claim) and surges. (Hero tokens are the party's; they're on the table in the session's sidebar.) Their heroic resource is set when the encounter's first round starts, and their once-a-round gains are freed up each round, so you don't need to do these yourself.
 * **Abilities** - their abilities, grouped and coloured as on their sheet. Click one to see it; if the hero has a mini on a map in the session, it also has **Use on the map**, so you can play a hero whose player isn't there.
 `
 };
@@ -276,7 +276,7 @@ Press **Esc** to hide it, until you click a mini again.
 
 On the map you're sharing, while you're hosting players or have a second screen open, what you measure is shown to everyone too, in your colour and labelled **Director**; and you see what players measure, in theirs. Nobody sees a measure from a mini they can't see.
 
-**Using abilities**: double-click a mini (or select it and click its ⓘ button) to open its panel. For a monster, click an ability on its **Stat Block**; for a hero, on their **Abilities** tab. Then click **Use on the map**. A bar appears under the map: click minis to choose the targets, choose any edges or banes, and click **Use and roll**. If you're hosting connected players, the result goes into the chat; if not, it opens in a window, where you can apply its damage and conditions to the targets. See [Applying ability results](#/help/connected-outcomes).
+**Using abilities**: double-click a mini (or select it and click its ⓘ button) to open its panel. For a monster, click an ability on its **Stat Block**; for a hero, on their **Abilities** tab. Then click **Use on the map**. A bar appears under the map: click minis to choose the targets, choose any edges or banes, and click **Use and roll**. What it does to its targets goes on the **Table**, in a sidebar beside the session, where you apply its damage and conditions to them; if you're hosting connected players, the chat shows the ability too. See [Applying ability results](#/help/connected-outcomes).
 
 To show the map to your players, use the [second screen](#/help/second-screen). Each screen sizes the map to fit the space it has.
 `

@@ -1,10 +1,14 @@
+import { TableActor, TableHero } from '@/models/table';
 import { describe, expect, test } from 'vitest';
-import { ChatParticipant } from '@/models/player-chat';
 import { PlayerPollLogic } from '@/logic/player-poll-logic';
+import { TableLogic } from '@/logic/table-logic';
 
-const director: ChatParticipant = { id: 'director', name: 'Director' };
-const ann: ChatParticipant = { id: 'ann', name: 'Ann' };
-const bob: ChatParticipant = { id: 'bob', name: 'Bob' };
+const keth: TableHero = { id: 'keth', name: 'Keth' };
+const vex: TableHero = { id: 'vex', name: 'Vex' };
+const cat: TableHero = { id: 'cat', name: 'Cat' };
+const ann: TableActor = { heroID: 'keth', heroName: 'Keth', playerName: 'Ann' };
+const bob: TableActor = { heroID: 'vex', heroName: 'Vex', playerName: 'Bob' };
+const director = TableLogic.DIRECTOR_ACTOR;
 
 describe('PlayerPollLogic', () => {
 	test('a poll needs a question and at least two different answers', () => {
@@ -14,44 +18,45 @@ describe('PlayerPollLogic', () => {
 		expect(PlayerPollLogic.sanitize('Which?', 'Left')).toBeNull();
 	});
 
-	test('only players asked are in the poll, and none are left if no one connected was asked', () => {
-		const entry = PlayerPollLogic.createPollEntry(director, 'Which?', [ 'A', 'B' ], false, [ 'ann', 'director', 'carl' ], [ director, ann, bob ], 5);
-		expect(entry?.poll?.players.map(p => p.id)).toEqual([ 'ann' ]);
-		expect(PlayerPollLogic.createPollEntry(director, 'Which?', [ 'A', 'B' ], false, [ 'carl' ], [ director, ann, bob ])).toBeNull();
+	test('a poll has to ask some heroes', () => {
+		expect(PlayerPollLogic.createPollItem(director, 'Which?', [ 'A', 'B' ], false, [ keth ], 5)?.heroes).toEqual([ keth ]);
+		expect(PlayerPollLogic.createPollItem(director, 'Which?', [ 'A', 'B' ], false, [])).toBeNull();
 	});
 
-	test('each player asked answers once, and the poll ends when everyone has', () => {
-		const entry = PlayerPollLogic.createPollEntry(director, 'Which?', [ 'A', 'B' ], false, [ 'ann', 'bob' ], [ director, ann, bob ])!;
-		expect(PlayerPollLogic.addVote(entry, ann, 2)).toBeNull();
-		expect(PlayerPollLogic.addVote(entry, ann, 'A')).toBeNull();
-		expect(PlayerPollLogic.addVote(entry, director, 0)).toBeNull();
+	test('each hero asked answers once, and it\'s finished when every hero has', () => {
+		const item = PlayerPollLogic.createPollItem(director, 'Which?', [ 'A', 'B' ], false, [ keth, vex ])!;
+		expect(PlayerPollLogic.addVote(item, ann, 2)).toBeNull();
+		expect(PlayerPollLogic.addVote(item, ann, 'A')).toBeNull();
+		expect(PlayerPollLogic.addVote(item, director, 0)).toBeNull();
+		expect(PlayerPollLogic.addVote(item, { heroID: 'cat', heroName: 'Cat', playerName: 'Cy' }, 0)).toBeNull();
 
-		const one = PlayerPollLogic.addVote(entry, ann, 1)!;
-		expect(one.poll!.closed).toBe(false);
+		const one = PlayerPollLogic.addVote(item, ann, 1)!;
+		expect(PlayerPollLogic.isFinished(one)).toBe(false);
 		expect(PlayerPollLogic.addVote(one, ann, 0)).toBeNull();
-		expect(PlayerPollLogic.getPending([ one ], 'ann')).toEqual([]);
-		expect(PlayerPollLogic.getPending([ one ], 'bob')).toEqual([ one ]);
+		expect(PlayerPollLogic.canVote(one, 'keth')).toBe(false);
+		expect(PlayerPollLogic.canVote(one, 'vex')).toBe(true);
+		expect(PlayerPollLogic.canVote(one, null)).toBe(false);
 
 		const both = PlayerPollLogic.addVote(one, bob, 1)!;
-		expect(both.poll!.closed).toBe(true);
+		expect(PlayerPollLogic.isFinished(both)).toBe(true);
 		expect(PlayerPollLogic.getTally(both.poll!)).toEqual([ 0, 2 ]);
 	});
 
 	test('once ended, a poll takes no more answers', () => {
-		const entry = PlayerPollLogic.close(PlayerPollLogic.createPollEntry(director, 'Which?', [ 'A', 'B' ], false, [ 'ann' ], [ director, ann ])!);
-		expect(PlayerPollLogic.addVote(entry, ann, 0)).toBeNull();
+		const item = TableLogic.close(PlayerPollLogic.createPollItem(director, 'Which?', [ 'A', 'B' ], false, [ keth ])!);
+		expect(PlayerPollLogic.addVote(item, ann, 0)).toBeNull();
 	});
 
 	test('in an anonymous poll, players see only their own answer until it ends, and never who gave the others', () => {
-		const entry = PlayerPollLogic.createPollEntry(director, 'Which?', [ 'A', 'B' ], true, [ 'ann', 'bob', 'director' ], [ director, ann, bob, { id: 'cat', name: 'Cat' } ])!;
-		const open = PlayerPollLogic.addVote({ ...entry, poll: { ...entry.poll!, players: [ ann, bob, { id: 'cat', name: 'Cat' } ] } }, bob, 1)!;
+		const item = PlayerPollLogic.createPollItem(director, 'Which?', [ 'A', 'B' ], true, [ keth, vex, cat ])!;
+		const open = PlayerPollLogic.addVote(item, bob, 1)!;
 		const voted = PlayerPollLogic.addVote(open, ann, 0)!;
-		expect(PlayerPollLogic.forReader(voted.poll!, 'ann').votes).toEqual([ { player: null, option: -1 }, { player: ann, option: 0 } ].sort((a, b) => a.option - b.option));
-		expect(PlayerPollLogic.getTally(PlayerPollLogic.forReader(voted.poll!, 'ann'))).toEqual([ 1, 0 ]);
+		expect(PlayerPollLogic.forReader(voted.poll!, 'keth').votes).toEqual([ { actor: null, option: -1 }, { actor: ann, option: 0 } ]);
+		expect(PlayerPollLogic.getTally(PlayerPollLogic.forReader(voted.poll!, 'keth'))).toEqual([ 1, 0 ]);
 
-		const ended = PlayerPollLogic.close(voted);
+		const ended = TableLogic.close(voted);
 		const seen = PlayerPollLogic.forReader(ended.poll!, 'cat');
-		expect(seen.votes.every(v => v.player === null)).toBe(true);
+		expect(seen.votes.every(v => v.actor === null)).toBe(true);
 		expect(PlayerPollLogic.getTally(seen)).toEqual([ 1, 1 ]);
 	});
 });

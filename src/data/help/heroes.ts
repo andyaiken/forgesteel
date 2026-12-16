@@ -76,7 +76,7 @@ const heroResources: HelpTopic = {
 Click **Resources** beside your hero's name to manage everything your hero gains and spends over the course of play:
 
 * **Your heroic resource** (focus, wrath, insight, and so on). Each way your class gains it is listed, along with how often you can claim it - per turn, per round, per encounter. Click one to gain the resource; it dims once it's used, until it refreshes.
-* **Surges**, and **hero tokens** - including spending a token to gain two surges.
+* **Surges**, and what **hero tokens** can be spent on. Hero tokens belong to the party: in a session they're on the table, where any hero can spend them.
 * **Victories** and **XP**. When you have enough XP to level up, a **Level Up** button appears; see [Leveling up](#/help/hero-level-up).
 * **Wealth** and **renown**, and the followers - artisans, sages and retainers - that renown lets you take on.
 

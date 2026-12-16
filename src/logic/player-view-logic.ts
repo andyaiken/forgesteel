@@ -38,6 +38,9 @@ export class PlayerViewLogic {
 			negotiations: [],
 			tacticalMaps: maps,
 			regionMaps: regionMaps,
+			// Each player is sent the table on its own, with only what they can see
+			table: [],
+			heroTokens: 0,
 			playerViewID: id,
 			file: file,
 			mapHeroes: PlayerViewLogic.getMapHeroes(session, heroes),

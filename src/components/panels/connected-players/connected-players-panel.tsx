@@ -104,26 +104,25 @@ export const ConnectedPlayersPanel = () => {
 						:
 						<Space orientation='vertical' style={{ width: '100%' }}>
 							{
+								// Hosting is for a campaign: its party are the heroes players play, and what's on the table is for them
 								campaigns.length > 0 ?
 									<>
 										<div className='ds-text'>Campaign:</div>
 										<Select
 											style={{ width: '100%' }}
 											value={campaignID}
-											options={[
-												...campaigns.map(c => ({ value: c.id, label: c.name || 'Unnamed Campaign' })),
-												{ value: '', label: 'None' }
-											]}
+											options={campaigns.map(c => ({ value: c.id, label: c.name || 'Unnamed Campaign' }))}
 											optionRender={option => <div className='ds-text'>{option.data.label}</div>}
 											onChange={setSelectedCampaignID}
 										/>
 										<Divider />
+										<Button type='primary' block={true} disabled={!campaignID} onClick={() => host.startHosting(campaignID)}>
+											Start hosting
+										</Button>
 									</>
-									: null
+									:
+									<div className='ds-text dimmed-text'>To host a session, first create a campaign with the party in it; players then choose a hero from its party.</div>
 							}
-							<Button type='primary' block={true} onClick={() => host.startHosting(campaignID || null)}>
-								Start hosting
-							</Button>
 						</Space>
 				}
 			</div>

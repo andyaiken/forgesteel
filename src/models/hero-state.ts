@@ -13,7 +13,6 @@ export interface HeroState {
 	surges: number;
 	victories: number;
 	xp: number;
-	heroTokens: number;
 	renown: number;
 	wealth: number;
 	projectPoints: number;

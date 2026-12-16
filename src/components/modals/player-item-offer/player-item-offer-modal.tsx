@@ -1,6 +1,5 @@
 import { Button, Checkbox, Drawer, Input } from 'antd';
 import { CloseOutlined, PlusOutlined } from '@ant-design/icons';
-import { ChatParticipant } from '@/models/player-chat';
 import { HeaderText } from '@/components/controls/header-text/header-text';
 import { Item } from '@/models/item';
 import { ItemSelectModal } from '@/components/modals/select/item-select/item-select-modal';
@@ -9,32 +8,32 @@ import { Modal } from '@/components/modals/modal/modal';
 import { NumberSpin } from '@/components/controls/number-spin/number-spin';
 import { PlayerItemLogic } from '@/logic/player-item-logic';
 import { Sourcebook } from '@/models/sourcebook';
+import { TableHero } from '@/models/table';
 import { Utils } from '@/utils/utils';
 import { useState } from 'react';
 
 import './player-item-offer-modal.scss';
 
 interface Props {
-	/** The players who can be offered items */
-	players: ChatParticipant[];
+	/** The heroes who can be offered items (the party) */
+	heroes: TableHero[];
 	sourcebooks: Sourcebook[];
-	onOffer: (note: string, lots: { item: Item, count: number }[], playerIDs: string[]) => void;
+	onOffer: (note: string, lots: { item: Item, count: number }[], heroIDs: string[]) => void;
 	onClose: () => void;
 }
 
 /**
- * The director offers some items to players, such as treasure the party has found; everyone sees the offer in the chat,
+ * The director offers some items to heroes, such as treasure the party has found; the offer goes on the table,
  * and the players decide between them who takes what.
  */
 export const PlayerItemOfferModal = (props: Props) => {
 	const [ note, setNote ] = useState('');
 	const [ lots, setLots ] = useState<{ key: string, item: Item, count: number }[]>([]);
 	const [ choosing, setChoosing ] = useState(false);
-	// Everyone playing a hero, unless the director picks
+	// The whole party, unless the director picks
 	const [ picked, setPicked ] = useState<string[] | null>(null);
 
-	// Only a player playing a hero has an inventory to put an item in
-	const players = props.players.filter(p => !!p.heroName);
+	const players = props.heroes;
 	const playerIDs = (picked ?? players.map(p => p.id)).filter(id => players.some(p => p.id === id));
 
 	const addItem = (item: Item) => {
@@ -92,12 +91,12 @@ export const PlayerItemOfferModal = (props: Props) => {
 					<HeaderText>Who</HeaderText>
 					{
 						players.length === 0 ?
-							<div className='ds-text dimmed-text'>No connected players are playing a hero.</div>
+							<div className='ds-text dimmed-text'>The party has no heroes.</div>
 							:
 							<Checkbox.Group
 								className='player-item-offer-players'
 								value={playerIDs}
-								options={players.map(p => ({ value: p.id, label: `${p.heroName} (${p.name})` }))}
+								options={players.map(p => ({ value: p.id, label: p.name }))}
 								onChange={values => setPicked(values)}
 							/>
 					}

@@ -1,5 +1,6 @@
 import { Button, Checkbox, Segmented, Select } from 'antd';
-import { ChatParticipant, ChatRollRequest, RollKind, RollSpec } from '@/models/player-chat';
+import { RollKind, RollSpec } from '@/models/player-chat';
+import { TableHero, TableItem } from '@/models/table';
 import { Characteristic } from '@/enums/characteristic';
 import { HeaderText } from '@/components/controls/header-text/header-text';
 import { Modal } from '@/components/modals/modal/modal';
@@ -11,15 +12,15 @@ import { useState } from 'react';
 import './player-roll-modal.scss';
 
 interface Props {
-	/** The request being answered, if any: it says what to roll */
-	request?: ChatRollRequest | null;
+	/** The request on the table being answered, if any: it says what to roll */
+	request?: TableItem | null;
 	/** The roller's hero's characteristics, if they're playing one, so a power roll can add one */
 	characteristics?: Partial<Record<Characteristic, number>> | null;
-	/** The players who can be asked for a roll; only the director can ask */
-	players?: ChatParticipant[];
-	onRoll: (spec: RollSpec, characteristic: Characteristic | null, rollState: RollState, modifier: number, requestID: string | null) => void;
-	onRequest?: (spec: RollSpec, rollState: RollState, playerIDs: string[]) => void;
-	/** Whether to start on rolling, or (for the director) asking players for a roll */
+	/** The heroes who can be asked for a roll (the party); only the director can ask */
+	heroes?: TableHero[];
+	onRoll?: (spec: RollSpec, characteristic: Characteristic | null, rollState: RollState, modifier: number, itemID: string | null) => void;
+	onRequest?: (spec: RollSpec, rollState: RollState, heroIDs: string[]) => void;
+	/** Whether to start on rolling, or (for the director) asking heroes for a roll */
 	mode?: 'roll' | 'ask';
 	onClose: () => void;
 }
@@ -39,11 +40,14 @@ export const ROLL_STATES = [
  * Make a roll, which everyone sees in the chat; the director can instead ask players for one.
  */
 export const PlayerRollModal = (props: Props) => {
-	const request = props.request ?? null;
+	const item = props.request ?? null;
+	const request = item?.request ?? null;
 	const values = props.characteristics ?? null;
 	const canAsk = !!props.onRequest && !request;
-	const players = props.players ?? [];
-	const [ mode, setMode ] = useState<'roll' | 'ask'>(props.mode ?? 'roll');
+	// Without a way to roll, the dialog can only ask
+	const canRoll = !!props.onRoll;
+	const players = props.heroes ?? [];
+	const [ mode, setMode ] = useState<'roll' | 'ask'>(canRoll ? (props.mode ?? 'roll') : 'ask');
 	const [ kind, setKind ] = useState<RollKind>('power');
 	// Rolling for yourself: the characteristic to add (only with a hero)
 	const [ ownCharacteristic, setOwnCharacteristic ] = useState<string>(NO_CHARACTERISTIC);
@@ -81,7 +85,6 @@ export const PlayerRollModal = (props: Props) => {
 	const description = PlayerRollLogic.describe(spec);
 	const playerIDs = (picked ?? players.map(p => p.id)).filter(id => players.some(p => p.id === id));
 
-	const getName = (p: ChatParticipant) => p.heroName ? `${p.heroName} (${p.name})` : p.name;
 	const getCharacteristicLabel = (ch: Characteristic) => {
 		const value = values ? values[ch] : undefined;
 		return value === undefined ? ch : `${ch} (${value >= 0 ? '+' : ''}${value})`;
@@ -90,10 +93,10 @@ export const PlayerRollModal = (props: Props) => {
 	return (
 		<Modal
 			toolbar={
-				canAsk ?
+				canAsk && canRoll ?
 					<div style={{ width: '100%', textAlign: 'center' }}>
 						<Segmented
-							options={[ { value: 'roll', label: 'Roll' }, { value: 'ask', label: 'Ask Players' } ]}
+							options={[ { value: 'roll', label: 'Roll' }, { value: 'ask', label: 'Ask Heroes' } ]}
 							value={mode}
 							onChange={setMode}
 						/>
@@ -180,12 +183,12 @@ export const PlayerRollModal = (props: Props) => {
 								<HeaderText>Who</HeaderText>
 								{
 									players.length === 0 ?
-										<div className='ds-text dimmed-text'>No players are connected.</div>
+										<div className='ds-text dimmed-text'>The party has no heroes.</div>
 										:
 										<Checkbox.Group
 											className='player-roll-players'
 											value={playerIDs}
-											options={players.map(p => ({ value: p.id, label: getName(p) }))}
+											options={players.map(p => ({ value: p.id, label: p.name }))}
 											onChange={values => setPicked(values)}
 										/>
 								}
@@ -209,7 +212,7 @@ export const PlayerRollModal = (props: Props) => {
 									type='primary'
 									block={true}
 									onClick={() => {
-										props.onRoll(spec, characteristic, rollState, modifier, request ? request.id : null);
+										props.onRoll!(spec, characteristic, rollState, modifier, item ? item.id : null);
 										props.onClose();
 									}}
 								>

@@ -1,0 +1,46 @@
+// The table: what's in play, as cards, waiting-on-you first
+.table-panel {
+	display: flex;
+	flex-direction: column;
+	min-height: 0;
+
+	.table-panel-header-extra {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+
+		.ant-tag {
+			margin: 0;
+		}
+	}
+
+	.table-panel-items {
+		flex: 1 1 auto;
+		min-height: 0;
+		overflow-y: auto;
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+
+		// Something waiting on whoever's looking stands out
+		.table-panel-item[data-waiting] > .player-chat-card {
+			border-color: var(--fs-accent);
+		}
+	}
+}
+
+// The director's menu for putting things on the table: one column, as wide as its items, with room around each
+// (the app's dropdowns are otherwise a grid of wide, unpadded cells)
+.ant-dropdown.table-panel-add-menu .ant-dropdown-menu {
+	display: block;
+	padding: 4px;
+
+	.ant-dropdown-menu-item {
+		padding: 6px 12px;
+	}
+}
+
+// In a dialog (on a phone, where the table opens from a bar), with room around it as the app's dialogs have
+.modal .table-panel {
+	padding: 0 20px 20px 20px;
+}

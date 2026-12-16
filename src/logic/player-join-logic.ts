@@ -3,6 +3,7 @@ import { CampaignRules } from '@/logic/hero-submit-logic';
 import { ClaimableHero } from '@/models/hero-claim';
 import { Hero } from '@/models/hero';
 import { HeroSyncLogic } from '@/logic/hero-sync-logic';
+import { HeroTokenLogic } from '@/logic/hero-token-logic';
 import { MapPing } from '@/models/map-ping';
 import { PlayerChatLogic } from '@/logic/player-chat-logic';
 import { PlayerMessage } from '@/models/player-message';
@@ -10,6 +11,7 @@ import { PlayerProtocolLogic } from '@/logic/player-protocol-logic';
 import { PlayerSyncLogic } from '@/logic/player-sync-logic';
 import { Session } from '@/models/session';
 import { SharedMapMeasure } from '@/models/map-measure';
+import { TableItem } from '@/models/table';
 
 export type PlayerJoinStatus = 'connecting' | 'connected' | 'reconnecting' | 'away' | 'removed' | 'stopped' | 'outdated' | 'director-outdated';
 
@@ -43,6 +45,10 @@ export interface JoinState {
 	/** This player's hero, as the director last sent it, with assets as references */
 	syncedHero: Hero | null;
 	chat: ChatEntry[];
+	/** What this player can see of the table, as the director last sent it */
+	table: TableItem[];
+	/** The party's hero tokens, as the director last sent them */
+	heroTokens: number;
 	participants: ChatParticipant[];
 	/** The campaign's heroes this player can claim, and which is theirs */
 	heroes: ClaimableHero[];
@@ -50,6 +56,11 @@ export interface JoinState {
 	rules: CampaignRules | null;
 	/** What the director said about the last hero this player submitted */
 	submitResult: SubmitHeroResult | null;
+	/**
+	 * Messages only the director sends that came before it was known who the director is (such as the chat, after a reload,
+	 * arriving ahead of the larger session); they're taken from whichever device turns out to be the director's
+	 */
+	held: { message: PlayerMessage, from: string }[];
 }
 
 /**
@@ -98,18 +109,27 @@ export class PlayerJoinLogic {
 			awaitingSnapshot: false,
 			syncedHero: null,
 			chat: [],
+			table: [],
+			heroTokens: 0,
 			participants: [],
 			heroes: [],
 			rules: null,
-			submitResult: null
+			submitResult: null,
+			held: []
 		};
 	};
+
+	// Messages only the director sends, which are held until it's known who the director is
+	private static readonly HELD_KINDS: PlayerMessage['kind'][] = [ 'chat', 'chat-update', 'chat-history', 'table', 'participants', 'heroes', 'submit-hero-result', 'your-hero' ];
+
+	// No more than this many are held
+	private static readonly MAX_HELD = 100;
 
 	/**
 	 * A fresh connection to the same session: what's shown is kept, but the director has to be found again.
 	 */
 	static reconnect = (state: JoinState): JoinState => {
-		return { ...state, hostID: null, revision: null, awaitingSnapshot: false };
+		return { ...state, hostID: null, revision: null, awaitingSnapshot: false, held: [] };
 	};
 
 	/**
@@ -132,7 +152,39 @@ export class PlayerJoinLogic {
 	 * Only the director's app sends these; anything another player sends directly is ignored.
 	 */
 	static receive = (state: JoinState, message: PlayerMessage, from: string): JoinResult => {
-		const result: JoinResult = { state: state, replies: [], heardFromHost: false, changed: { session: false, hero: false }, asset: null, ping: null, measure: null };
+		if (PlayerJoinLogic.isFinished(state.status)) {
+			return PlayerJoinLogic.receiveOne(state, message, from);
+		}
+
+		// Until the director is known, hold what only the director sends
+		if (!state.hostID && PlayerJoinLogic.HELD_KINDS.includes(message.kind)) {
+			const held = [ ...(state.held ?? []), { message: message, from: from } ].slice(-PlayerJoinLogic.MAX_HELD);
+			return PlayerJoinLogic.createResult({ ...state, held: held });
+		}
+
+		const result = PlayerJoinLogic.receiveOne(state, message, from);
+
+		// Once the director is known, take what they sent before then (and drop anything held from anyone else)
+		const hostID = result.state.hostID;
+		const held = result.state.held ?? [];
+		if (!state.hostID && hostID && (held.length > 0)) {
+			result.state = { ...result.state, held: [] };
+			held.filter(h => h.from === hostID).forEach(h => {
+				const next = PlayerJoinLogic.receiveOne(result.state, h.message, h.from);
+				result.state = next.state;
+				result.replies.push(...next.replies);
+				result.changed = { session: result.changed.session || next.changed.session, hero: result.changed.hero || next.changed.hero };
+			});
+		}
+		return result;
+	};
+
+	private static createResult = (state: JoinState): JoinResult => {
+		return { state: state, replies: [], heardFromHost: false, changed: { session: false, hero: false }, asset: null, ping: null, measure: null };
+	};
+
+	private static receiveOne = (state: JoinState, message: PlayerMessage, from: string): JoinResult => {
+		const result = PlayerJoinLogic.createResult(state);
 		if (PlayerJoinLogic.isFinished(state.status)) {
 			return result;
 		}
@@ -202,6 +254,11 @@ export class PlayerJoinLogic {
 			case 'chat-history':
 				if (fromHost) {
 					result.state = { ...state, chat: PlayerChatLogic.mergeEntries(state.chat, message.entries) };
+				}
+				break;
+			case 'table':
+				if (fromHost && Array.isArray(message.items)) {
+					result.state = { ...state, table: message.items, heroTokens: HeroTokenLogic.sanitizeCount(message.heroTokens) };
 				}
 				break;
 			case 'participants':

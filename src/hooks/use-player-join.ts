@@ -6,6 +6,7 @@ import { useDataManager, useHeroes } from '@/contexts/data-context';
 import { Characteristic } from '@/enums/characteristic';
 import { Hero } from '@/models/hero';
 import { HeroSyncLogic } from '@/logic/hero-sync-logic';
+import { HeroTokenSpend } from '@/logic/hero-token-logic';
 import { MapMeasure } from '@/models/map-measure';
 import { PlayerProtocolLogic } from '@/logic/player-protocol-logic';
 import { PlayerSyncLogic } from '@/logic/player-sync-logic';
@@ -325,8 +326,8 @@ export const usePlayerJoin = (code: string | null, name: string) => {
 	};
 
 	// Ask the director's app to make a roll (answering one of its requests, or not)
-	const sendRoll = (spec: RollSpec, characteristic: Characteristic | null, rollState: RollState, modifier: number, requestID: string | null) => {
-		sendRef.current?.({ kind: 'roll-send', spec: spec, characteristic: characteristic, rollState: rollState, modifier: modifier, requestID: requestID });
+	const sendRoll = (spec: RollSpec, characteristic: Characteristic | null, rollState: RollState, modifier: number, itemID: string | null) => {
+		sendRef.current?.({ kind: 'roll-send', spec: spec, characteristic: characteristic, rollState: rollState, modifier: modifier, itemID: itemID });
 	};
 
 	// Use one of their hero's abilities, on these targets (minis on the shared map); the director's app makes its power roll and tells everyone
@@ -339,14 +340,16 @@ export const usePlayerJoin = (code: string | null, name: string) => {
 		sendRef.current?.(message);
 	};
 
-	// Roll the initiative the director asked for (by its chat entry)
-	const sendInitiativeRoll = (entryID: string) => sendRef.current?.({ kind: 'initiative-roll', entryID: entryID });
+	// Roll the initiative the director asked for (by its table item)
+	const sendInitiativeRoll = (itemID: string) => sendRef.current?.({ kind: 'initiative-roll', itemID: itemID });
+	// Spend some of the party's hero tokens for this player's hero
+	const sendHeroTokenSpend = (spend: HeroTokenSpend) => sendRef.current?.({ kind: 'hero-token-spend', spend: spend });
 
-	// Answer a poll the director asked (by its chat entry), choosing one of its options (by index)
-	const sendPollVote = (entryID: string, option: number) => sendRef.current?.({ kind: 'poll-vote', entryID: entryID, option: option });
+	// Answer a poll the director asked (by its table item), choosing one of its options (by index)
+	const sendPollVote = (itemID: string, option: number) => sendRef.current?.({ kind: 'poll-vote', itemID: itemID, option: option });
 
-	// Take one of the items the director offered (by its chat entry and lot), for this player's hero
-	const sendItemTake = (entryID: string, lotID: string) => sendRef.current?.({ kind: 'item-take', entryID: entryID, lotID: lotID });
+	// Take one of the items the director offered (by its table item and lot), for this player's hero
+	const sendItemTake = (itemID: string, lotID: string) => sendRef.current?.({ kind: 'item-take', itemID: itemID, lotID: lotID });
 
 	// Tell the director this player's hero has finished their turn
 	const sendEndTurn = () => sendRef.current?.({ kind: 'end-turn' });
@@ -456,12 +459,15 @@ export const usePlayerJoin = (code: string | null, name: string) => {
 		status: state.status,
 		error: error,
 		chat: state.chat,
+		table: state.table,
+		heroTokens: state.heroTokens,
 		participants: state.participants,
 		sendChat: sendChat,
 		sendRoll: sendRoll,
 		sendAbility: sendAbility,
 		sendEndTurn: sendEndTurn,
 		sendInitiativeRoll: sendInitiativeRoll,
+		sendHeroTokenSpend: sendHeroTokenSpend,
 		sendPollVote: sendPollVote,
 		sendItemTake: sendItemTake,
 		moveMini: moveMini,

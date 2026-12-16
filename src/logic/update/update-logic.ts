@@ -947,6 +947,14 @@ export class UpdateLogic {
 
 		session.regionMaps.forEach(UpdateLogic.updateRegionMap);
 
+		if (session.table === undefined) {
+			session.table = [];
+		}
+
+		if (session.heroTokens === undefined) {
+			session.heroTokens = 0;
+		}
+
 		if (session.campaigns === undefined) {
 			session.campaigns = [];
 		}

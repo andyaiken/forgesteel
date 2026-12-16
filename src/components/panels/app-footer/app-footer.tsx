@@ -1,5 +1,5 @@
+import { Badge, Button, Divider, Drawer, Flex, Space, Tag } from 'antd';
 import { BookOutlined, DatabaseFilled, InfoCircleOutlined, PlayCircleOutlined, QuestionCircleOutlined, ReadOutlined, SettingOutlined, TableOutlined, TeamOutlined, UserOutlined, WarningFilled } from '@ant-design/icons';
-import { Button, Divider, Drawer, Flex, Space, Tag } from 'antd';
 import { ButtonConfig, ButtonGroup } from '@/components/controls/button-group/button-group';
 import { ReactNode, useState } from 'react';
 import { getPlayerJoinStatusText, usePlayerJoinContext } from '@/hooks/use-player-join';
@@ -9,6 +9,7 @@ import { HelpLogic } from '@/logic/help-logic';
 import { Hero } from '@/models/hero';
 import { Modal } from '@/components/modals/modal/modal';
 import { Options } from '@/models/options';
+import { TableLogic } from '@/logic/table-logic';
 import shield from '@/assets/shield.png';
 import { useIsSmall } from '@/hooks/use-is-small';
 import { useLocation } from 'react-router';
@@ -48,6 +49,8 @@ export const AppFooter = (props: Props) => {
 	const joined = connection ? connection.joined : null;
 	// Their hero, once it's on this device
 	const joinedHero = (joined && connection && connection.hero) ? (ownHeroes.find(h => h.id === connection.hero!.id) ?? null) : null;
+	// What on the table is waiting on their hero
+	const waiting = connection ? TableLogic.getWaitingCount(connection.table, { director: false, heroID: connection.hero ? connection.hero.id : null }) : 0;
 	const saveOptions = (options: Options) => {
 		dataManager.saveOptions(options);
 	};
@@ -103,8 +106,8 @@ export const AppFooter = (props: Props) => {
 								<Button
 									type='text'
 									className={location.pathname.startsWith('/session/join') ? 'selected' : ''}
-									icon={<TableOutlined />}
-									title='Table'
+									icon={<Badge count={waiting} size='small' offset={[ 2, -2 ]}><TableOutlined /></Badge>}
+									title={waiting > 0 ? `Table (${waiting} waiting on you)` : 'Table'}
 									onClick={() => navigation.goToJoin(joined.code)}
 								>
 									{isSmall ? null : 'Table'}

@@ -25,6 +25,7 @@ import {
 	getSavedMiniPosition,
 	getSavedTurnState,
 	getStatus,
+	getTable,
 	heroButton,
 	inHostingDialog,
 	joinPlayer,
@@ -36,8 +37,10 @@ import {
 	shareMap,
 	startHeroTurn,
 	stopHosting,
+	tablePanel,
 	takeItem,
 	waitForChat,
+	waitForTable,
 	waitForStatus,
 	useAbility,
 	waitUntil
@@ -207,74 +210,135 @@ export const checks = [
 	},
 	{
 		name: 'group-roll',
-		description: 'A roll asked of the group is one card, filled in as each player answers',
+		description: 'A roll asked of some heroes is one card on the table, filled in as each answers; then the chat keeps it',
 		run: async ({ director, players: { Ann, Bob } }) => {
 			await claimHero(Ann, 'Keth');
-			await askForRoll(director, { characteristics: [ 'Reason', 'Intuition' ], rollState: 'Edge' });
-			await waitForChat(Ann, 'Power roll + Reason or Intuition (edge)');
-			await waitForChat(Bob, 'Power roll + Reason or Intuition (edge)');
+			await claimHero(Bob, 'Lliarion');
+			await closeDialog(Ann);
+			await closeDialog(Bob);
+			await askForRoll(director, { characteristics: [ 'Reason', 'Intuition' ], rollState: 'Edge', heroes: [ 'Keth', 'Lliarion' ] });
+			await waitForTable(Ann, 'Power roll + Reason or Intuition (edge)');
+			await waitForTable(Bob, 'Power roll + Reason or Intuition (edge)');
+			// It's on the table, not in the chat (which only says it was asked for)
+			assert.ok(!(await getChat(Ann)).some(c => c.includes('asked for a roll')), 'the request is in Ann\'s chat');
 
-			// Ann takes Keth's best characteristic, and the edge; Bob (with no hero) takes Reason, and no edge
+			// Ann takes Keth's best characteristic, and the edge; Bob takes Reason, and no edge
 			await answerRoll(Ann);
 			await answerRoll(Bob, { characteristic: 'Reason', rollState: 'Standard' });
 
-			const card = await waitUntil(async () => {
-				const cards = (await getChat(director)).filter(c => c.includes('asked for a roll'));
-				return (cards.length === 1) && !cards[0].includes('Waiting') ? cards[0] : null;
-			}, 'both answers on the director\'s card');
+			// Once both have rolled, it leaves the table, and the chat keeps how it went
+			const card = await waitUntil(async () => (await getChat(director)).find(c => c.includes('asked for a roll')) ?? null, 'the request\'s record in the director\'s chat');
 			assert.match(card, /Keth \(Ann\).*Intuition.*Edge/);
-			assert.match(card, /Bob.*\+ Reason/);
+			assert.match(card, /Lliarion \(Bob\).*Reason/);
+			await waitUntil(async () => (await getTable(Ann)).length === 0, 'the request to leave Ann\'s table');
 			assert.equal((await getChat(Ann)).filter(c => c.includes('asked for a roll')).length, 1);
 		}
 	},
 	{
 		name: 'poll',
-		description: 'A poll is one card, answered once by each player; an anonymous one shows only counts',
+		description: 'A poll is one card on the table, answered once by each hero; an anonymous one shows only counts',
 		run: async ({ director, players: { Ann, Bob } }) => {
-			await askPoll(director, 'Left or right?', [ 'Left', 'Right', 'Back' ]);
-			await waitForChat(Ann, 'Left or right?');
-			await waitForChat(Bob, 'Left or right?');
+			await claimHero(Ann, 'Keth');
+			await claimHero(Bob, 'Lliarion');
+			await closeDialog(Ann);
+			await closeDialog(Bob);
+			await askPoll(director, 'Left or right?', [ 'Left', 'Right', 'Back' ], { heroes: [ 'Keth', 'Lliarion' ] });
+			await waitForTable(Ann, 'Left or right?');
+			await waitForTable(Bob, 'Left or right?');
 			await answerPoll(Ann, 'Right');
 			await answerPoll(Bob, 'Back');
-			const card = await waitUntil(async () => {
-				const cards = (await getChat(Ann)).filter(c => c.includes('Left or right?'));
-				return (cards.length === 1) && cards[0].includes('Ended') ? cards[0] : null;
-			}, 'the poll ended on Ann\'s card');
+			const card = await waitUntil(async () => (await getChat(Ann)).find(c => c.includes('Left or right?') && c.includes('Ended')) ?? null, 'the ended poll in Ann\'s chat');
 			assert.match(card, /Right \| 1 \| You/);
-			assert.match(card, /Back \| 1 \| Bob/);
+			assert.match(card, /Back \| 1 \| Lliarion \(Bob\)/);
 
-			await askPoll(director, 'Comfortable?', [ 'Yes', 'No' ], { anonymous: true });
-			await waitForChat(Bob, 'Comfortable?');
+			await askPoll(director, 'Comfortable?', [ 'Yes', 'No' ], { anonymous: true, heroes: [ 'Keth', 'Lliarion' ] });
+			await waitForTable(Bob, 'Comfortable?');
 			await answerPoll(Ann, 'No');
-			await waitUntil(async () => (await getChat(Bob)).some(c => c.includes('Comfortable?') && c.includes('1 of 2 answered')), 'Bob sees one answer');
-			const open = (await getChat(Bob)).find(c => c.includes('Comfortable?'));
-			assert.ok(!open.includes('Ann'), 'Bob saw who answered an anonymous poll');
-			await director.locator('.player-chat-panel .player-chat-poll', { hasText: 'Comfortable?' }).getByRole('button', { name: 'End Poll' }).click();
+			await waitUntil(async () => (await getTable(Bob)).some(c => c.includes('Comfortable?') && c.includes('1 of 2 answered')), 'Bob sees one answer');
+			const open = (await getTable(Bob)).find(c => c.includes('Comfortable?'));
+			assert.ok(!open.includes('Keth'), 'Bob saw who answered an anonymous poll');
+			await tablePanel(director).locator('.player-chat-poll', { hasText: 'Comfortable?' }).getByRole('button', { name: 'End Poll' }).click();
 			const ended = await waitUntil(async () => (await getChat(Bob)).find(c => c.includes('Comfortable?') && c.includes('Ended')) ?? null, 'the anonymous poll ended');
 			assert.match(ended, /No \| 1/);
-			assert.ok(!ended.includes('Ann'), 'Bob saw who answered an anonymous poll');
+			assert.ok(!ended.includes('Keth'), 'Bob saw who answered an anonymous poll');
 		}
 	},
 	{
 		name: 'offer-items',
-		description: 'The director offers three healing potions; players playing heroes take them, and each lands in that hero\'s inventory',
+		description: 'The director offers three healing potions; the heroes take them, and each lands in that hero\'s inventory',
 		run: async ({ director, players: { Ann, Bob } }) => {
 			await claimHero(Ann, 'Keth');
 			await claimHero(Bob, 'Lliarion');
-			await offerItems(director, 'In the chest', [ { name: 'Healing Potion', count: 3 } ]);
-			await waitForChat(Ann, 'In the chest');
-			await waitForChat(Bob, 'In the chest');
+			await closeDialog(Ann);
+			await closeDialog(Bob);
+			await offerItems(director, 'In the chest', [ { name: 'Healing Potion', count: 3 } ], { heroes: [ 'Keth', 'Lliarion' ] });
+			await waitForTable(Ann, 'In the chest');
+			await waitForTable(Bob, 'In the chest');
 
 			await takeItem(Ann, 'Healing Potion');
-			await waitUntil(async () => (await getChat(Ann)).some(c => c.includes('2 of 3 left')), 'Ann\'s take arrives');
+			await waitUntil(async () => (await getTable(Ann)).some(c => c.includes('2 of 3 left')), 'Ann\'s take arrives');
 			await takeItem(Ann, 'Healing Potion');
 			await takeItem(Bob, 'Healing Potion');
-			const card = await waitUntil(async () => (await getChat(Bob)).find(c => c.includes('In the chest') && c.includes('Ended')) ?? null, 'the offer ended on Bob\'s card');
+			const card = await waitUntil(async () => (await getChat(Bob)).find(c => c.includes('In the chest') && c.includes('Ended')) ?? null, 'the ended offer in Bob\'s chat');
 			assert.match(card, /Taken by Keth \(Ann\) ×2, You|Taken by You, Keth \(Ann\) ×2/);
 
 			// Taken one after the other, each potion is added to the hero as the last one left it
 			const potions = async heroName => ((await getSavedInventory(director, heroName)) ?? []).filter(i => i === 'Healing Potion').length;
 			await waitUntil(async () => (await potions('Keth') === 2) && (await potions('Lliarion') === 1), 'two potions for Keth and one for Lliarion');
+		}
+	},
+	{
+		name: 'hero-tokens',
+		description: 'The director refreshes the party\'s hero tokens; a player spends one for 2 surges: the pool goes down, the hero gains, and everyone is told',
+		run: async ({ director, players: { Ann, Bob } }) => {
+			await claimHero(Ann, 'Keth');
+			await closeDialog(Ann);
+
+			// One for each of the party's three heroes
+			await tablePanel(director).locator('.hero-token-pool button[title^="Refresh"]').click();
+			for (const page of [ director, Ann, Bob ]) {
+				await tablePanel(page).locator('.hero-token-pool-number', { hasText: /^3$/ }).waitFor({ timeout: 10000 });
+				await page.locator('.player-chat-notice', { hasText: 'hero tokens were refreshed: 3 tokens' }).waitFor({ timeout: 10000 });
+			}
+
+			// Ann spends one for Keth; Bob (with no hero) can't spend
+			assert.equal(await tablePanel(Bob).locator('.hero-token-pool').getByRole('button', { name: 'Spend' }).count(), 0, 'Bob can spend hero tokens');
+			await tablePanel(Ann).locator('.hero-token-pool').getByRole('button', { name: 'Spend' }).click();
+			await Ann.locator('.table-panel-add-menu:not(.ant-dropdown-hidden)').getByRole('menuitem', { name: 'Gain 2 surges' }).click();
+			for (const page of [ director, Ann, Bob ]) {
+				await tablePanel(page).locator('.hero-token-pool-number', { hasText: /^2$/ }).waitFor({ timeout: 10000 });
+				await page.locator('.player-chat-notice', { hasText: 'Keth spent a hero token: 2 surges' }).waitFor({ timeout: 10000 });
+			}
+			const surges = () => director.evaluate(async () => {
+				const lf = (await import('/node_modules/.vite/deps/localforage.js')).default;
+				return ((await lf.getItem('forgesteel-heroes')) ?? []).find(h => h.name === 'Keth')?.state.surges;
+			});
+			await waitUntil(async () => (await surges()) === 2, 'Keth to have 2 surges');
+		}
+	},
+	{
+		name: 'table-persists',
+		description: 'What\'s on the table is saved with the session: it survives a player reloading, and the director stopping and restarting hosting',
+		run: async ({ director, players: { Ann } }) => {
+			await claimHero(Ann, 'Keth');
+			await closeDialog(Ann);
+			await askForRoll(director, { heroes: [ 'Keth' ] });
+			await waitForTable(Ann, 'Power roll');
+
+			// Ann reloads: still there, waiting on her, with a count on the footer's Table button
+			await Ann.reload({ waitUntil: 'networkidle' });
+			await waitForStatus(Ann, 'Connected', 90000);
+			await waitForTable(Ann, 'Power roll', 15000);
+			await Ann.locator('.app-footer .ant-badge', { hasText: '1' }).waitFor({ timeout: 10000 });
+
+			// The director stops hosting: still on their table, and in their saved session
+			await stopHosting(director);
+			await waitForTable(director, 'Power roll');
+			const saved = await director.evaluate(async () => {
+				const lf = (await import('/node_modules/.vite/deps/localforage.js')).default;
+				return ((await lf.getItem('forgesteel-session'))?.table ?? []).length;
+			});
+			assert.equal(saved, 1);
 		}
 	},
 	{
@@ -316,29 +380,25 @@ export const checks = [
 			await Ann.locator(`.session-join-content [data-mini-id="${COMPANION_MINI}"]`).waitFor({ timeout: 15000 });
 			await useAbility(Ann, 'Brutal Slam', [ COMPANION_MINI ]);
 
-			// Everyone sees what it does to the Wolf, part by part; only the director can deal with it
-			for (const page of [ director, Ann, Bob ]) {
-				await page.locator('.player-chat-outcome', { hasText: 'Wolf' }).waitFor({ timeout: 10000 });
-			}
-			const outcome = director.locator('.player-chat-outcome', { hasText: 'Wolf' });
+			// What it does to the Wolf, part by part, goes on the director's table; players don't see it
+			await tablePanel(director).locator('.player-chat-outcome', { hasText: 'Wolf' }).waitFor({ timeout: 10000 });
+			const outcome = tablePanel(director).locator('.player-chat-outcome', { hasText: 'Wolf' });
 			const damagePart = outcome.locator('.player-chat-outcome-part[data-kind="auto"]', { hasText: 'damage' });
 			const pushPart = outcome.locator('.player-chat-outcome-part[data-kind="manual"]', { hasText: 'push' });
 			const damage = Number((await damagePart.locator('.player-chat-outcome-text').textContent()).match(/(\d+) damage/)[1]);
-			assert.equal(await Bob.locator('.player-chat-outcome button').count(), 0, 'Bob can deal with it');
-			assert.match(await Bob.locator('.player-chat-outcome').textContent(), /Waiting for the director/);
+			await new Promise(resolve => setTimeout(resolve, 1000));
+			assert.equal(await Bob.locator('.player-chat-outcome').count(), 0, 'Bob sees what the ability did');
+			assert.equal(await Ann.locator('.player-chat-outcome').count(), 0, 'Ann sees what the ability did');
 
 			// The director is told there's something to deal with
-			const waiting = director.locator('.session-director-page-waiting');
-			assert.match(await waiting.textContent(), /1 ability to resolve/);
+			await tablePanel(director).locator('.ant-tag', { hasText: '1 waiting' }).waitFor({ timeout: 10000 });
 
-			// They apply the damage, then push the Wolf themselves and say so
+			// They apply the damage, then push the Wolf themselves and say so; then it leaves the table, and their chat keeps it
 			await damagePart.getByRole('button', { name: 'Apply' }).click();
 			await damagePart.locator('.player-chat-outcome-status', { hasText: 'Applied' }).waitFor({ timeout: 10000 });
 			await pushPart.getByRole('button', { name: 'Done' }).click();
-			for (const page of [ director, Ann, Bob ]) {
-				await page.locator('.player-chat-ability[data-finished] .ant-tag', { hasText: 'Done' }).waitFor({ timeout: 10000 });
-			}
-			await waiting.waitFor({ state: 'detached' });
+			await director.locator('.player-chat-panel .player-chat-outcomes-card').waitFor({ timeout: 10000 });
+			await waitUntil(async () => (await getTable(director)).length === 0, 'the outcomes to leave the director\'s table');
 
 			// The Wolf, in the director's saved session
 			const getWolf = () => director.evaluate(async id => {
@@ -352,22 +412,23 @@ export const checks = [
 	},
 	{
 		name: 'initiative',
-		description: 'The director asks for initiative from the turn screen; a player rolls it in chat, and it sets which side acts first',
+		description: 'The director asks for initiative from the turn screen; a player rolls it on the table, and it sets which side acts first',
 		run: async ({ director, players: { Ann, Bob } }) => {
 			await claimHero(Ann, 'Keth');
 			await closeDialog(Ann);
 			const turns = await openTurnScreen(director, 'Keth');
 			await turns.getByRole('button', { name: 'Ask the players to roll' }).click();
 
-			// Everyone sees it; Bob rolls it
+			// Everyone sees it on the table; Bob (with no hero) rolls it
 			for (const page of [ director, Ann, Bob ]) {
-				await page.locator('.player-chat-initiative').waitFor({ timeout: 10000 });
+				await tablePanel(page).locator('.player-chat-initiative').waitFor({ timeout: 10000 });
 			}
-			await Bob.locator('.player-chat-initiative').getByRole('button', { name: 'Roll' }).click();
+			await tablePanel(Bob).locator('.player-chat-initiative').getByRole('button', { name: 'Roll' }).click();
+			// Then it leaves the table, and the chat keeps the roll
 			for (const page of [ director, Ann, Bob ]) {
-				await page.locator('.player-chat-initiative[data-rolled]').waitFor({ timeout: 10000 });
+				await page.locator('.player-chat-panel .player-chat-initiative[data-rolled]').waitFor({ timeout: 10000 });
 			}
-			const card = await Ann.locator('.player-chat-initiative').textContent();
+			const card = await Ann.locator('.player-chat-panel .player-chat-initiative').textContent();
 			assert.match(card, /Bob rolled/);
 			const side = /heroes act first/.test(card) ? 'heroes' : 'monsters';
 			assert.match(card, side === 'heroes' ? /The heroes act first/ : /The monsters act first/);

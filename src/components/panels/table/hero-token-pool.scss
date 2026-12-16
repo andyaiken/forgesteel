@@ -1,0 +1,34 @@
+// The party's hero tokens, at the top of the table
+.hero-token-pool {
+	flex: 0 0 auto;
+	margin-bottom: 8px;
+	padding: 8px 10px;
+	border: 1px solid var(--fs-border);
+	border-radius: 8px;
+	background-color: var(--fs-surface-sunken);
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px;
+
+	.hero-token-pool-count {
+		display: flex;
+		align-items: baseline;
+		gap: 8px;
+
+		.hero-token-pool-number {
+			font-size: 22px;
+			font-weight: 700;
+			line-height: 1;
+		}
+
+		.hero-token-pool-label {
+			font-size: 13px;
+			color: var(--fs-text-muted);
+		}
+	}
+
+	&[data-empty] .hero-token-pool-number {
+		color: var(--fs-text-muted);
+	}
+}

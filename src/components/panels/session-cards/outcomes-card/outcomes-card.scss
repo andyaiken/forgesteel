@@ -1,0 +1,55 @@
+// What it does to each target, part by part; the director deals with each part
+.player-chat-outcomes {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	padding-top: 6px;
+	border-top: 1px solid var(--fs-border);
+
+	.player-chat-outcome {
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+		font-size: 13px;
+
+		.player-chat-outcome-name {
+			font-weight: 600;
+		}
+
+		.player-chat-outcome-part {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			flex-wrap: wrap;
+			gap: 6px;
+			padding-left: 8px;
+
+			&[data-status='dismissed'] .player-chat-outcome-text {
+				text-decoration: line-through;
+				color: var(--fs-text-muted);
+			}
+
+			&[data-kind='resisted'] .player-chat-outcome-text {
+				font-style: italic;
+				color: var(--fs-text-muted);
+			}
+
+			.player-chat-outcome-buttons {
+				display: flex;
+				gap: 4px;
+			}
+
+			.player-chat-outcome-status {
+				font-size: 12px;
+				color: var(--fs-text-muted);
+			}
+		}
+	}
+
+	// Deal with everything still waiting at once
+	.player-chat-outcome-all {
+		display: flex;
+		justify-content: flex-end;
+		gap: 4px;
+	}
+}

@@ -54,7 +54,7 @@ const faqEncounterHeroes: HelpTopic = {
 	content: `
 When a director starts an encounter, the heroes in their party are added to it. Within the encounter, the director can track each hero's stamina, conditions, heroic resource and so on, just as the player would on their own hero sheet.
 
-When the director **finishes** the encounter, each hero's state from the encounter - their stamina, recoveries, conditions and resources - is saved back to the hero on the director's device, along with any **victories**, **wealth**, **renown** and **hero tokens** awarded.
+When the director **finishes** the encounter, each hero's state from the encounter - their stamina, recoveries, conditions and resources - is saved back to the hero on the director's device, along with any **victories**, **wealth** and **renown** awarded. Any **hero tokens** awarded go to the party's pool, on the table.
 
 This only affects the director's copy of the hero. Players using the app on their own devices track their own heroes; the two aren't connected. Most groups pick one approach: either the director tracks everyone during combat, or each player tracks their own hero and tells the director when something changes.
 `

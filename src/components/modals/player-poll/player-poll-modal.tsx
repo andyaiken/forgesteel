@@ -1,22 +1,22 @@
 import { Button, Checkbox, Input } from 'antd';
 import { CloseOutlined, PlusOutlined } from '@ant-design/icons';
-import { ChatParticipant } from '@/models/player-chat';
 import { HeaderText } from '@/components/controls/header-text/header-text';
 import { Modal } from '@/components/modals/modal/modal';
 import { PlayerPollLogic } from '@/logic/player-poll-logic';
+import { TableHero } from '@/models/table';
 import { useState } from 'react';
 
 import './player-poll-modal.scss';
 
 interface Props {
-	/** The players who can be asked */
-	players: ChatParticipant[];
-	onAsk: (question: string, options: string[], anonymous: boolean, playerIDs: string[]) => void;
+	/** The heroes who can be asked (the party) */
+	heroes: TableHero[];
+	onAsk: (question: string, options: string[], anonymous: boolean, heroIDs: string[]) => void;
 	onClose: () => void;
 }
 
 /**
- * The director asks players a question, with a few answers to choose from; everyone sees it in the chat.
+ * The director asks heroes a question, with a few answers to choose from; it goes on the table.
  */
 export const PlayerPollModal = (props: Props) => {
 	const [ question, setQuestion ] = useState('');
@@ -25,11 +25,10 @@ export const PlayerPollModal = (props: Props) => {
 	// Everyone, unless the director picks
 	const [ picked, setPicked ] = useState<string[] | null>(null);
 
-	const players = props.players;
+	const players = props.heroes;
 	const playerIDs = (picked ?? players.map(p => p.id)).filter(id => players.some(p => p.id === id));
 	const checked = PlayerPollLogic.sanitize(question, options);
 
-	const getName = (p: ChatParticipant) => p.heroName ? `${p.heroName} (${p.name})` : p.name;
 	const setOption = (n: number, value: string) => setOptions(options.map((o, i) => i === n ? value : o));
 
 	return (
@@ -76,12 +75,12 @@ export const PlayerPollModal = (props: Props) => {
 					<HeaderText>Who</HeaderText>
 					{
 						players.length === 0 ?
-							<div className='ds-text dimmed-text'>No players are connected.</div>
+							<div className='ds-text dimmed-text'>The party has no heroes.</div>
 							:
 							<Checkbox.Group
 								className='player-poll-players'
 								value={playerIDs}
-								options={players.map(p => ({ value: p.id, label: getName(p) }))}
+								options={players.map(p => ({ value: p.id, label: p.name }))}
 								onChange={values => setPicked(values)}
 							/>
 					}

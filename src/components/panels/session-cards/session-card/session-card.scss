@@ -52,3 +52,13 @@
 		}
 	}
 }
+
+// A card's buttons for the director (such as Stop Waiting), at the bottom on the right
+.player-chat-card .player-chat-card-actions {
+	justify-content: flex-end;
+}
+
+.player-chat-card .player-chat-card-buttons {
+	display: flex;
+	gap: 4px;
+}

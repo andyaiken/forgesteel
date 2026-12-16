@@ -1,4 +1,4 @@
-import { ChatParticipant, RollSpec } from '@/models/player-chat';
+import { TableActor, TableHero } from '@/models/table';
 import { describe, expect, test } from 'vitest';
 import { AbilityData } from '@/data/ability-data';
 import { Characteristic } from '@/enums/characteristic';
@@ -8,7 +8,9 @@ import { FeatureType } from '@/enums/feature-type';
 import { Hero } from '@/models/hero';
 import { HeroLogic } from '@/logic/hero-logic';
 import { PlayerRollLogic } from '@/logic/player-roll-logic';
+import { RollSpec } from '@/models/player-chat';
 import { RollState } from '@/enums/roll-state';
+import { TableLogic } from '@/logic/table-logic';
 
 // Dice that come up with these values, in turn (for ten-sided dice)
 const fixed = (...values: number[]) => {
@@ -19,9 +21,10 @@ const fixed = (...values: number[]) => {
 const power = (...characteristics: Characteristic[]): RollSpec => ({ kind: 'power', characteristics: characteristics, count: 2, sides: 10 });
 const save: RollSpec = { kind: 'save', characteristics: [], count: 1, sides: 10 };
 
-const director: ChatParticipant = { id: 'director', name: 'Director' };
-const ann: ChatParticipant = { id: 'ann', name: 'Ann', heroName: 'Keth' };
-const bob: ChatParticipant = { id: 'bob', name: 'Bob' };
+const director = TableLogic.DIRECTOR_ACTOR;
+const keth: TableHero = { id: 'keth', name: 'Keth' };
+const vex: TableHero = { id: 'vex', name: 'Vex' };
+const ann: TableActor = { heroID: 'keth', heroName: 'Keth', playerName: 'Ann' };
 
 describe('PlayerRollLogic', () => {
 	test('describe names the roll', () => {
@@ -114,37 +117,34 @@ describe('PlayerRollLogic', () => {
 		expect(roll.tier).toBeNull();
 	});
 
-	test('a request only asks players who are connected, and not the asker', () => {
-		const entry = PlayerRollLogic.createRequestEntry(director, power(), RollState.Edge, [ 'ann', 'carl', 'director' ], [ director, ann, bob ]);
-		expect(entry?.request?.players.map(p => p.id)).toEqual([ 'ann' ]);
-		expect(entry?.request?.rollState).toBe(RollState.Edge);
-		expect(entry?.request?.results).toEqual([]);
-		expect(entry?.to).toBeNull();
-		expect(PlayerRollLogic.createRequestEntry(director, power(), RollState.Standard, [ 'carl' ], [ director, ann, bob ])).toBeNull();
+	test('a request asks some heroes, with the edges or banes given', () => {
+		const item = PlayerRollLogic.createRequestItem(director, power(), RollState.Edge, [ keth ]);
+		expect(item?.heroes).toEqual([ keth ]);
+		expect(item?.request?.rollState).toBe(RollState.Edge);
+		expect(item?.request?.results).toEqual([]);
+		expect(PlayerRollLogic.createRequestItem(director, power(), RollState.Standard, [])).toBeNull();
 	});
 
 	test('a request for anything but a power roll has no edges or banes', () => {
-		const entry = PlayerRollLogic.createRequestEntry(director, save, RollState.Edge, [ 'ann' ], [ director, ann ]);
-		expect(entry?.request?.rollState).toBe(RollState.Standard);
+		const item = PlayerRollLogic.createRequestItem(director, save, RollState.Edge, [ keth ]);
+		expect(item?.request?.rollState).toBe(RollState.Standard);
 	});
 
-	test('results are added to the request, and it stays pending for each player until they answer it', () => {
-		const request = PlayerRollLogic.createRequestEntry(director, save, RollState.Standard, [ 'ann', 'bob' ], [ director, ann, bob ])!;
-		const requestID = request.request!.id;
-		expect(PlayerRollLogic.findPendingEntry([ request ], requestID, 'ann')).toBe(request);
+	test('results are added to the request, which waits on each hero until they answer it', () => {
+		const item = PlayerRollLogic.createRequestItem(director, save, RollState.Standard, [ keth, vex ])!;
+		expect(PlayerRollLogic.canAnswer(item, 'keth')).toBe(true);
+		expect(PlayerRollLogic.canAnswer(item, 'carl')).toBe(false);
+		expect(PlayerRollLogic.canAnswer(item, null)).toBe(false);
 
-		const answered = PlayerRollLogic.addResult(request, ann, 'Keth', PlayerRollLogic.roll(save, null, RollState.Standard, 0, null));
-		expect(answered.id).toBe(request.id);
-		expect(answered.request!.results.map(r => [ r.player.id, r.hero ])).toEqual([ [ 'ann', 'Keth' ] ]);
-		expect(request.request!.results).toEqual([]);
+		const answered = PlayerRollLogic.addResult(item, ann, PlayerRollLogic.roll(save, null, RollState.Standard, 0, null));
+		expect(answered.id).toBe(item.id);
+		expect(answered.request!.results.map(r => [ r.actor.playerName, r.actor.heroName ])).toEqual([ [ 'Ann', 'Keth' ] ]);
+		expect(item.request!.results).toEqual([]);
 
-		const entries = [ answered ];
-		expect(PlayerRollLogic.getPending(entries, 'ann')).toEqual([]);
-		expect(PlayerRollLogic.getPending(entries, 'bob').map(r => r.id)).toEqual([ requestID ]);
-		expect(PlayerRollLogic.getPending(entries, 'carl')).toEqual([]);
-		expect(PlayerRollLogic.findPendingEntry(entries, requestID, 'ann')).toBeNull();
-		expect(PlayerRollLogic.findPendingEntry(entries, requestID, 'bob')).toBe(answered);
-		expect(PlayerRollLogic.hasAnswered(answered.request!, 'ann')).toBe(true);
+		expect(PlayerRollLogic.canAnswer(answered, 'keth')).toBe(false);
+		expect(PlayerRollLogic.canAnswer(answered, 'vex')).toBe(true);
+		expect(PlayerRollLogic.hasAnswered(answered.request!, 'keth')).toBe(true);
+		expect(PlayerRollLogic.isFinished(answered)).toBe(false);
 	});
 });
 

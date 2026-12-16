@@ -1,8 +1,8 @@
 import { ConditionEndType, ConditionType } from '@/enums/condition-type';
 import { Ability } from '@/models/ability';
 import { Characteristic } from '@/enums/characteristic';
-import { Item } from '@/models/item';
 import { RollState } from '@/enums/roll-state';
+import { TableItem } from '@/models/table';
 
 /**
  * The ID that stands for the director in chat, in place of a player's client ID.
@@ -39,90 +39,12 @@ export interface ChatEntry {
 	garbled?: boolean;
 	/** If this is a roll: what was rolled, and how it came out */
 	roll?: ChatRoll | null;
-	/** If this is the director asking for a roll: what, and from whom */
-	request?: ChatRollRequest | null;
 	/** If this is a hero using an ability: which, and how its power roll came out */
 	ability?: ChatAbility | null;
 	/** If this is something that happened in the game (such as a hero ending their turn), rather than something someone said: what */
 	notice?: string | null;
-	/** If this is the director asking for initiative to be rolled: for which encounter, and (once someone has) how it came out */
-	initiative?: ChatInitiative | null;
-	/** If this is the director asking players a question: the question, its answers, and how players have answered */
-	poll?: ChatPoll | null;
-	/** If this is the director offering items to players: the items, and who has taken which */
-	offer?: ChatItemOffer | null;
-}
-
-/**
- * The director offering some items to players, such as three healing potions found in a chest: each player asked can take
- * one at a time, while any are left, and it goes into their hero's inventory.
- * It ends when every item has been taken, or when the director ends it.
- */
-export interface ChatItemOffer {
-	lots: ChatItemLot[];
-	/** The players who can take them */
-	players: ChatParticipant[];
-	/** What's been taken so far, in the order it was taken */
-	takes: ChatItemTake[];
-	closed: boolean;
-}
-
-/**
- * One kind of item on offer, and how many of it.
- */
-export interface ChatItemLot {
-	id: string;
-	item: Item;
-	count: number;
-}
-
-/**
- * One item taken from an offer (by lot ID), and by whom.
- */
-export interface ChatItemTake {
-	lotID: string;
-	player: ChatParticipant;
-}
-
-/**
- * The director asking some players a question with a few answers to choose from: each player asked chooses one, once.
- * It ends when everyone asked has answered, or when the director ends it.
- */
-export interface ChatPoll {
-	question: string;
-	options: string[];
-	/** If true, nobody is shown who chose what: only how many chose each answer */
-	anonymous: boolean;
-	/** The players asked */
-	players: ChatParticipant[];
-	/**
-	 * The answers so far. In an anonymous poll, players are sent every answer but their own without who gave it
-	 * (player is null), in the order of the options rather than the order they came in.
-	 */
-	votes: ChatPollVote[];
-	closed: boolean;
-}
-
-/**
- * One player's answer to a poll: the index of the option they chose.
- */
-export interface ChatPollVote {
-	player: ChatParticipant | null;
-	option: number;
-}
-
-/**
- * The director asking for initiative to be rolled for an encounter: anyone can roll it, once.
- */
-export interface ChatInitiative {
-	encounterID: string;
-	encounterName: string;
-	/** The d10, once someone has rolled it */
-	roll: ChatRoll | null;
-	/** Who rolled it (with the hero they're playing, if any) */
-	roller: ChatParticipant | null;
-	/** Which side acts first: the heroes, on 6 or more */
-	side: 'heroes' | 'monsters' | null;
+	/** If this is something that was on the table and has been dealt with: the item, as it ended */
+	record?: TableItem | null;
 }
 
 /**
@@ -141,8 +63,6 @@ export interface ChatAbility {
 	targets: string[];
 	/** If it costs heroic resource: what it cost, and whether the hero had enough to pay it */
 	cost?: ChatAbilityCost | null;
-	/** What it does to each of its targets, worked out by the director's app, for the director to apply */
-	outcomes?: ChatOutcome[];
 }
 
 /**
@@ -238,31 +158,6 @@ export interface ChatRoll {
 	critical: boolean;
 	/** For a saving throw: whether it succeeded */
 	success: boolean | null;
-}
-
-/**
- * One player's answer to a request for a roll.
- */
-export interface ChatRollResult {
-	/** The player who rolled */
-	player: ChatParticipant;
-	/** The hero they rolled for, if they're playing one */
-	hero: string | null;
-	roll: ChatRoll;
-}
-
-/**
- * The director asking some players for a roll; their results are added to it as they roll.
- */
-export interface ChatRollRequest {
-	id: string;
-	spec: RollSpec;
-	/** The edges or banes the director said the roll has (each player can change this) */
-	rollState: RollState;
-	/** The players asked */
-	players: ChatParticipant[];
-	/** The rolls made so far, in the order they were made */
-	results: ChatRollResult[];
 }
 
 /**

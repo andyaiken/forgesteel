@@ -9,6 +9,7 @@ import { Campaign } from '@/models/campaign';
 import { CampaignHeroSync } from '@/logic/campaign-hero-sync';
 import { FeatureFlags } from '@/utils/feature-flags';
 import { Hero } from '@/models/hero';
+import { HeroTokenSpend } from '@/logic/hero-token-logic';
 import { Item } from '@/models/item';
 import { MapPing } from '@/models/map-ping';
 import { PlayerChatLogic } from '@/logic/player-chat-logic';
@@ -18,6 +19,7 @@ import { PlayerViewLogic } from '@/logic/player-view-logic';
 import { ReconnectLogic } from '@/logic/reconnect-logic';
 import { RollState } from '@/enums/roll-state';
 import { SessionLogic } from '@/logic/session-logic';
+import { TableItem } from '@/models/table';
 import { TrysteroTransport } from '@/services/player-link/trystero-transport';
 import { useMapMeasures } from '@/hooks/use-map-measures';
 import { useMapPings } from '@/hooks/use-map-pings';
@@ -42,7 +44,8 @@ const loadClaims = (): HeroClaims => {
 
 const loadChat = (): ChatEntry[] => {
 	try {
-		return JSON.parse(localStorage.getItem(HOSTING_CHAT_KEY) ?? '[]') as ChatEntry[];
+		// Anything an older version kept in the chat that's now on the table is dropped
+		return (JSON.parse(localStorage.getItem(HOSTING_CHAT_KEY) ?? '[]') as ChatEntry[]).filter(e => !PlayerChatLogic.isFromBeforeTable(e));
 	} catch {
 		return [];
 	}
@@ -73,7 +76,7 @@ export interface PlayerHost {
 	claimedHeroes: Hero[];
 	/** The party players see while nothing else is shared (the claimed heroes, while hosting a campaign) */
 	party: SharedParty;
-	startHosting: (campaignID: string | null) => void;
+	startHosting: (campaignID: string) => void;
 	stopHosting: () => void;
 	removePlayer: (peerID: string) => void;
 	/** The chat the director can see: to everyone, to the director, or from the director */
@@ -87,22 +90,28 @@ export interface PlayerHost {
 	// The director uses an ability as one of the session's heroes or monsters (by ID), on these minis
 	// (Works without hosting too, when the result goes nowhere but the director's own screen: returns the chat entry it made, if it made one)
 	sendAbility: (actorID: string, abilityID: string, rollState: RollState, mapID: string, targetIDs: string[]) => ChatEntry | null;
-	/** Ask some players (by client ID) for a roll, which has these edges or banes */
-	requestRoll: (spec: RollSpec, rollState: RollState, playerIDs: string[]) => void;
-	/** Ask some players (by client ID) a question, with options to choose from; anonymous hides who chose what */
-	requestPoll: (question: string, options: string[], anonymous: boolean, playerIDs: string[]) => void;
-	/** End a poll (by its chat entry): no more answers */
-	closePoll: (entryID: string) => void;
-	/** Offer some items to some players (by client ID), with a note: each can take them one at a time, into their hero's inventory */
-	offerItems: (note: string, lots: { item: Item, count: number }[], playerIDs: string[]) => void;
-	/** End an item offer (by its chat entry): nothing more can be taken */
-	closeOffer: (entryID: string) => void;
-	/** Deal with what an ability did: one part of one target's (by its mini), all of one target's, or all of them; accepting, or skipping */
-	resolveOutcome: (entryID: string, miniID: string | null, part: number | null, accept: boolean) => void;
+	/** What's on the table */
+	table: TableItem[];
+	/** Ask some heroes (by ID) for a roll, which has these edges or banes */
+	requestRoll: (spec: RollSpec, rollState: RollState, heroIDs: string[]) => void;
+	/** Ask some heroes (by ID) a question, with options to choose from; anonymous hides who chose what */
+	requestPoll: (question: string, options: string[], anonymous: boolean, heroIDs: string[]) => void;
+	/** Offer some items to some heroes (by ID), with a note: each can take them one at a time, into their inventory */
+	offerItems: (note: string, lots: { item: Item, count: number }[], heroIDs: string[]) => void;
+	/** Take something off the table (by ID) as it is, such as ending a poll or an offer; its record goes in the log */
+	removeTableItem: (itemID: string) => void;
+	/** Deal with what an ability did (by table item): one part of one target's (by its mini), all of one target's, or all of them; accepting, or skipping */
+	resolveOutcome: (itemID: string, miniID: string | null, part: number | null, accept: boolean) => void;
 	/** Ask for initiative to be rolled for an encounter (by ID): anyone can roll it */
 	requestInitiative: (encounterID: string) => void;
-	/** Roll the initiative asked for (by its chat entry) yourself */
-	rollInitiative: (entryID: string) => void;
+	/** Roll the initiative asked for (by its table item) yourself */
+	rollInitiative: (itemID: string) => void;
+	/** The party's hero tokens */
+	heroTokens: number;
+	/** Spend some of the party's hero tokens for a hero (by ID); the hero gains what they bought */
+	spendHeroTokens: (heroID: string, spend: HeroTokenSpend) => void;
+	/** Set how many hero tokens the party has; refreshing them (to one per hero) says so in the log */
+	setHeroTokens: (count: number, refreshed?: boolean) => void;
 	/** Tell the host which session element the director has selected; a claimed hero in that encounter is played from it */
 	setSelectedElementID: (id: string | null) => void;
 	/** Pings showing on the shared map right now */
@@ -405,6 +414,11 @@ export const usePlayerHost = (active: boolean, files: SharedFile[], onPing?: (pi
 		hostRef.current.apply(PlayerHostLogic.sendHeroToAll(hostRef.current.getState(), hostRef.current.getWorld()));
 	}, [ claims, heroes, session, players, selectedElementID ]);
 
+	// Whenever the table changes, or who's playing which hero, send each player what they can see of it
+	useEffect(() => {
+		hostRef.current.apply(PlayerHostLogic.sendTableToAll(hostRef.current.getState(), hostRef.current.getWorld()));
+	}, [ session.table, session.heroTokens, claims, players ]);
+
 	// Whenever someone joins or leaves, tell everyone who they can send chat to
 	const participantsKey = JSON.stringify(PlayerHostLogic.getParticipants(players, claims, campaignHeroes));
 	useEffect(() => {
@@ -429,7 +443,7 @@ export const usePlayerHost = (active: boolean, files: SharedFile[], onPing?: (pi
 		setError(null);
 	};
 
-	const startHosting = (newCampaignID: string | null) => {
+	const startHosting = (newCampaignID: string) => {
 		if (!available) {
 			return;
 		}
@@ -492,39 +506,32 @@ export const usePlayerHost = (active: boolean, files: SharedFile[], onPing?: (pi
 	// So do measures
 	const sendMeasure = (measure: MapMeasure | null) => apply(PlayerHostLogic.sendMeasure(getState(), getWorld(), measure));
 
-	const requestRoll = (spec: RollSpec, rollState: RollState, playerIDs: string[]) => {
+	const requestRoll = (spec: RollSpec, rollState: RollState, heroIDs: string[]) => {
 		if (transportRef.current) {
-			apply(PlayerHostLogic.requestRoll(getState(), getWorld(), spec, rollState, playerIDs));
+			apply(PlayerHostLogic.requestRoll(getState(), getWorld(), spec, rollState, heroIDs));
 		}
 	};
 
-	const requestPoll = (question: string, options: string[], anonymous: boolean, playerIDs: string[]) => {
+	const requestPoll = (question: string, options: string[], anonymous: boolean, heroIDs: string[]) => {
 		if (transportRef.current) {
-			apply(PlayerHostLogic.requestPoll(getState(), getWorld(), question, options, anonymous, playerIDs));
+			apply(PlayerHostLogic.requestPoll(getState(), getWorld(), question, options, anonymous, heroIDs));
 		}
 	};
 
-	const closePoll = (entryID: string) => {
+	const offerItems = (note: string, lots: { item: Item, count: number }[], heroIDs: string[]) => {
 		if (transportRef.current) {
-			apply(PlayerHostLogic.closePoll(getState(), getWorld(), entryID));
+			apply(PlayerHostLogic.offerItems(getState(), getWorld(), note, lots, heroIDs));
 		}
 	};
 
-	const offerItems = (note: string, lots: { item: Item, count: number }[], playerIDs: string[]) => {
-		if (transportRef.current) {
-			apply(PlayerHostLogic.offerItems(getState(), getWorld(), note, lots, playerIDs));
-		}
-	};
-
-	const closeOffer = (entryID: string) => {
-		if (transportRef.current) {
-			apply(PlayerHostLogic.closeOffer(getState(), getWorld(), entryID));
-		}
+	// The table is the session's, so the director can deal with what's on it without hosting
+	const removeTableItem = (itemID: string) => {
+		apply(PlayerHostLogic.removeTableItem(getState(), getWorld(), itemID));
 	};
 
 	// The director applies (or dismisses) what an ability did to one of its targets (an ability they used themselves can be dealt with without hosting)
-	const resolveOutcome = (entryID: string, miniID: string | null, part: number | null, accept: boolean) => {
-		apply(PlayerHostLogic.resolveOutcome(getState(), getWorld(), entryID, miniID, part, accept));
+	const resolveOutcome = (itemID: string, miniID: string | null, part: number | null, accept: boolean) => {
+		apply(PlayerHostLogic.resolveOutcome(getState(), getWorld(), itemID, miniID, part, accept));
 	};
 
 	const requestInitiative = (encounterID: string) => {
@@ -533,10 +540,16 @@ export const usePlayerHost = (active: boolean, files: SharedFile[], onPing?: (pi
 		}
 	};
 
-	const rollInitiative = (entryID: string) => {
-		if (transportRef.current) {
-			apply(PlayerHostLogic.rollInitiative(getState(), getWorld(), entryID));
-		}
+	const rollInitiative = (itemID: string) => {
+		apply(PlayerHostLogic.rollInitiative(getState(), getWorld(), itemID));
+	};
+
+	const spendHeroTokens = (heroID: string, spend: HeroTokenSpend) => {
+		apply(PlayerHostLogic.spendHeroTokens(getState(), getWorld(), heroID, spend));
+	};
+
+	const setHeroTokens = (count: number, refreshed = false) => {
+		apply(PlayerHostLogic.setHeroTokens(getState(), getWorld(), count, refreshed));
 	};
 
 	return {
@@ -558,14 +571,17 @@ export const usePlayerHost = (active: boolean, files: SharedFile[], onPing?: (pi
 		sendChat: sendChat,
 		sendRoll: sendRoll,
 		sendAbility: sendAbility,
+		table: session.table,
 		requestRoll: requestRoll,
 		requestPoll: requestPoll,
-		closePoll: closePoll,
 		offerItems: offerItems,
-		closeOffer: closeOffer,
+		removeTableItem: removeTableItem,
 		resolveOutcome: resolveOutcome,
 		requestInitiative: requestInitiative,
 		rollInitiative: rollInitiative,
+		heroTokens: session.heroTokens,
+		spendHeroTokens: spendHeroTokens,
+		setHeroTokens: setHeroTokens,
 		setSelectedElementID: setSelectedElementID,
 		pings: pings,
 		sendPing: sendPing,

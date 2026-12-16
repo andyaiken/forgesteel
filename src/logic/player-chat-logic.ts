@@ -90,10 +90,11 @@ export class PlayerChatLogic {
 
 	/**
 	 * The message as this reader gets it: as it is if they can understand it, otherwise garbled.
+	 * The record of an anonymous poll doesn't say who answered what (except the reader's own answer, as their hero).
 	 */
-	static forReader = (entry: ChatEntry, readerID: string, knows: (language: string) => boolean): ChatEntry => {
-		if (entry.poll) {
-			return { ...entry, poll: PlayerPollLogic.forReader(entry.poll, readerID) };
+	static forReader = (entry: ChatEntry, readerID: string, knows: (language: string) => boolean, heroID: string | null = null): ChatEntry => {
+		if (entry.record?.poll) {
+			return { ...entry, record: { ...entry.record, poll: PlayerPollLogic.forReader(entry.record.poll, heroID) } };
 		}
 		if (PlayerChatLogic.canRead(entry, readerID, knows)) {
 			return entry;
@@ -134,36 +135,23 @@ export class PlayerChatLogic {
 	};
 
 	/**
-	 * Whether an entry is still in play: a request for a roll that someone it asked hasn't answered, initiative no one has rolled, or a poll or item offer that hasn't ended.
-	 */
-	static isOpen = (entry: ChatEntry) => {
-		if (entry.initiative) {
-			return !entry.initiative.roll;
-		}
-		if (entry.poll) {
-			return !entry.poll.closed;
-		}
-		if (entry.offer) {
-			return !entry.offer.closed;
-		}
-		const request = entry.request;
-		return !!request && request.players.some(p => !(request.results ?? []).some(r => r.player.id === p.id));
-	};
-
-	/**
-	 * Keep the most recent finished entries, and everything still open however old, in the order they were.
+	 * Keep only the most recent entries, in the order they were.
 	 */
 	static trim = (entries: ChatEntry[]) => {
-		const finished = entries.filter(e => !PlayerChatLogic.isOpen(e));
-		if (finished.length <= PlayerChatLogic.MAX_ENTRIES) {
-			return entries;
-		}
-		const kept = new Set(finished.slice(-PlayerChatLogic.MAX_ENTRIES).map(e => e.id));
-		return entries.filter(e => kept.has(e.id) || PlayerChatLogic.isOpen(e));
+		return entries.length > PlayerChatLogic.MAX_ENTRIES ? entries.slice(-PlayerChatLogic.MAX_ENTRIES) : entries;
 	};
 
 	/**
-	 * Add an entry to the log, keeping only the most recent ones (and anything still open).
+	 * Whether an entry is from before the table: one holding something that's now kept on the table instead
+	 * (a request for a roll, initiative, a poll or an item offer), as an older version of the app saved it.
+	 */
+	static isFromBeforeTable = (entry: ChatEntry) => {
+		const old = entry as ChatEntry & Record<string, unknown>;
+		return !!(old.request || old.initiative || old.poll || old.offer);
+	};
+
+	/**
+	 * Add an entry to the log, keeping only the most recent ones.
 	 * An entry already in the log (by ID) isn't added again.
 	 */
 	static addEntry = (entries: ChatEntry[], entry: ChatEntry) => {
@@ -180,7 +168,6 @@ export class PlayerChatLogic {
 		if (!entries.some(e => e.id === entry.id)) {
 			return PlayerChatLogic.addEntry(entries, entry);
 		}
-		// Once a request is finished, it counts towards the limit like anything else
 		return PlayerChatLogic.trim(entries.map(e => e.id === entry.id ? entry : e));
 	};
 

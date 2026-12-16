@@ -83,7 +83,28 @@ describe('PlayerJoinLogic', () => {
 		expect(PlayerJoinLogic.receive(state, { kind: 'heroes', heroes: [], rules: null }, 'player').state).toBe(state);
 	});
 
-	test('a request for a roll is updated in place', () => {
+	test('the table is replaced whole by each copy the director sends', () => {
+		const state = createConnected();
+		const item = { id: 'i', createdAt: 0, from: { heroID: null, heroName: null, playerName: 'Director' }, heroes: [] };
+		expect(PlayerJoinLogic.receive(state, { kind: 'table', items: [ item ], heroTokens: 3 }, 'player').state.table).toEqual([]);
+		const added = PlayerJoinLogic.receive(state, { kind: 'table', items: [ item ], heroTokens: 3 }, 'host').state;
+		expect(added.table).toEqual([ item ]);
+		expect(added.heroTokens).toBe(3);
+		expect(PlayerJoinLogic.receive(added, { kind: 'table', items: [], heroTokens: 0 }, 'host').state.table).toEqual([]);
+	});
+
+	test('what only the director sends, arriving before it\'s known who the director is, is taken once they are (and only from them)', () => {
+		const state = PlayerJoinLogic.createState();
+		const entry = chatEntry('Hello');
+		let next = PlayerJoinLogic.receive(state, { kind: 'chat-history', entries: [ entry ] }, 'host').state;
+		next = PlayerJoinLogic.receive(next, { kind: 'chat-history', entries: [ chatEntry('Forged') ] }, 'player').state;
+		expect(next.chat).toEqual([]);
+		next = PlayerJoinLogic.receive(next, { kind: 'session-snapshot', session: FactoryLogic.createSession(), revision: 1 }, 'host').state;
+		expect(next.chat).toEqual([ entry ]);
+		expect(next.held).toEqual([]);
+	});
+
+	test('a chat entry is updated in place', () => {
 		const state = createConnected();
 		const entry = chatEntry('Roll');
 		const added = PlayerJoinLogic.receive(state, { kind: 'chat', entry: entry }, 'host').state;

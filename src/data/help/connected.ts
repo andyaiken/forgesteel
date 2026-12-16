@@ -11,6 +11,7 @@ import connectedMapImage from '@/assets/help/connected-map.png';
 import connectedOutcomesImage from '@/assets/help/connected-outcomes.png';
 import connectedPlayersImage from '@/assets/help/connected-players.png';
 import connectedRollsImage from '@/assets/help/connected-rolls.png';
+import connectedTableImage from '@/assets/help/connected-table.png';
 import connectedTurnsImage from '@/assets/help/connected-turns.png';
 
 // Connected players is still being developed, so every topic here is only shown to users with its feature flag.
@@ -28,7 +29,8 @@ const connectedPlayers: HelpTopic = {
 With **connected players**, each player joins your session from their own phone, tablet or computer. Once they've joined, they can:
 
 * Play a hero from your campaign's party, or bring one of their own; see [Joining a session](#/help/connected-joining).
-* Chat with you and with each other, in or out of character, answer your polls, and take items you offer; see [Chat](#/help/connected-chat).
+* Chat with you and with each other, in or out of character; see [Chat](#/help/connected-chat).
+* Answer the rolls and questions you put on the table, and take items you offer; see [The table](#/help/connected-table).
 * Make rolls, and answer the rolls you ask for; see [Rolls](#/help/connected-rolls).
 * See the map you're sharing, move their own hero's mini, and ping squares; see [The shared map](#/help/connected-map).
 * Use their hero's abilities, choosing targets on the map; see [Using abilities](#/help/connected-abilities). You apply the results; see [Applying ability results](#/help/connected-outcomes).
@@ -77,14 +79,14 @@ const connectedHosting: HelpTopic = {
 	content: `
 *Connected players is still being developed.*
 
-To let players join, click **Hosting** on the Session screen, choose a [campaign](#/help/connected-campaigns) (or **None**, if players won't be playing heroes), and click **Start hosting**.
+To let players join, click **Hosting** on the Session screen, choose a [campaign](#/help/connected-campaigns), and click **Start hosting**. You need a campaign to host: its party are the heroes your players play, and what you put on [the table](#/help/connected-table) is for them.
 
 You get a short **code**. Click **Copy join link** and send the link to your players; or they can go to the app's join page and type in the code. Players need the connected players feature flag switched on too.
 
 The **Hosting** dialog lists everyone who has joined, which hero each of them is playing, and the heroes nobody has chosen yet. A player whose device has gone quiet shows as **Not responding**; they usually come back by themselves.
 
 * **Remove** - disconnects a player and frees their hero. They can't rejoin; the next time you start hosting there's a new code, which anyone can use.
-* **Stop hosting** - ends the session. Each player is logged out and told the session has ended, and the chat is cleared.
+* **Stop hosting** - ends the session. Each player is logged out and told the session has ended, and the chat is cleared. What's on [the table](#/help/connected-table) stays, as it's part of your session; it's there when you host again.
 
 If you close the app, players are told you're away, and wait for you. When you open it again - or if you just reload the page, or your device loses its connection - hosting carries on with the same code, and players reconnect by themselves, still playing the same heroes, with the chat as it was.
 
@@ -107,11 +109,11 @@ const connectedJoining: HelpTopic = {
 
 To join your director's session, open the join link they sent you. (Or go to the join page, and enter the code they give you.) Enter your name, and click **Join**. As you join, the director's app gives you a colour of your own - whichever free colour is easiest to tell apart from everyone else's - and your pings and measures are shown in it. If you drop out and come back, you keep your colour. Your colour is the dot on your hero button at the top. To change it, click that button, and choose another under **Your Colour**; colours other players have are greyed out. Your director sees each player's colour beside their name.
 
-You see the map your director is sharing, if any, and the chat: this is the **Table** screen. Once you've joined, the bar at the bottom of the app has **Table**, to come back here, and (once you're playing one) your hero, to see their sheet. To leave, click **Leave**.
+You see the map your director is sharing, if any, what's on [the table](#/help/connected-table), and the chat: this is the **Table** screen. On a phone, the table is a bar above the map; tap **Open** on it to see what's there. Once you've joined, the bar at the bottom of the app has **Table**, to come back here (with a count of anything on the table waiting on your hero), and (once you're playing one) your hero, to see their sheet. To leave, click **Leave**.
 
 At the table you can use your hero's abilities, with **Abilities** at the top (see [Using abilities](#/help/connected-abilities)), and when it's your hero's turn you're told, and can end it (see [Taking turns](#/help/connected-turns)).
 
-**Your hero in play**: double-click your hero's mini on the map to open their panel. **Vitals** has their stamina, recoveries and conditions, and **Resources** their heroic resource, surges and hero tokens - change them here as you play (spend a recovery, gain a surge), and the changes reach your director. **Abilities** lists their abilities. Double-click the mini of a creature your hero controls - a companion or retainer, say - for its vitals and abilities.
+**Your hero in play**: double-click your hero's mini on the map to open their panel. **Vitals** has their stamina, recoveries and conditions, and **Resources** their heroic resource and surges - change them here as you play (spend a recovery, gain a surge), and the changes reach your director. **Abilities** lists their abilities. Double-click the mini of a creature your hero controls - a companion or retainer, say - for its vitals and abilities.
 
 **Choosing a hero**: click **Choose a hero** at the top of the page (once you're playing one, this button shows its name).
 
@@ -133,7 +135,7 @@ If you can't connect at all, see [A player can't connect](#/help/faq-connected-p
 const connectedChat: HelpTopic = {
 	id: 'connected-chat',
 	title: 'Chat',
-	summary: 'Talking to the table, privately, or in character; polls; and offering items.',
+	summary: 'Talking to everyone, privately, or in character.',
 	image: connectedChatImage,
 	featureFlag: FeatureFlags.connectedPlayers.code,
 	content: `
@@ -144,13 +146,38 @@ While you're [hosting](#/help/connected-hosting), the chat shows alongside the S
 * **To everyone** or **To** someone in particular - a message to one person is only seen by them and by whoever sent it, and has a padlock beside it. The director doesn't see messages between players.
 * **As yourself** or **As** your hero, in a language they know - for players who are playing a hero. A message in a language shows as gibberish to anyone whose hero doesn't know it. (The director understands every language.)
 
-Messages show as speech bubbles - yours on the right - with a run of messages from the same person grouped together. Game items appear in the chat too, as boxed cards: rolls and requests for rolls (see [Rolls](#/help/connected-rolls)), abilities that have been used (see [Using abilities](#/help/connected-abilities)), initiative (see [Rolling initiative](#/help/connected-initiative)), polls, item offers, and things that happen, such as a hero ending their turn.
+Messages show as speech bubbles - yours on the right - with a run of messages from the same person grouped together. Game items appear in the chat too, as boxed cards: rolls (see [Rolls](#/help/connected-rolls)), abilities that have been used (see [Using abilities](#/help/connected-abilities)), and things that happen, such as a hero ending their turn. The chat is a record: when something is put on [the table](#/help/connected-table) it says so, and when it's finished with - everyone has rolled, a poll has ended, the items have been taken - the chat keeps how it turned out.
 
-**Polls** (directors): click **+** beside the chat, then **Ask a Question**, to ask players a question, such as which way the party goes or when to play next. Write the question and between two and eight answers, and choose which players to ask. Each player you ask chooses one answer, once, by clicking it on the poll's card (or under the chat). Everyone sees how many chose each answer, and who, as the answers come in. Tick **Anonymous** to show only how many chose each answer, never who; players then see the results once the poll ends. A poll ends when everyone you asked has answered, or when you click **End Poll**.
+The chat lasts as long as you're hosting. It's cleared when you stop, and it keeps the last 200 messages.
+`
+};
 
-**Offering items** (directors): click **+** beside the chat, then **Offer Items**, to hand out treasure, such as three healing potions found in a chest. Add each item and how many of it there are, write a note if you like, and choose which players can take them (only players playing a hero can). Players decide between them who gets what: each clicks **Take** on an item's card to take one, and it goes straight into their hero's inventory, ready to use. Everyone sees how many are left and who has taken what. An offer ends when everything has been taken, or when you click **End Offer**.
+const connectedTable: HelpTopic = {
+	id: 'connected-table',
+	title: 'The table',
+	summary: 'Things in play until they\'re dealt with: requests for rolls, polls, item offers, initiative, and the party\'s hero tokens.',
+	image: connectedTableImage,
+	featureFlag: FeatureFlags.connectedPlayers.code,
+	content: `
+*Connected players is still being developed.*
 
-The chat lasts as long as you're hosting. It's cleared when you stop, and it keeps the last 200 messages - though a roll someone hasn't answered yet, initiative no one has rolled, or a poll or item offer that hasn't ended, is never dropped.
+**The table** holds what's in play until it's dealt with. The director sees it in a sidebar on the Session screen, above the chat; the sidebar shows while you're hosting, and whenever anything is on the table. Players see it beside the map on the **Table** screen, whenever anything (hero tokens included) is on it. On a phone it's a bar above the map, saying what's on the table and how much is waiting on you; tap **Open** to see it.
+
+* **Requests for a roll** - see [Rolls](#/help/connected-rolls).
+* **Initiative** - see [Rolling initiative](#/help/connected-initiative).
+* **Polls** and **item offers** - see below.
+* **Ability results** for the director to apply - only the director sees these; see [Applying ability results](#/help/connected-outcomes).
+* **Hero tokens** - the party's, at the top; see below.
+
+Everyone sees everything on the table (except ability results), with anything waiting on them first and outlined. Things are for heroes, not for players' devices: if a player rejoins on another device, or someone else picks up their hero, what's waiting is still there for that hero. The table is saved with your session, so it's still there if you reload, or stop hosting and start again.
+
+When something is put on the table, the chat says so; when it's finished with, it leaves the table, and the chat keeps how it turned out. The director can take anything off the table early (**Remove**, **End Poll**, **End Offer**, **Stop Waiting**).
+
+**Polls** (directors): click **+** beside **Table**, then **Ask a Question**, to ask the party a question, such as which way they go or when to play next. Write the question and between two and eight answers, and choose which heroes to ask. The player playing each hero chooses one answer, once, by clicking it on the poll's card. Everyone sees how many chose each answer, and who, as the answers come in. Tick **Anonymous** to show only how many chose each answer, never who; players then see the results once the poll ends. A poll ends when every hero you asked has answered, or when you click **End Poll**.
+
+**Hero tokens** belong to the party, not to one hero, and sit at the top of the table. Any hero can spend them: click **Spend**, and choose what for - 2 surges, succeeding on a saving throw you failed, rerolling a test, or (for 2 tokens) regaining stamina equal to your recovery value. They're taken from the party's tokens straight away, the surges or stamina go to the hero, and the chat says who spent what. The director can spend them for any hero (**Spend** lists the party), change how many there are with **-** and **+**, and (while hosting) click **Refresh** at the start of a game session to set them to one for each hero in the campaign's party. Hero tokens awarded for an encounter are added to them.
+
+**Offering items** (directors): click **+** beside **Table**, then **Offer Items**, to hand out treasure, such as three healing potions found in a chest. Add each item and how many of it there are, write a note if you like, and choose which heroes can take them. Players decide between them who gets what: each clicks **Take** on an item's card to take one, and it goes straight into their hero's inventory, ready to use. Everyone sees how many are left and who has taken what. An offer ends when everything has been taken, or when you click **End Offer**.
 `
 };
 
@@ -165,9 +192,9 @@ const connectedRolls: HelpTopic = {
 
 Click **Roll** beside the chat (directors: click **+**, then **Send a Roll**) to make a roll everyone can see: a **Power Roll**, a **Saving Throw**, or any **Dice**. Choose an edge or bane, and a modifier if there is one; a player playing a hero can also add one of their characteristics. The director's app makes every roll, so nobody can fiddle the dice.
 
-**Asking for a roll** (directors): click **+** beside the chat, then **Ask for a Roll**. Choose the roll, the characteristics players can add (each player picks one, if you allow more than one), any edges or banes, and which players to ask.
+**Asking for a roll** (directors): click **+** beside **Table**, then **Ask for a Roll**. Choose the roll, the characteristics heroes can add (each player picks one, if you allow more than one), any edges or banes, and which heroes in the party to ask.
 
-The request appears in the chat as a single card, with a line for each player you asked. Each player clicks **Roll** on their line; the edges or banes you set are chosen for them, but they can change them, and their best characteristic of the ones you allowed is picked for them. As each player rolls, their result fills in on everyone's card.
+The request goes on [the table](#/help/connected-table) as a single card, with a line for each hero you asked. The player playing each hero clicks **Roll** on their line; the edges or banes you set are chosen for them, but they can change them, and their best characteristic of the ones you allowed is picked for them. As each player rolls, their result fills in on everyone's card. Once everyone has rolled (or you click **Stop Waiting**), it leaves the table, and the chat keeps the results.
 `
 };
 
@@ -226,7 +253,7 @@ const connectedInitiative: HelpTopic = {
 
 At the start of an encounter, open its turn screen (the turn button in the encounter). While players are connected, under the choice of **Monsters** or **Heroes** there's **Ask the players to roll**.
 
-That puts an initiative card in everyone's chat. Anyone - any player, or the director - can click **Roll**: the director's app rolls a d10, and the first roll counts. On 6 or more the heroes act first; otherwise the monsters do. The card shows who rolled and what, and the encounter is set to match (the turn screen updates if it's open), ready for the director to choose who starts the first round.
+That puts an initiative card on [the table](#/help/connected-table). Anyone - any player, or the director - can click **Roll**: the director's app rolls a d10, and the first roll counts. On 6 or more the heroes act first; otherwise the monsters do. The card shows who rolled and what, and the encounter is set to match (the turn screen updates if it's open), ready for the director to choose who starts the first round. The card then leaves the table, and the chat keeps the roll.
 `
 };
 
@@ -239,7 +266,7 @@ const connectedOutcomes: HelpTopic = {
 	content: `
 *Connected players is still being developed.*
 
-When a player uses an ability on targets they chose on the map, the director's app works out what it does to each one, and shows it on the ability in the chat, a line for each part of the ability's effect:
+When a player uses an ability on targets they chose on the map, the director's app works out what it does to each one, and puts it on the director's [table](#/help/connected-table), a line for each part of the ability's effect (players don't see this card; they see the ability in the chat):
 
 * **Damage**, after the target's damage immunity and weakness. (If the hero chooses the damage type, only immunity and weakness to all damage count.)
 * **Conditions**, such as grabbed or slowed (save ends). A potency is checked against the target's characteristic: if it's high enough, the target resists, and the line says so. A target that's immune to the condition doesn't get it.
@@ -253,7 +280,9 @@ Nothing happens until the director says so. On each line, the director clicks:
 
 With more than one line waiting, **Apply all** applies all the damage and conditions at once (the lines the director does themselves still wait for **Done**), and **Skip all** skips everything that's left.
 
-Until it's all dealt with, the ability shows how many lines are still to do, and the director sees how many abilities are waiting beside **Chat**: click it to go to the oldest. Once everything's applied, done or skipped, the ability is marked **Done**. Players see each line as it's dealt with.
+Until it's all dealt with, the card shows how many lines are still to do, and stays on the table. Once everything's applied, done or skipped, it leaves the table, and the director's chat keeps what was done. **Remove** takes it off the table, leaving what's left undone.
+
+This works when you aren't hosting too: when you use an ability on a map yourself, its results go on your table in the same way.
 
 Only plain damage and conditions are worked out. Dice in damage, conditions with conditions of their own (such as *if the target is already slowed*), and anything else are left as lines for the director.
 `
@@ -297,6 +326,7 @@ export const connectedSection: HelpSection = {
 		connectedHosting,
 		connectedJoining,
 		connectedChat,
+		connectedTable,
 		connectedRolls,
 		connectedAbilities,
 		connectedOutcomes,

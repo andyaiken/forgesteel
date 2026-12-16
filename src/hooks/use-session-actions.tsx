@@ -4,6 +4,7 @@ import { AdventureLogic } from '@/logic/adventure-logic';
 import { Counter } from '@/models/counter';
 import { Encounter } from '@/models/encounter';
 import { Hero } from '@/models/hero';
+import { HeroTokenLogic } from '@/logic/hero-token-logic';
 import { Montage } from '@/models/montage';
 import { Negotiation } from '@/models/negotiation';
 import { RegionMap } from '@/models/region-map';
@@ -217,8 +218,10 @@ export const useSessionActions = (props: Props) => {
 		persistSession(copy);
 	};
 
-	const finishSessionElement = (id: string) => {
+	// Finish an element; finishing an encounter can earn the party hero tokens
+	const finishSessionElement = (id: string, heroTokens = 0) => {
 		const copy = Utils.copy(session);
+		copy.heroTokens = HeroTokenLogic.sanitizeCount(copy.heroTokens + heroTokens);
 
 		copy.encounters = copy.encounters.filter(e => e.id !== id);
 		copy.montages = copy.montages.filter(m => m.id !== id);

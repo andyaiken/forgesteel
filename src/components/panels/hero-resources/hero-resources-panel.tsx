@@ -1,4 +1,5 @@
 import { Alert, Button, Drawer, Flex, Progress, Space } from 'antd';
+import { HERO_TOKEN_SPENDS, HeroTokenLogic } from '@/logic/hero-token-logic';
 import { ArrowUpOutlined } from '@ant-design/icons';
 import { Characteristic } from '@/enums/characteristic';
 import { Collections } from '@/utils/collections';
@@ -6,7 +7,6 @@ import { DiceTray } from '@/components/panels/dice-tray/dice-tray';
 import { DieResult } from '@/models/die-result';
 import { FactoryLogic } from '@/logic/factory-logic';
 import { FeatureType } from '@/enums/feature-type';
-import { Field } from '@/components/controls/field/field';
 import { FollowerType } from '@/enums/follower-type';
 import { Format } from '@/utils/format';
 import { HeaderText } from '@/components/controls/header-text/header-text';
@@ -576,82 +576,19 @@ export const HeroResourcesPanel = (props: Props) => {
 	};
 
 	const getHeroTokenSection = () => {
-		const setHeroTokens = (value: number) => {
-			const copy = Utils.copy(hero);
-			copy.state.heroTokens = value;
-			setHero(copy);
-			props.onChange(copy);
-		};
-
-		const gainSurges = () => {
-			const copy = Utils.copy(hero);
-			copy.state.heroTokens -= 1;
-			copy.state.surges += 2;
-			setHero(copy);
-			props.onChange(copy);
-		};
-
-		const gainStamina = () => {
-			const copy = Utils.copy(hero);
-			copy.state.heroTokens -= 2;
-			copy.state.staminaDamage = Math.max(copy.state.staminaDamage - HeroLogic.getRecoveryValue(copy), 0);
-			setHero(copy);
-			props.onChange(copy);
-		};
-
 		return (
 			<Space orientation='vertical' style={{ width: '100%' }}>
 				<HeaderText>Hero Tokens</HeaderText>
-				<NumberSpin
-					value={hero.state.heroTokens}
-					min={0}
-					onChange={setHeroTokens}
-				/>
 				<Alert
 					type='info'
 					title={
 						<>
 							<div>
-								Hero tokens are a resource shared by your party; they typically refresh at the beginning of each game session.
+								Hero tokens belong to the party, not to one hero. In a session, the party's tokens are on the table, where any hero can spend them:
 							</div>
-							{
-								hero.state.heroTokens > 0 ?
-									<Flex align='center' justify='space-between' gap={10}>
-										<div>Spend a hero token to gain two surges.</div>
-										<Button onClick={gainSurges}>+2 Surges</Button>
-									</Flex>
-									: null
-							}
-							{
-								hero.state.heroTokens > 0 ?
-									<div>
-										Spend a hero token when you fail a saving throw to succeed on it instead.
-									</div>
-									: null
-							}
-							{
-								hero.state.heroTokens > 0 ?
-									<div>
-										Spend a hero token to reroll a test. You must use the new roll.
-									</div>
-									: null
-							}
-							{
-								hero.state.heroTokens >= 2 ?
-									<Flex align='center' justify='space-between' gap={10}>
-										<div>Spend 2 hero tokens on your turn or whenever you take damage (no action required) to regain Stamina equal to your recovery value before taking the damage.</div>
-										<div>
-											<Field
-												innerStyle={{ color: 'rgba(0, 0, 0, 0.88)' }}
-												orientation='vertical'
-												label='Stamina'
-												value={`${HeroLogic.getStamina(hero) - hero.state.staminaDamage} / ${HeroLogic.getStamina(hero)}`}
-											/>
-											<Button disabled={hero.state.staminaDamage === 0} onClick={gainStamina}>+{HeroLogic.getRecoveryValue(hero)} Stamina</Button>
-										</div>
-									</Flex>
-									: null
-							}
+							<ul style={{ margin: '4px 0 0 0', paddingLeft: '20px' }}>
+								{HERO_TOKEN_SPENDS.map(spend => <li key={spend}>{HeroTokenLogic.getCost(spend) === 1 ? '1 token' : `${HeroTokenLogic.getCost(spend)} tokens`}: {HeroTokenLogic.describe(spend)}</li>)}
+							</ul>
 						</>
 					}
 				/>

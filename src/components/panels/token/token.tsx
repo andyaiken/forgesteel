@@ -51,7 +51,7 @@ export const Token = (props: Props) => {
 			>
 				{
 					props.picture ?
-						<img className='portrait' src={props.picture} title={props.name} />
+						<img className='portrait' src={props.picture} title={props.name} draggable={false} />
 						:
 						Format.getMonogram(props.name)
 				}

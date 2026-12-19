@@ -1,4 +1,4 @@
-import { CSSProperties, PointerEvent, useEffect, useRef, useState } from 'react';
+import { CSSProperties, DragEvent, PointerEvent, useEffect, useRef, useState } from 'react';
 
 // A square the dragged element has passed over, relative to where it started
 export interface GridOffset {
@@ -117,7 +117,9 @@ export const useGridDrag = (enabled: boolean, squareSize: number, onMove: ((dx: 
 			onPointerCancel: () => {
 				start.current = null;
 				updatePath([ { x: 0, y: 0 } ]);
-			}
+			},
+			// An image inside the element (a portrait, a tile's art) is something the browser would drag off on its own, which cancels this drag
+			onDragStart: (e: DragEvent) => e.preventDefault()
 		}
 		: {};
 

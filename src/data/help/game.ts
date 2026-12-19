@@ -109,7 +109,7 @@ const secondScreen: HelpTopic = {
 	content: `
 The **second screen** is a separate window that shows your players only what you want them to see. It's ideal for a monitor or TV at the table, or for sharing over Discord or another video call.
 
-On the Session screen, click **Open Second Screen**; it opens in a new window. Then click **Sharing** and choose which tactical map or [regional map](#/help/region-maps) to share. (The **Sharing** button appears once a second screen is open.) Encounters, montages, negotiations and counters stay on your screen.
+On the Session screen, click **Open Second Screen**; it opens in a new window. Then click **Sharing** and choose which tactical map or [regional map](#/help/region-maps) to share. (The **Sharing** button is on the right of the bar above what's in progress; while a second screen is open with nothing shared, a warning there says so.) Encounters, montages, negotiations and counters stay on your screen.
 
 You can share a file instead - an image (a handout, say, or a picture of a scene) or a short PDF, of up to 5 MB. In **Sharing**, click **Load an image or PDF** and choose a file; it's shown straight away, and you can switch between the files you've loaded, or back to a map. Only one map or file is shown at a time. Files aren't saved with your session: they're gone when you close or reload the app, so load them again when you need them.
 

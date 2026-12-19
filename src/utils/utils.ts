@@ -188,11 +188,76 @@ export class Utils {
 			}
 		};
 
+		// Splits a layered CSS value ('url(...), linear-gradient(...)') on its top-level commas
+		const splitLayers = (value: string) => {
+			const layers: string[] = [];
+			let current = '';
+			let depth = 0;
+			let quote = '';
+			for (let n = 0; n < value.length; ++n) {
+				const ch = value[n];
+				if (quote) {
+					if (ch === '\\') {
+						current += ch + (value[++n] ?? '');
+						continue;
+					}
+					if (ch === quote) {
+						quote = '';
+					}
+				} else if ((ch === '"') || (ch === '\'')) {
+					quote = ch;
+				} else if (ch === '(') {
+					depth += 1;
+				} else if (ch === ')') {
+					depth -= 1;
+				} else if ((ch === ',') && (depth === 0)) {
+					layers.push(current.trim());
+					current = '';
+					continue;
+				}
+				current += ch;
+			}
+			if (current.trim()) {
+				layers.push(current.trim());
+			}
+			return layers;
+		};
+
+		// The clone's styles are serialized as a 'background' shorthand, and Chrome only writes a
+		// list that's shorter than the list of images (such as a single 'no-repeat') against the
+		// layers it has values for, leaving the rest to fall back to the defaults - so write every
+		// list out in full
+		const backgroundLayerFix = (node: Node) => {
+			if (node instanceof HTMLElement) {
+				const count = splitLayers(node.style.backgroundImage).length;
+				if (count > 1) {
+					[
+						'background-repeat',
+						'background-size',
+						'background-position-x',
+						'background-position-y',
+						'background-attachment',
+						'background-origin',
+						'background-clip'
+					].forEach(property => {
+						const values = splitLayers(node.style.getPropertyValue(property));
+						if ((values.length > 0) && (values.length < count)) {
+							const expanded = Array.from({ length: count }, (_, n) => values[n % values.length]);
+							node.style.setProperty(property, expanded.join(', '), node.style.getPropertyPriority(property));
+						}
+					});
+				}
+			}
+		};
+
 		return domToImage(element, {
 			width: width,
 			height: height,
 			scale: scale,
-			onCloneEachNode: fontScaleFix
+			onCloneEachNode: node => {
+				fontScaleFix(node);
+				backgroundLayerFix(node);
+			}
 		});
 	};
 

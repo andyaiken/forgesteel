@@ -728,11 +728,11 @@ export const shots = [
 		prepare: async (page, settle) => {
 			await selectSessionItem('Goblin Ambush')(page);
 			await settle();
-			// The Sharing button only appears once a second screen is open, so open one alongside
+			// What's shared is shown on a second screen, so open one alongside
 			const secondScreen = await page.context().newPage();
 			await secondScreen.goto(page.url().replace(/#.*$/, '#/session/second-screen'));
-			await page.locator('.app-header').getByRole('button', { name: 'Sharing' }).waitFor();
-			await clickHeader('Sharing')(page);
+			// With one open and nothing shared, the Sharing button is in a warning that says so
+			await page.locator('.session-page-content-selector .ant-alert').getByRole('button', { name: 'Sharing' }).click();
 		}
 	},
 

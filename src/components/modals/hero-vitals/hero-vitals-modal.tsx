@@ -10,7 +10,6 @@ import { Modal } from '@/components/modals/modal/modal';
 import { PlayerRollLogic } from '@/logic/player-roll-logic';
 import { Sourcebook } from '@/models/sourcebook';
 import { Utils } from '@/utils/utils';
-import { useOptions } from '@/contexts/data-context';
 import { useState } from 'react';
 
 import './hero-vitals-modal.scss';
@@ -28,7 +27,6 @@ interface Props {
 }
 
 export const HeroVitalsModal = (props: Props) => {
-	const options = useOptions();
 	const [ hero, setHero ] = useState<Hero>(Utils.copy(props.hero));
 	const [ page, setPage ] = useState<string>('Vitals');
 	const [ selectedAbility, setSelectedAbility ] = useState<Ability | null>(null);
@@ -47,7 +45,7 @@ export const HeroVitalsModal = (props: Props) => {
 			return (
 				<AbilityPickList
 					creature={hero}
-					abilities={PlayerRollLogic.getUsableAbilities(hero, props.sourcebooks, options.shownStandardAbilities)}
+					abilities={PlayerRollLogic.getUsableAbilities(hero, props.sourcebooks)}
 					onPick={setSelectedAbility}
 				/>
 			);

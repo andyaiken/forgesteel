@@ -28,7 +28,7 @@
 // The hero screen's side panels (Resources, Vitals, Inventory, ...) open in a drawer from a
 // horizontal menu. The drawer covers the item that opened it, so there's nothing useful to
 // call out - these shots crop to the drawer instead.
-const heroPanelButton = name => `.header-text-panel .ant-menu-item:has-text("${name}")`;
+const heroPanelButton = name => `.hero-toolbar-panel .ant-menu-item:has-text("${name}")`;
 const openHeroPanel = name => async page => page.locator(heroPanelButton(name)).click();
 const heroPanelDrawer = '.ant-drawer-section';
 // The app header and footer sit above the drawer, so crops have to dodge them
@@ -76,9 +76,12 @@ const openHeroOverflow = name => async (page, settle) => {
 		await item.click();
 		return;
 	}
-	await page.locator('.header-text-panel .ant-menu-submenu:has(.anticon-ellipsis)').hover();
+	await page.locator('.hero-toolbar-panel .ant-menu-submenu:has(.anticon-ellipsis)').hover();
 	await settle();
 	await page.locator('.ant-menu-submenu-popup .ant-menu-item', { hasText: name }).click();
+	// The submenu stays open for as long as the pointer is over it, and would be in the picture on top of the drawer
+	await moveMouseAway(page);
+	await page.locator('.ant-menu-submenu-popup:not(.ant-menu-submenu-hidden)').waitFor({ state: 'hidden' });
 };
 
 // The Library's Add button opens a popover of collapsed sections - premade examples, random
@@ -177,7 +180,7 @@ export const shots = [
 		...drawer,
 		route: heroView,
 		prepare: async (page, settle) => {
-			await openHeroOverflow('Hero Options')(page, settle);
+			await openHeroOverflow('Options')(page, settle);
 			await settle();
 			await page.locator('.hero-tutorial-panel .ant-switch').click();
 		}
@@ -210,14 +213,17 @@ export const shots = [
 	},
 	{
 		name: 'hero-sheet',
-		route: heroView
+		route: heroView,
+		// The whole sheet, which needs a very wide window (1670px or more): who the hero is down the left, what's happening to them down the right.
+		// Any narrower and the left-hand side becomes a header, which is what 'hero-abilities' shows
+		viewport: { width: 1700, height: 1100 }
 	},
 	{
 		name: 'hero-rolls',
 		...drawer,
 		route: heroView,
-		// The copies in the left rail sit under a hover-reveal overlay, so click the centre column's
-		prepare: async page => page.locator('.stats-row.clickable', { hasText: 'Might' }).first().click()
+		// Each characteristic beside the hero's name is a button that opens its roll
+		prepare: async page => page.locator('.hero-header-panel .header-group.characteristics button', { hasText: 'Might' }).first().click()
 	},
 	{
 		name: 'hero-resources',
@@ -259,7 +265,7 @@ export const shots = [
 		name: 'hero-respite',
 		...drawer,
 		route: heroView,
-		prepare: openHeroOverflow('Take a Respite')
+		prepare: openHeroOverflow('Respite')
 	},
 	{
 		name: 'hero-customize',
@@ -279,13 +285,13 @@ export const shots = [
 		name: 'hero-options',
 		...drawer,
 		route: heroView,
-		prepare: openHeroOverflow('Hero Options')
+		prepare: openHeroOverflow('Options')
 	},
 	{
 		name: 'hero-retinue',
 		route: heroView,
-		// 'Retinue' is also in the sidebar; the first match is the tab strip
-		prepare: async page => page.locator('.ant-segmented-item:has-text("Retinue")').first().click()
+		// 'Retinue' is also a tab in the sidebar, so this is the one beside Abilities and Features
+		prepare: async page => page.locator('.center-top .ant-tabs-tab:has-text("Retinue")').first().click()
 	},
 	{
 		name: 'hero-classic',
@@ -311,12 +317,12 @@ export const shots = [
 	{
 		name: 'hero-features',
 		route: heroView,
-		prepare: async page => page.locator('.ant-segmented-item:has-text("Features")').first().click()
+		prepare: async page => page.locator('.ant-tabs-tab:has-text("Features")').first().click()
 	},
 	{
 		name: 'hero-abilities',
 		route: heroView,
-		prepare: async page => page.locator('.ant-segmented-item:has-text("Mains")').first().click()
+		prepare: async page => page.locator('.ant-tabs-tab:has-text("Abilities")').first().click()
 	},
 	{
 		name: 'hero-followers',

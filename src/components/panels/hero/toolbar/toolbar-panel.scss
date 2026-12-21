@@ -1,0 +1,73 @@
+.ant-menu-horizontal.hero-toolbar-panel {
+	height: 36px;
+	line-height: unset;
+	min-width: 0;
+	border: none;
+	border-radius: 8px;
+	// No band behind the row: each item shows a fill of its own when it's pointed at
+	background: none;
+	// No padding and no gap between items: the menu works out how many items fit from their widths alone,
+	// so any other space in the row would push the first of them out of its left-hand end
+	padding: 0;
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+
+	// Each tool is a button: an outline, a surface of its own and a little lift, so the row doesn't read as more tabs.
+	// The button is drawn inside its item and the space between buttons is the item's own padding, for the reason above
+	.ant-menu-item,
+	.ant-menu-overflow-item {
+		height: 32px;
+		padding: 0 3px;
+		display: flex;
+		align-items: center;
+	}
+
+	.ant-menu-overflow-item:last-child {
+		padding-right: 0;
+	}
+
+	.ant-menu-item .ant-menu-title-content,
+	.ant-menu-submenu-title {
+		height: 28px;
+		border: 1px solid var(--fs-border-strong);
+		border-radius: 6px;
+		background: var(--fs-surface-raised);
+		box-shadow: var(--fs-shadow-raised);
+		padding: 0 10px;
+		display: flex;
+		align-items: center;
+		font-size: 13px;
+		line-height: 1;
+		color: var(--fs-text);
+		transition: border-color 0.15s, color 0.15s, background-color 0.15s, transform 0.05s;
+	}
+
+	.ant-menu-item:hover .ant-menu-title-content,
+	.ant-menu-item:focus-visible .ant-menu-title-content,
+	.ant-menu-submenu:hover .ant-menu-submenu-title,
+	.ant-menu-submenu-open .ant-menu-submenu-title {
+		border-color: var(--fs-accent);
+		background: var(--fs-accent-wash);
+		color: var(--fs-accent);
+	}
+
+	.ant-menu-item:active .ant-menu-title-content {
+		transform: translateY(1px);
+		box-shadow: none;
+	}
+
+	// The item is only the space around its button, so it shows nothing of its own
+	.ant-menu-item,
+	.ant-menu-submenu,
+	.ant-menu-item:hover,
+	.ant-menu-item:active,
+	.ant-menu-submenu:hover {
+		background: none !important;
+	}
+
+	.ant-menu-item::after,
+	.ant-menu-overflow-item::after {
+		border: none !important;
+	}
+}

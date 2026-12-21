@@ -10,9 +10,6 @@ export interface Options {
 	shownStandardAbilities: string[];
 	xpPerLevel: number;
 	// Hero: Modern Sheet
-	singlePage: boolean;
-	showSkillsInGroups: boolean;
-	compactView: boolean;
 	abilityWidth: PanelWidth;
 	// Hero: Classic Sheet
 	includePlayState: boolean;

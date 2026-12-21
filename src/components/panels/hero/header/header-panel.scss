@@ -1,0 +1,755 @@
+@use '../../../../style/ability-colors';
+
+.hero-header-panel {
+	--gauge-dying: #d0453b;
+	--gauge-winded: #d4a017;
+	--gauge-healthy: #3f9c5a;
+
+	// The header arranges itself by the room it's given, not by the size of the window
+	container: hero-header / inline-size;
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	color: var(--fs-text);
+
+	.header-top {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+	}
+
+	.header-identity {
+		min-width: 0;
+		display: flex;
+		align-items: center;
+		gap: 10px;
+
+		& > :first-child {
+			flex: 0 0 auto;
+		}
+
+		.identity-text {
+			flex: 1 1 0;
+			min-width: 0;
+		}
+
+		// A long name gets smaller before it wraps, wraps into even lines, and is cut short only after that; the full name is its tooltip
+		.hero-name {
+			font-size: clamp(15px, 4.6cqi, 22px);
+			font-weight: 600;
+			line-height: 1.2;
+			letter-spacing: 1px;
+			text-transform: uppercase;
+			text-wrap: balance;
+			overflow-wrap: anywhere;
+			color: var(--fs-text-strong);
+			display: -webkit-box;
+			-webkit-box-orient: vertical;
+			-webkit-line-clamp: 2;
+			line-clamp: 2;
+			overflow: hidden;
+		}
+
+		.hero-identity {
+			margin-top: 2px;
+			font-size: 12px;
+			color: var(--fs-text-muted);
+			white-space: nowrap;
+			overflow: hidden;
+			text-overflow: ellipsis;
+		}
+
+		// Made narrower so that the hero's details fit beside it: what's under the name can take two lines as well
+		&.narrow .hero-identity {
+			white-space: normal;
+			display: -webkit-box;
+			-webkit-box-orient: vertical;
+			-webkit-line-clamp: 2;
+			line-clamp: 2;
+		}
+	}
+
+	.cell-label {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 3px;
+		font-size: 9px;
+		font-weight: 600;
+		line-height: 12px;
+		letter-spacing: 0.5px;
+		text-transform: uppercase;
+		color: var(--fs-text-muted);
+
+		.label-full,
+		.label-short {
+			min-width: 0;
+			white-space: nowrap;
+			overflow: hidden;
+			text-overflow: ellipsis;
+		}
+
+		.label-full {
+			display: none;
+		}
+	}
+
+	.cell-value {
+		font-size: 17px;
+		font-weight: 600;
+		line-height: 22px;
+		white-space: nowrap;
+		color: var(--fs-text-strong);
+
+		.cell-prefix,
+		.cell-suffix {
+			font-size: 11px;
+			font-weight: 400;
+			color: var(--fs-text-muted);
+		}
+
+		.cell-prefix {
+			margin-right: 2px;
+		}
+
+		.cell-suffix {
+			margin-left: 2px;
+		}
+	}
+
+	//#region Status
+
+	.header-status {
+		min-width: 0;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 3px;
+
+		.ant-tag {
+			margin: 0;
+			flex: 0 0 auto;
+		}
+
+		// As many conditions as fit are named: the rest are counted. What's measured to find that out is a copy of every tag, which takes no room and is never seen
+		&.fitted {
+			position: relative;
+		}
+
+		.status-measure {
+			position: absolute;
+			top: 0;
+			left: 0;
+			width: 0;
+			height: 0;
+			overflow: hidden;
+			visibility: hidden;
+			display: flex;
+
+			// At its full width, whatever gives way in the line that's seen
+			.ant-tag.ant-tag {
+				flex: 0 0 auto;
+				min-width: auto;
+				max-width: none;
+			}
+		}
+
+		// A long condition name is the one thing that gives way
+		.status-condition {
+			flex: 0 1 auto;
+			min-width: 0;
+			overflow: hidden;
+			text-overflow: ellipsis;
+		}
+
+		.status-state.dying {
+			color: var(--gauge-dying);
+			border-color: var(--gauge-dying);
+		}
+
+		.status-state.winded {
+			color: var(--gauge-winded);
+			border-color: var(--gauge-winded);
+		}
+	}
+
+	//#endregion
+
+	//#region Vitals
+
+	.header-vitals,
+	.header-gauge,
+	.header-gains,
+	.header-group {
+		border: 1px solid var(--fs-border);
+		border-radius: 8px;
+		background: var(--fs-surface-raised);
+		box-shadow: var(--fs-shadow-raised);
+	}
+
+	.header-vitals,
+	.header-gauge,
+	.header-gains {
+		cursor: pointer;
+
+		&:hover,
+		&:focus-visible {
+			border-color: var(--fs-accent);
+		}
+	}
+
+	.header-gauge {
+		padding: 10px;
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+
+		// Somewhere to play from: each control in it answers for itself, so the card as a whole doesn't
+		&.live {
+			cursor: default;
+
+			&:hover,
+			&:focus-visible {
+				border-color: var(--fs-border);
+			}
+
+			.gauge-controls {
+				margin-top: 2px;
+			}
+
+			.spend-recovery,
+			.new-round {
+				justify-content: space-between;
+
+				.subtext {
+					font-size: 13px;
+					color: var(--fs-text-muted);
+				}
+
+				&:disabled .subtext {
+					color: inherit;
+				}
+			}
+		}
+	}
+
+	// A number with a button either side of it, to nudge it
+	.value-stepper {
+		display: flex;
+		align-items: center;
+		gap: 2px;
+
+		.resource-value {
+			min-width: 26px;
+			text-align: center;
+			font-variant-numeric: tabular-nums;
+		}
+	}
+
+	// An amount that can be claimed: it looks as it does where it can't be, but answers to the pointer
+	.gain-button {
+		font-family: inherit;
+		line-height: inherit;
+		cursor: pointer;
+		transition: background-color 0.15s, color 0.15s, transform 0.05s;
+
+		&:not(:disabled):hover,
+		&:focus-visible {
+			background-color: var(--fs-accent);
+			color: white;
+		}
+
+		&:not(:disabled):active {
+			transform: translateY(1px);
+		}
+
+		&:disabled {
+			cursor: default;
+		}
+
+		// For a moment after dice are rolled for it, it says what they came to
+		&.rolled {
+			border-color: var(--gauge-healthy);
+			background-color: var(--gauge-healthy);
+			color: white;
+		}
+	}
+
+	// Under the gauge: a section for each heroic resource, set out as the gauge sets out Stamina and Recoveries
+	.gauge-resource {
+		.header-text-panel > :not(.header-text-content) {
+			flex: 0 0 auto;
+		}
+
+		.resource-value {
+			font-size: 16px;
+			font-weight: 700;
+			color: var(--fs-text-strong);
+
+			&.warning {
+				color: var(--gauge-dying);
+			}
+		}
+
+		.gains-list {
+			margin-top: 6px;
+		}
+	}
+
+	.header-vitals {
+		// The line across the top runs square to the corners; only the bottom of the panel is rounded
+		border-radius: 0 0 8px 8px;
+		padding: 0;
+		color: inherit;
+		font: inherit;
+		text-align: left;
+		overflow: hidden;
+
+		// A line across the top: how much Stamina is left, in the colour of the hero's state
+		.vitals-track {
+			height: 4px;
+			background: var(--fs-border);
+
+			.vitals-track-fill {
+				height: 100%;
+				transition: width 0.2s;
+			}
+
+			&.dying .vitals-track-fill { background: var(--gauge-dying); }
+			&.winded .vitals-track-fill { background: var(--gauge-winded); }
+			&.healthy .vitals-track-fill { background: var(--gauge-healthy); }
+		}
+
+		.vitals-cells {
+			padding: 4px 10px;
+			display: flex;
+			align-items: center;
+			gap: 15px;
+		}
+
+		// Each cell is laid out the same way whatever is in it, so that a value with something after it ('22 / 27') sits level with one that has nothing ('0')
+		// In a summary that fills up one number at a time, each fades in as it arrives
+		.vitals-cells.arriving .vitals-cell {
+			animation: vitals-cell-arrive 0.2s ease;
+
+			@media (prefers-reduced-motion: reduce) {
+				animation: none;
+			}
+		}
+
+		@keyframes vitals-cell-arrive {
+			from {
+				opacity: 0;
+				transform: translateY(-6px);
+			}
+		}
+
+		.vitals-cell {
+			flex: 0 0 auto;
+			align-self: flex-start;
+
+			.cell-label {
+				justify-content: flex-start;
+			}
+
+			.cell-value {
+				height: 24px;
+				display: flex;
+				align-items: baseline;
+				gap: 3px;
+			}
+
+			.cell-suffix.temp {
+				color: var(--fs-accent-light, var(--fs-accent));
+			}
+
+			// A resource with a long name gives way before Stamina and Recoveries do
+			&.resource {
+				flex: 0 1 auto;
+				min-width: 40px;
+
+				// A block, so that cutting a long name short doesn't put the label on a different line from Stamina's and Recoveries'
+				.label-text {
+					display: block;
+					min-width: 0;
+					white-space: nowrap;
+					overflow: hidden;
+					text-overflow: ellipsis;
+				}
+			}
+
+			&.warning .cell-value {
+				color: var(--gauge-dying);
+			}
+		}
+
+		// The mark that the vitals open a drawer is at the far end, whatever else is on the line
+		.vitals-toggle {
+			flex: 0 0 auto;
+			margin-left: auto;
+			color: var(--fs-text-muted);
+		}
+
+		// Whatever room is left
+		.header-status {
+			flex: 1 1 0;
+			flex-wrap: nowrap;
+			justify-content: flex-end;
+			height: 22px;
+			overflow: hidden;
+		}
+	}
+
+	//#endregion
+
+	//#region Numbers
+
+	.header-groups {
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+	}
+
+	.header-group {
+		padding: 3px;
+		display: grid;
+		grid-template-columns: repeat(var(--cells, 5), minmax(0, 1fr));
+		gap: 2px;
+	}
+
+	// A group that's one button: the whole row answers, not each cell
+	button.header-group.clickable {
+		width: 100%;
+		color: inherit;
+		font: inherit;
+		cursor: pointer;
+		transition: border-color 0.15s, background-color 0.15s;
+
+		&:hover,
+		&:focus-visible {
+			border-color: var(--fs-accent);
+			background: var(--fs-accent-wash);
+		}
+	}
+
+	// Each cell is measured, so that its label can be chosen to fit
+	.header-cell-slot {
+		container-type: inline-size;
+		min-width: 0;
+	}
+
+	.header-cell {
+		width: 100%;
+		border: none;
+		border-radius: 6px;
+		padding: 3px 2px;
+		background: none;
+		color: inherit;
+		font: inherit;
+		text-align: center;
+		display: block;
+
+		&.clickable {
+			cursor: pointer;
+
+			&:hover,
+			&:focus-visible {
+				background: var(--fs-hover-fill);
+			}
+		}
+
+		&.warning .cell-value {
+			color: var(--gauge-dying);
+		}
+
+		// The number stays in the middle of the cell, whatever is put before or after it.
+		// Its line is the same height whatever that is, so that every cell (and so every group) is as tall as the next, and their labels and numbers sit level
+		.cell-value {
+			height: 22px;
+			display: grid;
+			grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+			align-items: baseline;
+			column-gap: 2px;
+
+			.cell-prefix,
+			.cell-suffix {
+				margin: 0;
+			}
+
+			.cell-prefix {
+				justify-self: end;
+				align-self: center;
+				display: flex;
+				align-items: center;
+			}
+
+			.cell-suffix {
+				justify-self: start;
+			}
+		}
+	}
+
+	// Each characteristic is a button that rolls it, so each is a tile of its own, not a cell in a shared card
+	.header-group.characteristics {
+		border: none;
+		padding: 0;
+		background: none;
+		box-shadow: none;
+		gap: 4px;
+
+		.header-cell {
+			height: 100%;
+			// The gold frame of a signature ability's card, with its faint line inside: these are what's rolled
+			border: 1px solid ability-colors.$signature-gold;
+			border-radius: 8px;
+			// As tall as the other groups, whose cells are inside a card with padding of its own
+			padding: 6px 2px;
+			background: var(--fs-surface-raised);
+			box-shadow: var(--fs-shadow-raised), inset 0 0 0 1px #{rgba(ability-colors.$signature-gold, 0.35)};
+			transition: border-color 0.15s, background-color 0.15s, transform 0.05s;
+
+			&:hover,
+			&:focus-visible {
+				border-color: var(--fs-accent);
+				background: var(--fs-accent-wash);
+			}
+
+			&:active {
+				transform: translateY(1px);
+				box-shadow: none;
+			}
+		}
+	}
+
+	@container (min-width: 66px) {
+		.header-cell .cell-label {
+			.label-full { display: block; }
+			.label-short { display: none; }
+		}
+	}
+
+	//#endregion
+
+	//#region Across the top of a wide panel
+
+	// What earns a heroic resource: one to a line, or side by side where there's room
+	.header-gains {
+		padding: 5px 10px 6px 10px;
+		color: inherit;
+		font: inherit;
+		text-align: left;
+
+		.cell-label {
+			justify-content: flex-start;
+		}
+	}
+
+	// A list of what earns a resource
+	.gains-list {
+		margin-top: 3px;
+		display: flex;
+		flex-direction: column;
+		gap: 3px;
+	}
+
+	.gain {
+		display: flex;
+		align-items: baseline;
+		gap: 6px;
+		font-size: 14px;
+		line-height: 1.3;
+
+		// What earns it, then how much: the amounts line up down the right, as they do in the Resources modal
+		.gain-trigger {
+			flex: 1 1 auto;
+			min-width: 0;
+		}
+
+		.pill {
+			flex: 0 0 auto;
+		}
+
+		.gain-condition,
+		.gain-description {
+			color: var(--fs-text-muted);
+		}
+
+		.gain-condition {
+			font-style: italic;
+		}
+
+		&.used {
+			opacity: 0.3;
+
+			// ... but not while it's saying what was just rolled for it
+			&:has(.rolled) {
+				opacity: 1;
+			}
+		}
+	}
+
+	// One block for each resource that can be earned
+	.header-gains-row {
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+
+		&:empty {
+			display: none;
+		}
+	}
+
+	@container hero-header (min-width: 700px) {
+		.header-gains-row {
+			flex-direction: row;
+			gap: 8px;
+		}
+
+		.header-gains {
+			flex: 1 1 0;
+			min-width: 0;
+
+			// In columns, as many as fit, so that the amounts line up down the right of each
+			.gains-list {
+				display: grid;
+				grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+				gap: 3px 24px;
+			}
+		}
+
+		.header-top {
+			flex-direction: row;
+			align-items: center;
+			gap: 15px;
+		}
+
+		// The name takes the room it needs, up to half; the hero's details have the rest, on up to two lines
+		.header-identity {
+			flex: 0 1 auto;
+			max-width: 50%;
+		}
+
+		.hero-details-panel.strip {
+			flex: 1 1 0;
+			min-width: 0;
+
+			.strip-scroll {
+				flex-wrap: wrap;
+				// Two lines of chips, and no less: a line cut short loses the bottom edge of its chips
+				max-height: 61px;
+				overflow-x: hidden;
+				overflow-y: auto;
+			}
+
+			// The choices on one line, and what they add up to on the next
+			.strip-break {
+				display: block;
+				flex: 0 0 100%;
+				height: 0;
+				margin-top: -5px;
+			}
+		}
+
+		.header-vitals {
+			flex: 0 1 auto;
+			min-width: 300px;
+			max-width: 50%;
+		}
+
+		.header-groups {
+			flex-direction: row;
+			gap: 8px;
+		}
+
+		// Side by side, the characteristics are in the middle: resources to their left, statistics to their right
+		.header-group.resources {
+			order: -1;
+		}
+
+		.header-group {
+			flex: var(--cells, 5) 1 0;
+			min-width: 0;
+		}
+	}
+
+	// With more room still, the characteristics have more of the row than the others: enough to spell out their names.
+	// Any narrower and that would only squeeze the others, with the names still too long to fit
+	@container hero-header (min-width: 900px) {
+		.header-group.characteristics {
+			flex-grow: calc(var(--cells, 5) * 1.5);
+		}
+	}
+
+	// Across the top, the characteristics stand out from the numbers either side of them: their tiles are 10px taller, and where the groups are side by side the others sit level with the middle of them
+	&.stack {
+		.header-groups {
+			align-items: center;
+		}
+
+		.header-group {
+			// Stacked one above another, each still fills the width
+			align-self: stretch;
+		}
+
+		.header-group.characteristics .header-cell {
+			padding-top: 11px;
+			padding-bottom: 11px;
+		}
+	}
+
+	@container hero-header (min-width: 700px) {
+		&.stack .header-group {
+			align-self: center;
+		}
+	}
+
+	//#endregion
+
+	//#region Down the side
+
+	&.rail {
+		gap: 10px;
+
+		// One thing under another, however wide the rail (or the drawer it's shown in)
+		.header-top {
+			flex-direction: column;
+			align-items: stretch;
+			gap: 10px;
+		}
+
+		.header-gains-row {
+			flex-direction: column;
+		}
+
+		// There's room down the side for a long name
+		.hero-name {
+			font-size: 18px;
+			-webkit-line-clamp: 4;
+			line-clamp: 4;
+		}
+
+		.hero-identity {
+			white-space: normal;
+		}
+
+		.header-groups {
+			gap: 8px;
+		}
+
+		// In a short window the vitals are a single line here too, with the hero's state and conditions under it
+		.header-vitals {
+			.vitals-cells {
+				flex-wrap: wrap;
+				row-gap: 4px;
+			}
+
+			.header-status {
+				flex: 1 0 100%;
+				justify-content: flex-start;
+			}
+		}
+	}
+
+	//#endregion
+}
+
+// The controls that open from the vitals line

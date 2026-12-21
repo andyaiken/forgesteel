@@ -1,13 +1,43 @@
 .abilities-section {
 	padding: 5px;
 
+	.abilities-list {
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+
+		.ability-row {
+			border: 1px solid var(--fs-border);
+			// The colour bar is the row's left edge: square corners there, so it's a plain bar, and no outline outside it
+			border-left: none;
+			border-radius: 0 5px 5px 0;
+			background: var(--fs-surface-raised);
+			box-shadow: var(--fs-shadow-raised);
+			padding: 8px 10px 8px 0;
+			font: inherit;
+			color: inherit;
+			text-align: left;
+			cursor: pointer;
+			overflow: hidden;
+
+			&:hover,
+			&:focus-visible {
+				border-color: var(--fs-accent);
+				background: var(--fs-accent-wash);
+			}
+
+			.ability-panel.row {
+				// The stripe runs the full height of the row
+				margin: -8px 0;
+				padding-top: 8px;
+				padding-bottom: 8px;
+			}
+		}
+	}
+
 	.abilities-grid {
 		display: grid;
 		gap: 10px;
-
-		&.compact {
-			display: block;
-		}
 
 		&.narrow {
 			grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));

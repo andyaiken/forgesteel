@@ -41,7 +41,7 @@ const runEncounter: HelpTopic = {
 	content: `
 When you start an encounter, the heroes in your party are added to it automatically, along with the monsters and terrain from the encounter. If your party isn't the size or level the encounter was built for, a notice tells you how that changes the difficulty, and offers to **rescale** the encounter to keep it as intended.
 
-**Turns and rounds**: the big button at the top leads you through the encounter. First you set who has **initiative**; then you go back and forth, starting and ending turns for heroes and monster groups. The **Round** counter goes up as each round begins, and your **Malice** goes up automatically with it. So do the heroes' resources: when the first round begins, each hero's heroic resource is set to their victories, and as each round begins, the gains they can claim once a round are freed up again. Combatants are listed under **Acting now**, **Ready to act** and so on, so you can see who's still to go.
+**Turns and rounds**: the big button at the top leads you through the encounter. First you set who has **initiative**; then you go back and forth, starting and ending turns for heroes and monster groups. The **Round** counter goes up as each round begins, and your **Malice** goes up automatically with it. So do the heroes' resources: when the first round begins, each hero's heroic resource is set to their victories, and as each round begins, the gains they can claim once a round are freed up again. Combatants are listed under **Acting Now**, **Ready To Act** and so on, so you can see who's still to go.
 
 **Combatants**: each group of monsters, and each hero, has a row showing stamina, characteristics and key statistics. Click a combatant to see its full stat block, and to change its stamina and conditions, or mark it as defeated. Minions are grouped into squads, with shared stamina, and you can give a squad a captain. Use **Add hero(es)** and **Add a monster** to bring in anyone else.
 
@@ -53,7 +53,7 @@ Everything you do can be undone and redone, with the buttons at the top right or
 
 **Objective**: if the encounter has one of the built-in objectives, a bar under the round counter shows what the heroes have to do and how it's going - "Designated foes: 1 of 2 standing", "Round 2 of 3", "Foes left: 5 of 12". The encounter counts as won or lost by the objective's rules, so a Defeat a Specific Foe encounter is won when the designated foes are down, whoever else is still standing. For the parts the app can't see - getting the thing off the map, the ward reaching safety - click **Mark achieved**; **Mark failed** ends any objective in failure. Hover over the ⓘ next to the objective's name for its success and failure conditions. Hold Them Off and Complete the Action have a counter for the creatures that got through, or the heroes' failures. In a Hold Them Off encounter the bar also works out the reinforcements due at the end of each round - the EV of the enemies killed plus one hero's worth, with anything unspent carried over - and offers to add a group of them, made from the kinds of enemy already in the fight, to join next round.
 
-**Finishing**: when one side has won, the round counter is replaced by a message saying so, with a button to finish the encounter; you can also click **Finish** at the top at any time. The **Encounter Rewards** panel shows how many victories the encounter was worth by its objective and difficulty, with a tick box for any bonus condition that would make it worth 2 (such as the ward arriving in fewer than 3 rounds), and lets you award victories, wealth and renown to the heroes, and hero tokens to the party (they're added to the party's tokens on the table), before it closes.
+**Finishing**: when one side has won, the turn button is replaced by a message saying so, with a button to finish the encounter (**Finish and award victories** if the heroes won); you can also click **Finish** at the top at any time. The **Encounter Rewards** panel shows how many victories the encounter was worth by its objective and difficulty, with a tick box for any bonus condition that would make it worth 2 (such as the ward arriving in fewer than 3 rounds), and lets you award victories, wealth and renown to the heroes, and hero tokens to the party (they're added to the party's tokens on the table), before it closes.
 
 You can choose whether defeated combatants are shown, and how encounters begin, under **Encounter Runner** in [Settings](#/help/settings).
 `
@@ -134,11 +134,11 @@ The big button at the top of a running encounter always tells you what to do nex
 1. **Initiative** - when the encounter begins, choose **which side will act first each round**: the **Heroes** or the **Monsters**. If you'd like the app to decide, click **Initiative: Roll 1d10**.
 2. **Start a turn** - choose who acts next. (After you set initiative, the panel goes straight on to this step.) On the heroes' side, pick a hero (or an ally); on the monsters' side, pick a monster group. In **DRAW STEEL** the sides take turns, so the app offers you whichever side is due.
 3. **End the turn** - when they've finished, click the button again. The panel lists any **conditions** on the creatures that have just acted, so you can remove the ones that end at the end of the turn - and roll a **save** for any that are "save ends".
-4. **End Round** - once everyone has acted, a new round starts. Everyone is ready to act again, reinforcements due this round arrive, you gain **malice**, and the heroes can claim their once-a-round heroic resource and surge gains again. (When the first round starts, each hero's heroic resource is also set to their victories, and every gain is freed up.) If you want to move on before everyone has acted, choose **Skip the remaining turns this round**.
+4. **Next Round** - once everyone has acted, click **Next Round**, then choose who starts the new round. Everyone is ready to act again, reinforcements due this round arrive, you gain **malice**, and the heroes can claim their once-a-round heroic resource and surge gains again. (When the first round starts, each hero's heroic resource is also set to their victories, and every gain is freed up.) If you want to move on before everyone has acted, click **End Round** (*Skip the remaining turns this round*) instead.
 
 The **Round** counter in the header shows which round you're in. Changing it yourself works the same way: moving on a round frees up the heroes' once-a-round gains, and going from the start of the encounter to round 1 sets their heroic resource to their victories. Moving on a round also frees up everyone's triggered action. When a hero or monster uses a triggered action through the app - a player using one of their hero's abilities, or you using one from the map - a **Reaction used** tag shows on their row until the next round starts. Free triggered actions don't count. If someone whose reaction is already used goes to use another triggered action, they're warned, but can still use it. For one taken at the table, open the **...** menu on their row and switch on **Reaction used** yourself. (Minions each have their own, on their own rows.) Going back a round only changes the number. Under **Combatants**, everyone is sorted into **Acting Now**, **Ready To Act**, **Finished** and **Defeated**, so you can see at a glance who's still to go.
 
-You don't have to use the turn button at all - if you'd rather track turns yourself, you can set each combatant's state from their own panel.
+You don't have to use the turn button at all - if you'd rather track turns yourself, you can set each hero's or group's state (**Ready To Act**, **Acting Now** or **Finished**) from the **...** menu on their row.
 `
 };
 
@@ -150,7 +150,7 @@ const runCombatant: HelpTopic = {
 	content: `
 Each monster in a running encounter has its own row under **Combatants**, showing its stamina, its conditions, and its key statistics. Click the monster to open its panel, which has three tabs:
 
-* **Vitals** - **Take Damage** and **Regain Stamina**, **Add Temporary Stamina**, and the monster's **conditions**. Its state can be set to **Active** or **Defeated**, and it can be **Hidden** - useful for a monster the heroes haven't spotted yet. You can also rename it ("Goblin with the eyepatch").
+* **Vitals** - enter an amount, then click **Take Damage**, **Regain Stamina** or **Add Temp Stamina**; the monster's **conditions** are here too. Its state can be set to **Active** or **Defeated**, and it can be **Hidden** - useful for a monster the heroes haven't spotted yet. You can also rename it ("Goblin with the eyepatch").
 * **Stat Block** - the monster's full stat block, so you can see its abilities while it acts. Click an ability to see it, and roll its power roll there. If the monster has a mini on a map in the session, the ability also has **Use on the map**: you're taken to the map to choose its targets, as a player would - see [Using a map in play](#/help/run-map).
 * **Malice** - the malice features available to the monster; see [Malice](#/help/run-malice).
 
@@ -162,7 +162,7 @@ Heroes have their own rows, too. Click a hero to open their panel, which has thr
 
 * **Vitals** - their stamina, temporary stamina, recoveries and conditions, and whether they're hidden or defeated.
 * **Resources** - their heroic resource (with the gains they can claim) and surges. (Hero tokens are the party's; they're on the table in the session's sidebar.) Their heroic resource is set when the encounter's first round starts, and their once-a-round gains are freed up each round, so you don't need to do these yourself.
-* **Abilities** - their abilities, grouped and coloured as on their sheet. Click one to see it; if the hero has a mini on a map in the session, it also has **Use on the map**, so you can play a hero whose player isn't there.
+* **Abilities** - their abilities, grouped by type (Main Actions, Maneuvers, Triggered Actions and so on). Click one to see it; if the hero has a mini on a map in the session, it also has **Use on the map**, so you can play a hero whose player isn't there.
 `
 };
 
@@ -172,13 +172,13 @@ const runMinions: HelpTopic = {
 	summary: 'Shared stamina, and captains.',
 	image: runMinionsImage,
 	content: `
-Minions fight in **squads**. In a running encounter, each squad has a single panel - click the squad's stamina to open it:
+Minions fight in **squads**. In a running encounter, each squad has a single panel - click the squad's **Minions** row to open it:
 
 * **Stamina** - the squad shares one stamina pool: the total of all its minions' stamina. When the squad takes damage, enter it here. As the pool goes down, the app works out how many minions should still be standing - one falls for each full minion's worth of stamina lost - so you know how many to take off the table.
 * **Conditions** - conditions that apply to the whole squad.
-* **Captain** - choose a monster to lead the squad. The squad gains the benefit given in the minions' **With Captain** entry. Choose **No captain** to remove one.
+* **Captain** - choose a monster to lead the squad (the button reads **No captain** until you do). The squad gains the benefit given in the minions' **With Captain** entry. A captain who is defeated or removed stops being captain.
 
-Individual minions still have their own rows: mark minions as defeated there as they fall. If the whole squad is defeated, every minion in it is marked as defeated too.
+Individual minions have their own rows too: click the arrow beside the squad to show them, and mark each as defeated from its **...** menu as it falls. If the whole squad is defeated, every minion in it is marked as defeated too.
 `
 };
 
@@ -227,13 +227,13 @@ const runSidebar: HelpTopic = {
 	summary: 'Malice, reminders and notes while you run a fight.',
 	image: runSidebarImage,
 	content: `
-Click **Show Sidebar** in a running encounter to open a panel of extra information beside the combatants. It has these tabs:
+A running encounter has a sidebar of extra information beside the combatants; on a narrower screen, click **Show Sidebar** to open it. It has these tabs:
 
 * **Active Monsters** and **Malice** - while a monster group is taking its turn, its stat blocks and what you can spend malice on; see [Malice](#/help/run-malice).
 * **Reminders** - the encounter's difficulty for your party, then every triggered action that the monsters in the fight can use, and every terrain trigger. Triggered actions are the easiest thing to forget in the heat of combat; glance at this list whenever a hero does something.
 * **Notes** - the encounter's description and notes, written when you built it, and any notes you add during play with **Add a Note**.
 
-On a phone, the sidebar replaces the main view while it's open; tap the button again to go back. On a large screen, your choice to show or hide it is remembered.
+On a phone, the sidebar opens over the encounter; tap outside it to go back. On a wide screen it's shown to begin with; use **Hide Sidebar** and **Show Sidebar** to switch it.
 `
 };
 

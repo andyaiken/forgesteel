@@ -25,7 +25,7 @@ The **Library** holds all the content in the game. The list on the left is split
 * **For Directors** - adventures, encounters, monster groups, montages, negotiations, tactical maps, regional maps and terrain.
 * **For Homebrewers** - extensions.
 
-Each category shows how many elements it holds. Pick one to see everything in it, then click an element to see its full details. Use the search box in the header to find something by name. The **«** button folds the category list away, to give the element more room.
+Each category shows how many elements it holds. Pick one to see everything in it, then click an element to see its full details. Use the search box in the header to find something by name. To give the element more room, open the **View** menu and switch off **Sidebar** to hide the lists.
 
 Everything in the Library comes from a **sourcebook** - the official rules, third-party publishers, the community, or your own homebrew. Use the **View** menu to show the sourcebook toolbars, where you choose which ones are shown; see [Sourcebooks](#/help/sourcebooks).
 
@@ -47,7 +47,7 @@ When you're looking at an element in the Library, the header has buttons for wha
 * **Edit** - for your own homebrew: opens it in the [editor](#/help/homebrew-editor).
 * **Copy** - makes a duplicate of a homebrew element, in whichever of your sourcebooks you choose.
 * **Move** - moves a homebrew element into a different sourcebook.
-* **Export** - saves the element as a data file, an image, or a PDF, or copies a share code. See [Exporting and share codes](#/help/share-codes).
+* **Export** - saves the element as a data file or a PDF, or copies a share code. See [Exporting and share codes](#/help/share-codes).
 * **Delete** - removes a homebrew element.
 
 Many elements also have a view selector, like the hero sheet. The second view lays the element out for printing, or as a classic stat block.
@@ -62,7 +62,7 @@ const monsters: HelpTopic = {
 	content: `
 Monsters in **DRAW STEEL** come in groups - goblins, demons, undead and so on - each with its own malice features and shared information.
 
-In the **Monsters** category of the Library, use the toggle in the list to switch between seeing **Groups** and individual **Monsters**. Monster view is useful when you're looking for "a level 3 brute" rather than "a goblin". Click the filter button beside the toggle to narrow the list down by name, keyword, role, organization, level, size and EV.
+In the **Monster Groups** category of the Library, use the toggle in the list to switch between seeing **Groups** and individual **Monsters**. Monster view is useful when you're looking for "a level 3 brute" rather than "a goblin". In Monsters view, click the filter button beside the toggle to narrow the list down by keyword, role, organization, size, level and EV; use the search box in the header to find a monster by name.
 
 Click a monster to see its full stat block.
 
@@ -99,10 +99,10 @@ const shareCodes: HelpTopic = {
 The **Export** button on a Library element gives you several ways to get it out of the app:
 
 * **Export as Data** saves it as a file, which someone else can import into their own Library.
-* **Export As Image** and **Export As PDF** save a picture of it, for printing or posting. These are available for encounters, montages, negotiations, monsters and terrain, once you've switched to the **Classic** view.
+* **Export As PDF** and **Export As PDF (high res)** save a printable copy of it. These are available for encounters, montages, negotiations, monsters and terrain, once you've switched to the **Classic** view.
 * **Copy Share Code** - for items, monsters, titles and encounters - copies a short code to your clipboard.
 
-Share codes are the quickest way to hand something over: paste the code into your group's chat, and whoever gets it can bring it in with an import button. A player can import an item into their hero's [inventory](#/help/hero-inventory), or a title into their [titles](#/help/hero-titles); anyone can bring a share code into their Library with **Add**, then **Paste a Share Code**.
+Share codes are the quickest way to hand something over: paste the code into your group's chat, and whoever gets it can bring it in with an import button. A player can import an item into their hero's [inventory](#/help/hero-inventory), or a title into their [titles](#/help/hero-titles); a director can bring an encounter's share code into their Library: go to **Encounters**, click **Add**, then **Paste a Share Code**.
 `
 };
 
@@ -115,7 +115,7 @@ const libraryHeroContent: HelpTopic = {
 The **For Players** categories of the Library hold everything a hero can be built from:
 
 * **Ancestries** - the species a hero can belong to. See [Ancestries and cultures](#/help/library-ancestries).
-* **Cultures** - where a hero grew up. Grouped into ancestral, professional and bespoke cultures.
+* **Cultures** - where a hero grew up. Grouped by type: ancestral, professional, regional and bespoke.
 * **Careers** - what a hero did before adventuring, with their inciting incidents.
 * **Classes** and **Subclasses** - see [Classes, subclasses and domains](#/help/library-classes).
 * **Domains** - the domains a conduit (and some other heroes) draw their power from.
@@ -142,9 +142,9 @@ const libraryAncestries: HelpTopic = {
 	content: `
 Open an ancestry in the Library to see it in full. It has several tabs:
 
-* **Overview** - the ancestry's description, its size and speed, and how many **ancestry points** a hero has to spend on its traits.
+* **Overview** - the ancestry's description.
 * **Signature** - the trait (or traits) every member of the ancestry has.
-* **Purchased** - the traits a hero can buy with ancestry points, with each one's cost.
+* **Purchased** - how many **ancestry points** a hero has to spend, and the traits they can buy with them, with each one's cost.
 * **Culture** - the culture that's typical for the ancestry, if it has one.
 
 Cultures have their own category. Each culture lists its language and its three aspects - environment, organization and upbringing - and the skill each one gives.
@@ -216,8 +216,8 @@ const libraryItems: HelpTopic = {
 	content: `
 **Items** are grouped by type: consumables, trinkets, leveled treasures, artifacts, and the mundane items heroes can make. Open an item to see:
 
-* **Overview** - what it does, and its keywords.
-* **Features** - for a leveled treasure, what it does at each level.
+* **Overview** - its description. Its type and keywords are shown beside its name.
+* **Features** - what it does and, for a leveled treasure, what it gains at each level.
 * **Imbuements** - for an item that can be imbued, the imbuements it has.
 * **Crafting** - the **project** for making it: the item prerequisites, the source you need to read, the characteristics that can be used, and the project goal.
 
@@ -241,7 +241,7 @@ In the Library, terrain is grouped by category: environmental hazards, fieldwork
 
 To use terrain in a fight, add it to an encounter in the [encounter builder](#/help/encounter-builder). When you run the encounter, its terrain is listed on the **Terrain** tab, where you can track its stamina, choose its upgrades, and see its abilities. See [Terrain in an encounter](#/help/run-terrain).
 
-Like monsters, you can switch terrain to the **Classic** view to see a printable stat block, and export it as an image or PDF.
+Like monsters, you can switch terrain to the **Classic** view to see a printable stat block, and export it as a PDF.
 `
 };
 
@@ -254,7 +254,7 @@ const libraryPrint: HelpTopic = {
 Most Library elements have a view selector at the top right. Use it to switch from the normal view to one designed for paper:
 
 * For **player-facing** elements - ancestries, classes, kits, items, titles and so on - and for **adventures**, choose **Print**. This opens a page laid out for printing. Use your browser's **Print** command (Ctrl+P, or Cmd+P on a Mac) to print it, or to save it as a PDF.
-* For **encounters**, **montages**, **negotiations**, **monster groups** and **terrain**, choose **Classic**. This shows the element as it would appear in a printed book. From there, **Export** can save it as an image or a PDF.
+* For **encounters**, **montages**, **negotiations**, **monster groups** and **terrain**, choose **Classic**. This shows the element as it would appear in a printed book. From there, **Export** can save it as a PDF.
 
 To get back to the Library from the print page, use your browser's **Back** button.
 `

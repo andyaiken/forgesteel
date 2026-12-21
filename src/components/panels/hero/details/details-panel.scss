@@ -1,0 +1,172 @@
+.hero-details-panel {
+	.field-label {
+		font-size: 10px;
+		font-weight: 600;
+		letter-spacing: 0.8px;
+		text-transform: uppercase;
+		color: var(--fs-text-muted);
+	}
+
+	.value-main {
+		font-weight: 600;
+		color: var(--fs-text-strong, var(--fs-text));
+	}
+
+	.missing .value-main {
+		font-weight: 400;
+		color: var(--fs-text-muted);
+	}
+
+	// A skill's roll modifier marker sits in the line of text, just after its name
+	.skill,
+	.languages {
+		font-weight: 400;
+
+		// Its middle is level with the middle of a capital letter (about 0.35em above the baseline). 'middle' would put it level with the middle of a lower-case one, which looks low.
+		// The marker is 12px high, so its foot is 6px under that
+		.roll-modifier-marker {
+			display: inline-flex;
+			vertical-align: calc(0.35em - 6px);
+			margin-left: 3px;
+		}
+	}
+
+	// Every field, one under another: its name down the left, what it is beside that
+	&.list {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+
+		.details-group {
+			border: 1px solid var(--fs-border);
+			border-radius: 8px;
+			padding: 3px;
+			background: var(--fs-surface-raised);
+			box-shadow: var(--fs-shadow-raised);
+			display: flex;
+			flex-direction: column;
+		}
+
+		.details-field {
+			width: 100%;
+			border: none;
+			border-radius: 6px;
+			padding: 4px 6px;
+			background: none;
+			color: inherit;
+			font: inherit;
+			// The app's standard text size: this is a column to read, not a caption
+			font-size: 14px;
+			line-height: 1.35;
+			text-align: left;
+			display: grid;
+			grid-template-columns: 100px minmax(0, 1fr);
+			column-gap: 8px;
+			// The name is level with the middle of what it names, however many lines that takes
+			align-items: center;
+
+			&.clickable {
+				cursor: pointer;
+
+				&:hover,
+				&:focus-visible {
+					background: var(--fs-accent-wash);
+				}
+			}
+
+			.field-value {
+				min-width: 0;
+				overflow-wrap: break-word;
+			}
+
+			.field-label {
+				font-size: 11px;
+			}
+
+			.value-extra {
+				display: block;
+				font-size: 13px;
+				color: var(--fs-text-muted);
+			}
+		}
+
+		.details-inflicted {
+			padding: 0 2px;
+			display: flex;
+			flex-direction: column;
+			gap: 5px;
+		}
+	}
+
+	// One line of chips, which scrolls sideways if there are more than fit; the chip that opens everything else stays put at the end
+	&.strip {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		gap: 5px;
+
+		.strip-scroll {
+			flex: 1 1 0;
+			min-width: 0;
+			display: flex;
+			flex-direction: row;
+			gap: 5px;
+			overflow-x: auto;
+			scrollbar-width: none;
+
+			&::-webkit-scrollbar {
+				display: none;
+			}
+		}
+
+		// Only where the chips are on more than one line: it ends the first
+		.strip-break {
+			display: none;
+		}
+
+		// In a chip a list of skills or languages is as bold as any other value
+		.skill,
+		.languages {
+			font-weight: 600;
+		}
+
+		.details-chip {
+			flex: 0 0 auto;
+			border: 1px solid var(--fs-border);
+			border-radius: 14px;
+			padding: 3px 10px;
+			background: var(--fs-surface-raised);
+			color: inherit;
+			font: inherit;
+			font-size: 13px;
+			line-height: 1.3;
+			white-space: nowrap;
+			display: flex;
+			align-items: baseline;
+			gap: 6px;
+			cursor: pointer;
+
+			&:disabled {
+				cursor: default;
+			}
+
+			&:not(:disabled):hover,
+			&:focus-visible {
+				border-color: var(--fs-accent);
+				background: var(--fs-accent-wash);
+			}
+
+			&.more {
+				border-color: var(--fs-border-strong, var(--fs-border));
+				align-items: center;
+				font-size: 12px;
+			}
+		}
+	}
+}
+
+.hero-details-popover {
+	width: min(340px, calc(100vw - 50px));
+	max-height: min(60vh, 520px);
+	overflow-y: auto;
+}

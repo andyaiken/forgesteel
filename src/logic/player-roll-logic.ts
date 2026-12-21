@@ -248,9 +248,9 @@ export class PlayerRollLogic {
 
 	/**
 	 * The abilities a creature can use at the table.
-	 * A hero: their own, the standard ones (those given), and their free strikes. A creature they control: its own abilities.
+	 * A hero: their own, all the standard ones, and their free strikes. A creature they control: its own abilities.
 	 */
-	static getUsableAbilities = (creature: Hero | Monster, sourcebooks: Sourcebook[], standardAbilityIDs: string[]): { ability: Ability, source: string }[] => {
+	static getUsableAbilities = (creature: Hero | Monster, sourcebooks: Sourcebook[]): { ability: Ability, source: string }[] => {
 		if (!CreatureLogic.isHero(creature)) {
 			return MonsterLogic.getFeatures(creature)
 				.filter(f => f.type === FeatureType.Ability)
@@ -258,7 +258,7 @@ export class PlayerRollLogic {
 		}
 		const hero = creature;
 		return [
-			...HeroLogic.getAbilities(hero, sourcebooks, standardAbilityIDs).map(a => ({ ability: a.ability, source: a.source })),
+			...HeroLogic.getAbilities(hero, sourcebooks, AbilityData.standardAbilities.map(a => a.id)).map(a => ({ ability: a.ability, source: a.source })),
 			{ ability: AbilityData.freeStrikeMelee, source: 'Standard' },
 			{ ability: AbilityData.freeStrikeRanged, source: 'Standard' }
 		];
@@ -285,6 +285,19 @@ export class PlayerRollLogic {
 			.filter(f => f.data.keywords.every(k => keywords.includes(k)))
 			.reduce((sum, f) => sum + f.data.modifier, 0);
 		return Math.max(customized.cost + modifier, 1);
+	};
+
+	/**
+	 * Whether a hero can use an ability right now, as far as its cost goes: it costs nothing, or they have enough heroic resource
+	 * (or their resource can go below zero, or they have none to pay with).
+	 */
+	static canAffordAbility = (ability: Ability, hero: Hero) => {
+		const amount = PlayerRollLogic.getAbilityCost(ability, hero);
+		const resource = HeroLogic.getHeroicResources(hero).find(r => r.type === 'heroic');
+		if ((amount <= 0) || !resource) {
+			return true;
+		}
+		return resource.canBeNegative || (resource.value >= amount);
 	};
 
 	/**

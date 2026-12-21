@@ -4,7 +4,6 @@ import { HeroTokenLogic, HeroTokenSpend } from '@/logic/hero-token-logic';
 import { MapMeasure, SharedMapMeasure } from '@/models/map-measure';
 import { TableActor, TableHero, TableItem } from '@/models/table';
 import { Ability } from '@/models/ability';
-import { AbilityData } from '@/data/ability-data';
 import { AbilityLogic } from '@/logic/ability-logic';
 import { AbilityOutcomeLogic } from '@/logic/ability-outcome-logic';
 import { Campaign } from '@/models/campaign';
@@ -926,7 +925,7 @@ export class PlayerHostLogic {
 		// Only an ability they have (for a hero, any of the standard ones too, whichever their player shows, or a free strike)
 		// A minion in a squad with a captain uses its abilities with its captain bonus applied
 		const acting = CreatureLogic.isMonster(actor) ? CaptainLogic.getActingMonster(world.session.encounters, actor) : actor;
-		const ability = PlayerRollLogic.getUsableAbilities(acting, world.sourcebooks, AbilityData.standardAbilities.map(a => a.id))
+		const ability = PlayerRollLogic.getUsableAbilities(acting, world.sourcebooks)
 			.map(a => a.ability)
 			.find(a => a.id === abilityID);
 		if (!ability) {
@@ -1166,7 +1165,7 @@ export class PlayerHostLogic {
 		}
 		// A minion in a squad with a captain uses its abilities with its captain bonus applied
 		const acting = CreatureLogic.isMonster(actor) ? CaptainLogic.getActingMonster(world.session.encounters, actor) : actor;
-		const ability = PlayerRollLogic.getUsableAbilities(acting, world.sourcebooks, AbilityData.standardAbilities.map(a => a.id))
+		const ability = PlayerRollLogic.getUsableAbilities(acting, world.sourcebooks)
 			.map(a => a.ability)
 			.find(a => a.id === abilityID);
 		if (ability) {

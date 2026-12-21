@@ -2,9 +2,7 @@
 	.health-panel-stamina {
 		margin: 20px 0;
 		display: flex;
-		flex-direction: row;
-		align-items: flex-start;
-		justify-content: space-between;
+		flex-direction: column;
 		gap: 20px;
 	}
 

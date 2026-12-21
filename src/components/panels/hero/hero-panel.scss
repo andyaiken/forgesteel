@@ -2,142 +2,430 @@
 	height: 100%;
 	display: flex;
 	flex-direction: column;
+	gap: 10px;
 
-	.hero-main-section {
+	// Everything but the bar along the bottom: the sheet that comes up from that bar covers as much of this as it needs
+	.hero-main {
 		flex: 1 1 0;
+		min-height: 0;
+		position: relative;
 		display: flex;
-		flex-direction: row;
+		flex-direction: column;
 		gap: 10px;
-		overflow: hidden;
+	}
 
-		.hero-center-column {
-			flex: 1 1 0;
-			display: flex;
-			flex-direction: column;
-			gap: 10px;
+	// The sheet itself, under which (on a small screen) is the bar
+	.hero-body {
+		flex: 1 1 0;
+		min-height: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
+
+		// Across the top, when there's no room for it down the left
+		& > .hero-header-panel {
+			flex: 0 0 auto;
+			padding: 0 5px;
+		}
+
+		// With no sidebar the sheet is one page, and all of it scrolls: who the hero is goes up out of the way, leaving the screen to the tab.
+		// The tabs (and the abilities' filter) stop at the top, so that they're always to hand
+		&.one-page {
+			display: block;
+			overflow-x: hidden;
+			overflow-y: auto;
+			overscroll-behavior: contain;
+
+			& > .hero-header-panel {
+				margin-bottom: 10px;
+			}
+
+			.hero-columns,
+			.hero-center-column {
+				display: block;
+			}
 
 			.center-top {
-				flex: 0 0 auto;
+				position: sticky;
+				top: 0;
+				z-index: 2;
+				background: var(--fs-canvas);
 			}
 
 			.center-content {
-				flex: 1 1 0;
-				overflow-x: hidden;
-				overflow-y: auto;
-			}
-		}
+				overflow: visible;
 
-		.overview-tile {
-			padding: 0 10px 10px 10px;
-			border: 1px solid transparent;
-			border-radius: 10px;
-
-			&.danger {
-				border-color: red;
-				background-color: rgba(255, 0, 0, 0.2);
-			}
-
-			&.warning {
-				border-color: orange;
-				background-color: rgba(255, 166, 0, 0.2);
-			}
-
-			&.clickable {
-				cursor: pointer;
-
-				&:hover {
-					border-color: var(--fs-accent);
-					background-color: var(--fs-accent-wash);
-				}
-			}
-
-			.controlled-monster {
-				border-radius: 10px;
-				background: var(--fs-surface-raised);
-				padding: 10px;
-				display: flex;
-				flex-direction: row;
-				align-items: center;
-				gap: 5px;
-				cursor: pointer;
-
-				&:hover {
-					border-color: var(--fs-accent);
-					background: var(--fs-accent-wash);
-				}
-
-				&.defeated {
-					opacity: 0.3;
-
-					.combatant-name {
-						text-decoration: line-through;
-					}
-				}
-			}
-		}
-
-		.selectable-row {
-			margin: 3px 0;
-			display: flex;
-			flex-direction: row;
-			align-items: center;
-			gap: 10px;
-			border: 1px solid var(--fs-border);
-			border-radius: 5px;
-			background: var(--fs-surface-raised);
-			padding: 10px;
-			box-shadow: var(--fs-shadow-raised);
-
-			&.danger {
-				border-color: red;
-				background: rgba(255, 0, 0, 0.2);
-			}
-
-			&.warning {
-				border-color: orange;
-				background: rgba(255, 166, 0, 0.2);
-			}
-
-			&.clickable {
-				cursor: pointer;
-
-				&:hover {
-					border-color: var(--fs-accent);
-					background: var(--fs-accent-wash);
+				// Under the tabs, which are this tall
+				.ability-filter {
+					position: sticky;
+					top: 46px;
+					z-index: 2;
+					padding-top: 5px;
+					background: var(--fs-canvas);
 				}
 			}
 		}
 	}
 
-	.ant-menu-horizontal {
-		height: 36px;
-		line-height: unset;
-		min-width: 0;
-		border: none;
-		border-radius: 8px;
-		background-color: var(--fs-control-surface);
-		padding: 2px;
+	// The tabs, with a sidebar on either side where there's room
+	.hero-columns {
+		flex: 1 1 0;
+		min-height: 0;
+		position: relative;
 		display: flex;
-		align-items: center;
-		justify-content: flex-end;
-		gap: 2px;
+		flex-direction: row;
+		gap: 10px;
+	}
 
-		.ant-menu-item,
-		.ant-menu-overflow-item {
-			height: 32px;
-			padding: 0 12px;
+	// Shared controls are set a little small for a sheet that's read at arm's length: their secondary text is a size up here
+	.health-gauge .gauge-temp.gauge-temp,
+	.roll-modifier-source.roll-modifier-source {
+		font-size: 13px;
+	}
+
+	.hero-rail {
+		flex: 0 0 350px;
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
+		// Only on a window too short for the header itself
+		overflow-y: auto;
+
+		.hero-header-panel {
+			flex: 0 0 auto;
+		}
+
+		// Whatever is under the header scrolls, and the header stays where it is
+		.rail-scroll {
+			flex: 1 1 0;
+			min-height: 120px;
+			overflow-x: hidden;
+			overflow-y: auto;
+
+			.hero-sidebar.column {
+				overflow: visible;
+			}
+
+			.rail-vitals {
+				margin-bottom: 10px;
+			}
+
+			// The mark that leads back up to the whole of the vitals is in the corner of the summary, not on a line of its own
+			.rail-summary .header-vitals {
+				position: relative;
+
+				.vitals-toggle {
+					position: absolute;
+					top: 10px;
+					right: 10px;
+				}
+			}
+
+			// A line of the vitals, which takes no room of its own: it comes down over the top of the sidebar once the whole of them has scrolled out of sight
+			.rail-summary {
+				position: sticky;
+				top: 0;
+				z-index: 3;
+				height: 0;
+				visibility: hidden;
+				pointer-events: none;
+				transition: visibility 0s linear 0.2s;
+
+				.rail-summary-content {
+					padding-bottom: 8px;
+					background: linear-gradient(var(--fs-canvas) calc(100% - 8px), transparent);
+					opacity: 0;
+					transform: translateY(-10px);
+					transition: opacity 0.2s ease, transform 0.2s ease;
+				}
+
+				&.shown {
+					visibility: visible;
+					pointer-events: auto;
+					transition-delay: 0s;
+
+					.rail-summary-content {
+						opacity: 1;
+						transform: none;
+					}
+				}
+
+				@media (prefers-reduced-motion: reduce) {
+					transition: none;
+
+					.rail-summary-content {
+						transition: none;
+					}
+				}
+			}
+		}
+	}
+
+	// Along the bottom, when there's no room for a sidebar on the right: the vitals, which open the drawer
+	.hero-bar {
+		flex: 0 0 auto;
+		padding: 0 5px;
+
+		// The whole width of the sheet, however little is on it
+		.hero-header-panel .header-vitals {
+			flex: 1 1 auto;
+			width: 100%;
+			max-width: none;
+		}
+	}
+
+	// Over the tabs: everything the sidebar on the right would hold, on a sheet that slides up from the bar
+	.hero-drawer {
+		position: absolute;
+		inset: 0;
+		z-index: 5;
+		overflow: hidden;
+		display: flex;
+		flex-direction: column;
+		justify-content: flex-end;
+		// Away: not seen, clicked, tabbed to or read out; but only once it has finished sliding away
+		visibility: hidden;
+		pointer-events: none;
+		transition: visibility 0s linear 0.25s;
+
+		&.open {
+			visibility: visible;
+			pointer-events: auto;
+			transition-delay: 0s;
+		}
+
+		// What's behind the sheet is dimmed, and a click on it puts the sheet away
+		.hero-drawer-backdrop {
+			position: absolute;
+			inset: 0;
+			background: rgba(0, 0, 0, 0.35);
+			opacity: 0;
+			transition: opacity 0.25s ease;
+		}
+
+		&.open .hero-drawer-backdrop {
+			opacity: 1;
+		}
+
+		// As tall as what's on it, leaving a strip of the page above to show where it came from (and to click on)
+		.hero-drawer-sheet {
+			position: relative;
+			max-height: calc(100% - 40px);
+			border: 1px solid var(--fs-border);
+			border-bottom: none;
+			border-radius: 14px 14px 0 0;
+			background: var(--fs-canvas);
+			box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.25);
+			display: flex;
+			flex-direction: column;
+			transform: translateY(100%);
+			transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+		}
+
+		&.open .hero-drawer-sheet {
+			transform: none;
+		}
+
+		// A grab handle: the whole strip across the top of the sheet closes it
+		.hero-drawer-handle {
+			flex: 0 0 auto;
+			width: 100%;
+			height: 26px;
+			// A finger on it drags the sheet, and doesn't scroll the page
+			touch-action: none;
+			cursor: grab;
+
+			&:active {
+				cursor: grabbing;
+			}
+			border: none;
+			padding: 0;
+			background: none;
 			display: flex;
 			align-items: center;
-			border-radius: 6px;
+			justify-content: center;
 
-			&:hover {
-				background-color: var(--fs-hover-fill);
+			&::before {
+				content: '';
+				width: 44px;
+				height: 4px;
+				border-radius: 2px;
+				background: var(--fs-border-strong, var(--fs-border));
+				transition: background-color 0.15s;
+			}
+
+			&:hover::before,
+			&:focus-visible::before {
+				background: var(--fs-accent);
 			}
 		}
 
-		.ant-menu-item::after,
-		.ant-menu-overflow-item::after {
-			border: none !important;
+		.hero-drawer-content {
+			flex: 1 1 auto;
+			min-height: 0;
+			width: 100%;
+			max-width: 640px;
+			margin: 0 auto;
+			padding: 0 8px 8px 8px;
+			overflow-y: auto;
+			display: flex;
+			flex-direction: column;
+			gap: 10px;
+
+			& > * {
+				flex: 0 0 auto;
+			}
+		}
+
+		.hero-sidebar.column {
+			overflow: visible;
+		}
+
+		@media (prefers-reduced-motion: reduce) {
+			transition: none;
+
+			.hero-drawer-backdrop,
+			.hero-drawer-sheet {
+				transition: none;
+			}
+		}
+	}
+
+	.hero-center-column {
+		flex: 1 1 0;
+		// So that a long row of tabs scrolls, and doesn't widen the column
+		min-width: 0;
+		min-height: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
+
+		// The tabs, and then the hero's tools in whatever room is left
+		.center-top {
+			flex: 0 0 auto;
+			padding: 0 5px;
+			display: flex;
+			align-items: center;
+			// Clear space between the last tab and the first of the tools
+			gap: 24px;
+
+			.ant-tabs {
+				flex: 0 1 auto;
+				min-width: 0;
+			}
+
+			// Only the tab bar is used; the content is drawn below it
+			.ant-tabs-nav {
+				margin: 0;
+			}
+
+			.ant-tabs-content-holder {
+				display: none;
+			}
+
+			.hero-toolbar-panel {
+				flex: 1 1 0;
+				// Always room for the '...' button
+				min-width: 48px;
+			}
+		}
+
+		.center-content {
+			flex: 1 1 0;
+			overflow-x: hidden;
+			overflow-y: auto;
+
+			.ability-filter {
+				padding: 0 5px 5px 5px;
+
+				// In the row, each filter is as wide as its label and they share what's left over, so that a long label isn't cut short to keep them all the same width
+				.ant-segmented-item {
+					flex: 1 1 auto;
+					min-width: auto;
+				}
+			}
+		}
+	}
+
+	.overview-tile {
+		padding: 0 10px 10px 10px;
+		border: 1px solid transparent;
+		border-radius: 10px;
+
+		&.danger {
+			border-color: red;
+			background-color: rgba(255, 0, 0, 0.2);
+		}
+
+		&.warning {
+			border-color: orange;
+			background-color: rgba(255, 166, 0, 0.2);
+		}
+
+		&.clickable {
+			cursor: pointer;
+
+			&:hover {
+				border-color: var(--fs-accent);
+				background-color: var(--fs-accent-wash);
+			}
+		}
+
+		.controlled-monster {
+			border-radius: 10px;
+			background: var(--fs-surface-raised);
+			padding: 10px;
+			display: flex;
+			flex-direction: row;
+			align-items: center;
+			gap: 5px;
+			cursor: pointer;
+
+			&:hover {
+				border-color: var(--fs-accent);
+				background: var(--fs-accent-wash);
+			}
+
+			&.defeated {
+				opacity: 0.3;
+
+				.combatant-name {
+					text-decoration: line-through;
+				}
+			}
+		}
+	}
+
+	.selectable-row {
+		margin: 3px 0;
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		gap: 10px;
+		border: 1px solid var(--fs-border);
+		border-radius: 5px;
+		background: var(--fs-surface-raised);
+		padding: 10px;
+		box-shadow: var(--fs-shadow-raised);
+
+		&.danger {
+			border-color: red;
+			background: rgba(255, 0, 0, 0.2);
+		}
+
+		&.warning {
+			border-color: orange;
+			background: rgba(255, 166, 0, 0.2);
+		}
+
+		&.clickable {
+			cursor: pointer;
+
+			&:hover {
+				border-color: var(--fs-accent);
+				background: var(--fs-accent-wash);
+			}
 		}
 	}
 }

@@ -5,7 +5,7 @@ import { PlayerAbilitiesModal, PlayerCreaturePage } from '@/components/modals/pl
 import { PlayerConnection, getClientID, getPlayerJoinStatusText, usePlayerJoinContext } from '@/hooks/use-player-join';
 import { ReactNode, useEffect, useMemo, useState } from 'react';
 import { TableLogic, TableViewer } from '@/logic/table-logic';
-import { useHeroes, useOptions, useSourcebooks } from '@/contexts/data-context';
+import { useHeroes, useSourcebooks } from '@/contexts/data-context';
 import { Ability } from '@/models/ability';
 import { AbilityUseBar } from '@/components/panels/ability-use-bar/ability-use-bar';
 import { AppHeader } from '@/components/panels/app-header/app-header';
@@ -129,7 +129,6 @@ const Joined = (props: JoinedProps) => {
 		[ hero, props.sourcebooks, ownSourcebooks ]
 	);
 	const [ choosingHero, setChoosingHero ] = useState(false);
-	const options = useOptions();
 	// The hero's abilities: the list open to pick one, and the one picked (with its edges or banes, and the minis chosen as its targets)
 	const [ choosingAbility, setChoosingAbility ] = useState(false);
 	// The list's tabs: the Abilities button opens it on their abilities, double-clicking their mini on their vitals
@@ -144,11 +143,11 @@ const Joined = (props: JoinedProps) => {
 	const [ actorID, setActorID ] = useState<string | null>(null);
 	const actors = useMemo(() => hero ? PlayerRollLogic.getActors(hero) : [], [ hero ]);
 	const actor = actors.find(a => a.id === actorID) ?? hero;
-	const getAbilities = (creature: Hero | Monster | null) => creature ? PlayerRollLogic.getUsableAbilities(creature, [ ...props.sourcebooks, ...ownSourcebooks ], options.shownStandardAbilities) : [];
+	const getAbilities = (creature: Hero | Monster | null) => creature ? PlayerRollLogic.getUsableAbilities(creature, [ ...props.sourcebooks, ...ownSourcebooks ]) : [];
 	const abilities = useMemo(
 		() => getAbilities(actor),
 		// eslint-disable-next-line react-hooks/exhaustive-deps
-		[ actor, props.sourcebooks, ownSourcebooks, options.shownStandardAbilities ]
+		[ actor, props.sourcebooks, ownSourcebooks ]
 	);
 	// The ability being used, once whoever's using it (with it) is here
 	const pickActor = usingPick ? (actors.find(a => a.id === (usingPick.actorID ?? hero?.id)) ?? null) : null;

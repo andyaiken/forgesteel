@@ -131,7 +131,7 @@ export const SessionDirectorPage = (props: Props) => {
 	// A hero or monster in the session's encounters (or a hero in the hero list), by ID
 	const findCreature = (id: string): Hero | Monster | null => session.encounters.map(e => EncounterLogic.getCombatant(e, id)).find(c => !!c) ?? heroes.find(h => h.id === id) ?? null;
 	// A minion in a squad with a captain uses its abilities with its captain bonus applied
-	const getAbilities = (creature: Hero | Monster) => PlayerRollLogic.getUsableAbilities(CreatureLogic.isMonster(creature) ? CaptainLogic.getActingMonster(session.encounters, creature) : creature, props.sourcebooks, settings.shownStandardAbilities);
+	const getAbilities = (creature: Hero | Monster) => PlayerRollLogic.getUsableAbilities(CreatureLogic.isMonster(creature) ? CaptainLogic.getActingMonster(session.encounters, creature) : creature, props.sourcebooks);
 
 	const getSelector = () => {
 		const options = AdventureLogic.getContentOptions(session).map(o => {
@@ -780,6 +780,7 @@ export const SessionDirectorPage = (props: Props) => {
 							{
 								type: 'dropdown',
 								label: isSmall ? undefined : 'Start',
+								tooltip: 'Start',
 								icon: <PlayCircleOutlined />,
 								primary: true,
 								popover: (

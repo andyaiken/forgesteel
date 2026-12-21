@@ -2,6 +2,7 @@ import { Select, Space, Tag } from 'antd';
 import { ButtonGroup } from '@/components/controls/button-group/button-group';
 import { Collections } from '@/utils/collections';
 import { EllipsisOutlined } from '@ant-design/icons';
+import { Empty } from '@/components/controls/empty/empty';
 import { Feature } from '@/models/feature';
 import { FeaturePanel } from '../../elements/feature-panel/feature-panel';
 import { FeatureType } from '@/enums/feature-type';
@@ -15,7 +16,7 @@ import { SelectablePanel } from '@/components/controls/selectable-panel/selectab
 import { Sourcebook } from '@/models/sourcebook';
 import { Toggle } from '@/components/controls/toggle/toggle';
 import { Utils } from '@/utils/utils';
-import { useOptions } from '@/contexts/data-context';
+import { useIsSmall } from '@/hooks/use-is-small';
 import { useState } from 'react';
 
 import './features-panel.scss';
@@ -30,7 +31,7 @@ export const FeaturesPanel = (props: Props) => {
 	const [ featureSearch, setFeatureSearch ] = useState<string>('');
 	const [ featureSort, setFeatureSort ] = useState<string>('az');
 	const [ featureAll, setFeatureAll ] = useState<boolean>(false);
-	const options = useOptions();
+	const isSmall = useIsSmall();
 
 	const heroFeatures = HeroLogic.getFeatures(props.hero);
 
@@ -92,9 +93,6 @@ export const FeaturesPanel = (props: Props) => {
 	if (featureSort !== 'lvl') {
 		buckets = Collections.sort(buckets, b => b.name);
 	}
-	if (buckets.length === 0) {
-		buckets.push({ name: 'Features', features: [] });
-	}
 
 	const getRow = (data: { feature: Feature, source: string, level: number | undefined }) => {
 		return (
@@ -105,7 +103,7 @@ export const FeaturesPanel = (props: Props) => {
 		);
 	};
 
-	const useRows = options.compactView;
+	const useRows = isSmall;
 
 	const controls = (
 		<ButtonGroup
@@ -148,12 +146,14 @@ export const FeaturesPanel = (props: Props) => {
 
 	return (
 		<div className='features-section'>
+			<div className='features-toolbar'>
+				{controls}
+			</div>
+			{buckets.length === 0 ? <Empty /> : null}
 			{
 				buckets.map((bucket, n) =>
 					<div key={n}>
-						<HeaderText extra={n === 0 ? controls : null}>
-							{bucket.name}
-						</HeaderText>
+						{buckets.length > 1 ? <HeaderText>{bucket.name}</HeaderText> : null}
 						<Space orientation='vertical' style={{ width: '100%' }}>
 							{
 								bucket.features.map(f =>

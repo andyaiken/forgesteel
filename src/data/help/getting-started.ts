@@ -21,7 +21,7 @@ Where to start depends on your role:
 * **Directors**: go to the **Library** and build an encounter; see [Building an encounter](#/help/encounter-builder). When it's time to play, start it on the **Session** screen; see [The Session screen](#/help/session).
 * **Content creators**: browse the official content in the **Library**, then make your own; see [Creating homebrew](#/help/homebrew-create).
 
-Once you've used the app for a while, the top of the welcome screen shows what you've looked at **recently** - the last five heroes and Library elements you opened on this device. Click one to go straight back to it.
+Once you've used the app for a while, the top of the welcome screen shows what you've looked at **recently** - the last ten heroes and Library elements you opened on this device. Click one to go straight back to it.
 
 The **...** button at the top right of the welcome screen links to every part of the app, including a couple of things you won't find anywhere else: the [Backup](#/help/backup) page and the [Clocktower](#/help/clocktower) script.
 `
@@ -47,6 +47,7 @@ At the bottom right of every screen are:
 * **Reference** - rules, conditions, skills, languages and standard abilities. See [Rules reference](#/help/reference).
 * **Settings** - app-wide preferences. See [Settings](#/help/settings).
 * **About** - version information, and where to report bugs. See [About and feedback](#/help/about).
+* **Patreon** - opens the app's Patreon page, if you'd like to support development.
 
 The header at the top of each screen holds the buttons for whatever you're looking at - editing, exporting, deleting and so on. On a phone, these buttons show their icons only; hover over or long-press one to see what it does.
 `

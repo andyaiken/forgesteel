@@ -27,6 +27,69 @@
 		}
 	}
 
+	// The conditions that affect the ability, named on one line
+	.ability-warnings-brief {
+		margin-top: 15px;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 4px;
+
+		&:empty {
+			margin-top: 5px;
+		}
+
+		.warning-icon {
+			color: #faad14;
+			margin-right: 2px;
+		}
+
+		.warning-name {
+			border: 1px solid #ffe58f;
+			border-radius: 4px;
+			padding: 0 6px;
+			background: #fffbe6;
+			color: rgba(0, 0, 0, 0.88);
+			font-size: 12px;
+			line-height: 20px;
+			cursor: help;
+		}
+	}
+
+	// The ability at a glance: a stripe in its action's colour, its name over how it's used, and its cost at the end
+	&.row {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		border-left: 3px solid var(--ability-color, var(--fs-border-strong));
+		padding-left: 10px;
+
+		.row-main {
+			flex: 1 1 0;
+			min-width: 0;
+		}
+
+		.row-name {
+			font-weight: 600;
+			color: var(--fs-text-strong);
+		}
+
+		.row-facts {
+			font-size: 12px;
+			color: var(--fs-text-muted);
+
+			// Each fact is a paragraph of its own once it's been through Markdown: here they run on as one line of text
+			p {
+				display: inline;
+				margin: 0;
+			}
+		}
+
+		.ability-warnings-brief {
+			margin-top: 4px;
+		}
+	}
+
 	.ability-eyebrow {
 		margin-top: 10px;
 		display: flex;

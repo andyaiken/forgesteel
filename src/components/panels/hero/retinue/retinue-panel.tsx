@@ -11,6 +11,7 @@ import { MonsterPanel } from '@/components/panels/elements/monster-panel/monster
 import { SelectablePanel } from '@/components/controls/selectable-panel/selectable-panel';
 import { Sourcebook } from '@/models/sourcebook';
 import { SummoningInfo } from '@/models/summon';
+import { useIsSmall } from '@/hooks/use-is-small';
 import { useOptions } from '@/contexts/data-context';
 
 import './retinue-panel.scss';
@@ -24,8 +25,9 @@ interface Props {
 }
 
 export const RetinuePanel = (props: Props) => {
+	const isSmall = useIsSmall();
 	const options = useOptions();
-	const useRows = options.compactView;
+	const useRows = isSmall;
 
 	const monsters: { monster: Monster, summon?: SummoningInfo }[] = [
 		...HeroLogic.getCompanions(props.hero).map(m => ({ monster: m, summon: undefined })),
@@ -61,7 +63,7 @@ export const RetinuePanel = (props: Props) => {
 			{
 				followers.length > 0 ?
 					<>
-						<HeaderText level={options.compactView ? 3 : 1}>Followers</HeaderText>
+						<HeaderText level={isSmall ? 3 : 1}>Followers</HeaderText>
 						<div className={`retinue-grid ${useRows ? 'compact' : ''} ${options.abilityWidth.toLowerCase().replace(' ', '-')}`}>
 							{
 								followers.map(follower =>
@@ -82,7 +84,7 @@ export const RetinuePanel = (props: Props) => {
 			{
 				fixtures.length > 0 ?
 					<>
-						<HeaderText level={options.compactView ? 3 : 1}>Fixtures</HeaderText>
+						<HeaderText level={isSmall ? 3 : 1}>Fixtures</HeaderText>
 						<div className={`retinue-grid ${useRows ? 'compact' : ''} ${options.abilityWidth.toLowerCase().replace(' ', '-')}`}>
 							{
 								fixtures.map(fixture =>

@@ -24,7 +24,7 @@ You can create homebrew versions of anything in the Library. Pick a category and
 
 * **Create** something from scratch.
 * **Import** a file someone has exported for you.
-* **Paste a Share Code** someone has sent you; see [Exporting and share codes](#/help/share-codes).
+* For encounters, **Paste a Share Code** someone has sent you; see [Exporting and share codes](#/help/share-codes).
 * For some categories, **use a premade example**, or have the app generate something for you.
 
 Something you create from scratch opens in the editor. Something premade or generated is just added to your list and selected, ready to use; click **Edit** to change it.
@@ -175,10 +175,10 @@ const homebrewAbility: HelpTopic = {
 	content: `
 The ability editor is used for every ability in the game - a hero's signature ability, a monster's strike, a kit's signature, a terrain object's effect. It has four tabs:
 
-* **Ability** - the name, a description (the flavour text in italics), and its **keywords** (Magic, Melee, Ranged, Strike, Weapon and so on).
+* **Ability** - the name, and a description (the flavour text in italics).
 * **Type** - whether it's a **main action**, a **maneuver**, a **triggered action** (with its trigger), a free maneuver, and so on. This decides which tab of the hero sheet it appears on. You also set its **cost** here, in heroic resource or malice.
-* **Usage** - its **distance** (melee, ranged, burst, cube, line, aura, wall, self, special) and its **target** ("one creature or object", "each enemy in the area", and so on).
-* **Content** - what the ability actually does, built up from sections: a **power roll**, with the characteristics it uses and its three **tiers**; plain text; **effect** and **spend** sections; and fields with headers.
+* **Usage** - its **keywords** (Magic, Melee, Ranged, Strike, Weapon and so on), its **distance** (melee, ranged, burst, cube, line, aura, wall, self, special) and its **target** ("one creature or object", "each enemy in the area", and so on).
+* **Content** - what the ability actually does, built up from sections: a **Power Roll**, with the characteristics it uses and its three **tiers**; **Text**; **Field** sections, which have a header (such as "Effect" or "Spend") and can have a cost; and **Package** sections.
 
 For power rolls, write the tiers the way the rulebook does ("2 + M damage; A < WEAK, prone"). On the hero sheet, the app can then work out the actual numbers from the hero's characteristics and kit.
 
@@ -196,7 +196,7 @@ The ancestry editor has four tabs on the left:
 
 * **Ancestry** - name and description.
 * **Signature Traits** - the features every member of the ancestry has.
-* **Purchased Traits** - how many **ancestry points** a hero has to spend, and the traits they can buy. Give each trait a cost: **1pt** or **2pt**.
+* **Purchased Traits** - how many **ancestry points** a hero has to spend, and the traits they can buy. Give each trait a **Cost** of 1 or 2 points.
 * **Culture** - the culture that's typical for the ancestry: its language, environment, organization and upbringing.
 
 On the right, beside the **Preview**, is the **Cherry Pick** tab. It lists every signature trait, and every 1-point and 2-point purchased trait, from every other ancestry, so you can build a new ancestry out of existing parts. Search for the trait you want and click **Import** to add it to yours, as a signature trait or as a purchased trait at the same cost.
@@ -233,7 +233,7 @@ const homebrewBackground: HelpTopic = {
 	content: `
 These three editors are smaller than most:
 
-* **Culture** - on the **Details** tab, choose whether it's an ancestral or professional culture, its **language**, and its **environment**, **organization** and **upbringing**. Each aspect brings its own skill choice with it.
+* **Culture** - on the **Details** tab, choose whether it's an ancestral, professional or regional culture, its **language**, and its **environment**, **organization** and **upbringing**. Each aspect brings its own skill choice with it.
 * **Career** - the **Features** tab holds what the career grants (skills, languages, a perk, renown, wealth and project points); the **Inciting Incidents** tab holds the list of incidents a hero can choose from.
 * **Complication** - the **Features** tab holds its benefit and drawback. Use a **Text** feature for anything that's purely descriptive, or a bonus, a skill, or a choice to have the app apply it for the hero. See [Writing features](#/help/homebrew-feature).
 
@@ -276,9 +276,9 @@ A monster group holds everything about a set of related monsters. Its editor has
 * **Information** - the background sections for the group: lore, combat tactics, what the monsters want, and so on.
 * **Malice** - the group's **malice features**: abilities the director can spend malice on when these monsters are in a fight.
 * **Monsters** - the monsters themselves. Pick one to edit it in the [monster builder](#/help/monster-builder), or add a new one.
+* **Customization** - optional **add-ons** that a director can apply to the group's monsters to make variants, each with its own EV cost.
 
 To get a head start on a new monster, click **+** on the Monsters tab and choose **Generate a monster**. Pick a level, organization and role, and a monster is generated for the group from the published monsters most like it: its EV, Stamina and free strike follow the rules for that level, and its characteristics, movement and features are drawn from those monsters, with their names swapped for the new monster's. If there aren't enough monsters exactly like it, it widens the search (to the same level and organization, say) and adjusts the damage and potencies of what it borrows. Read the result through and adjust it before you use it.
-* **Customization** - optional **add-ons** that a director can apply to the group's monsters to make variants, each with its own EV cost.
 
 When you're editing a monster, its own tabs cover its **type** (level, role, organization - including minion, retainer or villain - and keywords), its **stats** (size, speed, stability, stamina, free strike), its **characteristics**, and its **features** and abilities.
 

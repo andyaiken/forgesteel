@@ -28,20 +28,34 @@ const heroSheet: HelpTopic = {
 	content: `
 Click a hero on the Heroes screen to open their hero sheet. This is the **Interactive View**, designed for using at the table on a laptop, tablet or phone.
 
-Along the top is a set of tabs:
+The sheet has three parts.
 
-* **Hero** - your characteristics, resources, statistics and vitals, followed by your choices: ancestry, culture, career, class, kit and so on. Click a characteristic to make a test with it; see [Rolling dice](#/help/hero-rolls).
-* **Features** - every feature your hero has.
-* A tab for each type of ability you have - **Mains**, **Maneuvers**, **Triggers**, **Others** and **Free Strikes**. Click an ability to see it in full, and to roll its power roll.
+**Who your hero is** - their name, **characteristics**, **resources** (surges, victories, XP, renown and wealth) and **statistics** (size, speed, disengage, stability and save), followed by their details: ancestry, culture, career, class, kit, skills, languages and so on. Click a characteristic to make a test with it; see [Rolling dice](#/help/hero-rolls). Click the resources to manage them, or any of the details to see it in full. A skill with an edge or a bane has a marker beside it.
+
+**What your hero can do** - in the middle, on tabs:
+
+* **Abilities** - your abilities, as cards (or as a list, on a phone). See [Using abilities](#/help/hero-abilities).
+* **Features** - every feature your hero has. See [Your hero's features](#/help/hero-features).
 * **Retinue** - if your hero has companions, retainers or summons. See [Retinue](#/help/hero-retinue).
 
-On the other tabs, a narrow rail on the left keeps your characteristics and statistics in view.
+Beside the tabs is a row of buttons for playing your hero: **Resources**, **Vitals**, **Inventory**, **Projects**, **Titles**, **Notes**, **Respite**, **Customize** and **Options**. If there isn't room for them all, the rest are under a **...** at the end. Each has its own topic in this guide.
 
-On the right are your **conditions**, a **stamina** gauge, and your **heroic resource**, with the ways you can gain it. Click them to manage them; see [Stamina and conditions](#/help/hero-vitals) and [Heroic resources, XP and wealth](#/help/hero-resources).
+**What's happening to your hero** - their **stamina**, **recoveries**, **heroic resource** and **surges** (with the ways you can gain them), then their conditions, a reminder of your triggered actions, and your roll modifiers. You can change your stamina, resources and conditions right here, without opening anything:
 
-Next to your hero's name is a menu of tools for playing your hero: **Resources**, **Vitals**, **Inventory**, **Projects**, **Titles**, **Notes**, **Take a Respite**, **Customize** and **Hero Options**. If there isn't room for them all, the rest are under a **...** at the end of the menu. Each has its own topic in this guide.
+* **Stamina** - enter an amount (or use **-** and **+**) and click **Damage**, **Heal** or **Temp**. Pressing Enter takes the amount as damage.
+* **Recoveries** - click **Spend a Recovery**.
+* **Heroic resource and surges** - use the **-** and **+** beside each, or click one of the ways to gain it to claim it. If the gain is a die roll, it's rolled for you. **New Round** makes your once-per-round gains available again.
+* **Conditions** - click **Add** to add one, the **x** to remove it, or its rules to read them in full.
 
-If you'd rather see everything at once, switch on **Single page** under **Heroes - Interactive View** in [Settings](#/help/settings). **Compact** shrinks the sheet down, combining all your abilities into one tab.
+See [Stamina and conditions](#/help/hero-vitals) and [Heroic resources, XP and wealth](#/help/hero-resources) for more.
+
+Where these go depends on how much room there is:
+
+* On a very wide screen, who your hero is runs down the left, and what's happening to them runs down the right.
+* On most laptops, who your hero is moves to a header across the top, which leaves more room for your abilities. Their details become a row of chips beside their name; **All details** lists them in full.
+* On a tablet held upright, or a phone, what's happening to your hero becomes a bar along the bottom. Tap it to open the rest; see [Playing on a phone or tablet](#/help/hero-mobile).
+
+As you scroll the right-hand side, your stamina, recoveries, heroic resource and surges each move to a one-line summary at the top as they scroll out of sight.
 
 The buttons in the header let you edit, copy, export or delete the hero, and switch to the [Classic View](#/help/hero-classic).
 `
@@ -73,14 +87,14 @@ const heroResources: HelpTopic = {
 	summary: 'The Resources panel.',
 	image: heroResourcesImage,
 	content: `
-Click **Resources** beside your hero's name to manage everything your hero gains and spends over the course of play:
+Your heroic resource and surges can be changed on the hero sheet itself; see [The hero sheet](#/help/hero-sheet). For everything else your hero gains and spends over the course of play, click **Resources** in the hero sheet's toolbar (or click your resources beside your hero's name):
 
-* **Your heroic resource** (focus, wrath, insight, and so on). Each way your class gains it is listed, along with how often you can claim it - per turn, per round, per encounter. Click one to gain the resource; it dims once it's used, until it refreshes.
+* **Your heroic resource** (focus, wrath, insight, and so on). Each way your class gains it is listed, along with how often you can claim it - per turn, per round, per encounter. Click one to gain the resource; it dims once it's used, until it refreshes. If the gain is a die roll, you can roll it here with the dice tray, or enter what you rolled at the table.
 * **Surges**, and what **hero tokens** can be spent on. Hero tokens belong to the party: in a session they're on the table, where any hero can spend them.
 * **Victories** and **XP**. When you have enough XP to level up, a **Level Up** button appears; see [Leveling up](#/help/hero-level-up).
 * **Wealth** and **renown**, and the followers - artisans, sages and retainers - that renown lets you take on.
 
-At the top of the panel are buttons to **Start Encounter**, start a **New Round**, and **End Encounter**. These do the bookkeeping for you:
+Under the list of ways to gain your heroic resource are buttons to **Start Encounter**, start a **New Round**, and **End Encounter**. These do the bookkeeping for you:
 
 * **Start Encounter** sets your heroic resource to your starting value (equal to your victories).
 * **New Round** makes every once-per-round way of gaining resources available again.
@@ -94,16 +108,15 @@ const heroVitals: HelpTopic = {
 	summary: 'Taking damage, healing, and conditions.',
 	image: heroVitalsImage,
 	content: `
-Click **Vitals** beside your hero's name (or click the stamina or conditions on the hero sheet) to keep track of your hero's health:
+Your stamina, recoveries and conditions can be changed on the hero sheet itself; see [The hero sheet](#/help/hero-sheet). **Vitals** in the hero sheet's toolbar has the same controls in a panel of their own, with a little more room:
 
-* **Stamina** - enter an amount and click **Take Damage** or **Regain Stamina**. You can also **Add Temporary Stamina**. Your stamina is shown as a bar, which changes colour as you become winded and then dying.
+* **Stamina** - enter an amount and click **Take Damage** or **Regain Stamina**. You can also **Add Temp Stamina**. Your stamina is shown as a bar, which changes colour as you become winded and then dying.
 * **Recoveries** - click **Spend a Recovery** to regain stamina equal to your recovery value.
-* **Conditions** - add conditions such as bleeding, dazed or grabbed, and say when each one ends (at the end of your turn, with a save, at the end of the encounter, and so on). Remove a condition when it ends.
-* **State** - whether your hero is hidden, and whether they've been defeated.
+* **Conditions** - add conditions such as bleeding, dazed or grabbed, and say when each one ends (at the end of your turn, with a save, or not until you remove it). Remove a condition when it ends.
 
 Stamina, recoveries and conditions are reset when you [take a respite](#/help/hero-respite).
 
-If your director is running the encounter in Forge Steel, they can see and change these values from the [encounter runner](#/help/run-encounter) too.
+If your director is running the encounter in Forge Steel, they can see and change these values from the [encounter runner](#/help/run-encounter) too, and mark your hero as hidden or defeated.
 `
 };
 
@@ -129,7 +142,7 @@ const heroInventory: HelpTopic = {
 	summary: 'Equipment, treasure, and imbued items.',
 	image: heroInventoryImage,
 	content: `
-Click **Inventory** beside your hero's name to manage your hero's equipment.
+Click **Inventory** in the hero sheet's toolbar to manage your hero's equipment.
 
 * Click **+** to add an item from any of your hero's sourcebooks - consumables, trinkets, leveled treasures, artifacts and so on.
 * Use the arrows to reorder items, and the delete button to remove them.
@@ -149,9 +162,9 @@ const heroProjects: HelpTopic = {
 	summary: 'Crafting, research, and other projects.',
 	image: heroProjectsImage,
 	content: `
-Click **Projects** beside your hero's name to keep track of your hero's downtime projects - crafting an item, discovering lore, learning a language and so on.
+Click **Projects** in the hero sheet's toolbar to keep track of your hero's downtime projects - crafting an item, discovering lore, learning a language and so on.
 
-Add a project from the list, or make up your own. For each project you can mark off its prerequisites and project source, note which follower (if any) is helping, and record the project points you've earned so far.
+Add a project from the list, or make up your own. For each project, tick off its prerequisites and project source; you can then choose a follower to work on it, and record your **Progress** towards its goal. When a crafting project is complete, **Finish** adds the item to your inventory. The eye button shows or hides your hero's bank of **Project Points**.
 
 Any modifiers your hero has for project rolls are listed under **Project Roll Modifiers**.
 `
@@ -163,7 +176,7 @@ const heroTitles: HelpTopic = {
 	summary: 'Earning and tracking titles.',
 	image: heroTitlesImage,
 	content: `
-Click **Titles** beside your hero's name to see the titles your hero has earned, and add new ones.
+Click **Titles** in the hero sheet's toolbar to see the titles your hero has earned, and add new ones.
 
 When you add a title, you'll be asked which of its benefits you've chosen. Use the arrows to put your titles in whatever order you like.
 
@@ -177,7 +190,7 @@ const heroNotes: HelpTopic = {
 	summary: 'Somewhere to write things down.',
 	image: heroNotesImage,
 	content: `
-Click **Notes** beside your hero's name to keep notes for your hero - NPCs you've met, clues, debts, grudges, anything you want to remember.
+Click **Notes** in the hero sheet's toolbar to keep notes for your hero - NPCs you've met, clues, debts, grudges, anything you want to remember.
 
 Notes support formatting: headings, bold and italic text, lists and tables.
 `
@@ -191,7 +204,7 @@ const heroConditional: HelpTopic = {
 	content: `
 Some features only apply in certain circumstances - while you're wielding a particular weapon, while a stance is active, and so on. Some kits also let you choose which of their damage bonuses to use.
 
-If your hero has any of these, a **Conditional Features** option appears in the menu beside their name. Use it to switch each one on or off as the situation changes, and the hero sheet updates to match.
+If your hero has any of these, a **Conditional Features** option appears in the hero sheet's toolbar. Use it to switch each one on or off as the situation changes, and the hero sheet updates to match.
 `
 };
 
@@ -201,7 +214,7 @@ const heroRespite: HelpTopic = {
 	summary: 'Resetting your hero after a rest.',
 	image: heroRespiteImage,
 	content: `
-When your hero takes a respite, click **Take a Respite** beside their name. This:
+When your hero takes a respite, click **Respite** in the hero sheet's toolbar, then **Take a Respite**. This:
 
 * Restores all your stamina and recoveries, and removes temporary stamina.
 * Removes all conditions.
@@ -219,7 +232,7 @@ const heroCustomize: HelpTopic = {
 	summary: 'Adding anything the rules don\'t cover.',
 	image: heroCustomizeImage,
 	content: `
-Need to give your hero something that isn't strictly by the book - a boon from your director, an extra skill, a bonus to a characteristic? Click **Customize** beside your hero's name, then the **+** button. You can add:
+Need to give your hero something that isn't strictly by the book - a boon from your director, an extra skill, a bonus to a characteristic? Click **Customize** in the hero sheet's toolbar, then the **+** button. You can add:
 
 * **Abilities** - a class ability your class doesn't normally offer you, or a custom ability you write yourself.
 * **Bonuses** - characteristic bonuses, stat bonuses (stamina, speed, stability and so on), condition immunities, damage immunities and weaknesses, potency resistance, and roll modifiers.
@@ -240,7 +253,7 @@ const heroOptions: HelpTopic = {
 	summary: 'Tutorial mode, and changing a hero\'s sourcebooks.',
 	image: heroOptionsImage,
 	content: `
-**Hero Options** (under the **...** beside your hero's name) holds settings that apply to this hero alone:
+**Options** (in the hero sheet's toolbar; it may be under the **...**) holds settings that apply to this hero alone:
 
 * **Tutorial Mode** - for new players. A hero in tutorial mode gains their abilities in stages, rather than all at once, so there's less to learn in the first few sessions. Each stage says what's held back; move on to the next when you're ready.
 * **Sourcebooks** - which sourcebooks this hero can use. This is the same list as on the Start page of the [hero builder](#/help/hero-sourcebooks), and you can change it here without rebuilding your hero.
@@ -255,9 +268,9 @@ const heroRetinue: HelpTopic = {
 	content: `
 If your hero has a companion, a mount, a retainer, followers, or can summon creatures, a **Retinue** tab appears on the hero sheet.
 
-It shows the stat block for each of them. If your hero can summon, you can add creatures to a squad as you summon them, track their stamina, and mark them as defeated or remove them as the encounter goes on. If you have a set number of minions that should be active, the app reminds you if the count is off.
+It shows the stat block for each of them.
 
-On the right-hand side of the hero sheet you can switch between **You** and **Retinue**, to see the vitals for your hero or for the creature you're controlling.
+To keep track of them in play, switch from the **You** tab to the **Retinue** tab above your conditions and triggered actions (down the right of a wide screen, or in the sheet that opens from the bar at the bottom). Click **Track Retinue Stats** to add a companion, a retainer or a squad of summoned creatures. You can then track their stamina, add creatures to a squad as you summon them, and mark them as defeated or remove them as the encounter goes on. If you have a set number of minions that should be active, the app reminds you if the count is off.
 `
 };
 
@@ -315,13 +328,19 @@ const heroAbilities: HelpTopic = {
 	summary: 'Ability cards, power rolls, and customizing an ability.',
 	image: heroAbilitiesImage,
 	content: `
-Your hero's abilities are on the hero sheet, one tab for each type: **Mains**, **Maneuvers**, **Triggers**, **Others** and **Free Strikes**. Each is shown as a card, with its keywords, distance, target, cost and power roll.
+Your hero's abilities are on the **Abilities** tab of the hero sheet. Each is shown as a card, with its keywords, distance, target, cost and power roll.
+
+On a phone there isn't room for cards, so your abilities are a list instead: each row has the ability's name, its action, distance and target, and its cost, with a bar in the colour of its action. Tap a row to open the ability.
+
+If a condition you have affects an ability, the condition is named at the top of its card or row. Hover over the name (or tap it) to see what it does to that ability.
+
+Above the cards is a row of filters. **Usable Now** shows what you can use at the moment; the others show one type of ability each - **Main**, **Maneuver**, **Triggered** and so on - then your **Free Strikes**, and the **Standard** abilities every hero has. Where there isn't room for the row, it becomes a drop-down list.
 
 The numbers are worked out for you. Where an ability says "2 + M damage", the card shows the actual damage for your hero, with your characteristic and your kit's damage bonus already added.
 
 Click an ability to open it. There are two tabs:
 
-* **Ability Card** - the full ability, and a **Power Roll** panel. Your characteristic is already included; add any other modifiers, choose an edge or bane, and roll. Before you roll, the panel shows your chances of getting each tier.
+* **Ability Card** - the full ability, and a **Power Roll** panel. Your characteristic is already included; choose an edge or bane, and roll. Before you roll, the panel shows your chances of getting each tier.
 * **Customize** - change how this ability appears for your hero. Rename it, change its description (perhaps to describe what your hero's version looks like), and add **notes**. Under **Modifiers**, you can adjust its cost, damage or distance - if a feature or item changes it in a way the app doesn't know about. Where an ability can use more than one characteristic, choose which one your hero uses.
 
 Customizing only affects this hero. To change an ability for everyone, make a homebrew version; see [Writing abilities](#/help/homebrew-ability).
@@ -340,9 +359,9 @@ The **Features** tab of the hero sheet lists everything your hero has from their
 
 Features that the app applies for you (bonuses to stamina, extra skills and so on) are still listed, so you can see where your numbers come from.
 
-If you'd like to see which part of your hero each feature came from, switch on **Show feature / ability sources** under **Heroes - Interactive View** in [Settings](#/help/settings).
+Each feature is labelled with the part of your hero it came from, and you can search the list, or change how it's grouped, with the controls above it.
 
-The **Hero** tab also lists your ancestry, culture, career, class, kit and so on. Click any of them to see it in full.
+Your ancestry, culture, career, class, kit and so on are listed with your hero's details, under their name. Click any of them to see it in full.
 `
 };
 
@@ -374,9 +393,12 @@ Forge Steel works on phones and tablets as well as on a computer, and the hero s
 
 On a phone:
 
-* The buttons in the header show only their icons. Long-press one to see what it does.
-* The tools beside your hero's name (Resources, Vitals and so on) are collected under the **...** button, as many as there's room for.
-* The sheet's tabs (Hero, Features, Mains and so on) are replaced by a drop-down list at the top of the sheet.
+* The buttons in the header show only their icons.
+* Your hero's name, characteristics, resources and statistics are at the top of the sheet. Their details are a row of chips under their name: swipe along it, or tap **All details**.
+* The whole sheet scrolls as one page. As you scroll down, your hero's name and numbers move out of the way, and the tabs and the ability filter stay at the top.
+* Along the bottom is a bar with your stamina, recoveries and heroic resource, and any conditions you have. Tap it to open a sheet where you can change them: take damage, heal, spend a recovery, gain and spend your heroic resource and surges, and add or remove conditions. Your triggered actions and roll modifiers are there too. Swipe its handle down, or tap outside it, to close it.
+* The toolbar (Resources, Vitals and so on) shows as many buttons as there's room for; the rest are under the **...** button.
+* Your abilities are a list, not cards: tap one to open it. The row of ability filters becomes a drop-down list.
 * Panels - like the roll panel or the vitals panel - fill the screen.
 
 If you play from your phone, consider [installing the app](#/help/install-app), so it opens in its own window without the browser's toolbars, and works without a signal.

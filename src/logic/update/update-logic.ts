@@ -791,13 +791,11 @@ export class UpdateLogic {
 			options.xpPerLevel = 16;
 		}
 
-		if (options.singlePage === undefined) {
-			options.singlePage = false;
-		}
-
-		if (options.compactView === undefined) {
-			options.compactView = false;
-		}
+		// The 'single page' and 'compact' views of the hero sheet have been removed; skills are now always shown by list
+		const removed = options as unknown as Record<string, unknown>;
+		delete removed.singlePage;
+		delete removed.compactView;
+		delete removed.showSkillsInGroups;
 
 		if (options.abilityWidth === undefined) {
 			options.abilityWidth = PanelWidth.Medium;

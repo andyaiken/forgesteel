@@ -190,7 +190,7 @@ const connectedRolls: HelpTopic = {
 	content: `
 *Connected players is still being developed.*
 
-Click **Roll** beside the chat (directors: click **+**, then **Send a Roll**) to make a roll everyone can see: a **Power Roll**, a **Saving Throw**, or any **Dice**. Choose an edge or bane, and a modifier if there is one; a player playing a hero can also add one of their characteristics. The director's app makes every roll, so nobody can fiddle the dice.
+Click **Roll** beside the chat to make a roll everyone can see: a **Power Roll**, a **Saving Throw**, or any **Dice**. Choose an edge or bane, and a modifier if there is one; a player playing a hero can also add one of their characteristics. The director's app makes every roll, so nobody can fiddle the dice.
 
 **Asking for a roll** (directors): click **+** beside **Table**, then **Ask for a Roll**. Choose the roll, the characteristics heroes can add (each player picks one, if you allow more than one), any edges or banes, and which heroes in the party to ask.
 
@@ -207,7 +207,7 @@ const connectedAbilities: HelpTopic = {
 	content: `
 *Connected players is still being developed.*
 
-A player uses their hero's abilities from the **Table** screen. Click **Abilities** at the top to see the hero's abilities, grouped and coloured as on their sheet, with their heroic resource and surges. Click one to use it.
+A player uses their hero's abilities from the **Table** screen. Click **Abilities** at the top to see the hero's abilities, grouped by type (Main Actions, Maneuvers, Triggered Actions and so on), with their heroic resource and surges. Click one to use it.
 
 **Creatures the hero controls**: a hero's companion, retainers and summons can act too. When the hero controls any, the top of the abilities list lets the player choose who's acting; clicking one of their minis on the map does the same. The **Abilities** button then shows who's acting (*Abilities · Wolf*). A creature's abilities cost nothing, and its power rolls use its own characteristics.
 

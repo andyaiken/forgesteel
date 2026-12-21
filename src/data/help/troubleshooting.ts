@@ -9,7 +9,7 @@ const faqMissingContent: HelpTopic = {
 	content: `
 If something you expect to see isn't there, it's almost always down to which sourcebooks are switched on. Work through these:
 
-**In the hero builder**: each hero has its own list of sourcebooks. If a third-party class, or your director's homebrew ancestry, isn't offered, open the **Start** page of the builder (or **Hero Options** on the hero sheet) and switch its sourcebook on. See [Choosing sourcebooks](#/help/hero-sourcebooks).
+**In the hero builder**: each hero has its own list of sourcebooks. If a third-party class, or your director's homebrew ancestry, isn't offered, open the **Start** page of the builder (or **Options** on the hero sheet) and switch its sourcebook on. See [Choosing sourcebooks](#/help/hero-sourcebooks).
 
 **In the Library**: turn on the sourcebook toolbars from the **View** menu, and check that the sourcebook isn't hidden. See [Sourcebooks](#/help/sourcebooks).
 
@@ -21,7 +21,7 @@ If something you expect to see isn't there, it's almost always down to which sou
 
 **A search**: check the search box in the header - a forgotten search term hides everything that doesn't match.
 
-**A hero**: heroes can be hidden from their folder (click the eye icon to show them), or be in a different folder. If you made the hero on another device, or in another browser, it won't be here at all; see [Where your data lives](#/help/your-data).
+**A hero**: check the other folders on the Heroes screen, and the search box. A hero that's missing from the party overview or from an encounter may be inactive - its name is struck through; click its eye icon to make it active again. If you made the hero on another device, or in another browser, it won't be here at all; see [Where your data lives](#/help/your-data).
 `
 };
 
@@ -36,9 +36,9 @@ Each player's heroes are stored on their own device. For a director to add them 
 1. Each player opens their hero and clicks **Export**, then **Export as Data**. This saves a \`.ds-hero\` file.
 2. They send you the file - by email, chat or a shared drive.
 3. On the Heroes screen, click **Add**, then **Import Hero Files**, and pick the files. You can import several at once.
-4. Put the heroes in a folder together (on the **Details** page of the hero builder), and choose that folder under **Calculate difficulty based on these heroes**, in the **Encounter / Montage Difficulty** section of [Settings](#/help/settings).
+4. Put the heroes in a folder together (on the **Details** page of the hero builder), then, in [Settings](#/help/settings), choose that folder under **Start encounters with** in the **Encounter Runner** section, and under **Calculate difficulty based on these heroes** in the **Encounter / Montage Difficulty** section.
 
-When you start an encounter, the heroes in your party are added automatically.
+When you start an encounter, the active heroes in that folder are added automatically.
 
 Remember that these are copies. When a hero levels up or changes their equipment, they need to send you a new file. Importing a hero you already have adds it as a second hero, so delete the old version first.
 
@@ -95,7 +95,7 @@ When players join your session from their own devices, each device connects dire
 
 On those networks, the device connects through a **relay server** instead, which passes everything between the two devices. That usually works, but occasionally it can't: the relay can't be reached from that network, or it has used up its monthly allowance.
 
-When a device can't connect either way, it shows an error saying it **could not connect** to the other device.
+When a device can't connect either way, it shows a warning saying it **couldn't connect** to the director's device.
 
 **What to do**:
 
@@ -139,7 +139,7 @@ const faqErrors: HelpTopic = {
 
 **Part of the screen shows an error**: Forge Steel tries to keep a problem contained, so if one panel fails, the rest of the app still works. Try going back and opening it again.
 
-**Reporting a bug**: click **About** at the bottom right of the screen, then **Report a bug, or suggest a feature**. Say what you were doing, what you expected, and what happened instead. If it's to do with a particular hero or piece of homebrew, attaching the exported file helps a lot. See [About and feedback](#/help/about).
+**Reporting a bug**: click **About** at the bottom right of the screen, then follow the link for reporting a bug or suggesting a feature. Say what you were doing, what you expected, and what happened instead. If it's to do with a particular hero or piece of homebrew, attaching the exported file helps a lot. See [About and feedback](#/help/about).
 
 **Getting the latest version**: the app updates itself. If you've heard about a new feature and can't see it, close the app (or every tab it's open in) and open it again. The version number is shown in the **About** panel.
 

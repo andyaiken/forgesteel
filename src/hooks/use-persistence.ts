@@ -13,7 +13,7 @@ import { Utils } from '@/utils/utils';
 import localforage from 'localforage';
 import { notification } from 'antd';
 
-const HERO_SAVE_DEBOUNCE_MS = 400;
+export const HERO_SAVE_DEBOUNCE_MS = 400;
 
 interface PendingHeroSave {
 	hero: Hero;

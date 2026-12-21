@@ -1,62 +1,126 @@
 .hero-sidebar {
+	// You or your retinue: only the tab bar is used, as what's on each tab is drawn below it
+	.sidebar-tabs {
+		flex: 0 0 auto;
+		padding: 0 5px;
+
+		.ant-tabs-nav {
+			margin: 0;
+		}
+
+		.ant-tabs-content-holder {
+			display: none;
+		}
+	}
+
 	&.column {
 		flex: 0 0 250px;
 		overflow-y: auto;
 		display: flex;
 		flex-direction: column;
 		gap: 10px;
+	}
+}
 
-		@media (min-width: 1700px) {
-			flex-basis: 510px;
-			display: grid;
-			grid-template-columns: repeat(2, 1fr);
-			align-content: start;
-			align-items: start;
-		}
+// Every condition on the hero, a line each, where they can be added and removed
+.sidebar-conditions {
+	border: 1px solid var(--fs-border);
+	border-radius: 8px;
+	padding: 10px;
+	background: var(--fs-surface-raised);
+	box-shadow: var(--fs-shadow-raised);
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
 
-		@media (min-width: 2300px) {
-			flex-basis: 770px;
-			grid-template-columns: repeat(3, 1fr);
-		}
+	// With a condition on the hero, the card is marked as the tile for each used to be
+	&.warning {
+		border-color: orange;
+		background: linear-gradient(rgba(255, 166, 0, 0.14), rgba(255, 166, 0, 0.14)), var(--fs-surface-raised);
 	}
 
-	&.grid {
-		flex: 1 1 0;
+	.header-text-panel > :not(.header-text-content) {
+		flex: 0 0 auto;
+	}
+
+	.conditions-none {
+		font-size: 14px;
+		color: var(--fs-text-muted);
+	}
+
+	.condition-row {
 		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-		gap: 10px;
-	}
-
-	&.list {
-		flex: 1 1 0;
-		display: block;
-		padding: 0 5px;
-	}
-
-	.damage-modifier {
-		display: flex;
-		justify-content: space-between;
-	}
-
-	.gain {
-		margin: 5px 0;
-		display: flex;
+		grid-template-columns: minmax(0, 1fr) auto;
 		align-items: center;
-		justify-content: space-between;
-		gap: 10px;
+		column-gap: 4px;
 
-		&.used {
-			opacity: 0.3;
+		.condition-summary {
+			border: none;
+			border-radius: 6px;
+			padding: 3px 6px;
+			margin-left: -6px;
+			background: none;
+			color: inherit;
+			font: inherit;
+			text-align: left;
+			display: flex;
+			align-items: baseline;
+			gap: 8px;
+			cursor: pointer;
+
+			&:hover,
+			&:focus-visible {
+				background: var(--fs-hover-fill);
+			}
 		}
 
-		.gain-condition,
-		.gain-description {
+		.condition-name {
+			font-weight: 600;
+			color: var(--fs-text-strong);
+		}
+
+		.condition-ends {
+			font-size: 13px;
 			color: var(--fs-text-muted);
-			font-size: 12px;
 		}
 
-		.gain-condition {
-			font-style: italic;
+		// Its rules: a line of them, to jog the memory, or all of them
+		.condition-text {
+			grid-column: 1 / -1;
+			font-size: 14px;
+			line-height: 1.4;
+			color: var(--fs-text-muted);
+
+			p {
+				margin: 0;
+			}
+
+			p + p {
+				margin-top: 6px;
+			}
+		}
+
+		// One line: the start of the first paragraph
+		&:not(.open) .condition-text {
+			&,
+			& > * {
+				white-space: nowrap;
+				overflow: hidden;
+				text-overflow: ellipsis;
+			}
+
+			p {
+				display: inline;
+			}
+
+			p + p {
+				display: none;
+			}
+		}
+
+		&.open .condition-text {
+			color: var(--fs-text);
+			padding-bottom: 4px;
 		}
 	}
 }

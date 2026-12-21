@@ -1,25 +1,17 @@
-import { Alert, Button, Flex, Popover, Segmented, Space, Tag } from 'antd';
-import { EllipsisOutlined, HeartFilled, PlusOutlined } from '@ant-design/icons';
-import { Ability } from '@/models/ability';
-import { AbilityLogic } from '@/logic/ability-logic';
-import { AbilityUsage } from '@/enums/ability-usage';
+import { Alert, Button, Flex, Popover, Segmented, Space, Tabs, Tag } from 'antd';
+import { CloseOutlined, EllipsisOutlined, HeartFilled, PlusOutlined } from '@ant-design/icons';
 import { ButtonGroup } from '@/components/controls/button-group/button-group';
-import { Collections } from '@/utils/collections';
-import { ConditionExtractionLogic } from '@/logic/condition-extraction-logic';
+import { Condition } from '@/models/condition';
+import { ConditionAddMenu } from '@/components/panels/condition-add-menu/condition-add-menu';
 import { ConditionLogic } from '@/logic/condition-logic';
-import { DamageModifierType } from '@/enums/damage-modifier-type';
 import { DangerButton } from '@/components/controls/danger-button/danger-button';
 import { Empty } from '@/components/controls/empty/empty';
 import { EncounterSlot } from '@/models/encounter';
-import { Expander } from '@/components/controls/expander/expander';
 import { Feature } from '@/models/feature';
-import { FeatureLogic } from '@/logic/feature-logic';
 import { FeaturePanel } from '../../elements/feature-panel/feature-panel';
 import { FeatureType } from '@/enums/feature-type';
-import { Field } from '@/components/controls/field/field';
 import { Format } from '@/utils/format';
 import { HeaderText } from '@/components/controls/header-text/header-text';
-import { HealthGauge } from '../../health-gauge/health-gauge';
 import { Hero } from '@/models/hero';
 import { HeroLogic } from '@/logic/hero-logic';
 import { HeroModalType } from '@/enums/hero-modal-type';
@@ -28,16 +20,11 @@ import { Monster } from '@/models/monster';
 import { MonsterInfo } from '@/components/panels/token/token';
 import { MonsterLogic } from '@/logic/monster-logic';
 import { MonsterOrganizationType } from '@/enums/monster-organization-type';
-import { Pill } from '@/components/controls/pill/pill';
-import { ResourceGainFrequency } from '@/enums/resource-gain-frequency';
-import { RollModifierMarker } from '@/components/controls/roll-modifier-marker/roll-modifier-marker';
 import { RollModifierPanel } from '../../roll-modifier-panel/roll-modifier-panel';
-import { RulesPage } from '@/enums/rules-page';
-import { Skill } from '@/models/skill';
-import { SkillList } from '@/enums/skill-list';
 import { Sourcebook } from '@/models/sourcebook';
 import { Toggle } from '@/components/controls/toggle/toggle';
-import { useOptions } from '@/contexts/data-context';
+import { TriggersPanel } from '../triggers/triggers-panel';
+import { Utils } from '@/utils/utils';
 import { useState } from 'react';
 
 import './sidebar-panel.scss';
@@ -45,9 +32,10 @@ import './sidebar-panel.scss';
 interface Props {
 	hero: Hero;
 	sourcebooks: Sourcebook[];
-	setTab: (tab: string) => void;
+	// Give this to make conditions something that's managed here: each is one line (its rules a click away), and can be added and removed.
+	// Without it each is a tile with its rules in full, and a click opens the drawer that changes them
+	onChange?: (hero: Hero) => void;
 	onShowState: (type: HeroModalType) => void;
-	onShowReference: (page: RulesPage) => void;
 	onAddSquad: (hero: Hero, monster: Monster, count: number) => void;
 	onRemoveSquad: (hero: Hero, slotID: string) => void;
 	onAddMonsterToSquad: (hero: Hero, slotID: string) => void;
@@ -60,10 +48,8 @@ interface Props {
 
 export const SidebarPanel = (props: Props) => {
 	const [ page, setPage ] = useState<string>('hero');
-	const options = useOptions();
-
-	const useRows = options.singlePage && options.compactView;
-
+	// The conditions whose rules are being shown in full
+	const [ openConditions, setOpenConditions ] = useState<string[]>([]);
 	const thresholdParts = (feature: Feature): Feature[] => feature.type === FeatureType.Multiple ? [ feature, ...feature.data.features ] : [ feature ];
 
 	const companions = HeroLogic.getCompanions(props.hero);
@@ -84,368 +70,116 @@ export const SidebarPanel = (props: Props) => {
 			}
 		};
 
-		const onShowConditions = () => {
-			if (props.onShowReference) {
-				props.onShowReference(RulesPage.Conditions);
-			}
-		};
+		const heroicResources = HeroLogic.getHeroicResources(props.hero);
+		const rollModifiers = HeroLogic.getRollModifiers(props.hero);
 
-		const onShowSkills = () => {
-			if (props.onShowReference) {
-				props.onShowReference(RulesPage.Skills);
-			}
-		};
+		// Every condition on one card, a line each: what it is and when it ends. Its rules are a click away, as they're only wanted the first few times
+		const getConditionList = () => {
+			const conditions = props.hero.state.conditions;
 
-		const onShowLanguages = () => {
-			if (props.onShowReference) {
-				props.onShowReference(RulesPage.Languages);
-			}
-		};
+			const addCondition = (condition: Condition) => {
+				const copy = Utils.copy(props.hero);
+				copy.state.conditions.push(condition);
+				props.onChange!(copy);
+			};
 
-		const getTrigger = (ability: Ability) => {
-			const showTarget = ability.type.trigger.toLowerCase().includes('the target');
-			const distance = ability.distance.map(d => AbilityLogic.getDistance(d, ability, props.hero)).join(' or ');
+			const removeCondition = (condition: Condition) => {
+				const copy = Utils.copy(props.hero);
+				copy.state.conditions = copy.state.conditions.filter(c => c.id !== condition.id);
+				props.onChange!(copy);
+			};
+
+			const toggle = (id: string) => setOpenConditions(openConditions.includes(id) ? openConditions.filter(c => c !== id) : [ ...openConditions, id ]);
 
 			return (
-				<div key={ability.id}>
+				<div className={conditions.length > 0 ? 'sidebar-conditions warning' : 'sidebar-conditions'}>
+					<HeaderText
+						style={{ margin: 'unset' }}
+						extra={
+							<ConditionAddMenu onAdd={addCondition}>
+								<Button size='small' icon={<PlusOutlined />}>Add</Button>
+							</ConditionAddMenu>
+						}
+					>
+						Conditions
+					</HeaderText>
+					{conditions.length === 0 ? <div className='conditions-none'>None</div> : null}
 					{
-						ability.type.trigger ?
-							<Field
-								compact={true}
-								label={ability.name || 'Unnamed Ability'}
-								value={ability.type.trigger}
-							/>
-							: null
-					}
-					{
-						showTarget && distance ?
-							<Field
-								compact={true}
-								label={ability.target !== distance ? 'Distance' : 'Distance / Target'}
-								value={distance}
-							/>
-							: null
-					}
-					{
-						showTarget && ability.target && (ability.target !== distance) ?
-							<Field
-								compact={true}
-								label='Target'
-								value={ability.target}
-							/>
-							: null
+						conditions.map(c => {
+							const open = openConditions.includes(c.id);
+							const text = ConditionLogic.getText(c);
+							return (
+								<div key={c.id} className={open ? 'condition-row open' : 'condition-row'}>
+									<button type='button' className='condition-summary' aria-expanded={open} title={open ? 'Hide its rules' : 'Show its rules'} onClick={() => toggle(c.id)}>
+										<span className='condition-name'>{ConditionLogic.getName(c)}</span>
+										<span className='condition-ends'>{c.ends}</span>
+									</button>
+									<Button type='text' size='small' icon={<CloseOutlined />} aria-label={`Remove ${ConditionLogic.getName(c)}`} title='Remove' onClick={() => removeCondition(c)} />
+									{text ? <div className='condition-text'><Markdown text={text} /></div> : null}
+								</div>
+							);
+						})
 					}
 				</div>
 			);
 		};
 
-		const getSkills = (label: string, skills: Skill[], cancelledSkills: Skill[] = []) => {
-			const getSkillModifiers = (skill: Skill) => HeroLogic.getRollModifiersForSkill(props.hero, skill).map(f => f.data.modifier);
-
-			return (skills.length + cancelledSkills.length) > 0 ?
-				useRows ?
-					<div className='selectable-row clickable' onClick={onShowSkills}>
-						<div>
-							{label}: <b>{skills.map(s => s.name).join(', ')}</b>
-							{
-								cancelledSkills.length > 0 ?
-									<> <b><s>{cancelledSkills.map(s => s.name).join(', ')}</s></b></>
-									: null
-							}
-						</div>
-					</div>
-					:
-					<div key={label} className='overview-tile clickable' onClick={onShowSkills}>
-						<HeaderText>{label}</HeaderText>
-						{
-							skills.map(s => {
-								const rollModifiers = getSkillModifiers(s);
-								return (
-									<div key={s.name} className='ds-text' style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
-										{s.name}
-										{rollModifiers.length > 0 ? <RollModifierMarker modifier={rollModifiers[0]} multiple={rollModifiers.length > 1} /> : null}
-										{options.showSkillsInGroups ? null : <Tag variant='outlined'>{s.list}</Tag>}
-									</div>
-								);
-							})
-						}
-						{
-							cancelledSkills.map(s => (
-								<div key={s.name} className='ds-text dimmed-text'>
-									<s>{s.name}</s> {options.showSkillsInGroups ? null : <Tag variant='outlined'>{s.list}</Tag>}
-								</div>
-							))
-						}
-					</div>
-				: null;
-		};
-
-		const inflictedConditions = ConditionExtractionLogic.getConditionsForHero(props.hero, props.sourcebooks);
-		const retinueNames = [ ...companions, ...retainers, ...summons.map(s => s.monster) ].map(m => m.name);
-		const conditionImmunities = HeroLogic.getConditionImmunities(props.hero);
-		const damageModifiers = HeroLogic.getDamageModifiers(props.hero);
-		const damageImmunities = damageModifiers.filter(dm => dm.modifierType === DamageModifierType.Immunity);
-		const damageWeaknesses = damageModifiers.filter(dm => dm.modifierType === DamageModifierType.Weakness);
-
-		const abilities = HeroLogic.getAbilities(props.hero, props.sourcebooks, options.shownStandardAbilities);
-		const heroicResources = HeroLogic.getHeroicResources(props.hero);
-		const surgeGains = HeroLogic.getSurgeGains(props.hero);
-		const triggers = abilities.filter(a => a.ability.type.usage === AbilityUsage.Trigger);
-		const languages = HeroLogic.getLanguages(props.hero, props.sourcebooks);
-		const skills = HeroLogic.getSkills(props.hero, props.sourcebooks);
-		const rollModifiers = HeroLogic.getRollModifiers(props.hero);
-		const cancelledSkills = HeroLogic.getCancelledSkills(props.hero, props.sourcebooks);
-
 		return (
 			<>
 				{
 					HeroLogic.getCombatState(props.hero) === 'dying' ?
-						useRows ?
-							<div className='selectable-row danger clickable' onClick={onShowVitals}>
-								<div><b>Dying</b></div>
+						<div className='overview-tile danger clickable' onClick={onShowVitals}>
+							<HeaderText>Dying</HeaderText>
+							<div className='ds-text'>
+								You can’t take the Catch Breath maneuver in combat, and you are bleeding, and this condition can’t be removed in any way until you are no longer dying.
 							</div>
-							:
-							<div className='overview-tile danger clickable' onClick={onShowVitals}>
-								<HeaderText>Dying</HeaderText>
-								<div className='ds-text'>
-									You can’t take the Catch Breath maneuver in combat, and you are bleeding, and this condition can’t be removed in any way until you are no longer dying.
-								</div>
-								<div className='ds-text'>
-									Your allies can help you spend Recoveries in combat, and you can spend Recoveries out of combat as usual.
-								</div>
+							<div className='ds-text'>
+								Your allies can help you spend Recoveries in combat, and you can spend Recoveries out of combat as usual.
 							</div>
+						</div>
 						: null
 				}
 				{
-					props.hero.state.conditions.map(c =>
-						useRows ?
-							<div key={c.id} className='selectable-row warning clickable' onClick={onShowVitals}>
-								<div>Condition: <b>{ConditionLogic.getName(c)}</b></div>
-							</div>
-							:
+					props.onChange ?
+						getConditionList()
+						:
+						props.hero.state.conditions.map(c =>
 							<div key={c.id} className='overview-tile warning clickable' onClick={onShowVitals}>
 								<HeaderText tags={[ c.ends ]}>{ConditionLogic.getName(c)}</HeaderText>
 								{ConditionLogic.getText(c) ? <Markdown text={ConditionLogic.getText(c)} /> : null}
 							</div>
-					)
+						)
 				}
 				{
-					useRows ?
-						null
-						:
-						<div className='overview-tile clickable' style={{ display: 'flex', justifyContent: 'center', padding: '0' }} onClick={onShowVitals}>
-							<HealthGauge
-								stamina={{
-									staminaMax: HeroLogic.getStamina(props.hero),
-									staminaDamage: props.hero.state.staminaDamage,
-									state: HeroLogic.getCombatState(props.hero)
-								}}
-								staminaTemp={{
-									staminaTemp: props.hero.state.staminaTemp
-								}}
-								recoveries={{
-									recoveriesMax: HeroLogic.getRecoveries(props.hero),
-									recoveriesUsed: props.hero.state.recoveriesUsed
-								}}
-							/>
-						</div>
-				}
-				{
-					(heroicResources.length > 0) && !options.singlePage ?
-						<>
-							{
-								heroicResources.map(hr =>
-									useRows ?
-										<div key={hr.id} className={hr.value >= 0 ? 'selectable-row clickable' : 'selectable-row warning clickable'} onClick={onShowStats}>
-											<div>Resource: <b>{hr.name}</b></div>
-											<div>{hr.value}</div>
-										</div>
-										:
-										<div key={hr.id} className={hr.value >= 0 ? 'overview-tile clickable' : 'overview-tile warning clickable'} onClick={onShowStats}>
-											<HeaderText
-												extra={<div style={{ fontSize: '16px', fontWeight: '600' }}>{hr.value}</div>}
-											>
-												{hr.name}
-											</HeaderText>
-											{
-												hr.gains.map((g, n) => (
-													<div className={g.used ? 'gain used' : 'gain'} key={n}>
-														<div>{g.trigger}</div>
-														<Pill>+{g.value} {g.frequency !== ResourceGainFrequency.AtWill ? g.frequency : null}</Pill>
-													</div>
-												))
-											}
-											{
-												hr.thresholds
-													.filter(t => (hr.value >= t.value) && ((props.hero.class?.level || 1) >= t.level))
-													.flatMap(t => thresholdParts(t.feature))
-													.filter(f => f.type !== FeatureType.SurgeGain)
-													.map(f => f.description ?
-														<div key={f.id} className='ds-text'>
-															{f.description}
-														</div>
-														: null)
-											}
-										</div>
-								)
-							}
-						</>
-						: null
-				}
-				{
-					surgeGains.length > 0 ?
-						useRows ?
-							<div className='selectable-row clickable' onClick={onShowStats}>
-								<div>Surges</div>
-								<div>{props.hero.state.surges}</div>
-							</div>
-							:
-							<div className='overview-tile clickable' onClick={onShowStats}>
+					// What earns each heroic resource, and surges, is in the hero's header; this is what the resource is doing for the hero at its current value
+					heroicResources.map(hr => {
+						const benefits = hr.thresholds
+							.filter(t => (hr.value >= t.value) && ((props.hero.class?.level || 1) >= t.level))
+							.flatMap(t => thresholdParts(t.feature))
+							.filter(f => (f.type !== FeatureType.SurgeGain) && !!f.description);
+						if (benefits.length === 0) {
+							return null;
+						}
+
+						return (
+							<div key={hr.id} className={hr.value >= 0 ? 'overview-tile clickable' : 'overview-tile warning clickable'} onClick={onShowStats}>
 								<HeaderText
-									extra={<div style={{ fontSize: '16px', fontWeight: '600' }}>{props.hero.state.surges}</div>}
+									extra={<div style={{ fontSize: '16px', fontWeight: '600' }}>{hr.value}</div>}
 								>
-									Surges
+									{hr.name}
 								</HeaderText>
-								{
-									surgeGains.map(f => (
-										<div className={f.data.used ? 'gain used' : 'gain'} key={f.id}>
-											<div>
-												<div>{f.data.trigger}</div>
-												{
-													f.data.condition ?
-														<div className='gain-condition'>{f.data.condition}</div>
-														: null
-												}
-												{
-													f.description ?
-														<div className='gain-description'>{f.description}</div>
-														: null
-												}
-											</div>
-											<Pill>+{f.data.value} {f.data.frequency !== ResourceGainFrequency.AtWill ? f.data.frequency : null}</Pill>
-										</div>
-									))
-								}
+								{benefits.map(f => <div key={f.id} className='ds-text'>{f.description}</div>)}
 							</div>
-						: null
+						);
+					})
 				}
-				{
-					(triggers.length > 0) && !options.singlePage ?
-						useRows ?
-							<div className='selectable-row clickable' onClick={() => props.setTab('Triggers')}>
-								<div>Triggers: <b>{triggers.map(t => t.ability.name).join(', ')}</b></div>
-							</div>
-							:
-							<div className='overview-tile clickable' onClick={() => props.setTab('Triggers')}>
-								<HeaderText>Triggered Actions</HeaderText>
-								<Space orientation='vertical'>
-									{triggers.map(t => getTrigger(t.ability))}
-								</Space>
-							</div>
-						: null
-				}
-				{
-					inflictedConditions.length > 0 ?
-						useRows ?
-							<div className='selectable-row'>
-								<div>Inflicts: <b>{Collections.distinct(inflictedConditions.map(c => c.name), name => name).join(', ')}</b></div>
-							</div>
-							:
-							<div className='overview-tile'>
-								<HeaderText>Conditions You Inflict</HeaderText>
-								<Space orientation='vertical' style={{ width: '100%' }}>
-									{
-										inflictedConditions.map((c, n) => (
-											<Expander key={n} title={c.name} tags={[ c.ends ]}>
-												<div className='ds-text dimmed-text'>
-													From {c.abilities.join(', ')}{retinueNames.includes(c.owner) ? ` (${c.owner})` : null}
-												</div>
-												<Markdown text={c.rules} />
-												{
-													c.related.length > 0 ?
-														<div className='ds-text dimmed-text'>Related: {c.related.join(', ')}</div>
-														: null
-												}
-											</Expander>
-										))
-									}
-								</Space>
-							</div>
-						: null
-				}
-				{
-					conditionImmunities.length > 0 ?
-						useRows ?
-							<div className='selectable-row clickable' onClick={onShowConditions}>
-								<div>Cannot Be: <b>{conditionImmunities.join(', ')}</b></div>
-							</div>
-							:
-							<div className='overview-tile clickable' onClick={onShowConditions}>
-								<HeaderText>Cannot Be</HeaderText>
-								{conditionImmunities.map((c, n) => <div key={n} className='ds-text'>{c}</div>)}
-							</div>
-						: null
-				}
-				{
-					damageImmunities.length > 0 ?
-						useRows ?
-							<div className='selectable-row'>
-								<div>Immunities: <b>{damageImmunities.map(dm => `${dm.damageType} ${dm.value}`).join(', ')}</b></div>
-							</div>
-							:
-							<div className='overview-tile'>
-								<HeaderText>Immunities</HeaderText>
-								{damageImmunities.map((dm, n) => <div key={n} className='ds-text damage-modifier'><span>{dm.damageType}</span><span>{dm.value}</span></div>)}
-							</div>
-						: null
-				}
-				{
-					damageWeaknesses.length > 0 ?
-						useRows ?
-							<div className='selectable-row'>
-								<div>Weaknesses: <b>{damageWeaknesses.map(dm => `${dm.damageType} ${dm.value}`).join(', ')}</b></div>
-							</div>
-							:
-							<div className='overview-tile'>
-								<HeaderText>Weaknesses</HeaderText>
-								{damageWeaknesses.map((dm, n) => <div key={n} className='ds-text damage-modifier'><span>{dm.damageType}</span><span>{dm.value}</span></div>)}
-							</div>
-						: null
-				}
-				{
-					useRows ?
-						<div className='selectable-row clickable' onClick={onShowLanguages}>
-							<div>Languages: <b>{languages.map(l => l.name).join(', ')}</b></div>
-						</div>
-						:
-						<div className='overview-tile clickable' onClick={onShowLanguages}>
-							<HeaderText>Languages</HeaderText>
-							{
-								languages.length > 0 ?
-									languages.map(l => <div key={l.name} className='ds-text'>{l.name}</div>)
-									:
-									<div className='ds-text dimmed-text'>None</div>
-							}
-						</div>
-				}
-				{
-					(options.showSkillsInGroups || false) ?
-						[ SkillList.Crafting, SkillList.Exploration, SkillList.Interpersonal, SkillList.Intrigue, SkillList.Lore, SkillList.Custom ]
-							.map(list => getSkills(`${list} Skills`, skills.filter(s => s.list === list), cancelledSkills.filter(s => s.list === list)))
-						:
-						getSkills('Skills', skills, cancelledSkills)
-				}
+				<TriggersPanel hero={props.hero} sourcebooks={props.sourcebooks} />
 				{
 					rollModifiers.length > 0 ?
-						useRows ?
-							<div className='selectable-row'>
-								<div>Roll Modifiers: <b>{rollModifiers.map(f => `${f.data.modifier}: ${FeatureLogic.getRollModifierScope(f.data)}`).join('; ')}</b></div>
-							</div>
-							:
-							<div className='overview-tile'>
-								<HeaderText>Roll Modifiers</HeaderText>
-								{rollModifiers.map(f => <RollModifierPanel key={f.id} modifier={f} />)}
-							</div>
+						<div className='overview-tile'>
+							<HeaderText>Roll Modifiers</HeaderText>
+							{rollModifiers.map(f => <RollModifierPanel key={f.id} modifier={f} />)}
+						</div>
 						: null
 				}
 			</>
@@ -658,25 +392,17 @@ export const SidebarPanel = (props: Props) => {
 		);
 	};
 
-	let display = 'column';
-	if (options.singlePage) {
-		display = 'grid';
-	}
-	if (useRows) {
-		display = 'list';
-	}
-
 	return (
-		<div className={`hero-sidebar ${display}`}>
+		<div className='hero-sidebar column'>
 			{
 				showRetinue ?
-					<Segmented
-						block={true}
-						options={[
-							{ label: 'You', value: 'hero' },
-							{ label: 'Retinue', value: 'retinue' }
+					<Tabs
+						className='sidebar-tabs'
+						items={[
+							{ key: 'hero', label: 'You' },
+							{ key: 'retinue', label: 'Retinue' }
 						]}
-						value={page}
+						activeKey={page}
 						onChange={setPage}
 					/>
 					: null

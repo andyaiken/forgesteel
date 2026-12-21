@@ -375,7 +375,8 @@ export class HeroSheetBuilder {
 		sheet.skills = heroSkills.map(s => s.name);
 		sheet.cancelledSkills = heroCancelledSkills.map(s => s.name);
 		sheet.skillRollModifiers = heroSkills.reduce((map, skill) => {
-			const mods = HeroLogic.getRollModifiersForSkill(hero, skill).map(f => f.data.modifier);
+			// Conditional modifiers aren't marked on the skill; they're on the roll modifiers card
+			const mods = HeroLogic.getSkillModifiers(hero, skill);
 			if (mods.length > 0) {
 				map.set(skill.name, mods);
 			}

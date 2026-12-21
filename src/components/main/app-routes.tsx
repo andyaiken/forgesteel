@@ -177,6 +177,7 @@ export const AppRoutes = (props: Props) => {
 									showAbility={onSelectAbility}
 									showHeroState={onShowHeroState}
 									showHeroReference={onShowReference}
+									updateHero={persistHero}
 									setNotes={setNotes}
 									onAddSquad={addSquad}
 									onRemoveSquad={removeSquad}

@@ -15,5 +15,12 @@
 		&.compact {
 			padding: 10px 0;
 		}
+
+		// The classic sheet is on pale paper whatever the theme. The name and tools above it are the app's, not the sheet's,
+		// so they keep the app's own background: on the paper, a dark theme's pale text couldn't be read
+		.classic-name {
+			padding: 10px;
+			background-color: var(--fs-canvas);
+		}
 	}
 }

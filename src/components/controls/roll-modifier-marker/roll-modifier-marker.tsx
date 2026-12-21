@@ -1,12 +1,22 @@
-import { DownCircleFilled, PlusCircleOutlined, UpCircleFilled } from '@ant-design/icons';
+import { DownCircleFilled, UpCircleFilled } from '@ant-design/icons';
 import { RollModifierType } from '@/enums/roll-modifier-type';
 
 import './roll-modifier-marker.scss';
 
 interface Props {
 	modifier: RollModifierType;
-	multiple?: boolean;
 }
+
+// antd has no double chevron that points up or down, so this is drawn to match its UpCircleFilled: a disc with two chevrons cut out of it
+const DoubleChevron = (props: { direction: 'up' | 'down' }) => (
+	<svg viewBox='0 0 24 24' aria-hidden={true} focusable={false}>
+		<path
+			fillRule='evenodd'
+			transform={props.direction === 'down' ? 'rotate(180 12 12)' : undefined}
+			d='M12 1a11 11 0 1 0 0 22a11 11 0 1 0 0-22zM6.5 11.5L12 6l5.5 5.5L16 13l-4-4l-4 4zM6.5 17L12 11.5L17.5 17L16 18.5l-4-4l-4 4z'
+		/>
+	</svg>
+);
 
 export const RollModifierMarker = (props: Props) => {
 	let className = '';
@@ -21,10 +31,7 @@ export const RollModifierMarker = (props: Props) => {
 		case RollModifierType.DoubleEdge:
 			className = 'edge';
 			content = (
-				<>
-					<UpCircleFilled />
-					<UpCircleFilled />
-				</>
+				<DoubleChevron direction='up' />
 			);
 			break;
 		case RollModifierType.Bane:
@@ -36,10 +43,7 @@ export const RollModifierMarker = (props: Props) => {
 		case RollModifierType.DoubleBane:
 			className = 'bane';
 			content = (
-				<>
-					<DownCircleFilled />
-					<DownCircleFilled />
-				</>
+				<DoubleChevron direction='down' />
 			);
 			break;
 	}
@@ -48,7 +52,6 @@ export const RollModifierMarker = (props: Props) => {
 		<span className='roll-modifier-marker'>
 			<span className={className} title={props.modifier}>
 				{content}
-				{props.multiple ? <PlusCircleOutlined /> : null}
 			</span>
 		</span>
 	);

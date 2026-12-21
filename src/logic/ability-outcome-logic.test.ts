@@ -15,6 +15,7 @@ const createMonster = (id: string, features: Monster['features'] = []): Monster 
 	const monster = Utils.copy(MonsterData.angulotl.monsters[0]);
 	monster.id = id;
 	monster.name = 'Goblin';
+	monster.stamina = 20;
 	monster.characteristics = monster.characteristics.map(c => ({ ...c, value: c.characteristic === Characteristic.Might ? 1 : 0 }));
 	monster.features = features;
 	monster.role.organization = MonsterOrganizationType.Platoon;
@@ -109,6 +110,9 @@ describe('AbilityOutcomeLogic', () => {
 		expect(changed.state.staminaTemp).toBe(0);
 		expect(changed.state.staminaDamage).toBe(5);
 		expect(changed.state.conditions.map(c => c.type)).toEqual([ ConditionType.Grabbed, ConditionType.Prone ]);
+		// Damage stops at the Stamina the creature has: 20 for the goblin
+		const overkill = AbilityOutcomeLogic.apply('m-goblin', [ { amount: 50, type: null, modifier: null } ], [], session, [ keth ]);
+		expect((overkill as { session: typeof session }).session.encounters[0].groups[0].slots[0].monsters[0].state.staminaDamage).toBe(20);
 		// The session it was given is left as it was
 		expect(session.encounters[0].groups[0].slots[0].monsters[0].state.staminaDamage).toBe(0);
 

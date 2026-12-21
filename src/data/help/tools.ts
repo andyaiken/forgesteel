@@ -33,14 +33,14 @@ const settings: HelpTopic = {
 Click **Settings** at the bottom right of any screen. Settings are grouped into sections:
 
 * **Appearance** - light mode, dark mode, or follow your system; whether to show 3D dice when rolling.
-* **Heroes** - XP per level, and which standard abilities are shown on hero sheets.
-* **Heroes - Interactive View** - how the on-screen hero sheet is laid out: single page or tabbed, compact, skills shown in groups, feature sources, and the width of ability cards.
-* **Heroes - Classic View** - what's included on the printable hero sheet: your hero's current state, power roll bonuses, class features.
+* **Heroes** - XP per level.
+* **Heroes - Interactive View** - the width of ability cards on the on-screen hero sheet.
+* **Heroes - Classic View** - what's included on the printable hero sheet: your hero's current state, power roll bonuses, class features, and which standard abilities.
 * **Classic View** - page size, orientation, color scheme and text contrast for all printable sheets.
 * **Monster Builder** - what counts as a "similar" monster.
-* **Encounter Runner** - whether defeated combatants are shown, and how encounters start.
+* **Encounter Runner** - whether defeated combatants are shown, and which folder's heroes encounters start with.
 * **Tactical Maps** - **Measure from the selected mini**: **Off**; **Distance**, to show how many squares the square under the pointer is from the mini you've selected, in a straight line; or **Route**, to show the shortest way the mini could walk there and how long it is. **Show which squares curved floors and walls take in** draws faint dashed lines along the grid edges that curved and angled floors and walls actually use for movement and line of effect.
-* **Encounter / Montage Difficulty** - the party to calculate difficulty for: your active heroes, or a number, level and victory count of your choosing.
+* **Encounter / Montage Difficulty** - the party to calculate difficulty for: the active heroes in one of your folders, or a number, level and victory count of your choosing.
 * **Homebrewing** - clipboard buttons for copying features and abilities.
 * **Connections** - Patreon, cloud storage and Dropbox. See [Cloud storage](#/help/cloud) and [Storing your data in Dropbox](#/help/dropbox).
 
@@ -59,12 +59,12 @@ Patreon supporters can keep their heroes and homebrew in the cloud, in the **For
 To set it up, open [Settings](#/help/settings) and expand **Connections**:
 
 1. Click **Connect with Patreon** and sign in. If you're a supporter, the app connects to the warehouse automatically.
-2. Click **Transfer Data** to move your existing local heroes and sourcebooks into the warehouse. You'll be asked what to do with anything that's already there.
-3. Reload the app when prompted.
+2. Click **Transfer Data** to open the **Data Transfer** page. Choose what should happen to anything that's already in the warehouse, then click **Merge Local data into Warehouse** to move your existing local heroes and sourcebooks there.
+3. Click **Return**, which reloads the app.
 
 The **Data Transfer** page also lets you copy the warehouse's contents back into your browser - but be careful, as this replaces your local data completely.
 
-If you run your own warehouse server, you can connect to it manually from the same section.
+If you run your own warehouse server, you can connect to it manually from the same section, once you've entered the feature flag for manual warehouse connections on the **Advanced** tab.
 
 When you're connected to a warehouse, you can show where your data is coming from by switching on **Show data source** under **Appearance**.
 
@@ -123,7 +123,7 @@ The **Backup** page lists every hero and homebrew sourcebook you've made. Click 
 
 You can reach it from the **...** menu at the top right of the welcome screen.
 
-It's worth doing this from time to time, as your data otherwise lives only in your browser (see [Where your data lives](#/help/your-data)). To restore a backup, import the files from the Heroes screen and the Sourcebooks panel of the Library.
+It's worth doing this from time to time, as your data otherwise lives only in your browser (see [Where your data lives](#/help/your-data)). To restore a backup, import the hero files on the Heroes screen (**Add**, then **Import Hero Files**), and the sourcebook files with **Import** on the **Homebrew** toolbar of the Library.
 `
 };
 
@@ -155,9 +155,9 @@ const about: HelpTopic = {
 	content: `
 Click **About** at the bottom right of any screen to see which version of the app you're using, and links to:
 
-* **Report a bug, or suggest a feature** - the issue tracker on GitHub.
-* **The source code** - if you'd like to contribute.
-* **Patreon** - if you'd like to support development.
+* The issue tracker on GitHub - to report a bug, or suggest a feature.
+* The source code - if you'd like to contribute.
+* Patreon, or buying the author a coffee - if you'd like to support development.
 
 You can also find people talking about Forge Steel on the MCDM **DRAW STEEL** Discord.
 

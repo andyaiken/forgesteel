@@ -1253,9 +1253,6 @@ export class FactoryLogic {
 			shownStandardAbilities: [],
 			xpPerLevel: 16,
 			// Hero: Modern Sheet
-			singlePage: false,
-			showSkillsInGroups: false,
-			compactView: false,
 			abilityWidth: PanelWidth.Medium,
 			// Hero: Classic Sheet
 			includePlayState: false,

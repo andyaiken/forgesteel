@@ -1,0 +1,62 @@
+.stamina-controls {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+
+	// The buttons share one line equally
+	.button-row {
+		display: grid;
+		grid-auto-flow: column;
+		grid-auto-columns: minmax(0, 1fr);
+		gap: 5px;
+
+		.ant-btn {
+			min-width: 0;
+			padding-inline: 5px;
+			// In a narrow space a label can need a second line
+			white-space: normal;
+
+			// ... which makes that button taller, and the others in its row with it
+			&.tall-button {
+				height: auto;
+				min-height: 65px;
+				padding-block: 6px;
+			}
+		}
+	}
+}
+
+// One line: the amount (with a button either side of it to nudge it), then what to do with it
+.stamina-controls.compact {
+	flex-direction: row;
+	align-items: center;
+	gap: 5px;
+
+	.amount {
+		flex: 0 0 auto;
+		border: 1px solid var(--fs-border);
+		border-radius: 6px;
+		background: var(--fs-surface);
+		display: flex;
+		align-items: center;
+
+		.ant-input-number {
+			width: 40px;
+			border: none;
+			background: none;
+			box-shadow: none;
+
+			input {
+				padding: 0;
+				text-align: center;
+				font-weight: 600;
+			}
+		}
+	}
+
+	& > .ant-btn {
+		flex: 1 1 0;
+		min-width: 0;
+		padding-inline: 4px;
+	}
+}

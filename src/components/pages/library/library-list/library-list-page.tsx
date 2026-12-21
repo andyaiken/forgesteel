@@ -701,6 +701,7 @@ export const LibraryListPage = (props: Props) => {
 			return {
 				type: 'dropdown',
 				label: isSmall ? undefined : 'Extend',
+				tooltip: 'Extend',
 				icon: <PlusOutlined />,
 				popover: (
 					<div style={{ display: 'flex', flexDirection: 'column', gap: '10px', minWidth: '300px' }}>
@@ -737,6 +738,7 @@ export const LibraryListPage = (props: Props) => {
 					return {
 						type: 'button',
 						label: isSmall ? undefined : 'Start',
+						tooltip: 'Start',
 						icon: <PlayCircleOutlined />,
 						onClick: () => props.startEncounter(element as Encounter)
 					} as ButtonConfig;
@@ -744,6 +746,7 @@ export const LibraryListPage = (props: Props) => {
 					return {
 						type: 'button',
 						label: isSmall ? undefined : 'Start',
+						tooltip: 'Start',
 						icon: <PlayCircleOutlined />,
 						onClick: () => props.startMontage(element as Montage)
 					} as ButtonConfig;
@@ -751,6 +754,7 @@ export const LibraryListPage = (props: Props) => {
 					return {
 						type: 'button',
 						label: isSmall ? undefined : 'Start',
+						tooltip: 'Start',
 						icon: <PlayCircleOutlined />,
 						onClick: () => props.startNegotiation(element as Negotiation)
 					} as ButtonConfig;
@@ -758,6 +762,7 @@ export const LibraryListPage = (props: Props) => {
 					return {
 						type: 'button',
 						label: isSmall ? undefined : 'Start',
+						tooltip: 'Start',
 						icon: <PlayCircleOutlined />,
 						onClick: () => props.startMap(element as TacticalMap)
 					} as ButtonConfig;
@@ -765,6 +770,7 @@ export const LibraryListPage = (props: Props) => {
 					return {
 						type: 'button',
 						label: isSmall ? undefined : 'Start',
+						tooltip: 'Start',
 						icon: <PlayCircleOutlined />,
 						onClick: () => props.startRegionMap(element as RegionMap)
 					} as ButtonConfig;
@@ -778,6 +784,7 @@ export const LibraryListPage = (props: Props) => {
 				return {
 					type: 'dropdown',
 					label: isSmall ? undefined : 'Homebrew',
+					tooltip: 'Homebrew',
 					icon: <CopyOutlined />,
 					popover: (
 						<Alert
@@ -796,6 +803,7 @@ export const LibraryListPage = (props: Props) => {
 				return {
 					type: 'dropdown',
 					label: isSmall ? undefined : 'Homebrew',
+					tooltip: 'Homebrew',
 					icon: <CopyOutlined />,
 					popover: (
 						<div style={{ display: 'flex', flexDirection: 'column', gap: '10px', minWidth: '300px', maxWidth: '400px' }}>
@@ -827,6 +835,7 @@ export const LibraryListPage = (props: Props) => {
 			return {
 				type: 'button',
 				label: isSmall ? undefined : 'Edit',
+				tooltip: 'Edit',
 				icon: <EditOutlined />,
 				onClick: () => navigation.goToLibraryEdit(category, sourcebook.id, element.id)
 			} as ButtonConfig;
@@ -840,6 +849,7 @@ export const LibraryListPage = (props: Props) => {
 			return {
 				type: 'dropdown',
 				label: isSmall ? undefined : 'Copy',
+				tooltip: 'Copy',
 				icon: <CopyOutlined />,
 				popover: (
 					<div style={{ display: 'flex', flexDirection: 'column', gap: '10px', minWidth: '300px' }}>
@@ -858,6 +868,7 @@ export const LibraryListPage = (props: Props) => {
 			return {
 				type: 'dropdown',
 				label: isSmall ? undefined : 'Move',
+				tooltip: 'Move',
 				icon: <ArrowRightOutlined />,
 				popover: (
 					<div style={{ display: 'flex', flexDirection: 'column', gap: '10px', minWidth: '300px' }}>
@@ -926,6 +937,7 @@ export const LibraryListPage = (props: Props) => {
 			return {
 				type: 'dropdown',
 				label: isSmall ? undefined : 'Export',
+				tooltip: 'Export',
 				icon: <UploadOutlined />,
 				popover: (
 					<div style={{ width: '310px', display: 'flex', flexDirection: 'column', gap: '10px' }}>

@@ -87,7 +87,7 @@ The official sourcebooks are on by default. If you want to use **third-party** c
 
 If your director has sent you a sourcebook file, you can import it from this page too.
 
-You can change a hero's sourcebooks later, without opening the builder, from **Hero Options**. See [Hero options](#/help/hero-options).
+You can change a hero's sourcebooks later, without opening the builder, from **Options** on the hero sheet. See [Hero options](#/help/hero-options).
 
 The Start page also explains each step of creating a hero, if you're new to the game.
 `
@@ -101,7 +101,7 @@ const heroDetails: HelpTopic = {
 	content: `
 The **Details** page of the hero builder is where you give your hero their identity:
 
-* **Name** - type a name, or click the lightning button beside the box for a random one.
+* **Name** - type a name, or click the lightning button beside the box to pick from some suggestions.
 * **Portrait** - choose a picture. It's shown on the hero list, at the top of the hero sheet, and as your hero's token on tactical maps.
 * **Folder** - put the hero in a folder to group them with other heroes. See [Your heroes](#/help/hero-list).
 * **Tutorial Mode** - for new players; see [Hero options](#/help/hero-options).

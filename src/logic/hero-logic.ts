@@ -33,6 +33,7 @@ import { NameGenerator } from '@/utils/name-generator';
 import { Options } from '@/models/options';
 import { ResourceGain } from '@/models/resource-gain';
 import { ResourceGainFrequency } from '@/enums/resource-gain-frequency';
+import { RollLogic } from '@/logic/roll-logic';
 import { RollType } from '@/enums/roll-type';
 import { Size } from '@/models/size';
 import { Skill } from '@/models/skill';
@@ -721,11 +722,29 @@ export class HeroLogic {
 			.filter(f => f.data.skills.includes(skill.name) || f.data.skillLists.includes(skill.list));
 	};
 
+	// The edges and banes the hero has whenever this skill is used, to be marked beside the skill.
+	// A modifier with a condition isn't counted: it might not apply to the test being made, and is listed with the roll modifiers
+	static getSkillModifiers = (hero: Hero, skill: Skill) => {
+		return HeroLogic.getRollModifiersForSkill(hero, skill)
+			.filter(f => !f.data.condition)
+			.map(f => f.data.modifier);
+	};
+
 	static getRollModifiersForTest = (hero: Hero, characteristics: Characteristic[]) => {
 		return HeroLogic.getRollModifiers(hero)
 			.filter(f => f.data.rollType === RollType.Test)
 			.filter(f => (f.data.characteristics.length === 0)
 				|| f.data.characteristics.some(ch => characteristics.includes(ch)));
+	};
+
+	// The edge or bane the hero has on every test made with this characteristic, once the edges and banes have cancelled each other.
+	// A modifier that applies only with certain skills, or only in some situation, isn't counted: it might not apply to the test being made
+	static getTestModifier = (hero: Hero, characteristic: Characteristic) => {
+		const modifiers = HeroLogic.getRollModifiersForTest(hero, [ characteristic ])
+			.filter(f => (f.data.skills.length === 0) && (f.data.skillLists.length === 0) && !f.data.condition)
+			.map(f => f.data.modifier);
+
+		return RollLogic.combineModifiers(modifiers);
 	};
 
 	static getRollModifiersForAbility = (hero: Hero, ability: Ability) => {
@@ -782,6 +801,16 @@ export class HeroLogic {
 
 	static getDeadThreshold = (hero: Hero) => {
 		return -HeroLogic.getWindedThreshold(hero);
+	};
+
+	// Changes the hero: damage comes off temporary Stamina first, and stops at the Stamina at which the hero dies
+	static takeDamage = (hero: Hero, value: number) => {
+		const damageToTemp = Math.min(value, hero.state.staminaTemp);
+		const damage = hero.state.staminaDamage + value - damageToTemp;
+		// A hero whose Stamina hasn't been worked out yet (one with no class, say) has no limit
+		const maxDamage = HeroLogic.getStamina(hero) - HeroLogic.getDeadThreshold(hero);
+		hero.state.staminaDamage = (maxDamage > 0) ? Math.min(damage, maxDamage) : damage;
+		hero.state.staminaTemp -= damageToTemp;
 	};
 
 	static getRecoveryValue = (hero: Hero) => {

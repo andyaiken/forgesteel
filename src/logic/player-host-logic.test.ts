@@ -350,7 +350,7 @@ describe('PlayerHostLogic', () => {
 		world.heroes[0].state.controlledSlots = [ { ...FactoryLogic.createEncounterSlot('p'), monsters: [ creature ] } ];
 		world.heroes[1].state.controlledSlots = [ { ...FactoryLogic.createEncounterSlot('o'), monsters: [ { ...Utils.copy(MonsterData.angulotl.monsters[0]), id: 'other' } ] } ];
 		const state = createJoined(world);
-		const abilities = PlayerRollLogic.getUsableAbilities(creature, world.sourcebooks, []);
+		const abilities = PlayerRollLogic.getUsableAbilities(creature, world.sourcebooks);
 		const ability = abilities.find(a => a.ability.sections.some(sec => sec.type === 'roll'))!.ability;
 
 		const used = PlayerHostLogic.receive(state, world, { kind: 'ability-use', abilityID: ability.id, rollState: RollState.Standard, targetIDs: [], actorID: 'pet' }, 'p-ann');
@@ -426,7 +426,7 @@ describe('PlayerHostLogic', () => {
 		const state = createJoined(world);
 
 		// As the goblin, at Keth: said by the director, as the goblin, with its own roll
-		const goblinAbility = PlayerRollLogic.getUsableAbilities(goblin, world.sourcebooks, []).find(a => a.ability.sections.some(sec => sec.type === 'roll'))!.ability;
+		const goblinAbility = PlayerRollLogic.getUsableAbilities(goblin, world.sourcebooks).find(a => a.ability.sections.some(sec => sec.type === 'roll'))!.ability;
 		const attacked = PlayerHostLogic.directorUseAbility(state, world, 'goblin', goblinAbility.id, RollState.Standard, map.id, [ 'm-keth' ]);
 		const entry = attacked.state.chatLog[0];
 		expect(entry.from.id).toBe(DIRECTOR_CHAT_ID);
@@ -508,7 +508,7 @@ describe('PlayerHostLogic', () => {
 		world.session.encounters.push(encounter);
 		const state = createJoined(world);
 
-		const strike = PlayerRollLogic.getUsableAbilities(minion, world.sourcebooks, []).map(a => a.ability).find(CaptainLogic.isStrike)!;
+		const strike = PlayerRollLogic.getUsableAbilities(minion, world.sourcebooks).map(a => a.ability).find(CaptainLogic.isStrike)!;
 		const used = () => PlayerHostLogic.directorUseAbility(state, world, 'minion', strike.id, RollState.Standard, 'no-map', []).state.chatLog[0].ability!.ability;
 
 		// Without a captain, it's the ability as written
@@ -516,7 +516,7 @@ describe('PlayerHostLogic', () => {
 
 		// With one, it's the ability with the captain's damage bonus
 		slot.state.captainID = 'captain';
-		expect(used()).toEqual(PlayerRollLogic.getUsableAbilities(CaptainLogic.applyBonus(minion), world.sourcebooks, []).map(a => a.ability).find(a => a.id === strike.id));
+		expect(used()).toEqual(PlayerRollLogic.getUsableAbilities(CaptainLogic.applyBonus(minion), world.sourcebooks).map(a => a.ability).find(a => a.id === strike.id));
 		expect(used()).not.toEqual(strike);
 	});
 
@@ -529,7 +529,7 @@ describe('PlayerHostLogic', () => {
 		const slot = { ...FactoryLogic.createEncounterSlot(source.id), monsters: [ minion ] };
 		const encounter = FactoryLogic.createEncounter();
 		encounter.groups.push({ ...FactoryLogic.createEncounterGroup(), slots: [ slot ] });
-		const strike = PlayerRollLogic.getUsableAbilities(minion, [], []).map(a => a.ability).find(CaptainLogic.isStrike)!;
+		const strike = PlayerRollLogic.getUsableAbilities(minion, []).map(a => a.ability).find(CaptainLogic.isStrike)!;
 
 		expect(CaptainLogic.getStartingRollState([ encounter ], minion, strike)).toBe(RollState.Standard);
 		slot.state.captainID = 'captain';
@@ -577,6 +577,7 @@ describe('PlayerHostLogic', () => {
 		const encounter = FactoryLogic.createEncounter();
 		const goblin = (id: string, might: number) => {
 			const monster = Utils.copy(MonsterData.angulotl.monsters[0]);
+			monster.stamina = 20;
 			monster.id = id;
 			monster.role.organization = MonsterOrganizationType.Platoon;
 			monster.characteristics = monster.characteristics.map(c => ({ ...c, value: c.characteristic === Characteristic.Might ? might : 0 }));

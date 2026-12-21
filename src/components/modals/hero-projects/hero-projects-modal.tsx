@@ -1,5 +1,6 @@
 import { Button, Divider, Drawer, Space } from 'antd';
-import { CaretDownOutlined, CaretUpOutlined, PlusOutlined } from '@ant-design/icons';
+import { CaretDownOutlined, CaretUpOutlined, EyeInvisibleOutlined, EyeOutlined, PlusOutlined } from '@ant-design/icons';
+import { ButtonGroup } from '@/components/controls/button-group/button-group';
 import { Collections } from '@/utils/collections';
 import { DangerButton } from '@/components/controls/danger-button/danger-button';
 import { Empty } from '@/components/controls/empty/empty';
@@ -17,6 +18,7 @@ import { ProjectLogic } from '@/logic/project-logic';
 import { ProjectPanel } from '@/components/panels/elements/project-panel/project-panel';
 import { ProjectSelectModal } from '@/components/modals/select/project-select/project-select-modal';
 import { RollModifierPanel } from '@/components/panels/roll-modifier-panel/roll-modifier-panel';
+import { SelectablePanel } from '@/components/controls/selectable-panel/selectable-panel';
 import { Sourcebook } from '@/models/sourcebook';
 import { Utils } from '@/utils/utils';
 import { useState } from 'react';
@@ -34,6 +36,8 @@ interface Props {
 export const HeroProjectsModal = (props: Props) => {
 	const [ hero, setHero ] = useState<Hero>(Utils.copy(props.hero));
 	const [ projectsVisible, setProjectsVisible ] = useState<boolean>(false);
+	// Project points are out of the way until the hero has some
+	const [ pointsVisible, setPointsVisible ] = useState<boolean>(() => HeroLogic.getProjectPoints(props.hero) > 0);
 
 	const setProjectPoints = (value: number) => {
 		const copy = Utils.copy(hero);
@@ -93,27 +97,39 @@ export const HeroProjectsModal = (props: Props) => {
 					<Space orientation='vertical' style={{ width: '100%', paddingBottom: '20px' }}>
 						<HeaderText
 							extra={
-								<Button type='text' icon={<PlusOutlined />} onClick={() => setProjectsVisible(true)} />
+								<ButtonGroup
+									buttons={[
+										{ type: 'button', icon: <PlusOutlined />, tooltip: 'Add a project', onClick: () => setProjectsVisible(true) },
+										{ type: 'button', icon: pointsVisible ? <EyeInvisibleOutlined /> : <EyeOutlined />, tooltip: pointsVisible ? 'Hide project points' : 'Show project points', onClick: () => setPointsVisible(!pointsVisible) }
+									]}
+								/>
 							}
 						>
 							Projects
 						</HeaderText>
-						<NumberSpin
-							label='Project Points'
-							value={hero.state.projectPoints}
-							steps={[ 1, 10 ]}
-							format={() => HeroLogic.getProjectPoints(hero).toString()}
-							onChange={setProjectPoints}
-						/>
 						{
-							rollModifiers.length > 0 ?
-								<div>
-									<HeaderText>Project Roll Modifiers</HeaderText>
-									{rollModifiers.map(f => <RollModifierPanel key={f.id} modifier={f} />)}
-								</div>
+							pointsVisible ?
+								<SelectablePanel>
+									<NumberSpin
+										style={{ paddingTop: '15px' }}
+										label='Project Points'
+										value={hero.state.projectPoints}
+										steps={[ 1, 10 ]}
+										format={() => HeroLogic.getProjectPoints(hero).toString()}
+										onChange={setProjectPoints}
+									/>
+								</SelectablePanel>
 								: null
 						}
-						<Divider />
+						{
+							rollModifiers.length > 0 ?
+								<>
+									<HeaderText>Project Roll Modifiers</HeaderText>
+									{rollModifiers.map(f => <RollModifierPanel key={f.id} modifier={f} />)}
+									<Divider />
+								</>
+								: null
+						}
 						{
 							hero.state.projects.map(project => (
 								<Expander

@@ -20,14 +20,15 @@ const encounters: HelpTopic = {
 	content: `
 Open the **Encounters** category of the Library to see your encounters, and the examples that come with the app. The list shows each encounter's difficulty, EV, and the party it was built for.
 
-An encounter has four tabs:
+An encounter has these tabs:
 
 * **Overview** - its description, its **difficulty** for your party, and its objective.
 * **Groups** - the monsters and terrain, group by group.
 * **Stat Blocks** - full stat blocks for everything in it.
+* **Treasure** - the items its monsters are carrying. This tab only appears when there are some.
 * **Malice** - the malice features the monsters can use.
 
-The difficulty is shown on a scale from trivial to extreme, along with the number of monsters, their total strength, and the victories the encounter is worth. It's calculated for the party under **Encounter / Montage Difficulty** in [Settings](#/help/settings) - either your active heroes, or a number and level of heroes you choose.
+The difficulty is shown on a scale from trivial to extreme, along with the number of monsters, their total strength, and the victories the encounter is worth. It's calculated for the party under **Encounter / Montage Difficulty** in [Settings](#/help/settings) - either the active heroes in one of your folders, or a number, level and victory count you choose.
 
 The **Minis** button lists the miniatures you'll need to run the encounter: how many of each monster, and their sizes.
 
@@ -58,7 +59,7 @@ At the top right, the difficulty bar shows the encounter's total EV against your
 
 Below that, the **Monsters** and **Terrain** tabs list everything in the Library. Search them, sort by name, EV or level, and click **+** to add one to the encounter - or drag it onto the group you want. **Preview** shows the finished encounter.
 
-The undo and redo buttons above the tabs step back and forward through your changes.
+The undo and redo buttons at the end of the left-hand tab bar step back and forward through your changes.
 `
 };
 
@@ -76,7 +77,7 @@ The new encounter is built for your party, as set under **Encounter / Montage Di
 
 You can also start from one of the **premade examples** in the same menu, which is added in the same way.
 
-To fill an encounter you've already started with random monsters, use the **Generate** button on the Monsters tab of the [encounter builder](#/help/encounter-builder).
+A new encounter with no monsters in it yet offers the same thing on the Monsters tab of the [encounter builder](#/help/encounter-builder): under **Start from a budget**, choose a difficulty and click **Generate**.
 `
 };
 
@@ -253,7 +254,7 @@ The app compares the encounter's strength against a **budget** for your party. E
 
 For example, four 1st-level heroes are worth 24 EV, so an encounter of 24 to 30 EV is standard for them.
 
-The difficulty bar in the [encounter builder](#/help/encounter-builder) shows where your encounter falls, and how much EV would move it up or down a step. An encounter's **objective** can change its difficulty as well; see [Encounter objectives](#/help/encounter-objectives).
+The difficulty bar in the [encounter builder](#/help/encounter-builder) shows where your encounter falls, and how much more EV would move it up a step; hover over a band to see its EV range. An encounter's **objective** can change its difficulty as well; see [Encounter objectives](#/help/encounter-objectives).
 
 **Which party?** Difficulty is worked out for the party under **Encounter / Montage Difficulty** in [Settings](#/help/settings). You can use the heroes in one of your folders, or just give a number of heroes, their level and their victories - useful when you're preparing for a group whose heroes aren't in the app. A hero with a retainer counts as an extra hero.
 
@@ -269,11 +270,11 @@ const encounterGroups: HelpTopic = {
 	content: `
 In an encounter, monsters are arranged into **groups**. A group takes its turn together - in **DRAW STEEL**, the director activates a group of monsters at a time - so it's worth putting monsters that will fight together in the same group.
 
-In the [encounter builder](#/help/encounter-builder), each group shows its total EV. Add a monster to a group by dragging it there, or by clicking **+**. While you're running the encounter you can also **duplicate** a group, or move monsters from one group to another.
+In the [encounter builder](#/help/encounter-builder), each group shows its total EV. Add a monster to a group by dragging it there, or by clicking **+**. The buttons on a group duplicate it, move it up or down, or delete it, and a monster's **...** menu moves or copies it to another group. You can do the same while you're running the encounter.
 
-**Minions** come in **squads**. When you add a minion, you get a squad of them; use **-** and **+** to change its size. While you're running the encounter, a squad shares a single stamina pool, and can be given a **captain** - another monster, who gives the squad the benefit listed in the minions' **With Captain** entry.
+**Minions** come in **squads**. When you add a minion, you get a squad of them; use **-** and **+** to change how many squads there are. To change the number of minions in a squad, click **Adjust** and open **Minion Count**. While you're running the encounter, a squad shares a single stamina pool, and can be given a **captain** - another monster, who gives the squad the benefit listed in the minions' **With Captain** entry.
 
-When you run the encounter, each group can also have:
+Click a group's **Edit Group** button (or open the group while you're running the encounter) to give it:
 
 * A **name** and a **colour** - the colour is used to ring the group's tokens on a tactical map, so you can tell your goblins apart.
 * A **faction** - enemy, or **ally**. Allies fight on the heroes' side, and take their turns during the heroes' part of the round.

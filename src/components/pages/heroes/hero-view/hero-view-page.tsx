@@ -1,7 +1,7 @@
 import { Alert, Button, Divider } from 'antd';
 import { AppFooter, FooterParams } from '@/components/panels/app-footer/app-footer';
 import { CloseOutlined, CopyOutlined, DeleteOutlined, EditOutlined, UploadOutlined } from '@ant-design/icons';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Ability } from '@/models/ability';
 import { Ancestry } from '@/models/ancestry';
 import { AppHeader } from '@/components/panels/app-header/app-header';
@@ -16,6 +16,7 @@ import { ErrorBoundary } from '@/components/controls/error-boundary/error-bounda
 import { Feature } from '@/models/feature';
 import { Fixture } from '@/models/fixture';
 import { Follower } from '@/models/follower';
+import { HERO_SAVE_DEBOUNCE_MS } from '@/hooks/use-persistence';
 import { Hero } from '@/models/hero';
 import { HeroClass } from '@/models/class';
 import { HeroModalType } from '@/enums/hero-modal-type';
@@ -64,6 +65,7 @@ interface Props {
 	showAbility: (ability: Ability, hero: Hero) => void;
 	showHeroState: (hero: Hero, type: HeroModalType) => void;
 	showHeroReference: (hero: Hero, page: RulesPage) => void;
+	updateHero: (hero: Hero) => void;
 	setNotes: (hero: Hero, value: string) => void;
 	onAddSquad: (hero: Hero, monster: Monster, count: number) => void;
 	onRemoveSquad: (hero: Hero, slotID: string) => void;
@@ -75,16 +77,35 @@ interface Props {
 	onSetControlledMonsterHidden: (hero: Hero, monster: Monster, value: boolean) => void;
 }
 
+// How long a change waits to be saved
+const SAVE_DELAY = HERO_SAVE_DEBOUNCE_MS;
+
 export const HeroViewPage = (props: Props) => {
 	const isSmall = useIsSmall();
 	const navigation = useNavigation();
 	const { heroID } = useParams<{ heroID: string }>();
 	const [ view, setView ] = useState<string>('modern');
 	const heroes = useHeroes();
-	const hero = useMemo(
+	const savedHero = useMemo(
 		() => heroes.find(h => h.id === heroID),
 		[ heroID, heroes ]
 	);
+
+	// What's changed on this page shows at once: saving is put off for a moment (so that a run of changes is saved once), and the saved hero only comes back after that.
+	// So the page shows its own copy, which gives way to the saved hero when that changes - and everything opened from here starts from that copy
+	const [ changedHero, setChangedHero ] = useState<Hero | undefined>(savedHero);
+	const changedAt = useRef<number>(0);
+	useEffect(() => {
+		// A save that was already on its way when something else was changed here is out of date: the newer change's own save follows it
+		const outOfDate = (Date.now() - changedAt.current) < SAVE_DELAY;
+		setChangedHero(current => outOfDate && current && (current.id === savedHero?.id) ? current : savedHero);
+	}, [ savedHero ]);
+	const updateHero = (changed: Hero) => {
+		changedAt.current = Date.now();
+		setChangedHero(changed);
+		props.updateHero(changed);
+	};
+	const hero = savedHero && changedHero && (changedHero.id === savedHero.id) ? changedHero : savedHero;
 	useTitle(hero?.name || 'Unnamed Hero');
 
 	// Remembered for the welcome page's recently viewed list
@@ -140,6 +161,7 @@ export const HeroViewPage = (props: Props) => {
 						onSelectAbility={ability => props.showAbility(ability, hero)}
 						onShowState={page => props.showHeroState(hero, page)}
 						onShowReference={page => props.showHeroReference(hero, page)}
+						onChange={updateHero}
 						onAddSquad={props.onAddSquad}
 						onRemoveSquad={props.onRemoveSquad}
 						onAddMonsterToSquad={props.onAddMonsterToSquad}
@@ -153,7 +175,7 @@ export const HeroViewPage = (props: Props) => {
 			case 'classic':
 				return (
 					<>
-						<div style={{ padding: '10px' }}>
+						<div className='classic-name'>
 							<NamePanel hero={hero} onShowState={page => props.showHeroState(hero, page)} />
 						</div>
 						<HeroSheetPage
@@ -175,11 +197,12 @@ export const HeroViewPage = (props: Props) => {
 				<AppHeader subheader='Hero'>
 					<ButtonGroup
 						buttons={[
-							{ type: 'button', label: isSmall ? undefined : 'Edit', icon: <EditOutlined />, onClick: () => navigation.goToHeroEdit(heroID!, 'details') },
-							{ type: 'button', label: isSmall ? undefined : 'Copy', icon: <CopyOutlined />, onClick: () => props.copyHero(hero) },
+							{ type: 'button', label: isSmall ? undefined : 'Edit', tooltip: 'Edit', icon: <EditOutlined />, onClick: () => navigation.goToHeroEdit(heroID!, 'details') },
+							{ type: 'button', label: isSmall ? undefined : 'Copy', tooltip: 'Copy', icon: <CopyOutlined />, onClick: () => props.copyHero(hero) },
 							{
 								type: 'dropdown',
 								label: isSmall ? undefined : 'Export',
+								tooltip: 'Export',
 								icon: <UploadOutlined />,
 								popover: (
 									<div style={{ width: '325px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
@@ -213,7 +236,7 @@ export const HeroViewPage = (props: Props) => {
 							},
 							{ type: 'danger', label: isSmall ? undefined : 'Delete', icon: <DeleteOutlined />, onClick: () => props.deleteHero(hero) },
 							{ type: 'control', control: <ViewSelector value={view} mode='hero' onChange={setView} /> },
-							{ type: 'button', label: isSmall ? undefined : 'Close', icon: <CloseOutlined />, onClick: () => navigation.goToHeroList(hero.folder) }
+							{ type: 'button', label: isSmall ? undefined : 'Close', tooltip: 'Close', icon: <CloseOutlined />, onClick: () => navigation.goToHeroList(hero.folder) }
 						]}
 					/>
 				</AppHeader>

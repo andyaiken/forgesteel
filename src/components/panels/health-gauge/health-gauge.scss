@@ -1,31 +1,128 @@
 .health-gauge {
-	width: 200px;
-	height: 180px;
-	padding-top: 10px;
-	position: relative;
+	--gauge-dying: #d0453b;
+	--gauge-winded: #d4a017;
+	--gauge-healthy: #3f9c5a;
+	--gauge-temp: var(--fs-accent);
+	// Small text in the accent colour; the accent itself is too dark to read on a dark surface
+	--gauge-temp-text: var(--fs-accent);
+
+	width: 100%;
+	color: var(--fs-text);
 	display: flex;
 	flex-direction: column;
-	align-items: center;
-	justify-content: center;
+	gap: 5px;
 
-	.stamina-temp-progress {
-		position: absolute;
-		transform: scale(1.6);
+
+	.gauge-summary {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 10px;
+
+		.gauge-value {
+			display: flex;
+			align-items: baseline;
+			flex-wrap: wrap;
+			gap: 4px 6px;
+
+			.gauge-number { font-size: 16px; font-weight: 700; color: var(--fs-text-strong); }
+			.gauge-max { font-size: 13px; color: var(--fs-text-muted); }
+			.gauge-temp { font-size: 12px; color: var(--gauge-temp-text); }
+		}
+
+		.gauge-state {
+			font-size: 14px;
+			font-weight: 700;
+
+			&.dying { color: var(--gauge-dying); }
+			&.winded { color: var(--gauge-winded); }
+			&.healthy { color: var(--gauge-healthy); }
+		}
 	}
 
-	.stamina-progress {
-		position: absolute;
-		transform: scale(1.3);
+	.gauge-track {
+		position: relative;
+		height: 12px;
+		margin-top: 4px;
+
+		.band {
+			position: absolute;
+			top: 2px;
+			height: 8px;
+			opacity: 0.35;
+			border-right: 2px solid var(--fs-surface);
+
+			&.dying { background: var(--gauge-dying); }
+			&.winded { background: var(--gauge-winded); }
+			&.healthy { background: var(--gauge-healthy); }
+			&.temp { background: var(--gauge-temp); }
+			&.current { opacity: 1; }
+
+			&:first-child { border-radius: 4px 0 0 4px; }
+			&:nth-last-child(2) { border-radius: 0 4px 4px 0; border-right: none; }
+			&:first-child:nth-last-child(2) { border-radius: 4px; }
+		}
+
+		.marker {
+			position: absolute;
+			top: -2px;
+			width: 4px;
+			height: 16px;
+			margin-left: -2px;
+			border-radius: 2px;
+			background: var(--fs-text-strong);
+			box-shadow: 0 0 0 2px var(--fs-surface);
+			transition: left 0.2s;
+		}
 	}
 
-	.recovery-progress {
-		position: absolute;
+	.gauge-ticks {
+		position: relative;
+		height: 14px;
+
+		.tick {
+			position: absolute;
+			transform: translateX(-50%);
+			font-size: 11px;
+			color: var(--fs-text-muted);
+
+			&:first-child { transform: none; }
+			&:last-child { transform: translateX(-100%); }
+		}
 	}
 
-	.gauge-info {
-		position: absolute;
-		text-align: center;
-		font-size: 13px;
-		color: var(--fs-text-strong);
+	.gauge-recoveries {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+
+		.pips {
+			flex: 1 1 0;
+			display: flex;
+			gap: 3px;
+
+			.pip {
+				flex: 1 1 0;
+				height: 8px;
+				border-radius: 2px;
+				background: var(--fs-accent);
+
+				&.used { opacity: 0.2; }
+			}
+		}
 	}
+
+	// Between the buttons that spend and regain a Recovery
+	.gauge-recoveries.spin-middle {
+		padding: 0 10px;
+	}
+
+	.gauge-controls {
+		margin-top: 5px;
+	}
+}
+
+// The same blue as links have in dark mode (antd's colorLink in app-theme.tsx)
+html[data-theme='dark'] .health-gauge {
+	--gauge-temp-text: #7ba7e0;
 }

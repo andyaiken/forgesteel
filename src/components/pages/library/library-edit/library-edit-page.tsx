@@ -431,8 +431,8 @@ export const LibraryEditPage = (props: Props) => {
 				<AppHeader subheader={getSubheader()}>
 					<ButtonGroup
 						buttons={[
-							{ type: 'button', label: isSmall ? undefined : 'Save Changes', icon: <SaveOutlined />, primary: true, disabled: !dirty || !element, onClick: () => props.saveChanges(kind!, sourcebookID!, element!, returnTo) },
-							{ type: 'button', label: isSmall ? undefined : 'Cancel', icon: <CloseOutlined />, onClick: () => returnTo ? navigation.goToEditorReturn(returnTo) : navigation.goToLibrary(kind!, elementID!, true) }
+							{ type: 'button', label: isSmall ? undefined : 'Save Changes', tooltip: 'Save Changes', icon: <SaveOutlined />, primary: true, disabled: !dirty || !element, onClick: () => props.saveChanges(kind!, sourcebookID!, element!, returnTo) },
+							{ type: 'button', label: isSmall ? undefined : 'Cancel', tooltip: 'Cancel', icon: <CloseOutlined />, onClick: () => returnTo ? navigation.goToEditorReturn(returnTo) : navigation.goToLibrary(kind!, elementID!, true) }
 						]}
 					/>
 				</AppHeader>

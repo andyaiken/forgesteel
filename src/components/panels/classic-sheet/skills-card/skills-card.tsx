@@ -1,6 +1,7 @@
 import { Flex } from 'antd';
 import { HeroSheet } from '@/models/classic-sheets/hero-sheet';
 import { LabeledBooleanField } from '@/components/panels/classic-sheet/components/labeled-field';
+import { RollLogic } from '@/logic/roll-logic';
 import { RollModifierMarker } from '@/components/controls/roll-modifier-marker/roll-modifier-marker';
 import { SheetFormatter } from '@/logic/classic-sheet/sheet-formatter';
 
@@ -27,6 +28,7 @@ export const SkillsCard = (props: Props) => {
 									const key = s.replaceAll(' ', '-');
 									const cancelled = character.cancelledSkills?.includes(s);
 									const rollModifiers = character.skillRollModifiers?.get(s) || [];
+									const rollModifier = RollLogic.combineModifiers(rollModifiers);
 									return (
 										<Flex key={`skill-list-${list}-item-${key}`}>
 											<LabeledBooleanField
@@ -34,7 +36,7 @@ export const SkillsCard = (props: Props) => {
 												label={SheetFormatter.getSkillAbbreviation(s)}
 												additionalClasses={cancelled ? [ 'cancelled' ] : undefined}
 											/>
-											{rollModifiers.length > 0 ? <RollModifierMarker modifier={rollModifiers[0]} multiple={rollModifiers.length > 1} /> : null}
+											{rollModifier ? <RollModifierMarker modifier={rollModifier} /> : null}
 										</Flex>
 									);
 								})

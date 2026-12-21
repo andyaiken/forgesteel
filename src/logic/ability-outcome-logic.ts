@@ -235,14 +235,18 @@ export class AbilityOutcomeLogic {
 		if (encounter) {
 			const hero = encounter.heroes.find(h => h.id === content.id);
 			if (hero) {
-				AbilityOutcomeLogic.applyToState(damage, conditions, hero.state);
+				AbilityOutcomeLogic.applyToState(damage, conditions, hero.state, HeroLogic.getStamina(hero) - HeroLogic.getDeadThreshold(hero));
 				return { session: copy };
 			}
 			const slot = AbilityOutcomeLogic.getSlot(encounter, content.id);
 			const monster = slot ? slot.monsters.find(m => m.id === content.id) : undefined;
 			if (slot && monster) {
 				// Minions share their squad's stamina and conditions
-				AbilityOutcomeLogic.applyToState(damage, conditions, (monster.role.organization === MonsterOrganizationType.Minion) ? slot.state : monster.state);
+				if (monster.role.organization === MonsterOrganizationType.Minion) {
+					AbilityOutcomeLogic.applyToState(damage, conditions, slot.state, MonsterLogic.getMinionSquadStamina(slot));
+				} else {
+					AbilityOutcomeLogic.applyToState(damage, conditions, monster.state, MonsterLogic.getStamina(monster));
+				}
 				return { session: copy };
 			}
 		}
@@ -250,7 +254,7 @@ export class AbilityOutcomeLogic {
 		const hero = heroes.find(h => h.id === content.id);
 		if (hero) {
 			const changed = Utils.copy(hero);
-			AbilityOutcomeLogic.applyToState(damage, conditions, changed.state);
+			AbilityOutcomeLogic.applyToState(damage, conditions, changed.state, HeroLogic.getStamina(changed) - HeroLogic.getDeadThreshold(changed));
 			return { hero: changed };
 		}
 		return null;
@@ -261,12 +265,12 @@ export class AbilityOutcomeLogic {
 			.find(s => s.monsters.some(m => m.id === monsterID));
 	};
 
-	// Damage comes off temporary stamina first; a condition the creature already has isn't added again
-	private static applyToState = (damage: ChatOutcomeDamage[], conditions: ChatOutcomeCondition[], state: { staminaDamage: number, staminaTemp: number, conditions: Hero['state']['conditions'] }) => {
+	// Damage comes off temporary stamina first, and stops at the most the creature can take (maxDamage; 0 for a creature with no Stamina worked out yet, which has no limit); a condition the creature already has isn't added again
+	private static applyToState = (damage: ChatOutcomeDamage[], conditions: ChatOutcomeCondition[], state: { staminaDamage: number, staminaTemp: number, conditions: Hero['state']['conditions'] }, maxDamage: number) => {
 		damage.forEach(d => {
 			const toTemp = Math.min(d.amount, state.staminaTemp);
 			state.staminaTemp -= toTemp;
-			state.staminaDamage += d.amount - toTemp;
+			state.staminaDamage = (maxDamage > 0) ? Math.min(state.staminaDamage + d.amount - toTemp, Math.max(maxDamage, state.staminaDamage)) : state.staminaDamage + d.amount - toTemp;
 		});
 		conditions
 			.filter(c => !state.conditions.some(existing => existing.type === c.type))

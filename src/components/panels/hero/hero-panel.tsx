@@ -173,10 +173,16 @@ export const HeroPanel = (props: Props) => {
 	}, [ showNowDrawer ]);
 	// In the sidebar on the right the vitals scroll away with everything under them. As each one's number goes out of sight (Stamina, then Recoveries, then each heroic resource), it joins a one-line summary at the top
 	const vitalsRef = useRef<HTMLDivElement>(null);
-	const railRef = useRef<HTMLDivElement>(null);
+	const railRef = useRef<HTMLDivElement | null>(null);
 	const summaryRef = useRef<HTMLDivElement>(null);
 	const [ vitalsGone, setVitalsGone ] = useState<string[]>([]);
 	const vitalsCollapsed = vitalsGone.length > 0;
+	// The sidebar is only there while there's room for it, and what has gone out of sight is only worked out when it's scrolled.
+	// So when one goes, what had gone out of sight in it is forgotten: the next starts at its top, with all of the vitals showing
+	const setRailElement = useCallback((element: HTMLDivElement | null) => {
+		railRef.current = element;
+		setVitalsGone(gone => gone.length > 0 ? [] : gone);
+	}, []);
 	const onScrollRail = () => {
 		if (railRef.current && vitalsRef.current) {
 			// A number is out of sight once the heading it's in has gone off the top, or under the summary if that's there.
@@ -474,7 +480,7 @@ export const HeroPanel = (props: Props) => {
 						// Vitals, resources and what's going on now scroll together; a summary of the vitals stays at the top once they've gone
 							isDocked ?
 								<div className='hero-rail'>
-									<div className='rail-scroll' ref={railRef} onScroll={onScrollRail}>
+									<div className='rail-scroll' ref={setRailElement} onScroll={onScrollRail}>
 										<div className={vitalsCollapsed ? 'rail-summary shown' : 'rail-summary'} aria-hidden={!vitalsCollapsed}>
 											<div className='rail-summary-content' ref={summaryRef}>
 												{getVitals('summary')}

@@ -105,7 +105,7 @@ export const manticore: MonsterGroup = {
 				FactoryLogic.feature.createAbility({
 					ability: FactoryLogic.createAbility({
 						id: 'manticore-feature-3',
-						name: 'Carniverous Bite',
+						name: 'Carnivorous Bite',
 						type: FactoryLogic.type.createMain(),
 						keywords: [ AbilityKeyword.Melee, AbilityKeyword.Strike, AbilityKeyword.Weapon ],
 						distance: [ FactoryLogic.distance.createMelee() ],

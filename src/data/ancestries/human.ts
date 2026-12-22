@@ -36,16 +36,16 @@ export const human: Ancestry = {
 				{
 					feature: FactoryLogic.feature.createMultiple({
 						id: 'human-feature-2-2',
-						name: 'Perseverence',
+						name: 'Perseverance',
 						features: [
 							FactoryLogic.feature.create({
 								id: 'human-feature-2-2a',
-								name: 'Perseverence',
+								name: 'Perseverance',
 								description: 'When you are slowed, your speed is reduced to 3 instead of 2.'
 							}),
 							FactoryLogic.feature.createRollModifier({
 								id: 'human-feature-2-2b',
-								name: 'Perseverence',
+								name: 'Perseverance',
 								modifier: RollModifierType.Edge,
 								skills: [ 'Endurance' ]
 							})

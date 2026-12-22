@@ -444,7 +444,7 @@ This ability becomes a free triggered action if the target was a minion (either 
 						FactoryLogic.createSummon({
 							monster: FactoryLogic.createMonster({
 								id: 'summoner-4-2-2a',
-								name: 'Assursed Mummy',
+								name: 'Accursed Mummy',
 								description: 'The preserved dead, bound for eternal rest, know only violence when robbed of their future. Accursed mummies use their wrappings to bind others to the same fate.',
 								level: 0,
 								role: FactoryLogic.createMonsterRole(MonsterOrganizationType.Minion, MonsterRoleType.Hexer),
@@ -565,7 +565,7 @@ This ability becomes a free triggered action if the target was a minion (either 
 							monster: FactoryLogic.createMonster({
 								id: 'summoner-4-2-2c',
 								name: 'Phase Ghoul',
-								description: 'Phase ghouls are bilocated undead caught between two different manifolds, rapidly flickering between them. They almost appear transparent save for their long, bright blue tongues that appears to lag behind their movements by a full second.',
+								description: 'Phase ghouls are bilocated undead caught between two different manifolds, rapidly flickering between them. They almost appear transparent save for their long, bright blue tongues that appear to lag behind their movements by a full second.',
 								level: 0,
 								role: FactoryLogic.createMonsterRole(MonsterOrganizationType.Minion, MonsterRoleType.Harrier),
 								keywords: [ 'Undead' ],
@@ -692,7 +692,7 @@ After you stop channeling their spirit, you can’t use this feature to channel 
 							monster: FactoryLogic.createMonster({
 								id: 'summoner-4-5-3b',
 								name: 'Phantom of the Ripper',
-								description: 'These phantoms puppet the remnants of their corporeal forms. Unlike other spirits, the ripper tears the reality around them and leaves behind distorted or uneven “bumps” in the air, which can affect stone, metal, and flesh',
+								description: 'These phantoms puppet the remnants of their corporeal forms. Unlike other spirits, the ripper tears the reality around them and leaves behind distorted or uneven “bumps” in the air, which can affect stone, metal, and flesh.',
 								level: 0,
 								role: FactoryLogic.createMonsterRole(MonsterOrganizationType.Minion, MonsterRoleType.Ambusher),
 								keywords: [ 'Undead' ],

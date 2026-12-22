@@ -116,7 +116,7 @@ The effects that surround an omen dragon also mean that new life cannot begin. C
 				}),
 				FactoryLogic.feature.create({
 					id: 'dragon-omen-feature-3b',
-					name: 'Stagmant Wyrmscale Aura',
+					name: 'Stagnant Wyrmscale Aura',
 					description: 'The dragon’s scales create a 4 aura of supernatural stagnancy around them. The area is difficult terrain for enemies, and no creature except the omen dragon can regain Stamina while in the area. Any creature dragonsealed by the omen dragon who starts their turn in the dragon’s aura and doesn’t have a Deathcount gains a Deathcount of 12.'
 				}),
 				FactoryLogic.feature.createAbility({

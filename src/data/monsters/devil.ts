@@ -52,7 +52,7 @@ When an NPC devil is ready to make an offer, divide their interest by 2 to get t
 		{
 			id: 'devil-info-6',
 			name: 'Devil Languages',
-			description: 'Most devils speak Anjal and Caelian, among other languages. The more powerful a devil, the more languages they learn in order to more easily make ironclad contracts with a wide variety of people and cultures. Outside of rare circumstances, devils are always willing to negotiate, ever desiring to twist a situation in their favor.'
+			description: 'Most devils speak Anjali and Caelian, among other languages. The more powerful a devil, the more languages they learn in order to more easily make ironclad contracts with a wide variety of people and cultures. Outside of rare circumstances, devils are always willing to negotiate, ever desiring to twist a situation in their favor.'
 		},
 		{
 			id: 'devil-info-7',
@@ -72,7 +72,7 @@ The following are samples of the wonders that a devil can offer—to only the mo
 	malice: [
 		FactoryLogic.feature.createMalice({
 			id: 'devil-malice-1',
-			name: 'Bureucratic Tape',
+			name: 'Bureaucratic Tape',
 			cost: 3,
 			icon: StatBlockIcon.Self,
 			sections: [
@@ -778,7 +778,7 @@ The following are samples of the wonders that a devil can offer—to only the mo
 				FactoryLogic.feature.createAbility({
 					ability: FactoryLogic.createAbility({
 						id: 'devil-8-feature-9',
-						name: 'Deceptive Strategem',
+						name: 'Deceptive Stratagem',
 						type: FactoryLogic.type.createVillainAction(3),
 						keywords: [ AbilityKeyword.Magic, AbilityKeyword.Ranged ],
 						distance: [ FactoryLogic.distance.createRanged(12) ],

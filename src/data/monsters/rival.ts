@@ -259,8 +259,8 @@ Rivals are NPCs built around the mechanics of seven of the classes in Draw Steel
 							FactoryLogic.createAbilitySectionRoll(FactoryLogic.createPowerRoll({
 								bonus: 2,
 								tier1: '7 damage; push 1',
-								tier2: '10 damage; push 2',
-								tier3: '13 damage; push 3'
+								tier2: '11 damage; push 2',
+								tier3: '14 damage; push 3'
 							})),
 							FactoryLogic.createAbilitySectionSpend({
 								value: 2,
@@ -452,8 +452,8 @@ Rivals are NPCs built around the mechanics of seven of the classes in Draw Steel
 							FactoryLogic.createAbilitySectionRoll(FactoryLogic.createPowerRoll({
 								bonus: 2,
 								tier1: '7 damage',
-								tier2: '10 damage',
-								tier3: '13 damage'
+								tier2: '11 damage',
+								tier3: '14 damage'
 							})),
 							FactoryLogic.createAbilitySectionSpend({
 								value: 2,

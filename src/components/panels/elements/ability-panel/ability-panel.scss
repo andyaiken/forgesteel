@@ -1,4 +1,5 @@
 @use '../../../../style/ability-colors';
+@use '../../../../style/signature-display';
 
 .ability-panel {
 	// A stacking context of its own, so the villain action number can sit behind the content
@@ -147,12 +148,13 @@
 	}
 }
 
-// Signature abilities get a gold frame, and abilities that cost a heroic resource a faint
-// outline in their action colour, so what is free to use stands out without reading the pill.
+// Signature abilities get a gold frame (and, if the Signature Display option asks for one, a sheen),
+// and abilities that cost a heroic resource a faint outline in their action colour, so what is free
+// to use stands out without reading the pill.
 // A selected card keeps its accent border.
 .selectable-panel:not(.selected):has(> .ability-panel[data-cost='signature']) {
-	border-color: ability-colors.$signature-gold;
-	box-shadow: var(--fs-shadow-raised), inset 0 0 0 1px #{rgba(ability-colors.$signature-gold, 0.35)};
+	@include signature-display.edge(var(--fs-shadow-raised));
+	@include signature-display.foil($padding: 4px 19px 19px 19px, $glow-height: 160px, $shadow: var(--fs-shadow-raised), $hover: '.selectable:hover', $tilt: true);
 }
 
 .selectable-panel:not(.selected):has(> .ability-panel[data-cost='resource'][data-usage]) {

@@ -6,6 +6,8 @@ export interface Options {
 	cookieConsent: boolean;
 	showDataSource: boolean;
 	show3DDice: boolean;
+	// How a signature ability's card is picked out from the rest
+	signatureDisplay: 'none' | 'gold edge' | 'gilt' | 'foil';
 	// Hero
 	shownStandardAbilities: string[];
 	xpPerLevel: number;

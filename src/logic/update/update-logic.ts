@@ -797,6 +797,10 @@ export class UpdateLogic {
 		delete removed.compactView;
 		delete removed.showSkillsInGroups;
 
+		if (options.signatureDisplay === undefined) {
+			options.signatureDisplay = 'gold edge';
+		}
+
 		if (options.abilityWidth === undefined) {
 			options.abilityWidth = PanelWidth.Medium;
 		}

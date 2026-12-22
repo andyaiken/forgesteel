@@ -9,6 +9,7 @@ import { Session } from '@/models/session';
 import { Sourcebook } from '@/models/sourcebook';
 import { SourcebookLogic } from '@/logic/sourcebook-logic';
 import { Utils } from '@/utils/utils';
+import { useSignatureDisplay } from '@/hooks/use-signature-display';
 
 interface DataManagerDispatchers {
 	options: ActionDispatch<[ ReducerAction<Options> ]>;
@@ -164,6 +165,8 @@ export function DataManagerProvider(props: PropsWithChildren<DataManagerProps>) 
 		() => SourcebookLogic.getSourcebooks(builtInSourcebooks, sourcebooks),
 		[ builtInSourcebooks, sourcebooks ]
 	);
+
+	useSignatureDisplay(options.signatureDisplay);
 
 	const dataManager = new DataManager(dataService, {
 		options: optionsDispatch,

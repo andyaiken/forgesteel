@@ -51,7 +51,7 @@ export const AbilityPickList = (props: Props) => {
 					<b>{ability.name || 'Unnamed Ability'}</b>
 					{
 						ability.cost === 'signature' ?
-							<Pill>Signature</Pill>
+							<Pill className='signature'>Signature</Pill>
 							:
 							(cost > 0) ? <ResourcePill value={cost} repeatable={ability.repeatable} /> : null
 					}

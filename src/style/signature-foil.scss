@@ -1,0 +1,36 @@
+// What the gilt and foil finishes of a signature ability's card share across the whole document.
+// The finishes themselves are the mixins in signature-display.scss.
+
+// Where the light falls on a card, and the angle the foil of its frame is turned to.
+// Registered so that the idle drift can animate them.
+@property --foil-x { syntax: '<percentage>'; inherits: true; initial-value: 30%; }
+@property --foil-y { syntax: '<percentage>'; inherits: true; initial-value: 10%; }
+@property --foil-angle { syntax: '<angle>'; inherits: true; initial-value: 20deg; }
+
+// The foil darkens a white card and lightens a dark one
+:root {
+	--foil-blend: multiply;
+	--foil-holo-alpha: 0.42;
+	--foil-band-tint: 214, 168, 60;
+	--foil-band-tint-alpha: 0.3;
+	--foil-band-core-alpha: 0;
+	--foil-glitter-color: rgb(190, 140, 30);
+	--foil-glitter-alpha: 0.55;
+}
+
+html[data-theme='dark'] {
+	--foil-blend: screen;
+	--foil-holo-alpha: 0.3;
+	--foil-band-tint: 255, 214, 130;
+	--foil-band-tint-alpha: 0.16;
+	--foil-band-core-alpha: 0.22;
+	--foil-glitter-color: rgb(255, 240, 200);
+	--foil-glitter-alpha: 0.7;
+}
+
+// With no pointer on a card, the light drifts by itself: slowly, and only a little way either side of where it rests
+@keyframes foil-drift {
+	0% { --foil-x: 30%; --foil-y: 10%; --foil-angle: 0deg; }
+	50% { --foil-x: 62%; --foil-y: 32%; --foil-angle: 50deg; }
+	100% { --foil-x: 30%; --foil-y: 10%; --foil-angle: 0deg; }
+}

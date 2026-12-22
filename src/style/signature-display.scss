@@ -1,0 +1,171 @@
+@use 'ability-colors';
+
+// How a signature ability's card is picked out, as the Signature Display option asks.
+// The option is on the document as html[data-signature]: 'none', 'gold-edge', 'gilt' or 'foil'.
+//
+// Gilt is a frame of gold foil with a band of light across the card; foil is the same in holographic foil,
+// with bands of colour and a grain of glitter behind what's written on the card.
+// use-signature-display keeps --foil-x, --foil-y and --foil-angle on the card under the pointer (and marks it
+// data-foil-live, which stops the idle drift) or, on a device that reports its tilt, on every card.
+// What the whole document needs for these (the properties, theme values and drift) is in signature-foil.scss.
+
+$gold: ability-colors.$signature-gold;
+
+$gold-foil: #8c6a26, #f7e7ae 8%, #c9a252 17%, #fff8dc 25%, #a97f2e 34%, #e8c878 46%, #8c6a26 55%, #f3dc98 66%, #c9a252 76%, #fff3c9 85%, #8c6a26;
+// Holographic foil picks up pinks, blues and greens
+$holo-foil: #b8902f, #ffe9a8 8%, #ff9fd0 16%, #fff8dc 24%, #8fe3ff 33%, #e8c878 44%, #b79bff 54%, #f3dc98 65%, #8ff0c0 75%, #fff3c9 85%, #b8902f;
+
+$noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.95' numOctaves='2' seed='4'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 14 0 0 0 -8.6'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+
+/// The plain gold frame, with its faint line inside: the 'gold-edge' display.
+@mixin edge($shadow: null) {
+	html[data-signature='gold-edge'] & {
+		border-color: $gold;
+
+		@if $shadow {
+			box-shadow: $shadow, inset 0 0 0 1px #{rgba($gold, 0.35)};
+		} @else {
+			box-shadow: inset 0 0 0 1px #{rgba($gold, 0.35)};
+		}
+	}
+}
+
+/// The 'gilt' and 'foil' displays.
+/// The card's own ::before (the glow in its action's colour) and ::after are taken over for the foil's layers,
+/// so the glow is drawn in the card's background instead: $glow-height is how far down the card it reaches.
+/// $padding is the card's padding, which loses 1px to the wider frame.
+/// $hover is the selector (relative to the card) under which its surface takes the accent wash.
+@mixin foil($padding, $glow-height, $shadow: null, $hover: null, $tilt: false) {
+	html[data-signature='gilt'] &,
+	html[data-signature='foil'] & {
+		--foil-surface: var(--fs-surface-raised);
+		--foil-frame: #{$gold-foil};
+		--foil-band-strength: 1;
+
+		position: relative;
+		// A stacking context, so the layers sit behind the text
+		z-index: 0;
+		overflow: hidden;
+		border: 2px solid transparent;
+		padding: $padding;
+		background:
+			// A band of light across the card
+			linear-gradient(
+				112deg,
+				transparent 36%,
+				rgba(var(--foil-band-tint), calc(var(--foil-band-tint-alpha) * var(--foil-band-strength))) 45%,
+				rgba(255, 246, 215, calc(var(--foil-band-core-alpha) * var(--foil-band-strength))) 50%,
+				rgba(var(--foil-band-tint), calc(var(--foil-band-tint-alpha) * var(--foil-band-strength))) 55%,
+				transparent 64%
+			) calc(100% - var(--foil-x)) 50% / 300% 100% no-repeat padding-box,
+			// The glow in the colour of the ability's action
+			linear-gradient(90deg, transparent, var(--ability-glow-edge, transparent) 50%, transparent) top / 100% 2px no-repeat padding-box,
+			radial-gradient(130% #{$glow-height} at 50% 0, var(--ability-glow, transparent), transparent) padding-box,
+			linear-gradient(var(--foil-surface), var(--foil-surface)) padding-box,
+			// The frame
+			conic-gradient(from var(--foil-angle), var(--foil-frame)) border-box;
+		animation: foil-drift 24s ease-in-out infinite;
+
+		@if $shadow {
+			box-shadow: $shadow, 0 0 14px #{rgba($gold, 0.22)};
+		} @else {
+			box-shadow: 0 0 10px #{rgba($gold, 0.22)};
+		}
+
+		@if $tilt {
+			transition: transform 0.18s ease-out;
+		}
+
+		@if $hover {
+			&#{$hover} {
+				--foil-surface: var(--fs-accent-wash);
+			}
+		}
+
+		// The inline values from the pointer would otherwise be overridden by the drift
+		&[data-foil-live] {
+			animation: none;
+
+			@if $tilt {
+				// The card leans towards the pointer
+				transform: perspective(1100px) rotateX(calc(var(--foil-tilt-y, 0) * -4deg)) rotateY(calc(var(--foil-tilt-x, 0) * 4deg));
+			}
+		}
+
+		&::before {
+			content: none;
+		}
+
+		// The Signature pill, stamped in the same gold
+		.pill.signature {
+			border-color: #8c6a26;
+			color: #3f2d06;
+			background: linear-gradient(calc(var(--foil-angle) + 100deg), #c9a252, #f7e7ae 30%, #c9a252 50%, #fff3c9 70%, #b08a34);
+			text-shadow: 0 1px 0 rgba(255, 255, 255, 0.4);
+		}
+
+		@media (prefers-reduced-motion: reduce) {
+			animation: none;
+			transform: none;
+		}
+
+		@media print {
+			animation: none;
+			transform: none;
+		}
+	}
+
+	html[data-signature='foil'] & {
+		--foil-frame: #{$holo-foil};
+		// The band is fainter under the colours
+		--foil-band-strength: 0.6;
+
+		&::before,
+		&::after {
+			content: '';
+			position: absolute;
+			inset: 0;
+			z-index: -1;
+			border-radius: inherit;
+			pointer-events: none;
+		}
+
+		// Bands of colour, strongest where the light falls
+		&::before {
+			background:
+				repeating-linear-gradient(
+					112deg,
+					hsl(350 90% 66%) 0%,
+					hsl(40 95% 62%) 7%,
+					hsl(140 70% 58%) 14%,
+					hsl(190 90% 60%) 21%,
+					hsl(250 85% 70%) 28%,
+					hsl(310 85% 68%) 35%,
+					hsl(350 90% 66%) 42%
+				) var(--foil-x) var(--foil-y) / 240% 240%;
+			mix-blend-mode: var(--foil-blend);
+			opacity: var(--foil-holo-alpha);
+			-webkit-mask-image: radial-gradient(120% 90% at var(--foil-x) var(--foil-y), #000 0%, rgba(0, 0, 0, 0.55) 35%, rgba(0, 0, 0, 0.18) 75%);
+			mask-image: radial-gradient(120% 90% at var(--foil-x) var(--foil-y), #000 0%, rgba(0, 0, 0, 0.55) 35%, rgba(0, 0, 0, 0.18) 75%);
+		}
+
+		// A grain of glitter, lit only near the light
+		&::after {
+			--foil-spot: radial-gradient(60% 45% at var(--foil-x) var(--foil-y), #000 0%, rgba(0, 0, 0, 0.35) 50%, transparent 100%);
+
+			background: var(--foil-glitter-color);
+			opacity: var(--foil-glitter-alpha);
+			-webkit-mask-image: #{$noise}, var(--foil-spot);
+			mask-image: #{$noise}, var(--foil-spot);
+			-webkit-mask-composite: source-in;
+			mask-composite: intersect;
+		}
+
+		@media print {
+			&::before,
+			&::after {
+				display: none;
+			}
+		}
+	}
+}

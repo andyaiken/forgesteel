@@ -1249,6 +1249,7 @@ export class FactoryLogic {
 			cookieConsent: false,
 			showDataSource: false,
 			show3DDice: true,
+			signatureDisplay: 'gold edge',
 			// Hero
 			shownStandardAbilities: [],
 			xpPerLevel: 16,

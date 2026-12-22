@@ -212,7 +212,7 @@ export const AbilityPanel = (props: Props) => {
 	const getRibbon = () => {
 		if (isSignature) {
 			return (
-				<Pill>Signature</Pill>
+				<Pill className='signature'>Signature</Pill>
 			);
 		}
 

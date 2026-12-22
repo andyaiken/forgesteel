@@ -1,4 +1,5 @@
 @use '../../../style/ability-colors';
+@use '../../../style/signature-display';
 
 .ability-pick-list {
 	display: flex;
@@ -52,8 +53,8 @@
 		}
 
 		&[data-cost='signature'] {
-			border-color: ability-colors.$signature-gold;
-			box-shadow: inset 0 0 0 1px #{rgba(ability-colors.$signature-gold, 0.35)};
+			@include signature-display.edge();
+			@include signature-display.foil($padding: 7px 9px, $glow-height: 60px);
 		}
 
 		&[data-cost='resource'][data-usage] {

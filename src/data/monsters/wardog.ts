@@ -3059,7 +3059,7 @@ These monstrous war dogs are developed to fulfill specific roles and combat nich
 				FactoryLogic.feature.createAbility({
 					ability: FactoryLogic.createAbility({
 						id: 'wardog-4th-7-feature-5',
-						name: 'Vengence for the Slain',
+						name: 'Vengeance for the Slain',
 						type: FactoryLogic.type.createTrigger('A war dog within distance is made winded or reduced to 0 Stamina', { free: true }),
 						keywords: [ AbilityKeyword.Ranged ],
 						distance: [ FactoryLogic.distance.createRanged(10) ],

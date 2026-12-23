@@ -18,7 +18,7 @@ const scion: HeroClass = {
 
 You were deemed worthy of a secret Art known only to a chosen few, allowing you to weave steel and magic into a single, fluid dance. Passed down through an unbroken chain of master and disciple, this ancient discipline was entrusted to you, its esoteric techniques guiding you toward the cultivation of Balance: a harmonious alignment of movement, feeling, and intent.
 
-As a Scion, you are the the quiet before the storm. You move like the wind, and strike as lightning. Your flexibility is unmatched - each blow empowered to suit the moment, whether to debilitate foes, or bring their end closer still. The battlefield is a canvas upon which you paint your masterpiece, and your Art is your brush.`,
+As a Scion, you are the quiet before the storm. You move like the wind, and strike as lightning. Your flexibility is unmatched - each blow empowered to suit the moment, whether to debilitate foes, or bring their end closer still. The battlefield is a canvas upon which you paint your masterpiece, and your Art is your brush.`,
 	type: 'standard',
 	subclassName: 'Art',
 	subclassCount: 1,
@@ -73,7 +73,7 @@ As a Scion, you are the the quiet before the storm. You move like the wind, and 
 				FactoryLogic.feature.createKitChoice({
 					id: 'scion-kit-choice',
 					name: 'Kit',
-					description: 'You can use and the gain the benefits of a kit.'
+					description: 'You can use and gain the benefits of a kit.'
 				}),
 				FactoryLogic.feature.createSkillChoice({
 					id: 'scion-skill-choice-1',
@@ -664,7 +664,7 @@ You cannot use Enweave more than twice before applying its effect to an ability.
 														tier3: '23 + A damage'
 													})
 												),
-												FactoryLogic.createAbilitySectionText('You may teleport to up to 15 squares before this strike.')
+												FactoryLogic.createAbilitySectionText('You may teleport up to 15 squares before this strike.')
 											]
 										})
 									}),

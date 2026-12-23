@@ -697,7 +697,7 @@ You have a piece of magic jewelry, such as a signet ring. As a maneuver, you can
 			FactoryLogic.feature.create({
 				id: 'comp-frostheart-b',
 				name: 'Frostheart Benefit',
-				description: 'Whwhenever you make a strike that deals untyped damage, that strike can deal cold damage instead.'
+				description: 'Whenever you make a strike that deals untyped damage, that strike can deal cold damage instead.'
 			}),
 			FactoryLogic.feature.createDamageModifier({
 				id: 'comp-frostheart-mods',

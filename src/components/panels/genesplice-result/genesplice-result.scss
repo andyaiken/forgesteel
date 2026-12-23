@@ -1,0 +1,91 @@
+.genesplice-result {
+	container-type: inline-size;
+	border-radius: 10px;
+	padding: 10px 15px;
+	background-color: color-mix(in srgb, currentColor 6%, transparent);
+
+	.genesplice-result-title {
+		margin-bottom: 6px;
+		font-weight: 600;
+	}
+
+	.genesplice-line {
+		display: grid;
+		grid-template-columns: 100px minmax(0, 1fr) 20px minmax(0, 1fr) minmax(0, 1.6fr);
+		align-items: baseline;
+		gap: 6px;
+		padding: 3px 0;
+		// Each line arrives a little after the one above it
+		animation: genesplice-line-in 250ms ease-out both;
+		animation-delay: calc(var(--line-order) * 60ms);
+
+		.line-label {
+			font-size: 12px;
+			opacity: 0.7;
+		}
+
+		.line-from {
+			text-align: right;
+			opacity: 0.6;
+			text-decoration: line-through;
+		}
+
+		.line-arrow {
+			text-align: center;
+			opacity: 0.5;
+		}
+
+		.line-to {
+			font-weight: 600;
+		}
+
+		.line-donor {
+			font-size: 12px;
+			opacity: 0.7;
+			overflow: hidden;
+			text-overflow: ellipsis;
+			white-space: nowrap;
+		}
+	}
+
+	.genesplice-note {
+		display: block;
+		margin-top: 4px;
+		font-size: 12px;
+		opacity: 0.7;
+	}
+}
+
+// In a narrow column, the monster it came from goes on a line of its own, under the values
+@container (max-width: 440px) {
+	.genesplice-result .genesplice-line:not(.genesplice-note) {
+		grid-template-columns: 80px minmax(0, 1fr) 20px minmax(0, 1.4fr);
+
+		.line-donor {
+			grid-column: 2 / -1;
+			text-align: right;
+		}
+	}
+}
+
+// The slide is a flourish, so it needs the Motion option at full
+:root[data-motion='full'] .genesplice-result .genesplice-line {
+	animation-name: genesplice-line-slide;
+}
+
+:root[data-motion='off'] .genesplice-result .genesplice-line {
+	animation: none;
+}
+
+@keyframes genesplice-line-in {
+	from {
+		opacity: 0;
+	}
+}
+
+@keyframes genesplice-line-slide {
+	from {
+		opacity: 0;
+		transform: translateX(-12px);
+	}
+}

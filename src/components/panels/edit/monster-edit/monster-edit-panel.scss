@@ -30,3 +30,138 @@
 		box-shadow: var(--fs-shadow-ambient);
 	}
 }
+
+// The count of stats that are out of line with what's suggested, on the Suggested Statistics tab
+.suggested-stats-tab {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+
+	.out-of-line-count {
+		min-width: 18px;
+		padding: 0 5px;
+		border-radius: 9px;
+		font-size: 11px;
+		font-weight: 600;
+		line-height: 18px;
+		text-align: center;
+		color: white;
+
+		// The app's amber and red for middling and bad (see utils/scale-colors)
+		&.warning {
+			background-color: #d4a017;
+		}
+
+		&.failure {
+			background-color: #d0453b;
+		}
+
+		&.changed {
+			animation: out-of-line-changed 250ms ease-out both;
+		}
+	}
+}
+
+// The pop is a flourish, so it needs the Motion option at full
+:root[data-motion='full'] .suggested-stats-tab .out-of-line-count.changed {
+	animation-name: out-of-line-popped;
+	animation-duration: 350ms;
+}
+
+:root[data-motion='off'] .suggested-stats-tab .out-of-line-count.changed {
+	animation: none;
+}
+
+@keyframes out-of-line-changed {
+	from {
+		opacity: 0.3;
+	}
+}
+
+@keyframes out-of-line-popped {
+	0% {
+		transform: scale(1);
+		opacity: 0.3;
+	}
+
+	50% {
+		transform: scale(1.4);
+		opacity: 1;
+	}
+
+	100% {
+		transform: scale(1);
+	}
+}
+
+// The size controls, with the footprint they give beside them
+.monster-edit-panel .size-edit {
+	display: flex;
+	align-items: center;
+	gap: 15px;
+
+	.size-edit-controls {
+		flex: 1 1 0;
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+	}
+}
+
+// The characteristics: the five scores, with the radar of them beside the scores where there's room and below them where there isn't
+.monster-edit-panel .characteristics-edit {
+	container-type: inline-size;
+
+	// The radar comes first in the page, so that it can sit on the right when it's beside the scores; here it's put below them
+	.characteristics-edit-layout {
+		display: flex;
+		flex-direction: column-reverse;
+		gap: 10px;
+	}
+
+	.characteristics-edit-scores {
+		width: 100%;
+	}
+
+	// Below the scores, the radar is kept small
+	.characteristics-edit-radar {
+		align-self: center;
+		width: 220px;
+
+		// The radar is drawn 300 units wide, so at this width its labels need 13.6 units to come out at 10px
+		.radar-label,
+		.radar-zero-label {
+			font-size: 13.6px;
+		}
+	}
+}
+
+@container (min-width: 520px) {
+	.monster-edit-panel .characteristics-edit {
+		.characteristics-edit-layout {
+			flex-direction: row-reverse;
+			align-items: flex-start;
+			gap: 20px;
+		}
+
+		.characteristics-edit-scores {
+			flex: 1 1 0;
+			min-width: 0;
+		}
+
+		// Beside the scores, the radar stays in view as they scroll past
+		.characteristics-edit-radar {
+			flex: 0 0 280px;
+			align-self: flex-start;
+			position: sticky;
+			top: 10px;
+
+			// At this width the labels' usual size comes out at about 11px
+			.radar-label,
+			.radar-zero-label {
+				font-size: 12px;
+			}
+		}
+	}
+}

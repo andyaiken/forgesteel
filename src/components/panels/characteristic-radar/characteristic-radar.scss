@@ -1,0 +1,92 @@
+.characteristic-radar {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 4px;
+
+	svg {
+		width: 100%;
+		max-width: 320px;
+		overflow: visible;
+	}
+
+	.radar-ring,
+	.radar-axis {
+		fill: none;
+		stroke: currentColor;
+		stroke-opacity: 0.15;
+		stroke-width: 1;
+	}
+
+	// Zero is the ring that matters: inside it a score is negative
+	.radar-ring.zero {
+		stroke-opacity: 0.55;
+		stroke-width: 1.5;
+	}
+
+	.radar-zero-label,
+	.radar-label {
+		fill: currentColor;
+		font-size: 12px;
+	}
+
+	.radar-zero-label {
+		opacity: 0.6;
+	}
+
+	.radar-label {
+		opacity: 0.8;
+
+		.radar-label-value {
+			font-weight: 600;
+		}
+	}
+
+	.radar-ghost {
+		fill: none;
+		stroke: currentColor;
+		stroke-opacity: 0.6;
+		stroke-width: 1.5;
+		stroke-dasharray: 4 4;
+		stroke-linejoin: round;
+	}
+
+	.radar-shape {
+		fill: color-mix(in srgb, var(--fs-accent) 25%, transparent);
+		stroke: var(--fs-accent);
+		stroke-width: 2;
+		stroke-linejoin: round;
+	}
+
+	.radar-point {
+		fill: var(--fs-accent);
+	}
+
+	.radar-key {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		font-size: 12px;
+		opacity: 0.7;
+		text-align: center;
+
+		.radar-key-line {
+			flex: 0 0 auto;
+			width: 22px;
+			border-top: 2px dashed currentColor;
+			opacity: 0.85;
+		}
+	}
+}
+
+// On the dark theme the accent is lightened, or the shape is lost against the page
+html[data-theme='dark'] .characteristic-radar {
+	.radar-shape {
+		fill: color-mix(in srgb, var(--fs-accent) 35%, transparent);
+		stroke: color-mix(in srgb, var(--fs-accent) 60%, white);
+	}
+
+	.radar-point {
+		fill: color-mix(in srgb, var(--fs-accent) 60%, white);
+	}
+}

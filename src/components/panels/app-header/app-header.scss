@@ -21,3 +21,14 @@
 		gap: 5px;
 	}
 }
+
+// Rows that animate with a view transition (in the encounter runner and builder) are drawn above the page while they move.
+// Giving the header a name of its own keeps it above them, so a row scrolled part-way under it doesn't show over it.
+.app-header {
+	view-transition-name: app-header;
+}
+
+::view-transition-old(app-header),
+::view-transition-new(app-header) {
+	animation: none;
+}

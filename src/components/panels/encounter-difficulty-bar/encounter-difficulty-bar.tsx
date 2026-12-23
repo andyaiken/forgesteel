@@ -2,6 +2,7 @@ import { Button, Select, Tooltip } from 'antd';
 import { Encounter, EncounterParty } from '@/models/encounter';
 import { useHeroes, useOptions } from '@/contexts/data-context';
 import { Collections } from '@/utils/collections';
+import { CountingNumber } from '@/components/controls/counting-number/counting-number';
 import { EncounterDifficulty } from '@/enums/encounter-difficulty';
 import { EncounterDifficultyLogic } from '@/logic/encounter-difficulty-logic';
 import { EncounterLogic } from '@/logic/encounter-logic';
@@ -10,6 +11,7 @@ import { HeroLogic } from '@/logic/hero-logic';
 import { NumberSpin } from '@/components/controls/number-spin/number-spin';
 import { OptionsLogic } from '@/logic/options-logic';
 import { Sourcebook } from '@/models/sourcebook';
+import { useChangeCount } from '@/hooks/use-change-count';
 import { useState } from 'react';
 
 import './encounter-difficulty-bar.scss';
@@ -60,6 +62,9 @@ export const EncounterDifficultyBar = (props: Props) => {
 	const strength = assessment.strength;
 	const difficulty = assessment.difficulty;
 	const victories = assessment.victories;
+	// How many times the difficulty has changed while this bar has been showing, so that a change can be marked but the first showing isn't
+	const changes = useChangeCount(difficulty);
+	const changed = changes > 0 ? ' changed' : '';
 	const objective = props.encounter.objective ? EncounterObjectiveLogic.getObjective(props.encounter.objective.objectiveID) : null;
 	// What a band is called once the objective's steps are applied
 	const adjusted = (value: EncounterDifficulty) => EncounterObjectiveLogic.shiftDifficulty(value, assessment.steps);
@@ -122,7 +127,7 @@ export const EncounterDifficultyBar = (props: Props) => {
 	return (
 		<div className='encounter-difficulty-bar'>
 			<div className='difficulty-summary'>
-				<div className={`difficulty-name ${getDifficultyClass(difficulty)}`}>
+				<div key={changes} className={`difficulty-name ${getDifficultyClass(difficulty)}${changed}`}>
 					{
 						difficulty === EncounterDifficulty.Empty ?
 							'No monsters yet'
@@ -141,10 +146,10 @@ export const EncounterDifficultyBar = (props: Props) => {
 					}
 				</div>
 				<div className='difficulty-stats'>
-					<div className='stat'><span className='stat-value'>{strength}</span><span className='stat-label'>EV</span></div>
-					<div className='stat'><span className='stat-value'>{monsterCount}</span><span className='stat-label'>monsters</span></div>
+					<div className='stat'><span className='stat-value'><CountingNumber value={strength} /></span><span className='stat-label'>EV</span></div>
+					<div className='stat'><span className='stat-value'><CountingNumber value={monsterCount} /></span><span className='stat-label'>monsters</span></div>
 					<Tooltip title='Victories the heroes earn by winning this encounter'>
-						<div className='stat'><span className='stat-value'>+{victories}</span><span className='stat-label'>{victories === 1 ? 'victory' : 'victories'}</span></div>
+						<div className='stat'><span className='stat-value'><CountingNumber value={victories} format={value => `+${value}`} /></span><span className='stat-label'>{victories === 1 ? 'victory' : 'victories'}</span></div>
 					</Tooltip>
 				</div>
 			</div>
@@ -168,7 +173,7 @@ export const EncounterDifficultyBar = (props: Props) => {
 					))
 				}
 			</div>
-			<div className='difficulty-hint'>{hint}</div>
+			<div key={changes} className={`difficulty-hint${changed}`}>{hint}</div>
 			<div className='difficulty-party'>
 				{
 					editingParty ?

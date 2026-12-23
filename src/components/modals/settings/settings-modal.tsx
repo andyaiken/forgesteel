@@ -84,6 +84,13 @@ export const SettingsModal = (props: Props) => {
 			saveOptions(copy);
 		};
 
+		const setMotion = (value: Options['motion']) => {
+			const copy = Utils.copy(options);
+			copy.motion = value;
+			setOptions(copy);
+			saveOptions(copy);
+		};
+
 		const setSignatureDisplay = (value: Options['signatureDisplay']) => {
 			const copy = Utils.copy(options);
 			copy.signatureDisplay = value;
@@ -106,6 +113,22 @@ export const SettingsModal = (props: Props) => {
 					/>
 					<Toggle label='Show data source' value={options.showDataSource} onChange={setShowDataSource} />
 					<Toggle label='Show 3D dice when rolling' value={options.show3DDice} onChange={setShow3DDice} />
+					<LabelControl
+						label='Motion'
+						control={
+							<Segmented
+								name='motion'
+								block={true}
+								options={[
+									{ value: 'off', label: 'Off' },
+									{ value: 'subtle', label: 'Subtle' },
+									{ value: 'full', label: 'Full' }
+								]}
+								value={options.motion}
+								onChange={setMotion}
+							/>
+						}
+					/>
 					<LabelControl
 						label='Signature ability cards'
 						control={

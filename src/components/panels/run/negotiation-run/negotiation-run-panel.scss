@@ -4,6 +4,16 @@
 	padding: 0 20px 20px 20px;
 	overflow: hidden;
 
+	// Interest and Patience sit side by side, and one above the other where there isn't room for both
+	.stats-row .stats-row-content {
+		flex-wrap: wrap;
+
+		&>* {
+			flex: 1 1 240px;
+			min-width: 0;
+		}
+	}
+
 	.negotiation-content {
 		display: grid;
 		grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));

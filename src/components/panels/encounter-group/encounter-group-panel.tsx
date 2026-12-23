@@ -7,6 +7,7 @@ import { HeroInfo, MonsterInfo, TerrainInfo } from '@/components/panels/token/to
 import { Characteristic } from '@/enums/characteristic';
 import { Condition } from '@/models/condition';
 import { ConditionLogic } from '@/logic/condition-logic';
+import { CountingNumber } from '@/components/controls/counting-number/counting-number';
 import { DangerButton } from '@/components/controls/danger-button/danger-button';
 import { DropdownButton } from '@/components/controls/dropdown-button/dropdown-button';
 import { EncounterSlot } from '@/models/encounter';
@@ -44,6 +45,18 @@ const getConditionTag = (condition: Condition) => {
 	);
 };
 
+// What's left of a creature's Stamina, which counts down (or up) as it changes: "13 / 33 +5", or just "33" if it's unhurt
+const StaminaFigure = (props: { max: number, damage: number, temp: number }) => (
+	<span>
+		<CountingNumber
+			value={Math.max(props.max - props.damage, 0)}
+			showChange={true}
+			format={value => value < props.max ? `${value} / ${props.max}` : value}
+		/>
+		{props.temp > 0 ? ` +${props.temp}` : null}
+	</span>
+);
+
 interface EncounterGroupHeroProps {
 	hero: Hero;
 	encounter: Encounter;
@@ -76,20 +89,6 @@ export const EncounterGroupHero = (props: EncounterGroupHeroProps) => {
 	} else if (props.hero.state.encounterState === 'finished') {
 		className += ' acted';
 	}
-
-	const getStaminaDescription = () => {
-		const max = HeroLogic.getStamina(props.hero);
-
-		let str = `${max}`;
-		if (props.hero.state.staminaDamage > 0) {
-			str = `${Math.max(max - props.hero.state.staminaDamage, 0)} / ${max}`;
-		}
-		if (props.hero.state.staminaTemp > 0) {
-			str += ` +${props.hero.state.staminaTemp}`;
-		}
-
-		return str;
-	};
 
 	return (
 		<div className={className}>
@@ -138,7 +137,7 @@ export const EncounterGroupHero = (props: EncounterGroupHeroProps) => {
 										<div className='stamina-column' />
 										:
 										<div className='stamina-column'>
-											{getStaminaDescription()}
+											<StaminaFigure max={HeroLogic.getStamina(props.hero)} damage={props.hero.state.staminaDamage} temp={props.hero.state.staminaTemp} />
 											<HeartFilled style={{ color: 'rgb(200, 0, 0)' }} />
 										</div>
 									: null
@@ -545,7 +544,7 @@ export const MonsterSlot = (props: MonsterSlotProps) => {
 							{
 								showStamina ?
 									<div className='stamina-column'>
-										{MonsterLogic.getMinionStaminaDescription(props.slot)}
+										<StaminaFigure max={MonsterLogic.getMinionSquadStamina(props.slot)} damage={props.slot.state.staminaDamage} temp={props.slot.state.staminaTemp} />
 										<HeartFilled style={{ color: 'rgb(200, 0, 0)' }} />
 									</div>
 									: null
@@ -634,7 +633,7 @@ export const MonsterSlot = (props: MonsterSlotProps) => {
 											<div className='stamina-column' />
 											:
 											<div className='stamina-column'>
-												{MonsterLogic.getStaminaDescription(monster)}
+												<StaminaFigure max={MonsterLogic.getStamina(monster)} damage={monster.state.staminaDamage} temp={monster.state.staminaTemp} />
 												<HeartFilled style={{ color: 'rgb(200, 0, 0)' }} />
 											</div>
 										: null

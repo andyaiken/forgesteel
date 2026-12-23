@@ -1,5 +1,6 @@
-import { Alert, Button, Select, Space, Tabs } from 'antd';
+import { Button, Select, Space, Tabs } from 'antd';
 import { CaretDownOutlined, CaretUpOutlined, PlusOutlined } from '@ant-design/icons';
+import { OutcomeLadder, getInterestColor } from '@/components/panels/outcome-ladder/outcome-ladder';
 import { AttitudeType } from '@/enums/attitude-type';
 import { Collections } from '@/utils/collections';
 import { DangerButton } from '@/components/controls/danger-button/danger-button';
@@ -18,6 +19,7 @@ import { PanelMode } from '@/enums/panel-mode';
 import { SelectablePanel } from '@/components/controls/selectable-panel/selectable-panel';
 import { Sourcebook } from '@/models/sourcebook';
 import { SourcebookLogic } from '@/logic/sourcebook-logic';
+import { StepTrack } from '@/components/controls/step-track/step-track';
 import { Utils } from '@/utils/utils';
 import { useState } from 'react';
 
@@ -32,6 +34,8 @@ interface Props {
 
 export const NegotiationEditPanel = (props: Props) => {
 	const [ negotiation, setNegotiation ] = useState<Negotiation>(props.negotiation);
+	// The outcome being written, on the Outcomes tab: to begin with, the one the negotiation would end on if nothing changed
+	const [ selectedOutcome, setSelectedOutcome ] = useState(props.negotiation.interest);
 
 	const getNameAndDescriptionSection = () => {
 		const onChange = (name: string, desc: string) => {
@@ -104,15 +108,24 @@ export const NegotiationEditPanel = (props: Props) => {
 					value={negotiation.attitude}
 					onChange={setAttitude}
 				/>
-				<Alert
-					type='info'
-					showIcon={true}
-					title={`Defaults to ${NegotiationLogic.getInterest(negotiation.attitude)} Interest and ${NegotiationLogic.getPatience(negotiation.attitude)} Patience`}
-				/>
-				<HeaderText>Interest</HeaderText>
-				<NumberSpin min={0} max={5} value={negotiation.interest} onChange={setInterest} />
-				<HeaderText>Patience</HeaderText>
-				<NumberSpin min={0} max={5} value={negotiation.patience} onChange={setPatience} />
+				<HeaderText>Interest and Patience</HeaderText>
+				<NumberSpin min={0} max={5} value={negotiation.interest} onChange={setInterest}>
+					<StepTrack
+						label='Interest'
+						value={negotiation.interest}
+						color={getInterestColor(negotiation.interest)}
+						mark={NegotiationLogic.getInterest(negotiation.attitude)}
+						markLabel={`${negotiation.attitude} starts at ${NegotiationLogic.getInterest(negotiation.attitude)}`}
+					/>
+				</NumberSpin>
+				<NumberSpin min={0} max={5} value={negotiation.patience} onChange={setPatience}>
+					<StepTrack
+						label='Patience'
+						value={negotiation.patience}
+						mark={NegotiationLogic.getPatience(negotiation.attitude)}
+						markLabel={`${negotiation.attitude} starts at ${NegotiationLogic.getPatience(negotiation.attitude)}`}
+					/>
+				</NumberSpin>
 				<HeaderText>Impression</HeaderText>
 				<NumberSpin min={0} max={15} value={negotiation.impression} onChange={setImpression} />
 				<HeaderText>Languages</HeaderText>
@@ -309,17 +322,14 @@ export const NegotiationEditPanel = (props: Props) => {
 
 		return (
 			<Space orientation='vertical' style={{ width: '100%' }}>
-				{
-					negotiation.outcomes.map((o, n) => (
-						<Expander
-							key={`o${n}`}
-							title={n}
-						>
-							<HeaderText>Outcome {n}</HeaderText>
-							<MarkdownEditor value={o} onChange={value => setOutcome(n, value)} />
-						</Expander>
-					))
-				}
+				<OutcomeLadder
+					outcomes={negotiation.outcomes}
+					start={negotiation.interest}
+					selected={selectedOutcome}
+					onSelect={setSelectedOutcome}
+				/>
+				<HeaderText>Outcome {selectedOutcome}: {NegotiationLogic.getDefaultOutcome(selectedOutcome)}</HeaderText>
+				<MarkdownEditor key={selectedOutcome} value={negotiation.outcomes[selectedOutcome] ?? ''} onChange={value => setOutcome(selectedOutcome, value)} />
 			</Space>
 		);
 	};

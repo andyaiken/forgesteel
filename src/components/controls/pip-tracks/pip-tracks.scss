@@ -1,0 +1,182 @@
+.pip-tracks {
+	--pip-size: 22px;
+	--pip-gap: 4px;
+	// The app's green and red for good and bad: the ones the encounter difficulty bar and the negotiation ladder use
+	--pip-success: #3f9c5a;
+	--pip-failure: #d0453b;
+
+	display: flex;
+	align-items: flex-start;
+	// The two tracks stay together in the middle however wide the space is, so they read as one gauge
+	justify-content: center;
+	flex-wrap: wrap;
+	gap: 8px 20px;
+	padding: 10px 12px;
+	margin: 5px 0;
+	border: 1px solid var(--fs-border);
+	border-radius: 8px;
+
+	.pip-tracks-versus {
+		// Level with the pips, not with the pips and their labels together
+		line-height: var(--pip-size);
+		font-size: 12px;
+		opacity: 0.6;
+	}
+
+	.pip-track {
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+
+		.pips {
+			display: flex;
+			flex-wrap: wrap;
+			// A pip carries its own spacing, so that one shrinking away takes its spacing with it
+			margin: 0 calc(var(--pip-gap) / -2);
+			row-gap: var(--pip-gap);
+		}
+
+		.pip-track-label {
+			font-size: 12px;
+			font-variant-numeric: tabular-nums;
+		}
+
+		// The failures face the successes: they fill from the far end inwards
+		&.failure {
+			align-items: flex-end;
+
+			.pips {
+				flex-direction: row-reverse;
+			}
+		}
+
+		&.success {
+			--pip-color: var(--pip-success);
+		}
+
+		&.failure {
+			--pip-color: var(--pip-failure);
+		}
+
+		&.complete .pip-track-label {
+			font-weight: 600;
+			color: var(--pip-color);
+		}
+	}
+
+	.pip {
+		flex: 0 0 auto;
+		box-sizing: border-box;
+		width: var(--pip-size);
+		height: var(--pip-size);
+		margin: 0 calc(var(--pip-gap) / 2);
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		border-radius: 50%;
+		border: 2px solid color-mix(in srgb, var(--pip-color) 65%, transparent);
+		font-size: 11px;
+		color: transparent;
+		transition: background-color 0.2s, border-color 0.2s, color 0.2s;
+
+		// Only a pip that has just been added grows in: not every pip when the track first appears
+		&.arrived {
+			animation: pip-arrive 150ms ease-out both;
+		}
+
+		&.filled {
+			background-color: var(--pip-color);
+			border-color: var(--pip-color);
+			color: white;
+		}
+
+		&.leaving {
+			animation: pip-leave 150ms ease-in both;
+		}
+	}
+}
+
+// On the dark theme an empty pip's outline is drawn at full strength and a little lighter, or it's lost against the page
+html[data-theme='dark'] .pip-tracks .pip.empty {
+	border-color: color-mix(in srgb, var(--pip-color) 80%, white);
+}
+
+// The flourishes need the Motion option at full: a success pops as it lands, and a failure cracks
+:root[data-motion='full'] .pip-tracks {
+	.success .pip.landed {
+		animation: pip-success 350ms ease-out both;
+	}
+
+	.failure .pip.landed {
+		animation: pip-failure 400ms ease-out both;
+	}
+}
+
+:root[data-motion='off'] .pip-tracks {
+	.pip {
+		transition: none;
+		animation: none;
+
+		&.leaving {
+			display: none;
+		}
+	}
+}
+
+@keyframes pip-arrive {
+	from {
+		width: 0;
+		margin: 0;
+		border-width: 0;
+		opacity: 0;
+		transform: scale(0.4);
+	}
+}
+
+@keyframes pip-leave {
+	to {
+		width: 0;
+		margin: 0;
+		border-width: 0;
+		opacity: 0;
+		transform: scale(0.4);
+	}
+}
+
+@keyframes pip-success {
+	0% {
+		transform: scale(1);
+		box-shadow: 0 0 0 0 color-mix(in srgb, var(--pip-color) 60%, transparent);
+	}
+
+	40% {
+		transform: scale(1.35);
+	}
+
+	100% {
+		transform: scale(1);
+		box-shadow: 0 0 0 8px transparent;
+	}
+}
+
+@keyframes pip-failure {
+	0% {
+		transform: translateX(0) rotate(0);
+	}
+
+	20% {
+		transform: translateX(-3px) rotate(-12deg);
+	}
+
+	45% {
+		transform: translateX(3px) rotate(10deg);
+	}
+
+	70% {
+		transform: translateX(-2px) rotate(-5deg);
+	}
+
+	100% {
+		transform: translateX(0) rotate(0);
+	}
+}

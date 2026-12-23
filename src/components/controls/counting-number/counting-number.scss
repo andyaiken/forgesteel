@@ -1,0 +1,45 @@
+.counting-number {
+	position: relative;
+	display: inline-block;
+	// So the number doesn't shuffle sideways as its digits change
+	font-variant-numeric: tabular-nums;
+
+	.counting-number-change {
+		position: absolute;
+		right: 0;
+		bottom: 100%;
+		font-weight: 600;
+		white-space: nowrap;
+		pointer-events: none;
+		animation: counting-number-change 900ms ease-out both;
+
+		&.loss {
+			color: rgb(200, 0, 0);
+		}
+
+		&.gain {
+			color: rgb(40, 140, 60);
+		}
+	}
+}
+
+@keyframes counting-number-change {
+	from {
+		opacity: 0;
+		transform: translateY(8px);
+	}
+
+	20% {
+		opacity: 1;
+		transform: translateY(0);
+	}
+
+	70% {
+		opacity: 1;
+	}
+
+	to {
+		opacity: 0;
+		transform: translateY(-10px);
+	}
+}

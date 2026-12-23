@@ -1250,6 +1250,7 @@ export class FactoryLogic {
 			showDataSource: false,
 			show3DDice: true,
 			signatureDisplay: 'gold edge',
+			motion: 'full',
 			// Hero
 			shownStandardAbilities: [],
 			xpPerLevel: 16,

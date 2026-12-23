@@ -118,7 +118,7 @@
 				&.drag-highlight {
 					background-color: var(--fs-accent-wash);
 
-					.ant-space {
+					.builder-stack {
 						opacity: 0.2;
 					}
 
@@ -264,5 +264,93 @@
 
 	& > :not(.header-text-content) {
 		margin-inline-start: auto;
+	}
+}
+
+// A column of groups, or of the slots in a group. Not an Ant Design Space, which wraps each child in an element of its own:
+// a row that arrives inside a new wrapper isn't seen as arriving, so it wouldn't animate.
+.builder-stack {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	width: 100%;
+}
+
+// Groups and slots arriving, leaving and making room for each other.
+// These pseudo-elements belong to the document, not to the panel, so they can't be nested under it.
+::view-transition-group(.builder-row) {
+	animation-duration: 200ms;
+	animation-timing-function: ease-out;
+}
+
+// A group changes height when a slot arrives or leaves: keep its picture at its own size, pinned to the top, so the text doesn't stretch
+::view-transition-old(.builder-row),
+::view-transition-new(.builder-row) {
+	animation-duration: 200ms;
+	height: 100%;
+	object-fit: none;
+	object-position: top left;
+	overflow: clip;
+}
+
+::view-transition-new(.builder-enter):only-child {
+	animation: builder-enter 200ms ease-out both;
+}
+
+::view-transition-old(.builder-exit):only-child {
+	animation: builder-exit 200ms ease-in both;
+}
+
+@keyframes builder-enter {
+	from {
+		opacity: 0;
+		transform: translateY(-8px) scale(0.98);
+	}
+}
+
+@keyframes builder-exit {
+	to {
+		opacity: 0;
+		transform: scale(0.96);
+	}
+}
+
+// The rest of the page hasn't changed, so it doesn't cross-fade
+:root:has(.encounter-edit-panel)::view-transition-old(root),
+:root:has(.encounter-edit-panel)::view-transition-new(root) {
+	animation: none;
+}
+
+// The group a monster was just added to shows that it caught it: a flourish, so it needs the Motion option at full
+.group-caught {
+	display: none;
+}
+
+:root[data-motion='full'] .group-caught {
+	display: block;
+	position: absolute;
+	inset: 0;
+	border-radius: inherit;
+	pointer-events: none;
+	box-shadow: 0 0 0 2px var(--fs-accent-light);
+	background: var(--fs-accent-wash);
+	animation: group-caught 450ms ease-out both;
+}
+
+@keyframes group-caught {
+	to {
+		opacity: 0;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	::view-transition-group(.builder-row),
+	::view-transition-old(.builder-row),
+	::view-transition-new(.builder-row) {
+		animation: none !important;
+	}
+
+	.group-caught {
+		display: none !important;
 	}
 }

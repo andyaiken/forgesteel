@@ -1,0 +1,77 @@
+.size-footprint {
+	flex: 0 0 auto;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 4px;
+	width: 96px;
+
+	// Room for four full-size squares across, so the control beside it doesn't move as the footprint grows
+	.footprint-area {
+		width: 72px;
+		height: 72px;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.footprint-grid {
+		position: relative;
+		display: grid;
+		grid-template-columns: repeat(var(--across), var(--cell));
+		grid-auto-rows: var(--cell);
+	}
+
+	.footprint-cell {
+		box-sizing: border-box;
+		border: 1px solid color-mix(in srgb, currentColor 35%, transparent);
+		// Neighbouring squares share an edge
+		margin: 0 -1px -1px 0;
+		background-color: color-mix(in srgb, currentColor 6%, transparent);
+
+		// Only a square that has just been added grows in: not every square when the footprint first appears
+		&.arrived {
+			animation: footprint-cell-in 250ms ease-out both;
+			animation-delay: calc(var(--cell-order) * 40ms);
+		}
+	}
+
+	.footprint-creature {
+		position: absolute;
+		top: 50%;
+		left: 50%;
+		translate: -50% -50%;
+		// The squares show through the creature
+		opacity: 0.85;
+		transition: width 0.25s ease-out, background-color 0.25s, border-color 0.25s;
+	}
+
+	.footprint-caption {
+		font-size: 11px;
+		opacity: 0.7;
+		text-align: center;
+		white-space: nowrap;
+	}
+}
+
+// At full, the creature overshoots a little as it swells
+:root[data-motion='full'] .size-footprint .footprint-creature {
+	transition: width 0.35s cubic-bezier(0.3, 1.6, 0.5, 1), background-color 0.25s, border-color 0.25s;
+}
+
+:root[data-motion='off'] .size-footprint {
+	.footprint-cell {
+		animation: none;
+	}
+
+	.footprint-creature {
+		transition: none;
+	}
+}
+
+@keyframes footprint-cell-in {
+	from {
+		opacity: 0;
+		transform: scale(0.5);
+	}
+}

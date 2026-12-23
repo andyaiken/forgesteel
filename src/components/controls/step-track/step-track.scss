@@ -1,0 +1,107 @@
+.step-track {
+	--step-color: var(--fs-accent);
+
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	// Up to 280px wide, and narrower where there's less room (inside a spinner, between its buttons)
+	flex: 0 1 280px;
+	width: 280px;
+	max-width: 100%;
+	min-width: 0;
+	text-align: left;
+
+	.step-track-header {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 10px;
+
+		.step-track-label {
+			font-weight: 600;
+		}
+
+		.step-track-figure {
+			font-size: 12px;
+			font-variant-numeric: tabular-nums;
+			white-space: nowrap;
+			opacity: 0.8;
+		}
+	}
+
+	.steps {
+		position: relative;
+		display: flex;
+		gap: 3px;
+
+		.step {
+			flex: 1 1 0;
+			height: 10px;
+			border-radius: 3px;
+			background-color: color-mix(in srgb, var(--step-color) 25%, transparent);
+			transition: background-color 0.15s;
+			transition-delay: calc(var(--empty-order, 0) * 50ms);
+
+			&.filled {
+				background-color: var(--step-color);
+				transition-delay: calc(var(--fill-order, 0) * 50ms);
+			}
+		}
+
+		.step-mark {
+			position: absolute;
+			top: -3px;
+			bottom: -3px;
+			width: 2px;
+			margin-left: -1px;
+			border-radius: 1px;
+			background-color: var(--fs-text, currentColor);
+			opacity: 0.7;
+			transition: left 0.2s, opacity 0.2s;
+
+			&.hidden {
+				opacity: 0;
+			}
+		}
+	}
+
+	.step-track-note {
+		min-height: 14px;
+		font-size: 11px;
+		line-height: 14px;
+		opacity: 0.6;
+		transition: opacity 0.2s;
+
+		&.hidden {
+			opacity: 0;
+		}
+	}
+}
+
+// The flourish needs the Motion option at full: a step that has just been filled swells as it lands
+:root[data-motion='full'] .step-track .step.landed {
+	animation: step-landed 350ms ease-out both;
+	animation-delay: calc(var(--fill-order, 0) * 50ms);
+}
+
+:root[data-motion='off'] .step-track {
+	.step,
+	.step-mark,
+	.step-track-note {
+		transition: none;
+	}
+}
+
+@keyframes step-landed {
+	0% {
+		transform: scaleY(1);
+	}
+
+	40% {
+		transform: scaleY(1.8);
+	}
+
+	100% {
+		transform: scaleY(1);
+	}
+}

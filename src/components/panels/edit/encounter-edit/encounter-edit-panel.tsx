@@ -2,7 +2,7 @@ import { Alert, Button, Divider, Drawer, Flex, Segmented, Select, Space, Tabs, T
 import { CaretDownOutlined, CaretUpOutlined, CheckCircleOutlined, CloseCircleOutlined, CopyOutlined, EditFilled, EditOutlined, EllipsisOutlined, FilterFilled, FilterOutlined, InfoCircleOutlined, PlusOutlined, ToolFilled, ToolOutlined } from '@ant-design/icons';
 import { DndContext, DragEndEvent, DragOverlay, DragStartEvent, useDraggable, useDroppable } from '@dnd-kit/core';
 import { Encounter, EncounterGroup, EncounterParty, EncounterSlot, EncounterSlotCustomization, TerrainSlot } from '@/models/encounter';
-import { Fragment, ReactNode, useState } from 'react';
+import { Fragment, ReactNode, ViewTransition, memo, startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { GroupColorDot, GroupColorPicker } from '@/components/controls/group-color/group-color';
 import { MonsterFilter, TerrainFilter } from '@/models/filter';
 import { MonsterInfo, TerrainInfo } from '@/components/panels/token/token';
@@ -52,6 +52,7 @@ import { TextInput } from '@/components/controls/text-input/text-input';
 import { Toggle } from '@/components/controls/toggle/toggle';
 import { UndoButtons } from '@/components/controls/undo-buttons/undo-buttons';
 import { Utils } from '@/utils/utils';
+import { useMotion } from '@/hooks/use-motion';
 import { useUndoHistory } from '@/hooks/use-undo-history';
 
 import './encounter-edit-panel.scss';
@@ -63,6 +64,9 @@ interface Props {
 	showMonster: (monster: Monster, monsterGroup: MonsterGroup) => void;
 	showTerrain: (terrain: Terrain, upgradeIDs: string[]) => void;
 }
+
+// Which groups there are and which slots are in each: a change to this is a row arriving, leaving or moving, which is animated
+const getStructure = (encounter: Encounter) => JSON.stringify(encounter.groups.map(g => [ g.id, g.slots.map(s => s.id) ]));
 
 export const EncounterEditPanel = (props: Props) => {
 	const history = useUndoHistory<Encounter>(props.encounter, props.onChange);
@@ -79,6 +83,8 @@ export const EncounterEditPanel = (props: Props) => {
 	const [ draggedMonster, setDraggedMonster ] = useState<Monster | null>(null);
 	const [ draggedTerrain, setDraggedTerrain ] = useState<Terrain | null>(null);
 	const [ targetGroupID, setTargetGroupID ] = useState<string | null>(null);
+	// The group a monster was last added to, and how many adds there have been, so that the group can show it caught one
+	const [ caught, setCaught ] = useState<{ groupID: string, count: number }>({ groupID: '', count: 0 });
 	const [ monsterSort, setMonsterSort ] = useState<'name' | 'ev' | 'level'>('name');
 	const [ terrainSort, setTerrainSort ] = useState<'name' | 'ev' | 'level'>('name');
 	const options = useOptions();
@@ -89,6 +95,35 @@ export const EncounterEditPanel = (props: Props) => {
 	const partyHeroLevel = OptionsLogic.getHeroLevel(encounterOptions, heroes);
 	// One-click add goes to the group you last chose (or the last group), like Stawl's "active" group
 	const targetGroup = encounter.groups.find(g => g.id === targetGroupID) || encounter.groups[encounter.groups.length - 1] || null;
+	// The list of groups shows the encounter as it is, except when its structure has just changed: then it shows the encounter as it
+	// last was for a moment, and catches up in a React transition, which is what makes rows arrive, leave and make room.
+	// Anything else (typing a name, changing a count) isn't a change of structure, so it shows at once.
+	// So does a change made while something is being dragged (picking up a monster adds an empty group to drop it on):
+	// the page mustn't be held still for a transition in the middle of a drag.
+	const structure = getStructure(encounter);
+	const [ shownStructure, setShownStructure ] = useState(structure);
+	const dragging = !!draggedMonster || !!draggedTerrain;
+	const motion = useMotion(options.motion);
+	const animating = (motion !== 'off') && !dragging;
+	const catchingUp = (shownStructure !== structure) && animating;
+	const settled = useRef(encounter);
+	if (!catchingUp) {
+		settled.current = encounter;
+	}
+	const listed = catchingUp ? settled.current : encounter;
+	useEffect(() => {
+		if (shownStructure === structure) {
+			return;
+		}
+		const timer = setTimeout(() => {
+			if (!animating) {
+				setShownStructure(structure);
+			} else {
+				startTransition(() => setShownStructure(structure));
+			}
+		}, 0);
+		return () => clearTimeout(timer);
+	}, [ structure, shownStructure, animating ]);
 
 	const switchLeftTab = (key: string) => {
 		setActiveLeftTabKey(key);
@@ -127,6 +162,7 @@ export const EncounterEditPanel = (props: Props) => {
 					group.slots.push(FactoryLogic.createEncounterSlot(monster.id));
 				}
 				setTargetGroupID(group.id);
+				setCaught({ groupID: group.id, count: caught.count + 1 });
 			};
 		} else {
 			const group = FactoryLogic.createEncounterGroup();
@@ -294,17 +330,18 @@ export const EncounterEditPanel = (props: Props) => {
 			};
 
 			return (
-				<MonsterSlotPanel
-					key={slot.id}
-					slot={slot}
-					groupID={group.id}
-					encounter={encounter}
-					sourcebooks={props.sourcebooks}
-					showMonster={props.showMonster}
-					moveSlot={moveSlot}
-					setSlotCount={setSlotCount}
-					setCustomization={setCustomization}
-				/>
+				<ViewTransition key={slot.id} default='builder-row' enter='builder-row builder-enter' exit='builder-row builder-exit'>
+					<MonsterSlotPanel
+						slot={slot}
+						groupID={group.id}
+						encounter={encounter}
+						sourcebooks={props.sourcebooks}
+						showMonster={props.showMonster}
+						moveSlot={moveSlot}
+						setSlotCount={setSlotCount}
+						setCustomization={setCustomization}
+					/>
+				</ViewTransition>
 			);
 		};
 
@@ -332,7 +369,7 @@ export const EncounterEditPanel = (props: Props) => {
 		});
 
 		return (
-			<Space orientation='vertical' style={{ width: '100%', padding: '0 5px' }}>
+			<div className='builder-stack' style={{ padding: '0 5px' }}>
 				{warnings}
 				<HeaderText
 					extra={
@@ -342,7 +379,7 @@ export const EncounterEditPanel = (props: Props) => {
 					Monsters
 				</HeaderText>
 				{
-					encounter.groups.length === 0 ?
+					listed.groups.length === 0 ?
 						<SelectablePanel>
 							<HeaderText level={3}>Start from a budget</HeaderText>
 							<div className='ds-text dimmed-text' style={{ marginBottom: '10px' }}>
@@ -353,35 +390,38 @@ export const EncounterEditPanel = (props: Props) => {
 						: null
 				}
 				{
-					encounter.groups.map((group, n) => (
-						<SelectablePanel key={group.id} selected={!!targetGroup && (targetGroup.id === group.id)}>
-							<GroupPanel
-								group={group}
-								index={n}
-								sourcebooks={props.sourcebooks}
-								draggedMonster={draggedMonster}
-								heroLevel={partyHeroLevel}
-								isTarget={!!targetGroup && (targetGroup.id === group.id)}
-								setTarget={() => setTargetGroupID(group.id)}
-								setName={setName}
-								setFaction={setFaction}
-								setColor={setColor}
-								setArrivesInRound={setArrivesInRound}
-								setMinHeroCount={setMinHeroCount}
-								copyGroup={copyGroup}
-								moveGroup={moveGroup}
-								deleteGroup={deleteGroup}
-								getSlot={getSlot}
-							/>
-						</SelectablePanel>
+					listed.groups.map((group, n) => (
+						<ViewTransition key={group.id} default='builder-row' enter='builder-row builder-enter' exit='builder-row builder-exit'>
+							<SelectablePanel selected={!!targetGroup && (targetGroup.id === group.id)}>
+								{caught.groupID === group.id ? <div key={caught.count} className='group-caught' /> : null}
+								<GroupPanel
+									group={group}
+									index={n}
+									sourcebooks={props.sourcebooks}
+									draggedMonster={draggedMonster}
+									heroLevel={partyHeroLevel}
+									isTarget={!!targetGroup && (targetGroup.id === group.id)}
+									setTarget={() => setTargetGroupID(group.id)}
+									setName={setName}
+									setFaction={setFaction}
+									setColor={setColor}
+									setArrivesInRound={setArrivesInRound}
+									setMinHeroCount={setMinHeroCount}
+									copyGroup={copyGroup}
+									moveGroup={moveGroup}
+									deleteGroup={deleteGroup}
+									getSlot={getSlot}
+								/>
+							</SelectablePanel>
+						</ViewTransition>
 					))
 				}
 				{
-					encounter.groups.length === 0 ?
+					listed.groups.length === 0 ?
 						<div className='ds-text dimmed-text centered-text'>Add a monster from the list with +, or drag one here.</div>
 						: null
 				}
-			</Space>
+			</div>
 		);
 	};
 
@@ -575,6 +615,16 @@ export const EncounterEditPanel = (props: Props) => {
 		);
 	};
 
+	// The monster list has 200 rows, which are slow to draw again every time the encounter changes.
+	// So a row is given only what it shows, in a form that stays the same from one render to the next unless it really changes,
+	// and it skips drawing if none of it has (see MonsterListItem).
+	const groupLabelsKey = JSON.stringify(encounter.groups.map((g, n) => ({ id: g.id, label: g.name || `Group ${n + 1}` })));
+	const groupLabels = useMemo(() => JSON.parse(groupLabelsKey) as GroupLabel[], [ groupLabelsKey ]);
+	const listActions = useRef({ addMonster: addMonster, showMonster: props.showMonster });
+	listActions.current = { addMonster: addMonster, showMonster: props.showMonster };
+	const addMonsterFromList = useCallback((monster: Monster, groupID: string | null) => listActions.current.addMonster(monster, groupID), []);
+	const showMonsterFromList = useCallback((monster: Monster, monsterGroup: MonsterGroup) => listActions.current.showMonster(monster, monsterGroup), []);
+
 	const getMonsterListSection = () => {
 		const monsters = visibleSourcebooks
 			.flatMap(sb => sb.monsterGroups)
@@ -633,10 +683,10 @@ export const EncounterEditPanel = (props: Props) => {
 							key={`${x.group.id}-${x.monster.id}`}
 							monster={x.monster}
 							monsterGroup={x.group}
-							encounter={encounter}
+							groups={groupLabels}
 							targetGroupID={targetGroup ? targetGroup.id : null}
-							addMonster={addMonster}
-							showMonster={props.showMonster}
+							addMonster={addMonsterFromList}
+							showMonster={showMonsterFromList}
 						/>
 					))
 				}
@@ -1036,14 +1086,14 @@ const MonsterDropTarget = (props: MonsterDropTargetProps) => {
 
 	return (
 		<div className={classNames.join(' ')} ref={setNodeRef}>
-			<Space orientation='vertical' style={{ width: '100%' }}>
+			<div className='builder-stack'>
 				{props.group.slots.map(slot => props.getSlot(slot, props.group))}
 				{
 					props.group.slots.length === 0 ?
 						<div className='ds-text dimmed-text centered-text'>No monsters yet: drag one here from the list.</div>
 						: null
 				}
-			</Space>
+			</div>
 			{
 				props.draggedMonster ?
 					<div className='drop-info-container'>
@@ -1638,19 +1688,26 @@ const TerrainSlotPanel = (props: TerrainSlotPanelProps) => {
 
 // #region List items
 
+interface GroupLabel {
+	id: string;
+	label: string;
+}
+
 interface MonsterListItemProps {
 	monster: Monster;
 	monsterGroup?: MonsterGroup;
-	encounter?: Encounter;
+	// The encounter's groups, for the "Add to..." menu
+	groups?: GroupLabel[];
 	targetGroupID?: string | null;
 	addMonster?: (monster: Monster, groupID: string | null) => void;
 	showMonster?: (monster: Monster, monsterGroup: MonsterGroup) => void;
 }
 
-const MonsterListItem = (props: MonsterListItemProps) => {
+// Memoised: this only draws again when one of its props changes, so the props it's given need to be stable ones
+const MonsterListItem = memo((props: MonsterListItemProps) => {
 	const { attributes, listeners, setNodeRef } = useDraggable({ id: props.monster.id, data: { type: 'monster', element: props.monster } });
 
-	const otherGroups = props.encounter ? props.encounter.groups.filter(g => g.id !== props.targetGroupID) : [];
+	const otherGroups = (props.groups || []).filter(g => g.id !== props.targetGroupID);
 
 	return (
 		<div className='monster-list-item'>
@@ -1663,10 +1720,10 @@ const MonsterListItem = (props: MonsterListItemProps) => {
 					props.monsterGroup && props.showMonster ?
 						{ type: 'button', icon: <InfoCircleOutlined />, tooltip: 'Stat Block', onClick: () => props.showMonster!(props.monster, props.monsterGroup!) }
 						: null,
-					props.encounter && props.addMonster ?
+					props.addMonster ?
 						{ type: 'button', icon: <PlusOutlined />, tooltip: 'Add', onClick: () => props.addMonster!(props.monster, props.targetGroupID || null) }
 						: null,
-					props.encounter && props.addMonster ?
+					props.addMonster ?
 						{
 							type: 'dropdown',
 							icon: <EllipsisOutlined />,
@@ -1675,7 +1732,7 @@ const MonsterListItem = (props: MonsterListItemProps) => {
 								<Space orientation='vertical'>
 									{
 										otherGroups.map(group => (
-											<Button key={group.id} type='text' block={true} onClick={() => props.addMonster!(props.monster, group.id)}>{group.name || `Group ${props.encounter!.groups.indexOf(group) + 1}`}</Button>
+											<Button key={group.id} type='text' block={true} onClick={() => props.addMonster!(props.monster, group.id)}>{group.label}</Button>
 										))
 									}
 									<Button key='' type='text' block={true} onClick={() => props.addMonster!(props.monster, null)}>New Group</Button>
@@ -1687,7 +1744,7 @@ const MonsterListItem = (props: MonsterListItemProps) => {
 			/>
 		</div>
 	);
-};
+});
 
 interface TerrainListItemProps {
 	terrain: Terrain;

@@ -1,0 +1,129 @@
+.ending-cards {
+	display: grid;
+	// Side by side where there's room, and stacked where there isn't (never wider than the space they're in)
+	grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
+	gap: 8px;
+	// Room for a card to lift without being clipped
+	padding: 4px 0;
+
+	.ending-card {
+		display: flex;
+		flex-direction: column;
+		padding: 0;
+		border: 1px solid color-mix(in srgb, var(--ending-color) 35%, transparent);
+		border-radius: 8px;
+		background-color: color-mix(in srgb, var(--ending-color) 8%, transparent);
+		color: inherit;
+		font: inherit;
+		text-align: left;
+		overflow: hidden;
+		transition: transform 0.15s, box-shadow 0.15s, background-color 0.2s, border-color 0.2s, opacity 0.2s;
+
+		.ending-card-header {
+			display: flex;
+			align-items: baseline;
+			justify-content: space-between;
+			flex-wrap: wrap;
+			gap: 2px 8px;
+			padding: 5px 10px;
+			min-width: 0;
+			background-color: var(--ending-color);
+			color: white;
+
+			.ending-card-name {
+				font-weight: 600;
+			}
+
+			.ending-card-victories {
+				font-size: 11px;
+				opacity: 0.9;
+			}
+		}
+
+		.ending-card-text {
+			flex: 1 1 auto;
+			padding: 8px 10px;
+			font-size: 13px;
+
+			.ending-card-empty {
+				opacity: 0.5;
+			}
+		}
+
+		&.selectable {
+			cursor: pointer;
+
+			&:hover {
+				background-color: color-mix(in srgb, var(--ending-color) 16%, transparent);
+			}
+
+			// The ring goes round the whole of it when its name has the keyboard's focus
+			&:has(.card-select:focus-visible) {
+				outline: 2px solid var(--fs-accent);
+				outline-offset: 1px;
+			}
+		}
+
+		// The name is the button that chooses it; it looks like the plain name
+		.card-select {
+			border: 0;
+			padding: 0;
+			background: none;
+			font: inherit;
+			color: inherit;
+			text-align: left;
+			cursor: pointer;
+
+			&:focus-visible {
+				outline: none;
+			}
+		}
+
+		// The card being edited, or the ending a test has reached, is lifted
+		&.selected,
+		&.reached {
+			transform: translateY(-3px);
+			border-color: var(--ending-color);
+			background-color: color-mix(in srgb, var(--ending-color) 18%, transparent);
+			box-shadow: var(--fs-shadow-raised);
+		}
+
+		// The endings a finished test didn't reach step back
+		&.missed {
+			opacity: 0.45;
+		}
+	}
+}
+
+// Subtle and full: a test's ending arrives a moment after the last pip lands, so the two are seen in turn
+:root:not([data-motion='off']) .ending-cards .ending-card {
+	&.revealed,
+	&.missed {
+		transition-delay: 300ms;
+	}
+}
+
+// The flourish needs the Motion option at full: the ending that has just been reached is stamped
+:root[data-motion='full'] .ending-cards .ending-card.revealed {
+	animation: ending-revealed 450ms ease-out 300ms both;
+}
+
+:root[data-motion='off'] .ending-cards .ending-card {
+	transition: none;
+}
+
+@keyframes ending-revealed {
+	0% {
+		transform: translateY(0) scale(1);
+		box-shadow: 0 0 0 0 color-mix(in srgb, var(--ending-color) 60%, transparent);
+	}
+
+	40% {
+		transform: translateY(-3px) scale(1.05);
+	}
+
+	100% {
+		transform: translateY(-3px) scale(1);
+		box-shadow: 0 0 0 10px transparent;
+	}
+}

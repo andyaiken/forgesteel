@@ -8,6 +8,8 @@ export interface Options {
 	show3DDice: boolean;
 	// How a signature ability's card is picked out from the rest
 	signatureDisplay: 'none' | 'gold edge' | 'gilt' | 'foil';
+	// How much moves when something changes: nothing, just what shows where things went, or that plus the flourishes
+	motion: 'off' | 'subtle' | 'full';
 	// Hero
 	shownStandardAbilities: string[];
 	xpPerLevel: number;

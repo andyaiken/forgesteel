@@ -20,3 +20,50 @@
 		gap: 20px;
 	}
 }
+
+// A monster that's being edited: its token grows with its organization, from a minion up to a solo, and changes colour with its role.
+// It is scaled, with a margin to match, so it never crowds the name beside it.
+.monster-panel .live-token {
+	display: inline-flex;
+	transition: transform 0.25s ease-out, margin 0.25s ease-out;
+
+	.token {
+		transition: background-color 0.25s, border-color 0.25s;
+	}
+
+	&.minion {
+		transform: scale(0.75);
+	}
+
+	&.horde {
+		transform: scale(0.88);
+	}
+
+	&.elite {
+		transform: scale(1.12);
+		margin: 0 2px;
+	}
+
+	&.leader {
+		transform: scale(1.24);
+		margin: 0 4px;
+	}
+
+	&.solo {
+		transform: scale(1.4);
+		margin: 0 6px;
+	}
+}
+
+// At full, the token overshoots a little as it grows
+:root[data-motion='full'] .monster-panel .live-token {
+	transition: transform 0.4s cubic-bezier(0.3, 1.8, 0.5, 1), margin 0.25s ease-out;
+}
+
+:root[data-motion='off'] .monster-panel .live-token {
+	transition: none;
+
+	.token {
+		transition: none;
+	}
+}

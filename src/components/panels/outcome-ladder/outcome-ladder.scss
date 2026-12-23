@@ -1,0 +1,142 @@
+.outcome-ladder {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+
+	.rung {
+		display: flex;
+		align-items: stretch;
+		gap: 10px;
+		width: 100%;
+		padding: 0;
+		border: 1px solid color-mix(in srgb, var(--rung-color) 35%, transparent);
+		border-radius: 6px;
+		background-color: color-mix(in srgb, var(--rung-color) 8%, transparent);
+		color: inherit;
+		font: inherit;
+		text-align: left;
+		overflow: hidden;
+		transition: transform 0.15s, box-shadow 0.15s, background-color 0.2s, opacity 0.2s;
+
+		.rung-step {
+			flex: 0 0 30px;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			background-color: var(--rung-color);
+			color: white;
+			font-weight: 600;
+		}
+
+		.rung-content {
+			flex: 1 1 0;
+			min-width: 0;
+			padding: 6px 10px 6px 0;
+		}
+
+		.rung-name {
+			display: flex;
+			align-items: center;
+			flex-wrap: wrap;
+			gap: 6px;
+			font-weight: 600;
+		}
+
+		.rung-tag {
+			padding: 0 6px;
+			border-radius: 8px;
+			border: 1px solid currentColor;
+			font-size: 11px;
+			font-weight: 400;
+			line-height: 16px;
+			opacity: 0.75;
+
+			&.now {
+				background-color: var(--rung-color);
+				border-color: var(--rung-color);
+				color: white;
+				opacity: 1;
+			}
+		}
+
+		.rung-text {
+			font-size: 13px;
+			opacity: 0.85;
+		}
+
+		&.selectable {
+			cursor: pointer;
+
+			&:hover {
+				background-color: color-mix(in srgb, var(--rung-color) 16%, transparent);
+			}
+
+			// The ring goes round the whole of it when its name has the keyboard's focus
+			&:has(.card-select:focus-visible) {
+				outline: 2px solid var(--fs-accent);
+				outline-offset: 1px;
+			}
+		}
+
+		// The name is the button that chooses it; it looks like the plain name
+		.card-select {
+			border: 0;
+			padding: 0;
+			background: none;
+			font: inherit;
+			color: inherit;
+			text-align: left;
+			cursor: pointer;
+
+			&:focus-visible {
+				outline: none;
+			}
+		}
+
+		// The rung being edited is lifted off the ladder
+		&.selected {
+			transform: translateX(6px);
+			// The ladder leaves room for this on its right (see below)
+			border-color: var(--rung-color);
+			background-color: color-mix(in srgb, var(--rung-color) 18%, transparent);
+			box-shadow: var(--fs-shadow-raised, 0 2px 6px rgba(0, 0, 0, 0.2));
+		}
+	}
+
+	// Room for the rung being edited to lift out to the right
+	&:has(.rung.selectable) {
+		padding-right: 6px;
+	}
+
+	// While a negotiation is being run, the rung it would end on stands out from the rest
+	&.running .rung {
+		opacity: 0.55;
+
+		&.current {
+			opacity: 1;
+			border-color: var(--rung-color);
+			background-color: color-mix(in srgb, var(--rung-color) 20%, transparent);
+		}
+	}
+}
+
+// The flourish needs the Motion option at full: the rung the interest has just reached is stamped
+:root[data-motion='full'] .outcome-ladder .rung.reached {
+	animation: rung-reached 300ms ease-out both;
+}
+
+:root[data-motion='off'] .outcome-ladder .rung {
+	transition: none;
+}
+
+@keyframes rung-reached {
+	0% {
+		transform: scale(1.04);
+		box-shadow: 0 0 0 3px color-mix(in srgb, var(--rung-color) 50%, transparent);
+	}
+
+	100% {
+		transform: scale(1);
+		box-shadow: 0 0 0 0 transparent;
+	}
+}

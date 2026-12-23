@@ -68,3 +68,13 @@
 	}
 }
 
+
+// As for the header: keeps the footer above rows that are animating with a view transition
+.app-footer {
+	view-transition-name: app-footer;
+}
+
+::view-transition-old(app-footer),
+::view-transition-new(app-footer) {
+	animation: none;
+}

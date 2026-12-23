@@ -60,6 +60,8 @@
 			height: 8px;
 			opacity: 0.35;
 			border-right: 2px solid var(--fs-surface);
+			// The bands move with the marker when the track rescales, so the gauge changes as one piece
+			transition: left 0.2s, width 0.2s, opacity 0.2s;
 
 			&.trivial { background: var(--diff-trivial); border-radius: 4px 0 0 4px; }
 			&.easy { background: var(--diff-easy); }
@@ -91,6 +93,7 @@
 			transform: translateX(-50%);
 			font-size: 11px;
 			color: var(--fs-text-muted);
+			transition: left 0.2s;
 		}
 	}
 
@@ -165,6 +168,55 @@
 				justify-content: flex-end;
 				gap: 6px;
 			}
+		}
+	}
+}
+
+// Crossing into another band of difficulty: the new name stamps in, and the hint that goes with it fades in.
+// A flourish, so it needs the Motion option at full.
+:root[data-motion='full'] .encounter-difficulty-bar {
+	.difficulty-name.changed:not(.empty) {
+		transform-origin: left center;
+		animation: difficulty-stamp 250ms ease-out both;
+	}
+
+	.difficulty-hint.changed {
+		animation: difficulty-hint 250ms ease-out both;
+	}
+}
+
+@keyframes difficulty-stamp {
+	from {
+		opacity: 0.3;
+		transform: scale(1.3);
+	}
+}
+
+@keyframes difficulty-hint {
+	from {
+		opacity: 0;
+	}
+}
+
+:root[data-motion='off'] .encounter-difficulty-bar {
+	.band,
+	.tick,
+	.marker {
+		transition: none;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.encounter-difficulty-bar {
+		.band,
+		.tick,
+		.marker {
+			transition: none;
+		}
+
+		.difficulty-name.changed,
+		.difficulty-hint.changed {
+			animation: none !important;
 		}
 	}
 }

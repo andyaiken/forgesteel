@@ -7,6 +7,7 @@ import { AbilityPanel } from '@/components/panels/elements/ability-panel/ability
 import { AbilityUsage } from '@/enums/ability-usage';
 import { CaptainLogic } from '@/logic/captain-logic';
 import { Characteristic } from '@/enums/characteristic';
+import { CountingNumber } from '@/components/controls/counting-number/counting-number';
 import { DamageModifierType } from '@/enums/damage-modifier-type';
 import { DamageType } from '@/enums/damage-type';
 import { ErrorBoundary } from '@/components/controls/error-boundary/error-boundary';
@@ -47,6 +48,9 @@ interface Props {
 	// Whether the monster is a minion in a squad that has a captain
 	hasCaptain?: boolean;
 	onRoll?: (ch: Characteristic) => void;
+	// For a monster that's being edited: its figures count to their new values, and its role label fades from one role to the next.
+	// Leave it off anywhere the stat block has to be still, such as an export.
+	live?: boolean;
 	// Use one of its abilities at the table (the director, for a monster on the map)
 	onUseAbility?: (ability: Ability) => void;
 }
@@ -87,6 +91,10 @@ export const MonsterPanel = (props: Props) => {
 		}
 	}
 
+	// A figure that counts to its new value while the monster is being edited
+	const count = (value: number) => props.live ? <CountingNumber value={value} /> : value;
+	const plainStamina = (monster.state.staminaDamage <= 0) && (monster.state.staminaTemp <= 0);
+
 	let rightOfTags = null;
 	if (props.summon) {
 		if (props.summon.cost > 0) {
@@ -96,12 +104,12 @@ export const MonsterPanel = (props: Props) => {
 		switch (monster.role.organization) {
 			case MonsterOrganizationType.Minion:
 				rightOfTags = (
-					<Field orientation='vertical' label='EV' value={`${monster.encounterValue} for 4 minions`} />
+					<Field orientation='vertical' label='EV' value={<>{count(monster.encounterValue)} for 4 minions</>} />
 				);
 				break;
 			default:
 				rightOfTags = (
-					<Field orientation='vertical' label='EV' value={monster.encounterValue} />
+					<Field orientation='vertical' label='EV' value={count(monster.encounterValue)} />
 				);
 				break;
 		}
@@ -136,13 +144,20 @@ export const MonsterPanel = (props: Props) => {
 			<div className={props.mode === PanelMode.Full ? 'monster-panel' : 'monster-panel compact'} id={props.mode === PanelMode.Full ? SheetFormatter.getPageId('monster', monster.id) : undefined} style={props.style}>
 				<HeaderText
 					level={1}
-					ribbon={<MonsterToken monster={monster} monsterGroup={props.monsterGroup} size={28} />}
+					ribbon={
+						props.live ?
+							<span className={`live-token ${monster.role.organization.toLowerCase().replace(' ', '')}`}>
+								<MonsterToken monster={monster} monsterGroup={props.monsterGroup} size={28} />
+							</span>
+							:
+							<MonsterToken monster={monster} monsterGroup={props.monsterGroup} size={28} />
+					}
 					tags={tags}
 					extra={props.extra}
 				>
 					{MonsterLogic.getMonsterName(monster, props.monsterGroup)}
 				</HeaderText>
-				<MonsterLabel monster={monster} extra={rightOfTags} />
+				<MonsterLabel monster={monster} extra={rightOfTags} live={props.live} />
 				<Markdown text={monster.description} />
 				{
 					props.mode === PanelMode.Full ?
@@ -150,9 +165,9 @@ export const MonsterPanel = (props: Props) => {
 							<StatsRow>
 								<Field orientation='vertical' compact={true} label='Size' value={FormatLogic.getSize(monster.size)} />
 								<Field orientation='vertical' compact={true} label='Speed' value={speedStr} />
-								<Field orientation='vertical' compact={true} label='Stamina' value={MonsterLogic.getStaminaDescription(monster)} />
-								<Field orientation='vertical' compact={true} label='Stability' value={MonsterLogic.getStability(monster)} />
-								<Field orientation='vertical' compact={true} label='Free Strike' value={MonsterLogic.getFreeStrikeDamage(monster)} />
+								<Field orientation='vertical' compact={true} label='Stamina' value={plainStamina ? count(MonsterLogic.getStamina(monster)) : MonsterLogic.getStaminaDescription(monster)} />
+								<Field orientation='vertical' compact={true} label='Stability' value={count(MonsterLogic.getStability(monster))} />
+								<Field orientation='vertical' compact={true} label='Free Strike' value={count(MonsterLogic.getFreeStrikeDamage(monster))} />
 							</StatsRow>
 							{
 								![ 'healthy', 'injured' ].includes(MonsterLogic.getCombatState(monster)) ?
@@ -168,7 +183,7 @@ export const MonsterPanel = (props: Props) => {
 									[ Characteristic.Might, Characteristic.Agility, Characteristic.Reason, Characteristic.Intuition, Characteristic.Presence ]
 										.map(ch => (
 											<StatsRow key={ch} style={{ flex: '1 1 0' }} onClick={() => setSelectedCharacteristic(ch)}>
-												<Field orientation='vertical' compact={true} label={ch.substring(0, 1)} value={MonsterLogic.getCharacteristic(monster, ch)} />
+												<Field orientation='vertical' compact={true} label={ch.substring(0, 1)} value={count(MonsterLogic.getCharacteristic(monster, ch))} />
 											</StatsRow>
 										))
 								}

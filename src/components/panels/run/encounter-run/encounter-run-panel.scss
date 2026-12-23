@@ -85,3 +85,88 @@
 		gap: 6px;
 	}
 }
+
+// The combatant whose turn it is: a steady accent edge, and one sweep of light as the row arrives
+.combatant-row.section-current {
+	position: relative;
+
+	.encounter-group {
+		box-shadow: 0 0 0 2px var(--fs-accent-light);
+	}
+
+	// The sweep is a flourish, so it needs the Motion option at full
+	:root[data-motion='full'] &::after {
+		content: '';
+		position: absolute;
+		inset: 5px 0;
+		border-radius: 5px;
+		pointer-events: none;
+		background: linear-gradient(100deg, transparent 35%, var(--fs-accent-wash) 50%, transparent 65%) no-repeat;
+		background-size: 300% 100%;
+		background-position: 150% 0;
+		// Waits for the row to finish travelling (see below)
+		animation: combatant-sweep 500ms ease-out 200ms 1 both;
+	}
+}
+
+@keyframes combatant-sweep {
+	from {
+		background-position: 150% 0;
+	}
+
+	to {
+		background-position: -50% 0;
+	}
+}
+
+// Combatants travelling between the sections of the list (Ready To Act, Acting Now, Finished and so on).
+// These pseudo-elements belong to the document, not to the panel, so they can't be nested under it.
+// Kept short: the list is a picture of itself, and can't be clicked, while a row travels.
+::view-transition-group(.combatant-row) {
+	animation-duration: 200ms;
+	animation-timing-function: ease-out;
+}
+
+::view-transition-old(.combatant-row),
+::view-transition-new(.combatant-row) {
+	animation-duration: 200ms;
+}
+
+// A defeated combatant that isn't being listed sinks out of the list
+::view-transition-old(.combatant-exit) {
+	animation: combatant-exit 200ms ease-in both;
+}
+
+@keyframes combatant-exit {
+	to {
+		opacity: 0;
+		transform: translateY(12px) scale(0.98);
+	}
+}
+
+// When the round turns over, everyone goes back to Ready To Act one after another
+@for $n from 1 through 8 {
+	:root:active-view-transition-type(round-turn)::view-transition-group(.stagger-#{$n}),
+	:root:active-view-transition-type(round-turn)::view-transition-old(.stagger-#{$n}),
+	:root:active-view-transition-type(round-turn)::view-transition-new(.stagger-#{$n}) {
+		animation-delay: #{$n * 30}ms;
+	}
+}
+
+// The rest of the page hasn't changed, so it doesn't cross-fade (which would also outlast the rows)
+:root:has(.encounter-run-panel)::view-transition-old(root),
+:root:has(.encounter-run-panel)::view-transition-new(root) {
+	animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	::view-transition-group(.combatant-row),
+	::view-transition-old(.combatant-row),
+	::view-transition-new(.combatant-row) {
+		animation: none !important;
+	}
+
+	.combatant-row.section-current::after {
+		animation: none;
+	}
+}

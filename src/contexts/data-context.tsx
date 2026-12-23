@@ -1,4 +1,4 @@
-import { ActionDispatch, PropsWithChildren, createContext, useContext, useMemo, useReducer } from 'react';
+import { ActionDispatch, PropsWithChildren, createContext, useContext, useEffect, useMemo, useReducer } from 'react';
 import { Analytics } from '@/utils/analytics';
 import { Collections } from '@/utils/collections';
 import { DataService } from '@/services/data-service';
@@ -9,6 +9,7 @@ import { Session } from '@/models/session';
 import { Sourcebook } from '@/models/sourcebook';
 import { SourcebookLogic } from '@/logic/sourcebook-logic';
 import { Utils } from '@/utils/utils';
+import { useMotion } from '@/hooks/use-motion';
 import { useSignatureDisplay } from '@/hooks/use-signature-display';
 
 interface DataManagerDispatchers {
@@ -167,6 +168,11 @@ export function DataManagerProvider(props: PropsWithChildren<DataManagerProps>) 
 	);
 
 	useSignatureDisplay(options.signatureDisplay);
+	// Styles key off this, as does getMotion in utils/motion. It's 'off' on a device that asks for reduced motion.
+	const motion = useMotion(options.motion);
+	useEffect(() => {
+		document.documentElement.setAttribute('data-motion', motion);
+	}, [ motion ]);
 
 	const dataManager = new DataManager(dataService, {
 		options: optionsDispatch,

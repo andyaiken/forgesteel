@@ -1,18 +1,22 @@
 import { Alert, Button, Flex, Input, Space, Tag } from 'antd';
 import { CheckOutlined, CloseOutlined, PlusOutlined, SyncOutlined } from '@ant-design/icons';
+import { EndingCards, MontageEnding } from '@/components/panels/ending-cards/ending-cards';
 import { Montage, MontageChallenge, MontageSection } from '@/models/montage';
 import { useHeroes, useOptions } from '@/contexts/data-context';
 import { CheckIcon } from '@/components/controls/check-icon/check-icon';
 import { Collections } from '@/utils/collections';
+import { CountingNumber } from '@/components/controls/counting-number/counting-number';
 import { EncounterDifficulty } from '@/enums/encounter-difficulty';
 import { Field } from '@/components/controls/field/field';
 import { HeaderText } from '@/components/controls/header-text/header-text';
 import { Markdown } from '@/components/controls/markdown/markdown';
 import { MontageLogic } from '@/logic/montage-logic';
 import { Pill } from '@/components/controls/pill/pill';
+import { PipTracks } from '@/components/controls/pip-tracks/pip-tracks';
 import { StatsRow } from '@/components/panels/stats-row/stats-row';
 import { UndoButtons } from '@/components/controls/undo-buttons/undo-buttons';
 import { Utils } from '@/utils/utils';
+import { useChangeCount } from '@/hooks/use-change-count';
 import { useState } from 'react';
 import { useUndoHistory } from '@/hooks/use-undo-history';
 
@@ -41,6 +45,9 @@ export const MontageRunPanel = (props: Props) => {
 	const outcome = MontageLogic.getOutcome(montage, heroes, options);
 	const victories = MontageLogic.getVictories(montage, outcome);
 	const ended = outcome !== 'In Progress';
+	// Whether the test has ended while this has been open, as opposed to having been opened already over
+	const endedChanges = useChangeCount(ended);
+	const endedSinceOpening = ended && (endedChanges > 0);
 	const roundLimit = MontageLogic.getRoundLimit(montage);
 	const roundsCompleted = montage.roundsCompleted ?? 0;
 	const skillsUsed = montage.skillsUsed ?? [];
@@ -208,41 +215,22 @@ export const MontageRunPanel = (props: Props) => {
 				/>
 				<Field
 					orientation='vertical'
-					label='Successes'
-					value={(
-						<Space>
-							{successes} / {successLimit}
-							<CheckIcon state='success' />
-						</Space>
-					)}
-				/>
-				<Field
-					orientation='vertical'
-					label='Failures'
-					value={(
-						<Space>
-							{failures} / {failureLimit}
-							<CheckIcon state='failure' />
-						</Space>
-					)}
-				/>
-				<Field
-					orientation='vertical'
 					label='Outcome'
 					value={outcome}
 				/>
 				<Field
 					orientation='vertical'
 					label='Round'
-					value={`${Math.min(roundsCompleted + 1, roundLimit)} / ${roundLimit}`}
+					value={<><CountingNumber value={Math.min(roundsCompleted + 1, roundLimit)} /> / <CountingNumber value={roundLimit} /></>}
 				/>
 				<Field
 					orientation='vertical'
 					label='Victories'
-					value={ended ? victories : '-'}
+					value={ended ? <CountingNumber value={victories} /> : '-'}
 				/>
 			</StatsRow>
-			{ended ? <Alert type={victories > 0 ? 'success' : 'error'} showIcon={true} title={`Montage ended: ${outcome}${victories > 0 ? ` (${victories} ${victories === 1 ? 'Victory' : 'Victories'})` : ''}`} /> : null}
+			<PipTracks successLimit={successLimit} failureLimit={failureLimit} successes={successes} failures={failures} />
+			{ended ? <Alert className={endedSinceOpening ? 'montage-ended just-ended' : 'montage-ended'} type={victories > 0 ? 'success' : 'error'} showIcon={true} title={`Montage ended: ${outcome}${victories > 0 ? ` (${victories} ${victories === 1 ? 'Victory' : 'Victories'})` : ''}`} /> : null}
 			<Flex gap={5} wrap='wrap'>
 				<Button disabled={ended} onClick={() => change(m => { m.roundsCompleted = (m.roundsCompleted ?? 0) + 1; })}>End Round</Button>
 				<Button disabled={roundLimit <= 1 || roundLimit <= roundsCompleted} onClick={() => change(m => { m.roundLimit = roundLimit - 1; })}>Fewer Rounds</Button>
@@ -277,9 +265,7 @@ export const MontageRunPanel = (props: Props) => {
 			{montage.sections.map(getSection)}
 			<div>
 				<HeaderText>Montage Test Outcomes</HeaderText>
-				<Field highlight={outcome === 'Total Success'} label='Total Success' value={<Markdown text={montage.outcomes.totalSuccess} useSpan={true} />} />
-				<Field highlight={outcome === 'Partial Success'} label='Partial Success' value={<Markdown text={montage.outcomes.partialSuccess} useSpan={true} />} />
-				<Field highlight={outcome === 'Total Failure'} label='Total Failure' value={<Markdown text={montage.outcomes.totalFailure} useSpan={true} />} />
+				<EndingCards montage={montage} ending={ended ? outcome as MontageEnding : null} />
 			</div>
 		</div>
 	);

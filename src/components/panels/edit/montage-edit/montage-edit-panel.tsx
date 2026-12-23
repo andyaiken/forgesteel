@@ -1,5 +1,6 @@
-import { Alert, Button, Select, Space, Tabs } from 'antd';
+import { Button, Select, Space, Tabs } from 'antd';
 import { CaretDownOutlined, CaretUpOutlined, PlusOutlined } from '@ant-design/icons';
+import { EndingCards, MontageEnding } from '@/components/panels/ending-cards/ending-cards';
 import { useHeroes, useOptions } from '@/contexts/data-context';
 import { Characteristic } from '@/enums/characteristic';
 import { Collections } from '@/utils/collections';
@@ -16,6 +17,7 @@ import { MontagePanel } from '@/components/panels/elements/montage-panel/montage
 import { NameDescEditPanel } from '@/components/panels/edit/name-desc-edit/name-desc-edit-panel';
 import { NumberSpin } from '@/components/controls/number-spin/number-spin';
 import { PanelMode } from '@/enums/panel-mode';
+import { PipTracks } from '@/components/controls/pip-tracks/pip-tracks';
 import { SelectablePanel } from '@/components/controls/selectable-panel/selectable-panel';
 import { Sourcebook } from '@/models/sourcebook';
 import { TextInput } from '@/components/controls/text-input/text-input';
@@ -34,6 +36,8 @@ interface Props {
 
 export const MontageEditPanel = (props: Props) => {
 	const [ montage, setMontage ] = useState<Montage>(props.montage);
+	// The ending being written, on the Outcomes tab
+	const [ selectedEnding, setSelectedEnding ] = useState<MontageEnding>('Total Success');
 	const heroes = useHeroes();
 	const options = useOptions();
 
@@ -93,10 +97,9 @@ export const MontageEditPanel = (props: Props) => {
 					value={montage.difficulty}
 					onChange={setDifficulty}
 				/>
-				<Alert
-					type='info'
-					showIcon={true}
-					title={`${MontageLogic.getSuccessLimit(montage, heroes, options)} successes before ${MontageLogic.getFailureLimit(montage, heroes, options)} failures`}
+				<PipTracks
+					successLimit={MontageLogic.getSuccessLimit(montage, heroes, options)}
+					failureLimit={MontageLogic.getFailureLimit(montage, heroes, options)}
 				/>
 				<Toggle
 					label='Override successes'
@@ -558,12 +561,11 @@ export const MontageEditPanel = (props: Props) => {
 
 		return (
 			<Space orientation='vertical' style={{ width: '100%' }}>
-				<HeaderText>Total Success</HeaderText>
-				<MarkdownEditor value={montage.outcomes.totalSuccess} onChange={setSuccess} />
-				<HeaderText>Partial Success</HeaderText>
-				<MarkdownEditor value={montage.outcomes.partialSuccess} onChange={setPartial} />
-				<HeaderText>Total Failure</HeaderText>
-				<MarkdownEditor value={montage.outcomes.totalFailure} onChange={setFailure} />
+				<EndingCards montage={montage} selected={selectedEnding} onSelect={setSelectedEnding} />
+				<HeaderText>{selectedEnding}</HeaderText>
+				{selectedEnding === 'Total Success' ? <MarkdownEditor key='success' value={montage.outcomes.totalSuccess} onChange={setSuccess} /> : null}
+				{selectedEnding === 'Partial Success' ? <MarkdownEditor key='partial' value={montage.outcomes.partialSuccess} onChange={setPartial} /> : null}
+				{selectedEnding === 'Total Failure' ? <MarkdownEditor key='failure' value={montage.outcomes.totalFailure} onChange={setFailure} /> : null}
 			</Space>
 		);
 	};

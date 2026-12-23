@@ -56,3 +56,57 @@ html[data-theme="dark"] {
 		}
 	}
 }
+
+// A monster that's being edited: a change of role fades from one colour to the next, and the role's name fades in.
+.monster-label.live {
+	position: relative;
+	overflow: hidden;
+	transition: background-color 0.25s, border-color 0.25s;
+
+	.role-text.changed {
+		display: inline-block;
+		animation: role-text-in 250ms ease-out both;
+	}
+
+	// The sweep is a flourish, so it needs the Motion option at full
+	.role-sweep {
+		display: none;
+		position: absolute;
+		inset: 0;
+		pointer-events: none;
+		background: linear-gradient(100deg, transparent 35%, var(--role-edge) 50%, transparent 65%) no-repeat;
+		background-size: 300% 100%;
+		opacity: 0.25;
+		animation: role-sweep 500ms ease-out both;
+	}
+}
+
+:root[data-motion='full'] .monster-label.live .role-sweep {
+	display: block;
+}
+
+:root[data-motion='off'] .monster-label.live {
+	transition: none;
+
+	.role-text.changed {
+		animation: none;
+	}
+}
+
+@keyframes role-text-in {
+	from {
+		opacity: 0;
+		transform: translateY(4px);
+	}
+}
+
+@keyframes role-sweep {
+	from {
+		background-position: 150% 0;
+	}
+
+	to {
+		background-position: -50% 0;
+		opacity: 0;
+	}
+}

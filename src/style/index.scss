@@ -435,6 +435,7 @@ html[data-theme="dark"] {
 	h4,
 	h5,
 	ul,
+	.builder-stack>div:not([class^='ant-']),
 	.ant-space-item>div:not([class^='ant-']) {
 		color: var(--fs-text);
 	}
@@ -442,4 +443,12 @@ html[data-theme="dark"] {
 	.patreon-logo {
 		filter: invert(1)
 	}
+}
+
+// With the Motion option off (or a device that asks for reduced motion), nothing moves in a view transition, whatever started it:
+// the router starts one on every change of page.
+:root[data-motion='off']::view-transition-group(*),
+:root[data-motion='off']::view-transition-old(*),
+:root[data-motion='off']::view-transition-new(*) {
+	animation: none !important;
 }

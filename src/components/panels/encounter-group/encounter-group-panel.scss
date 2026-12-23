@@ -87,6 +87,21 @@
 				padding: 0 4px 0 8px;
 				cursor: pointer;
 
+				// A defeated creature drains to grey, rather than switching
+				.name-column,
+				.stamina-column,
+				.conditions-column {
+					transition: opacity 0.2s;
+
+					@media (prefers-reduced-motion: reduce) {
+						transition: none;
+					}
+
+					:root[data-motion='off'] & {
+						transition: none;
+					}
+				}
+
 				&.minion {
 					background-color: rgba(125, 125, 125, 0.3);
 					border: 1px solid var(--fs-border);

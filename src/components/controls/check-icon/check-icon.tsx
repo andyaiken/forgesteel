@@ -1,4 +1,5 @@
 import { CheckCircleFilled, CloseCircleFilled, EllipsisOutlined, ExclamationCircleFilled, LoadingOutlined } from '@ant-design/icons';
+import { useChangeCount } from '@/hooks/use-change-count';
 
 import './check-icon.scss';
 
@@ -39,4 +40,18 @@ export const CheckIcon = (props: Props) => {
 				</div>
 			);
 	}
+};
+
+/**
+ * A check icon that turns over to its new state when the state changes, so the change is seen.
+ * It doesn't turn when it first appears. How much it moves follows the Motion option.
+ */
+export const TurningCheckIcon = (props: Props) => {
+	const changes = useChangeCount(props.state);
+
+	return (
+		<span key={changes} className={changes > 0 ? 'check-icon-turning turned' : 'check-icon-turning'}>
+			<CheckIcon state={props.state} />
+		</span>
+	);
 };

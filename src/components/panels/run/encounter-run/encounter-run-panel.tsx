@@ -2,7 +2,7 @@ import { Alert, Button, Divider, Drawer, Flex, Space, Tabs } from 'antd';
 import { EditFilled, EditOutlined, InfoCircleOutlined, MenuFoldOutlined, MenuUnfoldOutlined, PlusOutlined, RedoOutlined, UndoOutlined, UsergroupAddOutlined } from '@ant-design/icons';
 import { Encounter, EncounterGroup } from '@/models/encounter';
 import { EncounterGroupHero, EncounterGroupMonster, EncounterGroupTerrain } from '@/components/panels/encounter-group/encounter-group-panel';
-import { ReactNode, useEffect, useRef, useState } from 'react';
+import { ReactNode, ViewTransition, addTransitionType, startTransition, useEffect, useRef, useState } from 'react';
 import { useHeroes, useOptions } from '@/contexts/data-context';
 import { Ability } from '@/models/ability';
 import { AbilityPanel } from '@/components/panels/elements/ability-panel/ability-panel';
@@ -10,6 +10,7 @@ import { AbilityUsage } from '@/enums/ability-usage';
 import { ButtonGroup } from '@/components/controls/button-group/button-group';
 import { CaptainLogic } from '@/logic/captain-logic';
 import { ConditionExtractionLogic } from '@/logic/condition-extraction-logic';
+import { CountingHoldContext } from '@/components/controls/counting-number/counting-number';
 import { Element } from '@/models/element';
 import { ElementEditPanel } from '../../edit/element-edit/element-edit-panel';
 import { Empty } from '@/components/controls/empty/empty';
@@ -52,6 +53,7 @@ import { TerrainModal } from '@/components/modals/terrain/terrain-modal';
 import { Utils } from '@/utils/utils';
 import { useIsSmall } from '@/hooks/use-is-small';
 import { useMediaQuery } from '@/hooks/use-media-query';
+import { useMotion } from '@/hooks/use-motion';
 import { useUndoHistory } from '@/hooks/use-undo-history';
 
 import './encounter-run-panel.scss';
@@ -71,6 +73,9 @@ interface Props {
 	// For the director: how to use one of a hero's or monster's abilities on the map, if they have a mini on one (undefined if not)
 	getAbilityUse?: (creature: Hero | Monster) => ((ability: Ability) => void) | undefined;
 }
+
+// Each combatant keeps one name across the sections, so a row leaving one section and arriving in another travels between them
+const getTransitionName = (id: string) => `combatant-${id.replace(/[^a-zA-Z0-9_-]/g, '')}`;
 
 export const EncounterRunPanel = (props: Props) => {
 	const isSmall = useIsSmall();
@@ -113,6 +118,55 @@ export const EncounterRunPanel = (props: Props) => {
 	const [ selectedHero, setSelectedHero ] = useState<Hero | null>(null);
 	const [ selectedTerrain, setSelectedTerrain ] = useState<Terrain | null>(null);
 	const [ selectedMinionSlot, setSelectedMinionSlot ] = useState<EncounterSlot | null>(null);
+
+	// Which section of the list each combatant is in. The list shows a copy of this that catches up in a React transition,
+	// which is what makes a row travel from one section to another: whether the change was a click, an undo or a connected player's.
+	const combatants = EncounterLogic.getCombatants(encounter);
+	const placement = JSON.stringify(combatants.map(c => [ c.id, c.section ]));
+	const round = encounter.round;
+	const [ shown, setShown ] = useState({ placement: placement, round: round });
+	// With the Motion option off there's nothing to wait for: the list shows where everyone is
+	const motion = useMotion(options.motion);
+	const moving = motion !== 'off';
+	const shownSections = new Map(JSON.parse(moving ? shown.placement : placement) as [ string, string ][]);
+	// Travelling rows are drawn above everything else, so they wait for a drawer that covers the list to close.
+	// Most turns start and end in the turn drawer, so this is when the director is looking at the list again.
+	const covered = addingHeroes || addingMonsters || selectingGroup || !!selectedMonster || !!selectedHero || !!selectedTerrain || !!selectedMinionSlot;
+	// ... and for a moment longer, while the drawer slides away
+	const [ lingering, setLingering ] = useState(false);
+	if (covered && !lingering) {
+		setLingering(true);
+	}
+	const held = moving && (covered || lingering);
+	useEffect(() => {
+		if (covered || !lingering) {
+			return;
+		}
+		const timer = setTimeout(() => setLingering(false), 300);
+		return () => clearTimeout(timer);
+	}, [ covered, lingering ]);
+	useEffect(() => {
+		if (held || ((placement === shown.placement) && (round === shown.round))) {
+			return;
+		}
+		// Let a defeat show on the row for a moment before the row leaves
+		const before = new Map(JSON.parse(shown.placement) as [ string, string ][]);
+		const defeat = (JSON.parse(placement) as [ string, string ][]).some(([ id, section ]) => (section === 'defeated') && before.has(id) && (before.get(id) !== 'defeated'));
+		const timer = setTimeout(() => {
+			if (!moving) {
+				setShown({ placement: placement, round: round });
+				return;
+			}
+			startTransition(() => {
+				// Going back to Ready To Act one after another is a flourish
+				if ((round > shown.round) && (motion === 'full')) {
+					addTransitionType('round-turn');
+				}
+				setShown({ placement: placement, round: round });
+			});
+		}, (moving && defeat) ? 250 : 0);
+		return () => clearTimeout(timer);
+	}, [ placement, round, shown, held, moving, motion ]);
 
 	const getEncounterConditions = () => {
 		return ConditionExtractionLogic.getConditionsForEncounter(encounter, props.sourcebooks);
@@ -620,8 +674,9 @@ export const EncounterRunPanel = (props: Props) => {
 			sections.push('defeated');
 		}
 
-		const combatants = EncounterLogic.getCombatants(encounter);
-		if (combatants.some(c => c.section === 'reinforcements')) {
+		// Where each combatant is shown, which lags where it is (see above); someone new goes straight to their own section
+		const listed = combatants.map(c => ({ ...c, listedIn: shownSections.get(c.id) ?? c.section }));
+		if (listed.some(c => c.listedIn === 'reinforcements')) {
 			sections.push('reinforcements');
 		}
 
@@ -636,6 +691,36 @@ export const EncounterRunPanel = (props: Props) => {
 					g.encounterState = 'ready';
 				});
 			updateEncounter(copy);
+		};
+
+		const getRow = (c: { type: 'group' | 'hero', id: string, section: string }) => {
+			switch (c.type) {
+				case 'group': {
+					const group = encounter.groups.find(g => g.id === c.id);
+					if (!group) {
+						return null;
+					}
+					if (c.section === 'reinforcements') {
+						return (
+							<div className='reinforcement-group'>
+								<Flex align='center' justify='space-between' className='reinforcement-info'>
+									<div className='reinforcement-caption'>
+										Joins at the start of round {group.arrivesInRound}
+										{group.arrivesInRound! - encounter.round === 1 ? ' (next round)' : ` (in ${group.arrivesInRound! - encounter.round} rounds)`}
+									</div>
+									<Button size='small' onClick={() => bringInNow(group)}>Bring in now</Button>
+								</Flex>
+								{getMonsterGroup(group, encounter.groups.indexOf(group))}
+							</div>
+						);
+					}
+					return getMonsterGroup(group, encounter.groups.indexOf(group));
+				}
+				case 'hero': {
+					const hero = encounter.heroes.find(h => h.id === c.id);
+					return hero ? getHeroGroup(hero) : null;
+				}
+			}
 		};
 
 		const arriving = EncounterLogic.getArrivingGroups(encounter);
@@ -674,43 +759,26 @@ export const EncounterRunPanel = (props: Props) => {
 
 						return (
 							<div key={section}>
-								<HeaderText>{heading}</HeaderText>
+								<ViewTransition default='combatant-row'>
+									<HeaderText>{heading}</HeaderText>
+								</ViewTransition>
 								{
-									combatants
-										.filter(c => c.section === section)
-										.map(c => {
-											switch (c.type) {
-												case 'group': {
-													const group = encounter.groups.find(g => g.id === c.id);
-													if (!group) {
-														return null;
-													}
-													if (c.section === 'reinforcements') {
-														return (
-															<div key={group.id} className='reinforcement-group'>
-																<Flex align='center' justify='space-between' className='reinforcement-info'>
-																	<div className='reinforcement-caption'>
-																		Joins at the start of round {group.arrivesInRound}
-																		{group.arrivesInRound! - encounter.round === 1 ? ' (next round)' : ` (in ${group.arrivesInRound! - encounter.round} rounds)`}
-																	</div>
-																	<Button size='small' onClick={() => bringInNow(group)}>Bring in now</Button>
-																</Flex>
-																{getMonsterGroup(group, encounter.groups.indexOf(group))}
-															</div>
-														);
-													}
-													return getMonsterGroup(group, encounter.groups.indexOf(group));
-												}
-												case 'hero': {
-													const hero = encounter.heroes.find(h => h.id === c.id);
-													return hero ? getHeroGroup(hero) : null;
-												}
-											}
+									listed
+										.filter(c => c.listedIn === section)
+										.map((c, n) => {
+											const row = getRow(c);
+											return row ?
+												<ViewTransition key={c.id} name={getTransitionName(c.id)} default={`combatant-row stagger-${Math.min(n, 8)}`} exit='combatant-row combatant-exit'>
+													<div className={`combatant-row section-${section}`}>{row}</div>
+												</ViewTransition>
+												: null;
 										})
 								}
 								{
-									combatants.filter(c => c.section === section).length === 0 ?
-										<div className='ds-text dimmed-text'>No one</div>
+									listed.filter(c => c.listedIn === section).length === 0 ?
+										<ViewTransition default='combatant-row'>
+											<div className='ds-text dimmed-text'>No one</div>
+										</ViewTransition>
 										: null
 								}
 							</div>
@@ -1061,7 +1129,7 @@ export const EncounterRunPanel = (props: Props) => {
 								{
 									key: 'combatants',
 									label: 'Combatants',
-									children: getCombatants()
+									children: <CountingHoldContext value={held}>{getCombatants()}</CountingHoldContext>
 								},
 								{
 									key: 'terrain',

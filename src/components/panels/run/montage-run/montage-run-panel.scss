@@ -15,3 +15,15 @@
 		}
 	}
 }
+
+// The test ending while you watch: the verdict arrives a moment after the last pip lands, so the two are seen in turn
+:root:not([data-motion='off']) .montage-run-panel .montage-ended.just-ended {
+	animation: montage-ended 250ms ease-out 300ms both;
+}
+
+@keyframes montage-ended {
+	from {
+		opacity: 0;
+		transform: translateY(-6px);
+	}
+}

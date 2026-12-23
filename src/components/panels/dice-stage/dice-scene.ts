@@ -4,7 +4,7 @@ import { DieResult } from '@/models/die-result';
 import { DieType } from '@/enums/die-type';
 import { Random } from '@/utils/random';
 
-// The three.js side of the dice tray.
+// The three.js side of the dice stage.
 // This module (and three.js and cannon-es with it) is only loaded when dice are first rolled.
 
 const CELL_SIZE = 256;
@@ -17,12 +17,12 @@ const FONT = '"PT Sans", "Trebuchet MS", system-ui, sans-serif';
 const LOOK_AT = new Vector3(0, 0, 0.2);
 const CAMERA_TILT = MathUtils.degToRad(6);
 const CAMERA_DIRECTION = new Vector3(0, Math.cos(CAMERA_TILT), Math.sin(CAMERA_TILT));
-// Far enough back to be above anything in the tray; with no perspective, this doesn't change how big things look
+// Far enough back to be above anything on the table; with no perspective, this doesn't change how big things look
 const CAMERA_DISTANCE = 20;
-// How much of the table, either side of LOOK_AT, has to be in view
-const MIN_EXTENT = { x: 3, z: 1.5 };
+// How big the dice are drawn: this many pixels to one unit of the table (a d10 is a little over a unit across)
+const PIXELS_PER_UNIT = 62;
 
-// The tray's walls are placed so that a die resting against any of them is still fully in view,
+// The walls the dice bounce off are placed so that a die resting against any of them is still fully in view,
 // from the table up to the top of a resting die
 const DIE_TOP_HEIGHT = 1.3;
 const WALL_MARGIN = 0.05;
@@ -37,6 +37,9 @@ interface DieStyle {
 
 const DARK_DIE: DieStyle = { name: 'dark', face: '#1c1c1e', ink: '#f4f4f4', rim: 'rgba(255, 255, 255, 0.1)' };
 const LIGHT_DIE: DieStyle = { name: 'light', face: '#e4e4e4', ink: '#141414', rim: 'rgba(0, 0, 0, 0.15)' };
+// The dice lie on the page itself. On a dark page a near-black die (and its shadow) would be lost,
+// so there the dark die is a mid slate with its edges picked out: still clearly the darker of a pair
+const DARK_DIE_ON_DARK: DieStyle = { name: 'dark-on-dark', face: '#4a5568', ink: '#ffffff', rim: 'rgba(255, 255, 255, 0.45)' };
 
 interface ActiveDie {
 	track: DieTrack;
@@ -105,12 +108,27 @@ const drawAtlas = (definition: DieDefinition, style: DieStyle) => {
 	return canvas;
 };
 
+export interface ThrowArea {
+	left: number;
+	top: number;
+	width: number;
+	height: number;
+}
+
+export interface ThrowOptions {
+	// The part of the canvas the dice are kept to, in client coordinates; all of it if not given
+	area?: ThrowArea;
+	// Where on the screen the dice are thrown from, in client coordinates (it can be outside the area); the bottom edge of the area if not given
+	from?: { x: number, y: number };
+}
+
 export class DiceScene {
 	private readonly container: HTMLElement;
 	private readonly renderer: WebGLRenderer;
 	private readonly scene: Scene;
 	private readonly camera: OrthographicCamera;
 	private readonly floor: Mesh<PlaneGeometry, ShadowMaterial>;
+	private readonly sun: DirectionalLight;
 	private readonly resizeObserver: ResizeObserver;
 	private readonly geometries = new Map<DieType, BufferGeometry>();
 	private readonly materials = new Map<string, MeshPhysicalMaterial>();
@@ -119,13 +137,15 @@ export class DiceScene {
 
 	private simulation: DiceSimulation | null = null;
 	private dice: ActiveDie[] = [];
-	private extent = MIN_EXTENT;
 	private animate = true;
+	// The part of the canvas the dice are kept to (in client coordinates), or all of it; and whether they were thrown from a point on it
+	private area: ThrowArea | null = null;
+	private thrownFrom = false;
 	private startTime = 0;
 	private frameID = 0;
 	private settled = false;
 	private readonly accent: string;
-	// Where the pointer is over the tray (in client coordinates), and the die it's over
+	// Where the pointer is (in client coordinates), and the die it's over
 	private pointer: { x: number, y: number } | null = null;
 	private hovered = -1;
 
@@ -152,18 +172,17 @@ export class DiceScene {
 		const sun = new DirectionalLight(0xffffff, 2.4);
 		sun.position.set(-3, 9, 4);
 		sun.castShadow = true;
-		sun.shadow.mapSize.set(1024, 1024);
-		sun.shadow.camera.left = -7;
-		sun.shadow.camera.right = 7;
-		sun.shadow.camera.top = 7;
-		sun.shadow.camera.bottom = -7;
+		// What the shadows cover is set to fit the view, in fitCamera
+		sun.shadow.mapSize.set(2048, 2048);
 		sun.shadow.camera.near = 1;
-		sun.shadow.camera.far = 30;
+		sun.shadow.camera.far = 80;
 		sun.shadow.radius = 4;
 		sun.shadow.bias = -0.0005;
 		this.scene.add(sun);
+		this.scene.add(sun.target);
+		this.sun = sun;
 
-		this.floor = new Mesh(new PlaneGeometry(40, 40), new ShadowMaterial({ opacity: 0.28 }));
+		this.floor = new Mesh(new PlaneGeometry(400, 400), new ShadowMaterial({ opacity: 0.32 }));
 		this.floor.rotation.x = -Math.PI / 2;
 		this.floor.receiveShadow = true;
 		this.scene.add(this.floor);
@@ -174,29 +193,39 @@ export class DiceScene {
 
 		this.accent = getComputedStyle(container).getPropertyValue('--fs-accent').trim() || 'rgb(22, 119, 255)';
 
-		this.renderer.domElement.addEventListener('pointermove', this.onPointerMove);
-		this.renderer.domElement.addEventListener('pointerleave', this.onPointerLeave);
-		this.renderer.domElement.addEventListener('click', this.onClick);
+		// The canvas lies over the page and lets the pointer through to it, so the pointer is followed on the window.
+		// A click on a die is caught on its way down to the page, so that it doesn't also click what's under the die
+		window.addEventListener('pointermove', this.onPointerMove);
+		window.addEventListener('click', this.onClick, true);
 	}
 
 	// Throws the dice; `onSettled` is called once they have all come to rest.
 	// If `animate` is false they are shown at rest straight away (and so are rerolls).
-	roll = (dice: DieResult[], animate: boolean) => {
+	roll = (dice: DieResult[], animate: boolean, options: ThrowOptions = {}) => {
 		cancelAnimationFrame(this.frameID);
 		this.dice.forEach(d => this.scene.remove(d.mesh));
 		this.dice = [];
+		if (this.hovered !== -1) {
+			document.body.style.cursor = '';
+		}
 		this.hovered = -1;
+		// If the throw can't be worked out, there are no dice
+		this.simulation = null;
+		this.settled = false;
 
-		// More dice need a bigger tray
-		const extra = Math.max(0, dice.length - 3);
-		this.extent = { x: MIN_EXTENT.x + (extra * 0.7), z: MIN_EXTENT.z + (extra * 0.35) };
-		this.fitCamera();
+		// The container may just have been moved or resized for this throw
+		this.resize();
 
-		const simulation = DiceLogic.simulate(dice, this.getTrayBounds());
+		this.area = options.area || null;
+		const from = options.from ? this.toTable(this.toView(options.from.x, options.from.y), DIE_TOP_HEIGHT) : null;
+		this.thrownFrom = from !== null;
+
+		const simulation = DiceLogic.simulate(dice, this.getTrayBounds(), Math.random, from ? { x: from.x, z: from.z } : undefined);
 		this.simulation = simulation;
+		const onDark = document.documentElement.getAttribute('data-theme') === 'dark';
 		this.dice = simulation.tracks.map((track, n) => {
 			// In a pair, the second die is light so the two can be told apart
-			const style = ((simulation.tracks.length === 2) && (n === 1)) ? LIGHT_DIE : DARK_DIE;
+			const style = ((simulation.tracks.length === 2) && (n === 1)) ? LIGHT_DIE : onDark ? DARK_DIE_ON_DARK : DARK_DIE;
 			const mesh = new Mesh(this.getGeometry(track.definition), this.getMaterial(track.definition, style));
 			mesh.castShadow = true;
 			this.scene.add(mesh);
@@ -212,14 +241,50 @@ export class DiceScene {
 		this.play();
 	};
 
+	// Takes the dice away
+	clear = () => {
+		cancelAnimationFrame(this.frameID);
+		this.frameID = 0;
+		this.dice.forEach(d => this.scene.remove(d.mesh));
+		this.dice = [];
+		this.simulation = null;
+		this.settled = false;
+		if (this.hovered !== -1) {
+			document.body.style.cursor = '';
+		}
+		this.hovered = -1;
+		this.render();
+	};
+
+	// Whether dice are still in the air
+	isRolling = () => {
+		return (this.simulation !== null) && !this.settled;
+	};
+
+	// What the dice that are in the air will show when they come to rest; nothing if there are none in the air
+	getValuesInTheAir = () => {
+		return (this.simulation !== null) && !this.settled ? this.simulation.tracks.map(t => t.result.value) : null;
+	};
+
+	// Brings dice that are in the air straight to rest
+	finish = () => {
+		if (this.simulation && !this.settled) {
+			this.startTime = performance.now() - (this.simulation.duration * 1000);
+		}
+	};
+
+	// Whether there's a die at a point on the screen
+	hasDieAt = (clientX: number, clientY: number) => {
+		return (this.dice.length > 0) && (this.getDieAt(clientX, clientY) !== -1);
+	};
+
 	dispose = () => {
 		cancelAnimationFrame(this.frameID);
 		this.onSettled = null;
 		this.onReroll = null;
 		this.resizeObserver.disconnect();
-		this.renderer.domElement.removeEventListener('pointermove', this.onPointerMove);
-		this.renderer.domElement.removeEventListener('pointerleave', this.onPointerLeave);
-		this.renderer.domElement.removeEventListener('click', this.onClick);
+		window.removeEventListener('pointermove', this.onPointerMove);
+		window.removeEventListener('click', this.onClick, true);
 
 		this.geometries.forEach(g => g.dispose());
 		this.materials.forEach(m => {
@@ -260,6 +325,8 @@ export class DiceScene {
 			const pose = DiceLogic.getPose(simulation, die.track, time);
 			die.mesh.position.copy(pose.position);
 			die.mesh.quaternion.copy(pose.quaternion);
+			// Thrown from a point, the dice grow out of it as they leave
+			die.mesh.scale.setScalar(this.thrownFrom && this.animate ? Math.min(1, 0.25 + (Math.max(time, 0) * 5)) : 1);
 		});
 
 		this.render();
@@ -315,7 +382,9 @@ export class DiceScene {
 
 	private updateHover = () => {
 		const index = (this.pointer && this.canReroll()) ? this.getDieAt(this.pointer.x, this.pointer.y) : -1;
-		this.renderer.domElement.style.cursor = (index !== -1) ? 'pointer' : '';
+		if ((index !== -1) || (this.hovered !== -1)) {
+			document.body.style.cursor = (index !== -1) ? 'pointer' : '';
+		}
 		if (this.setHovered(index)) {
 			this.render();
 		}
@@ -323,12 +392,9 @@ export class DiceScene {
 
 	private onPointerMove = (event: PointerEvent) => {
 		this.pointer = { x: event.clientX, y: event.clientY };
-		this.updateHover();
-	};
-
-	private onPointerLeave = () => {
-		this.pointer = null;
-		this.updateHover();
+		if (this.dice.length > 0) {
+			this.updateHover();
+		}
 	};
 
 	private onClick = (event: MouseEvent) => {
@@ -341,6 +407,10 @@ export class DiceScene {
 		if (index === -1) {
 			return;
 		}
+
+		// The click was for the die, not for whatever it's lying on
+		event.stopPropagation();
+		event.preventDefault();
 
 		// As with any roll, the new value is decided first
 		const value = Random.die(simulation.tracks[index].definition.sides);
@@ -356,7 +426,7 @@ export class DiceScene {
 		this.simulation = rerolled;
 		this.dice.forEach((die, n) => die.track = rerolled.tracks[n]);
 		this.setHovered(-1);
-		this.renderer.domElement.style.cursor = '';
+		document.body.style.cursor = '';
 
 		this.onReroll?.();
 		this.play();
@@ -378,17 +448,27 @@ export class DiceScene {
 		this.render();
 	};
 
-	// Move the camera back far enough to show the whole tray, whatever shape it is
+	// The dice are the same size on screen however big the container is: a bigger one shows more of the table
 	private fitCamera = () => {
 		const width = this.container.clientWidth || 460;
 		const height = this.container.clientHeight || 200;
-		const aspect = width / height;
 
-		const halfHeight = Math.max(this.extent.z, this.extent.x / aspect);
-		this.camera.left = -halfHeight * aspect;
-		this.camera.right = halfHeight * aspect;
+		const halfWidth = width / (2 * PIXELS_PER_UNIT);
+		const halfHeight = height / (2 * PIXELS_PER_UNIT);
+		this.camera.left = -halfWidth;
+		this.camera.right = halfWidth;
 		this.camera.top = halfHeight;
 		this.camera.bottom = -halfHeight;
+
+		// Shadows are cast across all of the table that's in view
+		const reach = Math.hypot(halfWidth, halfHeight) + 3;
+		// The same direction as before, from far enough away to be above all of it
+		this.sun.position.set(-10, 30, 13.3);
+		this.sun.shadow.camera.left = -reach;
+		this.sun.shadow.camera.right = reach;
+		this.sun.shadow.camera.top = reach;
+		this.sun.shadow.camera.bottom = -reach;
+		this.sun.shadow.camera.updateProjectionMatrix();
 
 		this.camera.position.copy(LOOK_AT).addScaledVector(CAMERA_DIRECTION, CAMERA_DISTANCE);
 		// The far side of the table is at the top of the view (which still holds when looking straight down)
@@ -398,21 +478,34 @@ export class DiceScene {
 		this.camera.updateMatrixWorld();
 	};
 
-	// The inside of the tray is whatever part of the table the camera can see
-	private getTrayBounds = (): TrayBounds => {
-		// Where the line of sight through a corner of the view reaches the given height
-		const corner = (x: number, y: number, height: number) => {
-			const origin = new Vector3(x, y, -1).unproject(this.camera);
-			const direction = new Vector3(x, y, 1).unproject(this.camera).sub(origin).normalize();
-			return origin.addScaledVector(direction, (height - origin.y) / direction.y);
+	// A point on the screen (in client coordinates) as a point in the view, which runs from -1 to 1 each way
+	private toView = (clientX: number, clientY: number) => {
+		const rect = this.renderer.domElement.getBoundingClientRect();
+		return {
+			x: (((clientX - rect.left) / rect.width) * 2) - 1,
+			y: 1 - (((clientY - rect.top) / rect.height) * 2)
 		};
+	};
+
+	// Where the line of sight through a point in the view reaches the given height above the table
+	private toTable = (view: { x: number, y: number }, height: number) => {
+		const origin = new Vector3(view.x, view.y, -1).unproject(this.camera);
+		const direction = new Vector3(view.x, view.y, 1).unproject(this.camera).sub(origin).normalize();
+		return origin.addScaledVector(direction, (height - origin.y) / direction.y);
+	};
+
+	// The dice are kept to whatever part of the table shows through the area they were thrown into (or all that the camera can see)
+	private getTrayBounds = (): TrayBounds => {
+		const topLeft = this.area ? this.toView(this.area.left, this.area.top) : { x: -1, y: 1 };
+		const bottomRight = this.area ? this.toView(this.area.left + this.area.width, this.area.top + this.area.height) : { x: 1, y: -1 };
+		const corner = (x: number, y: number, height: number) => this.toTable({ x: x, y: y }, height);
 
 		// Which height is the tighter fit depends on which way the edge of the view leans, so check both
 		const heights = [ 0, DIE_TOP_HEIGHT ];
-		const left = heights.flatMap(h => [ corner(-1, -1, h).x, corner(-1, 1, h).x ]);
-		const right = heights.flatMap(h => [ corner(1, -1, h).x, corner(1, 1, h).x ]);
-		const far = heights.map(h => corner(0, 1, h).z);
-		const near = heights.map(h => corner(0, -1, h).z);
+		const left = heights.flatMap(h => [ corner(topLeft.x, bottomRight.y, h).x, corner(topLeft.x, topLeft.y, h).x ]);
+		const right = heights.flatMap(h => [ corner(bottomRight.x, bottomRight.y, h).x, corner(bottomRight.x, topLeft.y, h).x ]);
+		const far = heights.map(h => corner(0, topLeft.y, h).z);
+		const near = heights.map(h => corner(0, bottomRight.y, h).z);
 
 		return {
 			minX: Math.max(...left) + WALL_MARGIN,

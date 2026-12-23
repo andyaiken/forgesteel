@@ -3,7 +3,7 @@ import { ReactNode, useState } from 'react';
 import { BarChartOutlined } from '@ant-design/icons';
 import { Collections } from '@/utils/collections';
 import { CreatureLogic } from '@/logic/creature-logic';
-import { DiceTray } from '@/components/panels/dice-tray/dice-tray';
+import { DiceThrow } from '@/components/panels/dice-stage/dice-throw';
 import { DieResult } from '@/models/die-result';
 import { DieType } from '@/enums/die-type';
 import { HeaderText } from '@/components/controls/header-text/header-text';
@@ -160,7 +160,7 @@ export const DieRollPanel = (props: Props) => {
 				</Button>
 				{
 					dice ?
-						<DiceTray dice={dice} onSettled={onDiceSettled} onReroll={() => setRolling(true)} />
+						<DiceThrow dice={dice} onSettled={onDiceSettled} onReroll={() => setRolling(true)} />
 						: null
 				}
 				{

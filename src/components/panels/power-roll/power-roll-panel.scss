@@ -88,3 +88,36 @@
 		}
 	}
 }
+
+// The rolled tier lights up as the result lands: at full its band sweeps in from the left with a flash, at subtle it fades in
+:root[data-motion='full'] .power-roll-row.highlight-row {
+	animation: power-roll-tier-lit 500ms ease-out both;
+}
+
+:root[data-motion='subtle'] .power-roll-row.highlight-row {
+	animation: power-roll-tier-in 250ms ease-out both;
+}
+
+@keyframes power-roll-tier-in {
+	from {
+		background: transparent;
+		box-shadow: inset 0 0 0 var(--ability-color, var(--fs-accent));
+	}
+}
+
+@keyframes power-roll-tier-lit {
+	0% {
+		clip-path: inset(0 100% 0 0);
+		filter: brightness(1.6) saturate(1.4);
+	}
+
+	45% {
+		clip-path: inset(0 0 0 0);
+		filter: brightness(1.6) saturate(1.4);
+	}
+
+	100% {
+		clip-path: inset(0 0 0 0);
+		filter: none;
+	}
+}

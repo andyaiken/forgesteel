@@ -1,11 +1,13 @@
 import { ArrowDownOutlined, ArrowUpOutlined, DownOutlined, MinusOutlined, PlusOutlined, UpOutlined } from '@ant-design/icons';
 import { Button, Dropdown, Space, Tag } from 'antd';
-import { CSSProperties, ReactNode, useContext, useLayoutEffect, useRef, useState } from 'react';
+import { CSSProperties, ReactNode, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { CountingHoldContext, CountingNumber } from '@/components/controls/counting-number/counting-number';
+import { DiceThrow, MAX_DICE_THROWN } from '@/components/panels/dice-stage/dice-throw';
 import { BumpingValue } from '@/components/controls/bumping-value/bumping-value';
 import { Characteristic } from '@/enums/characteristic';
 import { Condition } from '@/models/condition';
 import { ConditionLogic } from '@/logic/condition-logic';
+import { DieResult } from '@/models/die-result';
 import { FeatureType } from '@/enums/feature-type';
 import { Format } from '@/utils/format';
 import { FormatLogic } from '@/logic/format-logic';
@@ -18,6 +20,7 @@ import { HeroToken } from '@/components/panels/token/token';
 import { Pill } from '@/components/controls/pill/pill';
 import { Random } from '@/utils/random';
 import { ResourceGainFrequency } from '@/enums/resource-gain-frequency';
+import { RollLogic } from '@/logic/roll-logic';
 import { RollModifierMarker } from '@/components/controls/roll-modifier-marker/roll-modifier-marker';
 import { StaminaControls } from '@/components/panels/stamina-controls/stamina-controls';
 import { Utils } from '@/utils/utils';
@@ -191,12 +194,13 @@ export const HeroHeaderPanel = (props: Props) => {
 		copy.state.recoveriesUsed += 1;
 		copy.state.staminaDamage = Math.max(copy.state.staminaDamage - HeroLogic.getRecoveryValue(copy), 0);
 	});
-	const setResource = (featureID: string, value: number) => change(copy => {
+	// The steppers change a value by one from what the hero has now, not from what's shown: while the sheet is catching up after being covered, what's shown can be behind
+	const stepResource = (featureID: string, delta: number, min?: number) => change(copy => {
 		HeroLogic.getFeatures(copy, false)
 			.map(f => f.feature)
 			.filter(f => f.type === FeatureType.HeroicResource)
 			.filter(f => f.id === featureID)
-			.forEach(f => f.data.value = value);
+			.forEach(f => f.data.value = (min === undefined) ? f.data.value + delta : Math.max(f.data.value + delta, min));
 	});
 	// As the Resources drawer does it: the gain is claimed by its position, as several can share a tag
 	const gainResource = (featureID: string, gainIndex: number, value: number) => change(copy => {
@@ -211,8 +215,8 @@ export const HeroHeaderPanel = (props: Props) => {
 			.filter(g => g.frequency !== ResourceGainFrequency.AtWill)
 			.forEach(g => g.used = true);
 	});
-	const setSurges = (value: number) => change(copy => {
-		copy.state.surges = Math.max(value, 0);
+	const stepSurges = (delta: number) => change(copy => {
+		copy.state.surges = Math.max(copy.state.surges + delta, 0);
 	});
 	const gainSurges = (tag: string, value: number) => change(copy => {
 		copy.state.surges += value;
@@ -252,6 +256,33 @@ export const HeroHeaderPanel = (props: Props) => {
 	const [ rolled, setRolled ] = useState<{ key: string, value: number } | null>(null);
 	const rolledTimer = useRef<number | undefined>(undefined);
 
+	const showRolled = (key: string, value: number) => {
+		setRolled({ key: key, value: value });
+		window.clearTimeout(rolledTimer.current);
+		rolledTimer.current = window.setTimeout(() => setRolled(null), 2500);
+	};
+
+	// The dice being thrown for a gain, with 3D dice on. They stay where they land until the next throw, or the next press
+	const [ thrown, setThrown ] = useState<{ listKey: string, key: string, dice: DieResult[], extra: number, settled: boolean } | null>(null);
+	// The hero may have changed while the dice were in the air, so the gain is made with the hero as they are when the dice land
+	const onThrownSettledRef = useRef<(values: number[]) => void>(() => undefined);
+	useEffect(() => {
+		onThrownSettledRef.current = values => {
+			if (!thrown || thrown.settled) {
+				return;
+			}
+
+			const gains = (thrown.listKey === 'surges') ? getSurgeGains() : heroicResources.filter(hr => hr.id === thrown.listKey).flatMap(getResourceGains);
+			const gain = gains.find(g => g.key === thrown.key);
+			const value = values.reduce((sum, v) => sum + v, 0) + thrown.extra;
+			setThrown({ ...thrown, settled: true });
+			if (gain && gain.onGain) {
+				gain.onGain(value);
+				showRolled(`${thrown.listKey}-${thrown.key}`, value);
+			}
+		};
+	});
+
 	// A gain is an amount ('2') or dice ('1d3'): dice are rolled here and now
 	const claimGain = (listKey: string, gain: Gain) => {
 		if (!gain.onGain) {
@@ -261,11 +292,26 @@ export const HeroHeaderPanel = (props: Props) => {
 		const text = `${gain.value}`;
 		const dice = /^\s*(\d+)d(\d+)\s*(?:\+\s*(\d+))?\s*$/.exec(text);
 		if (dice) {
-			const value = Random.dieRoll(parseInt(dice[1]), parseInt(dice[2])) + parseInt(dice[3] || '0');
-			gain.onGain(value);
-			setRolled({ key: `${listKey}-${gain.key}`, value: value });
-			window.clearTimeout(rolledTimer.current);
-			rolledTimer.current = window.setTimeout(() => setRolled(null), 2500);
+			const count = parseInt(dice[1]);
+			const sides = parseInt(dice[2]);
+			const extra = parseInt(dice[3] || '0');
+			const type = RollLogic.getDieType(sides);
+			if (options.show3DDice && type && (count <= MAX_DICE_THROWN)) {
+				// With 3D dice, the dice are thrown across the sheet, and the gain is made when they come to rest
+				if (!thrown || thrown.settled) {
+					setThrown({
+						listKey: listKey,
+						key: gain.key,
+						dice: Array.from({ length: count }, () => ({ type: type, value: Random.die(sides) })),
+						extra: extra,
+						settled: false
+					});
+				}
+			} else {
+				const value = Random.dieRoll(count, sides) + extra;
+				gain.onGain(value);
+				showRolled(`${listKey}-${gain.key}`, value);
+			}
 		} else if (/^\s*[+-]?\s*\d+\s*$/.test(text)) {
 			gain.onGain(parseInt(text));
 		}
@@ -302,6 +348,7 @@ export const HeroHeaderPanel = (props: Props) => {
 					gains.map(g => {
 						const relit = seenGains.relit.indexOf(`${listKey}-${g.key}`);
 						const wasRolled = rolled && (rolled.key === `${listKey}-${g.key}`) ? rolled.value : null;
+						const inTheAir = !!thrown && !thrown.settled && (thrown.listKey === listKey) && (thrown.key === g.key);
 						const amount = <>+{g.value} {g.frequency !== ResourceGainFrequency.AtWill ? g.frequency : null}</>;
 						return (
 							<div key={g.key} className={g.used ? 'gain used' : (relit >= 0) ? 'gain relit' : 'gain'} style={relit >= 0 ? { '--gain-order': relit } as CSSProperties : undefined}>
@@ -316,14 +363,16 @@ export const HeroHeaderPanel = (props: Props) => {
 										<button
 											type='button'
 											className={wasRolled !== null ? 'pill gain-button rolled' : 'pill gain-button'}
-											disabled={!!g.used && (wasRolled === null)}
+											// While its dice are in the air it isn't disabled outright, as that would take the keyboard's focus from it; a press does nothing
+											disabled={!!g.used && (wasRolled === null) && !inTheAir}
+											aria-disabled={inTheAir || undefined}
 											title={g.used ? 'Already gained' : `Gain ${g.value}`}
 											onClick={e => {
 												e.stopPropagation();
 												claimGain(listKey, g);
 											}}
 										>
-											{wasRolled !== null ? `Rolled ${wasRolled}` : amount}
+											{wasRolled !== null ? `Rolled ${wasRolled}` : inTheAir ? 'Rolling' : amount}
 										</button>
 										:
 										<Pill>{amount}</Pill>
@@ -337,12 +386,12 @@ export const HeroHeaderPanel = (props: Props) => {
 	};
 
 	// A number with a button either side of it
-	const getStepper = (name: string, value: number, onSet: (value: number) => void, min?: number) => {
+	const getStepper = (name: string, value: number, onStep: (delta: number) => void, min?: number) => {
 		return (
 			<div className='value-stepper' onClick={e => e.stopPropagation()}>
-				<Button type='text' size='small' icon={<MinusOutlined />} aria-label={`1 less ${name}`} disabled={(min !== undefined) && (value <= min)} onClick={() => onSet(value - 1)} />
+				<Button type='text' size='small' icon={<MinusOutlined />} aria-label={`1 less ${name}`} disabled={(min !== undefined) && (value <= min)} onClick={() => onStep(-1)} />
 				<div className={value < 0 ? 'resource-value warning' : 'resource-value'} aria-live='polite'><BumpingValue value={value} /></div>
-				<Button type='text' size='small' icon={<PlusOutlined />} aria-label={`1 more ${name}`} onClick={() => onSet(value + 1)} />
+				<Button type='text' size='small' icon={<PlusOutlined />} aria-label={`1 more ${name}`} onClick={() => onStep(1)} />
 			</div>
 		);
 	};
@@ -364,6 +413,7 @@ export const HeroHeaderPanel = (props: Props) => {
 
 		return (
 			<div className={live ? 'header-gauge live' : 'header-gauge'} onClick={live ? undefined : showVitals}>
+				{thrown ? <DiceThrow dice={thrown.dice} onSettled={values => onThrownSettledRef.current(values)} /> : null}
 				{
 					// The state (winded, dying) is named by the gauge itself.
 					// In the right-hand sidebar the conditions are set out in full just under the gauge, so they aren't named here as well
@@ -469,7 +519,7 @@ export const HeroHeaderPanel = (props: Props) => {
 								style={{ margin: 'unset' }}
 								extra={
 									live ?
-										getStepper(hr.name, hr.value, value => setResource(hr.id, value), hr.canBeNegative ? undefined : 0)
+										getStepper(hr.name, hr.value, delta => stepResource(hr.id, delta, hr.canBeNegative ? undefined : 0), hr.canBeNegative ? undefined : 0)
 										:
 										<div className={hr.value < 0 ? 'resource-value warning' : 'resource-value'}><BumpingValue value={hr.value} /></div>
 								}
@@ -484,7 +534,7 @@ export const HeroHeaderPanel = (props: Props) => {
 					// Surges change as often as the heroic resource does, so where they can be changed they're set out the same way
 					live ?
 						<div className='gauge-resource' data-vital='surges'>
-							<HeaderText style={{ margin: 'unset' }} extra={getStepper('surge', hero.state.surges, setSurges, 0)}>
+							<HeaderText style={{ margin: 'unset' }} extra={getStepper('surge', hero.state.surges, stepSurges, 0)}>
 								Surges
 							</HeaderText>
 							{getSurgeGains().length > 0 ? getGainList('surges', getSurgeGains()) : null}

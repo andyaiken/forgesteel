@@ -5,7 +5,7 @@ import { HeroInfo, MonsterInfo } from '@/components/panels/token/token';
 import { useContext, useEffect, useState } from 'react';
 import { Condition } from '@/models/condition';
 import { ConditionLogic } from '@/logic/condition-logic';
-import { DiceTray } from '@/components/panels/dice-tray/dice-tray';
+import { DiceThrow } from '@/components/panels/dice-stage/dice-throw';
 import { DieResult } from '@/models/die-result';
 import { DieType } from '@/enums/die-type';
 import { EncounterLogic } from '@/logic/encounter-logic';
@@ -520,9 +520,8 @@ const SimpleRollPanel = (props: SimpleRollPanelProps) => {
 			}
 			{
 				dice ?
-					<DiceTray
+					<DiceThrow
 						dice={dice}
-						height={140}
 						onSettled={values => {
 							setRoll(values[0]);
 							setRolling(false);

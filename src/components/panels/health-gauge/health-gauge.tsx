@@ -47,10 +47,20 @@ export const HealthGauge = (props: Props) => {
 	const winded = Math.floor(max / 2);
 	const currentBand = (current <= 0) ? 'dying' : (current <= winded) ? 'winded' : 'healthy';
 
-	// What was drawn last time, to know when the Stamina has just changed and where the marker has come from
-	const [ seen, setSeen ] = useState({ current: current, cameFrom: current, changes: 0 });
+	// A minion squad loses a minion each time the pool drops past that minion's share
+	const sections = (props.stamina?.sections || []).filter(s => s > 0);
+	const sectionEnds = sections.map((_, n) => sections.slice(0, n + 1).reduce((sum, s) => sum + s, 0));
+	const isSquad = sections.length > 0;
+	const sectionsLeft = sectionEnds.filter((end, n) => current > end - sections[n]).length;
+
+	// The part of the track the marker is in: for a squad, half its pool means nothing, but each minion lost does
+	const stretch = isSquad ? `${sectionsLeft}` : currentBand;
+
+	// What was drawn last time, to know when the Stamina has just changed, where the marker has come from, and whether that change took it into another stretch
+	const [ seen, setSeen ] = useState({ current: current, cameFrom: current, changes: 0, stretch: stretch, crossed: false, crossings: 0 });
 	if (seen.current !== current) {
-		setSeen({ current: current, cameFrom: seen.current, changes: seen.changes + 1 });
+		const crossed = seen.stretch !== stretch;
+		setSeen({ current: current, cameFrom: seen.current, changes: seen.changes + 1, stretch: stretch, crossed: crossed, crossings: seen.crossings + (crossed ? 1 : 0) });
 	}
 	// Whether it has just crossed into another band or state: become winded, started dying, died, or come back from any of them.
 	// Being injured isn't one of these: it has no label, and any first hit would count
@@ -71,12 +81,6 @@ export const HealthGauge = (props: Props) => {
 	const from = lowest;
 	const to = Math.max(max + temp, current, 1);
 	const pct = (value: number) => `${100 * (Math.min(Math.max(value, from), to) - from) / (to - from)}%`;
-
-	// A minion squad loses a minion each time the pool drops past that minion's share
-	const sections = (props.stamina.sections || []).filter(s => s > 0);
-	const sectionEnds = sections.map((_, n) => sections.slice(0, n + 1).reduce((sum, s) => sum + s, 0));
-	const isSquad = sections.length > 0;
-	const sectionsLeft = sectionEnds.filter((end, n) => current > end - sections[n]).length;
 
 	const bands = (
 		isSquad ?
@@ -131,8 +135,9 @@ export const HealthGauge = (props: Props) => {
 				Stamina
 			</HeaderText>
 			<div
-				// The track isn't remade for the jolt, so that the marker still slides; two names for one animation let it play again. Only getting worse jolts it
-				className={(bandChanges > 0) && trail && (trail.type === 'lost') ? `gauge-track jolted-${bandChanges % 2}` : 'gauge-track'}
+				// The track isn't remade for the jolt, so that the marker still slides; two names for one animation let it play again.
+				// Only the change that took it into a worse stretch jolts it, not the ones after
+				className={seen.crossed && trail && (trail.type === 'lost') ? `gauge-track jolted-${seen.crossings % 2}` : 'gauge-track'}
 				role='img'
 				aria-label={`Stamina ${current} of ${max}${temp > 0 ? `, with ${temp} temporary Stamina` : ''}${stateName ? `; ${stateName}` : ''}${isSquad ? `; ${sectionsLeft} of ${sections.length} minions left` : ''}`}
 			>

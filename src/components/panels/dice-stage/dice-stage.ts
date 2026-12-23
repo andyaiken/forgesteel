@@ -1,0 +1,192 @@
+import type { DiceScene } from '@/components/panels/dice-stage/dice-scene';
+import { DieResult } from '@/models/die-result';
+
+import './dice-stage.scss';
+
+// Where on the screen the dice come to rest, in client coordinates. The stage itself is the whole window, so dice can cross the rest of it on their way there
+export interface StageArea {
+	left: number;
+	top: number;
+	width: number;
+	height: number;
+	// Whether the dice will come to rest over what the user is working in.
+	// If so they're taken away at the next press anywhere but on a die, so that they aren't in the way
+	covering: boolean;
+}
+
+export interface ThrowCallbacks {
+	// Called with the values the dice show once they have come to rest (or straight away, if they can't be shown); and again after each reroll
+	onSettled: (values: number[]) => void;
+	// If given, the user can click a die to reroll it; called when they do, just before the die is thrown
+	onReroll?: () => void;
+}
+
+export interface Throw extends ThrowCallbacks {
+	dice: DieResult[];
+	area: StageArea;
+	// Where on the screen the dice are thrown from, in client coordinates: what was pressed to throw them, say. It can be outside the area
+	from?: { x: number, y: number };
+	animate: boolean;
+}
+
+/**
+ * The one place 3D dice are drawn: a canvas over the whole window that the pointer passes through, so dice are thrown across whatever is on the page.
+ * There is one of these for the app, made the first time dice are thrown and kept from then on: a browser only allows a page a few WebGL canvases.
+ * three.js is loaded with it, so it stays out of the main bundle.
+ */
+class DiceStageSingleton {
+	private loading: Promise<DiceScene> | null = null;
+	private scene: DiceScene | null = null;
+	// Whoever's dice are on the stage: a throw by someone else replaces them
+	private owner: object | null = null;
+	private callbacks: ThrowCallbacks | null = null;
+	private area: StageArea | null = null;
+	// The latest throw each owner has asked for and not yet had made. The scene can take a moment to load,
+	// and by then the owner may have gone or thrown again: only the throw that's still wanted is made
+	private wanted = new Map<object, Throw>();
+
+	// Throws the dice. If they can't be shown, the promise is rejected (and nothing has been called)
+	throw = async (owner: object, t: Throw) => {
+		this.wanted.set(owner, t);
+		let scene: DiceScene;
+		try {
+			scene = await this.getScene();
+		} catch (err) {
+			if (this.wanted.get(owner) === t) {
+				this.wanted.delete(owner);
+			}
+			throw err;
+		}
+
+		if (this.wanted.get(owner) !== t) {
+			// The owner has gone, or has thrown again since
+			return;
+		}
+		this.wanted.delete(owner);
+
+		// Someone else's dice may still be in the air, and they're still waiting for them: they get their result now, as their dice are about to go
+		if (this.owner && (this.owner !== owner) && this.callbacks) {
+			const values = scene.getValuesInTheAir();
+			if (values) {
+				const callbacks = this.callbacks;
+				this.callbacks = null;
+				callbacks.onSettled(values);
+			}
+		}
+
+		this.owner = owner;
+		this.area = t.area;
+		this.callbacks = { onSettled: t.onSettled, onReroll: t.onReroll };
+
+		scene.onSettled = this.onSettled;
+		scene.onReroll = t.onReroll ? this.onReroll : null;
+		scene.roll(t.dice, t.animate, { area: t.area, from: t.from });
+	};
+
+	// Changes what's called for the dice that are on the stage, if they're this owner's
+	update = (owner: object, callbacks: ThrowCallbacks) => {
+		if (this.scene && (this.owner === owner)) {
+			this.callbacks = callbacks;
+			this.scene.onReroll = callbacks.onReroll ? this.onReroll : null;
+		}
+	};
+
+	// Takes this owner's dice away, if they're still the ones on the stage
+	clear = (owner: object) => {
+		this.wanted.delete(owner);
+		if (this.owner === owner) {
+			this.takeAway();
+		}
+	};
+
+	private takeAway = () => {
+		this.owner = null;
+		this.callbacks = null;
+		if (this.scene) {
+			this.scene.onSettled = null;
+			this.scene.onReroll = null;
+			this.scene.clear();
+		}
+	};
+
+	private onSettled = (values: number[]) => {
+		this.callbacks?.onSettled(values);
+	};
+
+	private onReroll = () => {
+		this.callbacks?.onReroll?.();
+	};
+
+	private getScene = () => {
+		if (!this.loading) {
+			this.loading = import('@/components/panels/dice-stage/dice-scene')
+				.then(module => {
+					const container = document.createElement('div');
+					container.className = 'dice-stage';
+					container.setAttribute('aria-hidden', 'true');
+					document.body.appendChild(container);
+
+					try {
+						this.scene = new module.DiceScene(container);
+					} catch (err) {
+						container.remove();
+						throw err;
+					}
+
+					// Dice lying over what the user is working in go at the next press that isn't on one of them; if they're still in the air, that press brings them to rest
+					window.addEventListener('pointerdown', this.onPointerDown, true);
+					// The same goes for the next key, for someone not using a pointer
+					window.addEventListener('keydown', this.onKeyDown, true);
+					// The dice are placed for the window as it was when they were thrown
+					window.addEventListener('resize', this.onResize);
+
+					return this.scene;
+				})
+				.catch((err: unknown) => {
+					// Try again next time
+					this.loading = null;
+					throw err;
+				});
+		}
+
+		return this.loading;
+	};
+
+	private onPointerDown = (event: PointerEvent) => {
+		// A press on a die that can be rerolled is left for the reroll
+		this.onPress(() => !!this.scene && !!this.scene.onReroll && this.scene.hasDieAt(event.clientX, event.clientY));
+	};
+
+	private onKeyDown = (event: KeyboardEvent) => {
+		if (![ 'Shift', 'Control', 'Alt', 'Meta' ].includes(event.key)) {
+			this.onPress(() => false);
+		}
+	};
+
+	private onPress = (isOnDie: () => boolean) => {
+		if (!this.area || !this.area.covering || !this.owner || !this.scene) {
+			return;
+		}
+
+		if (this.scene.isRolling()) {
+			// Whoever threw them is still waiting for the result: the dice come to rest now, and go at the press after this
+			this.scene.finish();
+		} else if (!isOnDie()) {
+			this.takeAway();
+		}
+	};
+
+	private onResize = () => {
+		if (!this.owner || !this.scene) {
+			return;
+		}
+
+		if (this.scene.isRolling()) {
+			this.scene.finish();
+		} else {
+			this.takeAway();
+		}
+	};
+}
+
+export const DiceStage = new DiceStageSingleton();

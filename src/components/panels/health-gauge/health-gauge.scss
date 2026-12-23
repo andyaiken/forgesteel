@@ -63,6 +63,22 @@
 			&:first-child:nth-last-child(2) { border-radius: 4px; }
 		}
 
+		// The stretch the marker has just crossed: it stays lit for a beat, then drains toward the marker.
+		// What was lost drains to the left, where the marker now is; what was regained, to the right.
+		.trail {
+			position: absolute;
+			top: 0;
+			height: 12px;
+			border-radius: 2px;
+			background: var(--fs-text-strong);
+			opacity: 0;
+			pointer-events: none;
+			animation: gauge-trail 750ms ease-in both;
+
+			&.lost { transform-origin: left center; }
+			&.regained { transform-origin: right center; }
+		}
+
 		.marker {
 			position: absolute;
 			top: -2px;
@@ -106,6 +122,8 @@
 				height: 8px;
 				border-radius: 2px;
 				background: var(--fs-accent);
+				// A Recovery fades out as it's spent, and back in as it's regained
+				transition: opacity 0.25s, transform 0.25s;
 
 				&.used { opacity: 0.2; }
 			}
@@ -125,4 +143,181 @@
 // The same blue as links have in dark mode (antd's colorLink in app-theme.tsx)
 html[data-theme='dark'] .health-gauge {
 	--gauge-temp-text: #7ba7e0;
+}
+
+// While a hero is dying, the track keeps a red edge, so that it goes on being noticed after the moment has passed
+.health-gauge.dying .gauge-track {
+	border-radius: 4px;
+	box-shadow: 0 0 0 2px var(--fs-surface), 0 0 0 4px var(--gauge-dying);
+}
+
+// Temporary Stamina that has just been gained grows out from the end of the track
+.health-gauge .gauge-track .band.temp.gained {
+	transform-origin: left center;
+	animation: gauge-temp-gained 350ms ease-out both;
+}
+
+:root[data-motion='off'] .health-gauge .gauge-track .band.temp.gained {
+	animation: none;
+}
+
+// At full, the dying hero's Stamina beats slowly, like a heart, and a sheen crosses new temporary Stamina
+:root[data-motion='full'] .health-gauge {
+	&.dying .gauge-number.stamina {
+		display: inline-block;
+		color: var(--gauge-dying);
+		animation: gauge-heartbeat 1.6s ease-in-out infinite;
+	}
+
+	.gauge-track .band.temp.gained {
+		background-image: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, 0.7) 50%, transparent 70%);
+		background-size: 250% 100%;
+		background-repeat: no-repeat;
+		animation: gauge-temp-gained 350ms ease-out both, gauge-temp-sheen 900ms ease-out 200ms both;
+	}
+}
+
+@keyframes gauge-temp-gained {
+	from {
+		transform: scaleX(0);
+	}
+}
+
+@keyframes gauge-temp-sheen {
+	from {
+		background-position: 150% 0;
+	}
+
+	to {
+		background-position: -150% 0;
+	}
+}
+
+@keyframes gauge-heartbeat {
+	0%, 28%, 100% {
+		transform: scale(1);
+	}
+
+	7% {
+		transform: scale(1.18);
+	}
+
+	14% {
+		transform: scale(1);
+	}
+
+	21% {
+		transform: scale(1.12);
+	}
+}
+
+// At full, a new state is stamped in and the track jolts as the creature crosses into it
+:root[data-motion='full'] .health-gauge {
+	.gauge-state.stamped {
+		animation: gauge-state-stamped 350ms ease-out both;
+	}
+
+	// A spent Recovery also sinks to a thinner line, with a little spring as it goes or comes back
+	.pips .pip {
+		transition: opacity 0.25s, transform 0.35s cubic-bezier(0.34, 1.7, 0.64, 1);
+
+		&.used {
+			transform: scaleY(0.5);
+		}
+	}
+
+	.gauge-track.jolted-0 {
+		animation: gauge-jolt-a 300ms ease-out both;
+	}
+
+	.gauge-track.jolted-1 {
+		animation: gauge-jolt-b 300ms ease-out both;
+	}
+}
+
+// At subtle, the new state just fades in
+:root[data-motion='subtle'] .health-gauge .gauge-state.stamped {
+	animation: gauge-state-in 250ms ease-out both;
+}
+
+:root[data-motion='off'] .health-gauge .pips .pip {
+	transition: none;
+}
+
+:root[data-motion='off'] .health-gauge .gauge-track {
+	.trail {
+		display: none;
+	}
+
+	.marker {
+		transition: none;
+	}
+}
+
+@keyframes gauge-trail {
+	0% {
+		opacity: 0.5;
+		transform: scaleX(1);
+	}
+
+	45% {
+		opacity: 0.5;
+		transform: scaleX(1);
+	}
+
+	100% {
+		opacity: 0;
+		transform: scaleX(0);
+	}
+}
+
+@keyframes gauge-state-in {
+	from {
+		opacity: 0;
+	}
+}
+
+@keyframes gauge-state-stamped {
+	0% {
+		opacity: 0;
+		transform: scale(1.6);
+	}
+
+	60% {
+		opacity: 1;
+		transform: scale(0.95);
+	}
+
+	100% {
+		transform: scale(1);
+	}
+}
+
+@keyframes gauge-jolt-a {
+	0%, 100% {
+		transform: translateX(0);
+	}
+
+	25% {
+		transform: translateX(-3px);
+	}
+
+	60% {
+		transform: translateX(2px);
+	}
+}
+
+// The same again under another name, so that a second crossing plays it afresh
+@keyframes gauge-jolt-b {
+	0%, 100% {
+		transform: translateX(0);
+	}
+
+	25% {
+		transform: translateX(-3px);
+	}
+
+	60% {
+		transform: translateX(2px);
+	}
 }

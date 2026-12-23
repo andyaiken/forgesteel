@@ -1,6 +1,8 @@
 import { ArrowDownOutlined, ArrowUpOutlined, DownOutlined, MinusOutlined, PlusOutlined, UpOutlined } from '@ant-design/icons';
 import { Button, Dropdown, Space, Tag } from 'antd';
-import { CSSProperties, ReactNode, useLayoutEffect, useRef, useState } from 'react';
+import { CSSProperties, ReactNode, useContext, useLayoutEffect, useRef, useState } from 'react';
+import { CountingHoldContext, CountingNumber } from '@/components/controls/counting-number/counting-number';
+import { BumpingValue } from '@/components/controls/bumping-value/bumping-value';
 import { Characteristic } from '@/enums/characteristic';
 import { Condition } from '@/models/condition';
 import { ConditionLogic } from '@/logic/condition-logic';
@@ -130,7 +132,15 @@ const StatusTags = (props: StatusTagsProps) => {
 // Who the hero is and the numbers that are needed whatever else is on screen: vitals, characteristics, resources and statistics
 export const HeroHeaderPanel = (props: Props) => {
 	const options = useOptions();
-	const hero = props.hero;
+
+	// While something covers the sheet (a drawer the hero is being changed in, say), this goes on showing the hero as they were;
+	// when the sheet is back in view it catches up, so that what changed is seen to change
+	const held = useContext(CountingHoldContext);
+	const [ shownHero, setShownHero ] = useState(props.hero);
+	if (!held && (shownHero !== props.hero)) {
+		setShownHero(props.hero);
+	}
+	const hero = held ? shownHero : props.hero;
 
 	const showResources = () => props.onShowState(HeroModalType.Resources);
 	const showVitals = () => props.onShowState(HeroModalType.Vitals);
@@ -157,7 +167,7 @@ export const HeroHeaderPanel = (props: Props) => {
 	const live = !!props.onChange;
 	const change = (fn: (copy: Hero) => void) => {
 		if (props.onChange) {
-			const copy = Utils.copy(hero);
+			const copy = Utils.copy(props.hero);
 			fn(copy);
 			props.onChange(copy);
 		}
@@ -169,6 +179,13 @@ export const HeroHeaderPanel = (props: Props) => {
 	});
 	const addTemp = (value: number) => change(copy => {
 		copy.state.staminaTemp += value;
+	});
+	// For when a Recovery is spent on something other than Stamina, and for putting one back
+	const spendRecoveryOnly = () => change(copy => {
+		copy.state.recoveriesUsed = Math.min(copy.state.recoveriesUsed + 1, HeroLogic.getRecoveries(copy));
+	});
+	const regainRecovery = () => change(copy => {
+		copy.state.recoveriesUsed = Math.max(copy.state.recoveriesUsed - 1, 0);
 	});
 	const spendRecovery = () => change(copy => {
 		copy.state.recoveriesUsed += 1;
@@ -219,6 +236,17 @@ export const HeroHeaderPanel = (props: Props) => {
 	// #endregion
 
 	type Gain = { key: string, value: number | string, frequency: ResourceGainFrequency, trigger: string, condition?: string, description?: string, used?: boolean, onGain?: (value: number) => void };
+
+	// Which gains have been claimed, to know which have just been given back (by a new round, say): those relight one after another
+	const usedGains = [
+		...heroicResources.flatMap(hr => hr.gains.map((g, n) => g.used ? `${hr.id}-${n}` : '')),
+		...HeroLogic.getSurgeGains(hero).map(f => f.data.used ? `surges-${f.id}` : '')
+	].filter(key => key !== '').join('|');
+	const [ seenGains, setSeenGains ] = useState({ used: usedGains, relit: [] as string[] });
+	if (seenGains.used !== usedGains) {
+		const now = usedGains.split('|');
+		setSeenGains({ used: usedGains, relit: seenGains.used.split('|').filter(key => (key !== '') && !now.includes(key)) });
+	}
 
 	// The last gain that was rolled for, so that what was rolled can be shown for a moment where the gain is
 	const [ rolled, setRolled ] = useState<{ key: string, value: number } | null>(null);
@@ -272,10 +300,11 @@ export const HeroHeaderPanel = (props: Props) => {
 			<div className='gains-list'>
 				{
 					gains.map(g => {
+						const relit = seenGains.relit.indexOf(`${listKey}-${g.key}`);
 						const wasRolled = rolled && (rolled.key === `${listKey}-${g.key}`) ? rolled.value : null;
 						const amount = <>+{g.value} {g.frequency !== ResourceGainFrequency.AtWill ? g.frequency : null}</>;
 						return (
-							<div key={g.key} className={g.used ? 'gain used' : 'gain'}>
+							<div key={g.key} className={g.used ? 'gain used' : (relit >= 0) ? 'gain relit' : 'gain'} style={relit >= 0 ? { '--gain-order': relit } as CSSProperties : undefined}>
 								<div className='gain-trigger'>
 									{g.trigger}
 									{g.condition ? <span className='gain-condition'> {g.condition}</span> : null}
@@ -312,7 +341,7 @@ export const HeroHeaderPanel = (props: Props) => {
 		return (
 			<div className='value-stepper' onClick={e => e.stopPropagation()}>
 				<Button type='text' size='small' icon={<MinusOutlined />} aria-label={`1 less ${name}`} disabled={(min !== undefined) && (value <= min)} onClick={() => onSet(value - 1)} />
-				<div className={value < 0 ? 'resource-value warning' : 'resource-value'} aria-live='polite'>{value}</div>
+				<div className={value < 0 ? 'resource-value warning' : 'resource-value'} aria-live='polite'><BumpingValue value={value} /></div>
 				<Button type='text' size='small' icon={<PlusOutlined />} aria-label={`1 more ${name}`} onClick={() => onSet(value + 1)} />
 			</div>
 		);
@@ -362,15 +391,59 @@ export const HeroHeaderPanel = (props: Props) => {
 					staminaControls={live ? <StaminaControls compact={true} onTakeDamage={takeDamage} onHeal={heal} onAddTemp={addTemp} /> : undefined}
 					recoveriesControls={
 						live ?
-							<Button
-								block={true}
-								className='spend-recovery'
-								disabled={(hero.state.staminaDamage === 0) || (recoveriesLeft === 0)}
-								onClick={spendRecovery}
-							>
-								Spend a Recovery
-								<span className='subtext'>+{Math.min(recoveryValue, hero.state.staminaDamage)} Stamina</span>
-							</Button>
+							<Space.Compact block={true} className='recovery-controls'>
+								<Button
+									className='spend-recovery'
+									disabled={(hero.state.staminaDamage === 0) || (recoveriesLeft === 0)}
+									onClick={spendRecovery}
+								>
+									Spend a Recovery
+									{
+										// What would actually be regained; nothing is said when that's nothing
+										Math.min(recoveryValue, hero.state.staminaDamage) > 0 ?
+											<span className='subtext'>+{Math.min(recoveryValue, hero.state.staminaDamage)} Stamina</span>
+											: null
+									}
+								</Button>
+								<Dropdown
+									trigger={[ 'click' ]}
+									placement='bottomRight'
+									rootClassName='header-panel-encounter-menu'
+									menu={{
+										items: [
+											{
+												key: 'spend-only',
+												disabled: recoveriesLeft === 0,
+												label: (
+													<div className='encounter-action'>
+														Spend a Recovery
+														<span className='subtext'>Without regaining Stamina</span>
+													</div>
+												)
+											},
+											{
+												key: 'regain',
+												disabled: hero.state.recoveriesUsed === 0,
+												label: (
+													<div className='encounter-action'>
+														Regain a Recovery
+														<span className='subtext'>+1 Recovery</span>
+													</div>
+												)
+											}
+										],
+										onClick: e => {
+											if (e.key === 'spend-only') {
+												spendRecoveryOnly();
+											} else {
+												regainRecovery();
+											}
+										}
+									}}
+								>
+									<Button icon={<DownOutlined />} aria-label='Recovery actions' title='Recovery actions' />
+								</Dropdown>
+							</Space.Compact>
 							: undefined
 					}
 				/>
@@ -398,7 +471,7 @@ export const HeroHeaderPanel = (props: Props) => {
 									live ?
 										getStepper(hr.name, hr.value, value => setResource(hr.id, value), hr.canBeNegative ? undefined : 0)
 										:
-										<div className={hr.value < 0 ? 'resource-value warning' : 'resource-value'}>{hr.value}</div>
+										<div className={hr.value < 0 ? 'resource-value warning' : 'resource-value'}><BumpingValue value={hr.value} /></div>
 								}
 							>
 								{hr.name}
@@ -499,7 +572,7 @@ export const HeroHeaderPanel = (props: Props) => {
 							<div className='vitals-cell'>
 								<div className='cell-label'>Stamina</div>
 								<div className='cell-value'>
-									{stamina}<span className='cell-suffix'>/ {staminaMax}</span>
+									<CountingNumber value={stamina} /><span className='cell-suffix'>/ {staminaMax}</span>
 									{staminaTemp > 0 ? <span className='cell-suffix temp'>+{staminaTemp}</span> : null}
 								</div>
 							</div>
@@ -517,7 +590,7 @@ export const HeroHeaderPanel = (props: Props) => {
 						heroicResources.filter(hr => inStrip(hr.id)).map(hr => (
 							<div key={hr.id} className={hr.value < 0 ? 'vitals-cell resource warning' : 'vitals-cell resource'} title={hr.name}>
 								<div className='cell-label'><span className='label-text'>{hr.name}</span></div>
-								<div className='cell-value'>{hr.value}</div>
+								<div className='cell-value'><BumpingValue value={hr.value} /></div>
 							</div>
 						))
 					}
@@ -526,7 +599,7 @@ export const HeroHeaderPanel = (props: Props) => {
 						props.summaryOf && props.summaryOf.includes('surges') ?
 							<div className='vitals-cell'>
 								<div className='cell-label'>Surges</div>
-								<div className='cell-value'>{hero.state.surges}</div>
+								<div className='cell-value'><BumpingValue value={hero.state.surges} /></div>
 							</div>
 							: null
 					}

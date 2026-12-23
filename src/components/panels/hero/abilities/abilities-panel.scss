@@ -53,3 +53,31 @@
 		}
 	}
 }
+
+// An ability that has just joined the list (it can now be afforded, say) arrives: it rises into place at full, and fades in at subtle
+:root[data-motion='full'] .abilities-section {
+	.abilities-grid > .arrived,
+	.abilities-list > .arrived {
+		animation: ability-arrived 350ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+	}
+}
+
+:root[data-motion='subtle'] .abilities-section {
+	.abilities-grid > .arrived,
+	.abilities-list > .arrived {
+		animation: ability-faded-in 250ms ease-out both;
+	}
+}
+
+@keyframes ability-faded-in {
+	from {
+		opacity: 0;
+	}
+}
+
+@keyframes ability-arrived {
+	from {
+		opacity: 0;
+		transform: translateY(14px) scale(0.97);
+	}
+}

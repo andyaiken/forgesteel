@@ -1,0 +1,61 @@
+.bumping-value {
+	display: inline-block;
+	font-variant-numeric: tabular-nums;
+}
+
+// At full, the number jumps toward the way it went
+:root[data-motion='full'] .bumping-value {
+	&.rose {
+		animation: bumping-value-rose 300ms ease-out both;
+	}
+
+	&.fell {
+		animation: bumping-value-fell 300ms ease-out both;
+	}
+}
+
+// At subtle, the new number just fades in
+:root[data-motion='subtle'] .bumping-value {
+	&.rose,
+	&.fell {
+		animation: bumping-value-in 200ms ease-out both;
+	}
+}
+
+@keyframes bumping-value-in {
+	from {
+		opacity: 0.3;
+	}
+}
+
+@keyframes bumping-value-rose {
+	0% {
+		opacity: 0.3;
+		transform: translateY(5px) scale(1);
+	}
+
+	50% {
+		opacity: 1;
+		transform: translateY(-2px) scale(1.3);
+	}
+
+	100% {
+		transform: none;
+	}
+}
+
+@keyframes bumping-value-fell {
+	0% {
+		opacity: 0.3;
+		transform: translateY(-5px) scale(1);
+	}
+
+	50% {
+		opacity: 1;
+		transform: translateY(2px) scale(0.85);
+	}
+
+	100% {
+		transform: none;
+	}
+}

@@ -1,7 +1,10 @@
+import { ReactNode, useState } from 'react';
+import { BumpingValue } from '@/components/controls/bumping-value/bumping-value';
+import { CountingNumber } from '@/components/controls/counting-number/counting-number';
 import { Format } from '@/utils/format';
 import { HeaderText } from '@/components/controls/header-text/header-text';
 import { NumberSpin } from '@/components/controls/number-spin/number-spin';
-import { ReactNode } from 'react';
+import { useChangeCount } from '@/hooks/use-change-count';
 
 import './health-gauge.scss';
 
@@ -31,17 +34,39 @@ interface Props {
 	onChangeRecoveriesUsed?: (value: number) => void;
 }
 
+/**
+ * A creature's Stamina as a track with a marker on it, and its Recoveries as pips.
+ * When the Stamina changes, the number counts to its new value, the stretch of track the marker crossed stays lit for a beat
+ * and then drains toward the marker, and a new state (winded, dying) is stamped in. How much it moves follows the Motion option.
+ */
 export const HealthGauge = (props: Props) => {
+	const max = props.stamina ? props.stamina.staminaMax : 0;
+	// Stamina can't go below the point where the creature dies: 0, unless it can be dying
+	const lowest = Math.min(props.stamina?.staminaMin ?? 0, 0);
+	const current = Math.max(max - (props.stamina ? props.stamina.staminaDamage : 0), lowest);
+	const winded = Math.floor(max / 2);
+	const currentBand = (current <= 0) ? 'dying' : (current <= winded) ? 'winded' : 'healthy';
+
+	// What was drawn last time, to know when the Stamina has just changed and where the marker has come from
+	const [ seen, setSeen ] = useState({ current: current, cameFrom: current, changes: 0 });
+	if (seen.current !== current) {
+		setSeen({ current: current, cameFrom: seen.current, changes: seen.changes + 1 });
+	}
+	// Whether it has just crossed into another band or state: become winded, started dying, died, or come back from any of them.
+	// Being injured isn't one of these: it has no label, and any first hit would count
+	const bandChanges = useChangeCount(`${currentBand} ${props.stamina && ![ 'healthy', 'injured' ].includes(props.stamina.state) ? props.stamina.state : ''}`);
+
+	// Whether temporary Stamina has just been gained, so that it can be seen to arrive
+	const temp = props.staminaTemp ? Math.max(props.staminaTemp.staminaTemp, 0) : 0;
+	const [ seenTemp, setSeenTemp ] = useState({ temp: temp, gains: 0 });
+	if (seenTemp.temp !== temp) {
+		setSeenTemp({ temp: temp, gains: temp > seenTemp.temp ? seenTemp.gains + 1 : seenTemp.gains });
+	}
+
 	if (!props.stamina) {
 		return null;
 	}
 
-	const max = props.stamina.staminaMax;
-	// Stamina can't go below the point where the creature dies: 0, unless it can be dying
-	const lowest = Math.min(props.stamina.staminaMin ?? 0, 0);
-	const current = Math.max(max - props.stamina.staminaDamage, lowest);
-	const winded = Math.floor(max / 2);
-	const temp = props.staminaTemp ? Math.max(props.staminaTemp.staminaTemp, 0) : 0;
 	// The track runs from the lowest Stamina the creature can have up to its maximum, and then any temporary Stamina
 	const from = lowest;
 	const to = Math.max(max + temp, current, 1);
@@ -67,7 +92,10 @@ export const HealthGauge = (props: Props) => {
 				{ key: 'temp', type: 'temp', from: max, to: max + temp, lit: true }
 			]
 	).filter(b => b.to > b.from);
-	const currentBand = (current <= 0) ? 'dying' : (current <= winded) ? 'winded' : 'healthy';
+	// The stretch of track the marker has just crossed
+	const trail = (seen.changes > 0) && (seen.cameFrom !== current) ?
+		{ from: Math.min(seen.cameFrom, current), to: Math.max(seen.cameFrom, current), type: current < seen.cameFrom ? 'lost' : 'regained' }
+		: null;
 
 	// With a lot of minions the numbers would run into each other
 	const marks = isSquad ? ((sections.length <= 8) ? [ 0, ...sectionEnds ] : [ 0, max ]) : [ from, 0, winded, max ];
@@ -85,17 +113,17 @@ export const HealthGauge = (props: Props) => {
 		: null;
 
 	return (
-		<div className='health-gauge'>
+		<div className={props.stamina.state === 'dying' ? 'health-gauge dying' : 'health-gauge'}>
 			<HeaderText
 				style={{ margin: 'unset' }}
 				extra={
 					<div className='gauge-summary'>
-						{stateName ? <div className={`gauge-state ${currentBand}`}>{Format.capitalize(stateName)}</div> : null}
+						{stateName ? <div key={bandChanges} className={`gauge-state ${currentBand} ${bandChanges > 0 ? 'stamped' : ''}`}>{Format.capitalize(stateName)}</div> : null}
 						{isSquad ? <div className='gauge-state'>{sectionsLeft} of {sections.length} minions</div> : null}
 						<div className='gauge-value'>
-							<span className='gauge-number'>{current}</span>
+							<span className='gauge-number stamina'><CountingNumber value={current} showChange={true} /></span>
 							<span className='gauge-max'>/ {max}</span>
-							{temp > 0 ? <span className='gauge-temp'>+{temp} temp</span> : null}
+							{temp > 0 ? <span className='gauge-temp'>+<BumpingValue value={temp} /> temp</span> : null}
 						</div>
 					</div>
 				}
@@ -103,18 +131,28 @@ export const HealthGauge = (props: Props) => {
 				Stamina
 			</HeaderText>
 			<div
-				className='gauge-track'
+				// The track isn't remade for the jolt, so that the marker still slides; two names for one animation let it play again. Only getting worse jolts it
+				className={(bandChanges > 0) && trail && (trail.type === 'lost') ? `gauge-track jolted-${bandChanges % 2}` : 'gauge-track'}
 				role='img'
 				aria-label={`Stamina ${current} of ${max}${temp > 0 ? `, with ${temp} temporary Stamina` : ''}${stateName ? `; ${stateName}` : ''}${isSquad ? `; ${sectionsLeft} of ${sections.length} minions left` : ''}`}
 			>
 				{
 					bands.map(b => (
 						<div
-							key={b.key}
-							className={`band ${b.type} ${b.lit ? 'current' : ''}`}
+							key={(b.type === 'temp') ? `temp-${seenTemp.gains}` : b.key}
+							className={`band ${b.type} ${b.lit ? 'current' : ''} ${(b.type === 'temp') && (seenTemp.gains > 0) ? 'gained' : ''}`}
 							style={{ left: pct(b.from), width: `calc(${pct(b.to)} - ${pct(b.from)})` }}
 						/>
 					))
+				}
+				{
+					trail ?
+						<div
+							key={seen.changes}
+							className={`trail ${trail.type}`}
+							style={{ left: pct(trail.from), width: `calc(${pct(trail.to)} - ${pct(trail.from)})` }}
+						/>
+						: null
 				}
 				<div className='marker' style={{ left: pct(current) }} />
 			</div>

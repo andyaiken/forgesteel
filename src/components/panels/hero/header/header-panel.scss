@@ -230,7 +230,8 @@
 				}
 			}
 
-			// New Round takes the width; the menu of encounter actions is a square at its end
+			// New Round takes the width; the menu of encounter actions is a square at its end. Spend a Recovery is the same
+			.recovery-controls .spend-recovery,
 			.round-controls .new-round {
 				flex: 1 1 0;
 				min-width: 0;
@@ -585,6 +586,8 @@
 
 		&.used {
 			opacity: 0.3;
+			// A gain dims as it's claimed
+			transition: opacity 0.25s;
 
 			// ... but not while it's saying what was just rolled for it
 			&:has(.rolled) {
@@ -781,5 +784,25 @@
 			font-size: 13px;
 			color: var(--fs-text-muted);
 		}
+	}
+}
+
+// A gain that has just been given back (by a new round, say) relights. At full they go one after another, in the order they're listed
+.hero-header-panel .gain.relit {
+	animation: gain-relit 250ms ease-out both;
+}
+
+:root[data-motion='full'] .hero-header-panel .gain.relit {
+	animation-delay: calc(var(--gain-order, 0) * 80ms);
+}
+
+:root[data-motion='off'] .hero-header-panel .gain {
+	transition: none;
+	animation: none;
+}
+
+@keyframes gain-relit {
+	from {
+		opacity: 0.3;
 	}
 }

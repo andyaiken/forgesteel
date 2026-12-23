@@ -43,3 +43,14 @@
 		transform: translateY(-10px);
 	}
 }
+
+// The same reds and greens, lightened to read on a dark surface
+html[data-theme='dark'] .counting-number .counting-number-change {
+	&.loss {
+		color: rgb(240, 112, 106);
+	}
+
+	&.gain {
+		color: rgb(111, 208, 138);
+	}
+}

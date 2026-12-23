@@ -323,6 +323,7 @@ export const HeroPanel = (props: Props) => {
 				<AbilitiesPanel
 					abilities={getAbilities()}
 					hero={hero}
+					listKey={filter}
 					onSelectAbility={props.onSelectAbility}
 				/>
 			</>

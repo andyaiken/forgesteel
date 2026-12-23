@@ -5,6 +5,7 @@ import './selectable-panel.scss';
 
 interface Props {
 	children: ReactNode;
+	className?: string;
 	watermark?: string;
 	watermarkFit?: Property.ObjectFit;
 	disabled?: boolean;
@@ -24,6 +25,9 @@ export const SelectablePanel = (props: Props) => {
 	}
 	if (props.disabled) {
 		className += ' disabled';
+	}
+	if (props.className) {
+		className += ` ${props.className}`;
 	}
 
 	return (

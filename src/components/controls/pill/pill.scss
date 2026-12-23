@@ -21,3 +21,42 @@
 		color: rgb(22, 119, 0);
 	}
 }
+
+// A cost lights up the moment it can be paid: at full it flares, at subtle it fades into its new colour
+:root[data-motion='full'] .pill.satisfied.ignited {
+	// It grows from its left end: a cost sits at the left edge of its card, which would cut off anything that grew that way
+	transform-origin: left center;
+	animation: pill-ignited 600ms ease-out both;
+}
+
+:root[data-motion='subtle'] .pill.satisfied.ignited {
+	animation: pill-lit 300ms ease-out both;
+}
+
+@keyframes pill-lit {
+	from {
+		border-color: var(--fs-accent);
+		background-color: rgb(230, 244, 255);
+		color: rgb(9, 88, 217);
+	}
+}
+
+@keyframes pill-ignited {
+	0% {
+		border-color: var(--fs-accent);
+		background-color: rgb(230, 244, 255);
+		color: rgb(9, 88, 217);
+		transform: scale(1);
+		box-shadow: 0 0 0 0 rgba(22, 119, 0, 0.6);
+	}
+
+	35% {
+		transform: scale(1.15);
+		box-shadow: 0 0 0 0 rgba(22, 119, 0, 0.6);
+	}
+
+	100% {
+		transform: scale(1);
+		box-shadow: 0 0 0 8px rgba(22, 119, 0, 0);
+	}
+}

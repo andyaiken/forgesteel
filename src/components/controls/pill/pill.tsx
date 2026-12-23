@@ -1,4 +1,5 @@
 import { CSSProperties, ReactNode } from 'react';
+import { useChangeCount } from '@/hooks/use-change-count';
 
 import './pill.scss';
 
@@ -23,8 +24,11 @@ interface ResourcePillProps {
 }
 
 export const ResourcePill = (props: ResourcePillProps) => {
+	// Whether it has just become affordable (or stopped being), while it's been on the page
+	const changes = useChangeCount(!!props.satisfied);
+
 	return (
-		<Pill className={props.satisfied ? 'satisfied' : undefined} style={props.style}>
+		<Pill key={changes} className={props.satisfied ? ((changes > 0) ? 'satisfied ignited' : 'satisfied') : undefined} style={props.style}>
 			{props.value}{props.units ?? (props.value === 1 ? 'pt' : 'pts')}
 			{props.repeatable ? '+' : null}
 		</Pill>

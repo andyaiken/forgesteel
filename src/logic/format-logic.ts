@@ -2,6 +2,7 @@ import { DamageModifier, Modifier } from '@/models/damage-modifier';
 import { Plot, PlotLink } from '@/models/plot';
 import { AbilityType } from '@/models/ability';
 import { AbilityUsage } from '@/enums/ability-usage';
+import { KitDamageBonus } from '@/models/kit';
 import { Size } from '@/models/size';
 import { Speed } from '@/models/speed';
 
@@ -40,6 +41,14 @@ export class FormatLogic {
 		}
 
 		return modes.join(', ');
+	};
+
+	static getSigned = (value: number) => {
+		return `${value >= 0 ? '+' : ''}${value}`;
+	};
+
+	static getKitDamageBonus = (bonus: KitDamageBonus) => {
+		return [ bonus.tier1, bonus.tier2, bonus.tier3 ].map(FormatLogic.getSigned).join(' / ');
 	};
 
 	static getDamageModifier = (mod: DamageModifier) => {

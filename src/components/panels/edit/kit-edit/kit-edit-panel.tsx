@@ -162,19 +162,16 @@ export const KitEditPanel = (props: Props) => {
 			<Space orientation='vertical' style={{ width: '100%' }}>
 				<HeaderText>Stamina</HeaderText>
 				<NumberSpin
-					min={0}
 					value={kit.stamina}
 					onChange={setStamina}
 				/>
 				<HeaderText>Speed</HeaderText>
 				<NumberSpin
-					min={0}
 					value={kit.speed}
 					onChange={setSpeed}
 				/>
 				<HeaderText>Stability</HeaderText>
 				<NumberSpin
-					min={0}
 					value={kit.stability}
 					onChange={setStability}
 				/>
@@ -193,7 +190,6 @@ export const KitEditPanel = (props: Props) => {
 				/>
 				<HeaderText>Disengage</HeaderText>
 				<NumberSpin
-					min={0}
 					value={kit.disengage}
 					onChange={setDisengage}
 				/>
@@ -274,14 +270,14 @@ export const KitEditPanel = (props: Props) => {
 			<Space orientation='vertical' style={{ width: '100%' }}>
 				<HeaderText>Melee Damage</HeaderText>
 				<Toggle label='Melee damage' value={!!kit.meleeDamage} onChange={setMeleeDamage} />
-				{kit.meleeDamage ? <NumberSpin label='Tier 1' min={0} value={kit.meleeDamage.tier1} onChange={setMeleeDamage1} /> : null}
-				{kit.meleeDamage ? <NumberSpin label='Tier 2' min={0} value={kit.meleeDamage.tier2} onChange={setMeleeDamage2} /> : null}
-				{kit.meleeDamage ? <NumberSpin label='Tier 3' min={0} value={kit.meleeDamage.tier3} onChange={setMeleeDamage3} /> : null}
+				{kit.meleeDamage ? <NumberSpin label='Tier 1' value={kit.meleeDamage.tier1} onChange={setMeleeDamage1} /> : null}
+				{kit.meleeDamage ? <NumberSpin label='Tier 2' value={kit.meleeDamage.tier2} onChange={setMeleeDamage2} /> : null}
+				{kit.meleeDamage ? <NumberSpin label='Tier 3' value={kit.meleeDamage.tier3} onChange={setMeleeDamage3} /> : null}
 				<HeaderText>Ranged Damage</HeaderText>
 				<Toggle label='Ranged damage' value={!!kit.rangedDamage} onChange={setRangedDamage} />
-				{kit.rangedDamage ? <NumberSpin label='Tier 1' min={0} value={kit.rangedDamage.tier1} onChange={setRangedDamage1} /> : null}
-				{kit.rangedDamage ? <NumberSpin label='Tier 2' min={0} value={kit.rangedDamage.tier2} onChange={setRangedDamage2} /> : null}
-				{kit.rangedDamage ? <NumberSpin label='Tier 3' min={0} value={kit.rangedDamage.tier3} onChange={setRangedDamage3} /> : null}
+				{kit.rangedDamage ? <NumberSpin label='Tier 1' value={kit.rangedDamage.tier1} onChange={setRangedDamage1} /> : null}
+				{kit.rangedDamage ? <NumberSpin label='Tier 2' value={kit.rangedDamage.tier2} onChange={setRangedDamage2} /> : null}
+				{kit.rangedDamage ? <NumberSpin label='Tier 3' value={kit.rangedDamage.tier3} onChange={setRangedDamage3} /> : null}
 			</Space>
 		);
 	};
@@ -308,13 +304,16 @@ export const KitEditPanel = (props: Props) => {
 		const powerA: { name: string, value: number }[] = [];
 		const powerB: { name: string, value: number }[] = [];
 
-		powerA.push({ name: 'Stamina', value: Math.floor(kit.stamina / 3) });
+		// Penalties mirror bonuses, so that -3 stamina = -1, -1 speed = -2, etc
+		const mirror = (value: number, fn: (value: number) => number) => value < 0 ? -fn(-value) : fn(value);
+
+		powerA.push({ name: 'Stamina', value: mirror(kit.stamina, v => Math.floor(v / 3)) });
 
 		powerA.push({ name: 'Disengage', value: kit.disengage });
 
-		powerA.push({ name: 'Speed', value: kit.speed > 0 ? 1 + kit.speed : 0 });
+		powerA.push({ name: 'Speed', value: mirror(kit.speed, v => v > 0 ? 1 + v : 0) });
 
-		powerA.push({ name: 'Stability', value: kit.stability > 0 ? 1 + kit.stability : 0 });
+		powerA.push({ name: 'Stability', value: mirror(kit.stability, v => v > 0 ? 1 + v : 0) });
 
 		powerB.push({ name: 'Melee Distance', value: 2 * kit.meleeDistance });
 
@@ -350,7 +349,7 @@ export const KitEditPanel = (props: Props) => {
 		constraints.push({ name: 'Disengage max +1', value: kit.disengage <= 1 });
 		constraints.push({ name: 'Speed max +3', value: kit.speed <= 3 });
 		constraints.push({ name: 'Stability max +3', value: kit.stability <= 3 });
-		constraints.push({ name: 'Has disengage OR stability', value: ((kit.disengage > 0) && (kit.stability === 0)) || ((kit.disengage === 0) && (kit.stability > 0)) });
+		constraints.push({ name: 'Has disengage OR stability', value: ((kit.disengage > 0) && (kit.stability <= 0)) || ((kit.disengage <= 0) && (kit.stability > 0)) });
 
 		gear.push({ name: 'Light Armor', value: kit.stamina >= 3 });
 		gear.push({ name: 'Light Armor + Shield', value: kit.stamina >= 6 });
@@ -374,7 +373,7 @@ export const KitEditPanel = (props: Props) => {
 				<Slider
 					range={true}
 					marks={marks}
-					min={0}
+					min={Math.min(0, power)}
 					max={Math.max(16, power)}
 					value={[ power ]}
 					styles={{

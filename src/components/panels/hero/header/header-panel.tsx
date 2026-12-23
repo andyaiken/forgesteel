@@ -1,5 +1,5 @@
 import { ArrowDownOutlined, ArrowUpOutlined, DownOutlined, MinusOutlined, PlusOutlined, UpOutlined } from '@ant-design/icons';
-import { Button, Tag } from 'antd';
+import { Button, Dropdown, Space, Tag } from 'antd';
 import { CSSProperties, ReactNode, useLayoutEffect, useRef, useState } from 'react';
 import { Characteristic } from '@/enums/characteristic';
 import { Condition } from '@/models/condition';
@@ -211,6 +211,11 @@ export const HeroHeaderPanel = (props: Props) => {
 	const startRound = () => change(copy => HeroLogic.resetGains(copy, ResourceGainFrequency.OncePerRound));
 	const roundGainsUsed = live && HeroLogic.getAllResourceGains(hero).some(g => g.used && (g.frequency === ResourceGainFrequency.OncePerRound));
 
+	// As Start Encounter and End Encounter in the Resources drawer
+	const startEncounter = () => change(copy => HeroLogic.startEncounter(copy));
+	const endEncounter = () => change(copy => HeroLogic.endEncounter(copy));
+	const heroicResourceName = heroicResources.find(hr => hr.type === 'heroic')?.name || 'Heroic Resource';
+
 	// #endregion
 
 	type Gain = { key: string, value: number | string, frequency: ResourceGainFrequency, trigger: string, condition?: string, description?: string, used?: boolean, onGain?: (value: number) => void };
@@ -414,12 +419,50 @@ export const HeroHeaderPanel = (props: Props) => {
 						: null
 				}
 				{
-					// Gains claimed here stay claimed until the round is over, so the round is ended here too
-					live && HeroLogic.getAllResourceGains(hero).some(g => g.frequency === ResourceGainFrequency.OncePerRound) ?
-						<Button block={true} className='new-round' disabled={!roundGainsUsed} onClick={startRound}>
-							New Round
-							<span className='subtext'>Reset per-round gains</span>
-						</Button>
+					// Gains claimed here stay claimed until the round is over, so the round is ended here too; the encounter is started and ended from the menu beside it
+					live ?
+						<Space.Compact block={true} className='round-controls'>
+							<Button className='new-round' disabled={!roundGainsUsed} onClick={startRound}>
+								New Round
+								<span className='subtext'>Reset per-round gains</span>
+							</Button>
+							<Dropdown
+								trigger={[ 'click' ]}
+								placement='bottomRight'
+								rootClassName='header-panel-encounter-menu'
+								menu={{
+									items: [
+										{
+											key: 'start-encounter',
+											label: (
+												<div className='encounter-action'>
+													Start Encounter
+													<span className='subtext'>Victories to {heroicResourceName}</span>
+												</div>
+											)
+										},
+										{
+											key: 'end-encounter',
+											label: (
+												<div className='encounter-action'>
+													End Encounter
+													<span className='subtext'>+1 Victory</span>
+												</div>
+											)
+										}
+									],
+									onClick: e => {
+										if (e.key === 'start-encounter') {
+											startEncounter();
+										} else {
+											endEncounter();
+										}
+									}
+								}}
+							>
+								<Button icon={<DownOutlined />} aria-label='Encounter actions' title='Encounter actions' />
+							</Dropdown>
+						</Space.Compact>
 						: null
 				}
 			</div>

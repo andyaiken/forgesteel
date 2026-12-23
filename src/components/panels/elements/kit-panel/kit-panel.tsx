@@ -2,6 +2,7 @@ import { HeaderTag, HeaderText } from '@/components/controls/header-text/header-
 import { ErrorBoundary } from '@/components/controls/error-boundary/error-boundary';
 import { FeaturePanel } from '@/components/panels/elements/feature-panel/feature-panel';
 import { Field } from '@/components/controls/field/field';
+import { FormatLogic } from '@/logic/format-logic';
 import { Hero } from '@/models/hero';
 import { Kit } from '@/models/kit';
 import { Markdown } from '@/components/controls/markdown/markdown';
@@ -40,22 +41,22 @@ export const KitPanel = (props: Props) => {
 			<>
 				{props.kit.armor.length > 0 ? <Field label='Armor' value={props.kit.armor.join(', ')} /> : null}
 				{props.kit.weapon.length > 0 ? <Field label='Weapon' value={props.kit.weapon.join(', ')} /> : null}
-				{props.kit.stamina > 0 ? <Field label='Stamina' value={`+${props.kit.stamina}`} /> : null}
-				{props.kit.speed > 0 ? <Field label='Speed' value={`+${props.kit.speed}`} /> : null}
-				{props.kit.stability > 0 ? <Field label='Stability' value={`+${props.kit.stability}`} /> : null}
+				{props.kit.stamina !== 0 ? <Field label='Stamina' value={FormatLogic.getSigned(props.kit.stamina)} /> : null}
+				{props.kit.speed !== 0 ? <Field label='Speed' value={FormatLogic.getSigned(props.kit.speed)} /> : null}
+				{props.kit.stability !== 0 ? <Field label='Stability' value={FormatLogic.getSigned(props.kit.stability)} /> : null}
 				{
 					props.kit.meleeDamage ?
-						<Field label='Melee Damage' value={`+${props.kit.meleeDamage.tier1} / +${props.kit.meleeDamage.tier2} / +${props.kit.meleeDamage.tier3}`} />
+						<Field label='Melee Damage' value={FormatLogic.getKitDamageBonus(props.kit.meleeDamage)} />
 						: null
 				}
 				{
 					props.kit.rangedDamage ?
-						<Field label='Ranged Damage' value={`+${props.kit.rangedDamage.tier1} / +${props.kit.rangedDamage.tier2} / +${props.kit.rangedDamage.tier3}`} />
+						<Field label='Ranged Damage' value={FormatLogic.getKitDamageBonus(props.kit.rangedDamage)} />
 						: null
 				}
 				{props.kit.meleeDistance > 0 ? <Field label='Melee Distance' value={`+${props.kit.meleeDistance}`} /> : null}
 				{props.kit.rangedDistance > 0 ? <Field label='Ranged Distance' value={`+${props.kit.rangedDistance}`} /> : null}
-				{props.kit.disengage > 0 ? <Field label='Disengage' value={`+${props.kit.disengage}`} /> : null}
+				{props.kit.disengage !== 0 ? <Field label='Disengage' value={FormatLogic.getSigned(props.kit.disengage)} /> : null}
 			</>
 		);
 	};

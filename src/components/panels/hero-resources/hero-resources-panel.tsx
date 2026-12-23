@@ -213,16 +213,8 @@ export const HeroResourcesPanel = (props: Props) => {
 		const endEncounter = () => {
 			const copy = Utils.copy(hero);
 
-			HeroLogic.getFeatures(copy, false)
-				.map(f => f.feature)
-				.filter(f => f.type === FeatureType.HeroicResource)
-				.filter(f => f.data.type === 'heroic')
-				.forEach(f => f.data.value = 0);
+			HeroLogic.endEncounter(copy);
 
-			HeroLogic.resetGains(copy);
-
-			copy.state.victories += 1;
-			copy.state.surges = 0;
 			setHero(copy);
 			props.onChange(copy);
 		};

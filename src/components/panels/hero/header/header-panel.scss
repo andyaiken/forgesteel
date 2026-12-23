@@ -229,6 +229,12 @@
 					color: inherit;
 				}
 			}
+
+			// New Round takes the width; the menu of encounter actions is a square at its end
+			.round-controls .new-round {
+				flex: 1 1 0;
+				min-width: 0;
+			}
 		}
 	}
 
@@ -753,3 +759,27 @@
 }
 
 // The controls that open from the vitals line
+
+// The menu at the end of New Round: one column, each action set out as the button is, with what it does at the far end
+// (the app's dropdowns are otherwise a grid of wide, unpadded cells)
+.ant-dropdown.header-panel-encounter-menu .ant-dropdown-menu {
+	display: block;
+	padding: 4px;
+
+	.ant-dropdown-menu-item {
+		padding: 6px 12px;
+	}
+
+	.encounter-action {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 24px;
+		white-space: nowrap;
+
+		.subtext {
+			font-size: 13px;
+			color: var(--fs-text-muted);
+		}
+	}
+}

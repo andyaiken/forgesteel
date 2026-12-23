@@ -1675,6 +1675,19 @@ export class HeroLogic {
 		HeroLogic.resetGains(hero);
 	};
 
+	static endEncounter = (hero: Hero) => {
+		HeroLogic.getFeatures(hero, false)
+			.map(f => f.feature)
+			.filter(f => f.type === FeatureType.HeroicResource)
+			.filter(f => f.data.type === 'heroic')
+			.forEach(f => f.data.value = 0);
+
+		HeroLogic.resetGains(hero);
+
+		hero.state.victories += 1;
+		hero.state.surges = 0;
+	};
+
 	///////////////////////////////////////////////////////////////////////////
 
 	static createRandomHero = (sourcebooks: Sourcebook[]) => {

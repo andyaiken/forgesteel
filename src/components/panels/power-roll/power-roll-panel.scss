@@ -1,4 +1,5 @@
 @use '../../pages/classic-sheet/common.scss';
+@use '../../../style/ability-colors';
 
 .power-roll-panel {
 	position: relative;
@@ -28,6 +29,12 @@
 			border-radius: 0 5px 5px 0;
 			background: linear-gradient(90deg, color-mix(in srgb, var(--ability-color, var(--fs-accent)) 32%, transparent), transparent);
 			box-shadow: inset 3px 0 0 var(--ability-color, var(--fs-accent));
+		}
+
+		// A critical hit: the same band, in gold
+		&.highlight-row.critical {
+			background: linear-gradient(90deg, color-mix(in srgb, ability-colors.$signature-gold 45%, transparent), transparent);
+			box-shadow: inset 3px 0 0 ability-colors.$signature-gold;
 		}
 
 		&.power-roll-header {
@@ -89,12 +96,13 @@
 	}
 }
 
-// The rolled tier lights up as the result lands: at full its band sweeps in from the left with a flash, at subtle it fades in
-:root[data-motion='full'] .power-roll-row.highlight-row {
+// The rolled tier lights up as the result lands: at full its band sweeps in from the left with a flash, at subtle it fades in.
+// Only a row that has just been lit does this ('lit'), not one that was already lit when the card was shown
+:root[data-motion='full'] .power-roll-row.highlight-row.lit {
 	animation: power-roll-tier-lit 500ms ease-out both;
 }
 
-:root[data-motion='subtle'] .power-roll-row.highlight-row {
+:root[data-motion='subtle'] .power-roll-row.highlight-row.lit {
 	animation: power-roll-tier-in 250ms ease-out both;
 }
 
@@ -114,6 +122,57 @@
 	45% {
 		clip-path: inset(0 0 0 0);
 		filter: brightness(1.6) saturate(1.4);
+	}
+
+	100% {
+		clip-path: inset(0 0 0 0);
+		filter: none;
+	}
+}
+
+// Tier 3 arrives more brightly than the others, and a critical hit more so
+:root[data-motion='full'] .power-roll-row.highlight-row.lit.top {
+	animation: power-roll-tier-lit-top 750ms ease-out both;
+}
+
+:root[data-motion='full'] .power-roll-row.highlight-row.lit.critical {
+	animation: power-roll-tier-lit-critical 950ms ease-out both;
+}
+
+@keyframes power-roll-tier-lit-top {
+	0% {
+		clip-path: inset(0 100% 0 0);
+		filter: brightness(2.1) saturate(1.7);
+	}
+
+	35% {
+		clip-path: inset(0 0 0 0);
+		filter: brightness(2.1) saturate(1.7);
+	}
+
+	100% {
+		clip-path: inset(0 0 0 0);
+		filter: none;
+	}
+}
+
+@keyframes power-roll-tier-lit-critical {
+	0% {
+		clip-path: inset(0 100% 0 0);
+		filter: brightness(2.3) saturate(2);
+	}
+
+	30% {
+		clip-path: inset(0 0 0 0);
+		filter: brightness(2.3) saturate(2);
+	}
+
+	55% {
+		filter: brightness(1.2) saturate(1.2);
+	}
+
+	70% {
+		filter: brightness(1.7) saturate(1.6);
 	}
 
 	100% {

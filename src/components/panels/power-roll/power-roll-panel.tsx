@@ -13,6 +13,7 @@ import { HeroLogic } from '@/logic/hero-logic';
 import { Markdown } from '@/components/controls/markdown/markdown';
 import { Monster } from '@/models/monster';
 import { PowerRoll } from '@/models/power-roll';
+import { useChangeCount } from '@/hooks/use-change-count';
 import { useState } from 'react';
 
 import './power-roll-panel.scss';
@@ -24,10 +25,14 @@ interface Props {
 	test?: boolean;
 	autoCalc?: boolean;
 	highlightTier?: number;
+	// Whether the rolled tier came from a critical hit
+	highlightCritical?: boolean;
 	odds?: number[];
 }
 
 export const PowerRollPanel = (props: Props) => {
+	// Whether the lit row has changed since the card was shown: a row that's lit from the start doesn't arrive
+	const lit = useChangeCount(`${props.highlightTier ?? ''} ${props.highlightCritical ? 'critical' : ''}`);
 	const [ distance, setDistance ] = useState<AbilityDistanceType | undefined>(props.ability && props.ability.distance.length > 1 ? props.ability.distance[0].type : undefined);
 	const [ showOdds, setShowOdds ] = useState<boolean>(false);
 
@@ -159,6 +164,15 @@ export const PowerRollPanel = (props: Props) => {
 		return null;
 	};
 
+	// The rolled tier's row is lit; tier 3 more brightly, and in gold if it was a critical hit
+	const getRowClass = (tier: number) => {
+		if (props.highlightTier !== tier) {
+			return 'power-roll-row';
+		}
+
+		return `power-roll-row highlight-row${lit > 0 ? ' lit' : ''}${tier === 3 ? ' top' : ''}${props.highlightCritical ? ' critical' : ''}`;
+	};
+
 	const getTier = (tier: number, value: string) => {
 		if (props.autoCalc && props.ability) {
 			return AbilityLogic.getTierEffectCreature(value, tier, props.ability, distance, props.creature);
@@ -197,17 +211,17 @@ export const PowerRollPanel = (props: Props) => {
 					}
 				</Space>
 			</div>
-			<div className={props.highlightTier === 1 ? 'power-roll-row highlight-row' : 'power-roll-row'}>
+			<div className={getRowClass(1)}>
 				<div className='tier'>!</div>
 				<div className='effect'><Markdown text={getTier(1, props.powerRoll.tier1)} /></div>
 				{showOdds && props.odds ? <div className='odds'>{props.odds.filter(n => n === 1).length}%</div> : null}
 			</div>
-			<div className={props.highlightTier === 2 ? 'power-roll-row highlight-row' : 'power-roll-row'}>
+			<div className={getRowClass(2)}>
 				<div className='tier'>@</div>
 				<div className='effect'><Markdown text={getTier(2, props.powerRoll.tier2)} /></div>
 				{showOdds && props.odds ? <div className='odds'>{props.odds.filter(n => n === 2).length}%</div> : null}
 			</div>
-			<div className={props.highlightTier === 3 ? 'power-roll-row highlight-row' : 'power-roll-row'}>
+			<div className={getRowClass(3)}>
 				<div className='tier'>#</div>
 				<div className='effect'><Markdown text={getTier(3, props.powerRoll.tier3)} /></div>
 				{showOdds && props.odds ? <div className='odds'>{props.odds.filter(n => n === 3).length}%</div> : null}

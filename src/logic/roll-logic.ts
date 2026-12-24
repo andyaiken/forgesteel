@@ -34,7 +34,10 @@ export class RollLogic {
 		for (let a = 1; a <= 10; ++a) {
 			for (let b = 1; b <= 10; ++b) {
 				const total = Collections.sum([ a, b, ...modifiers, RollLogic.getBonus(rollState, rollType) ], r => r);
-				if (total >= 17) {
+				if ((rollType === 'Power Roll') && (a + b >= 19)) {
+					// A critical is always tier 3, whatever is taken off the roll and even with a double bane
+					results.push(3);
+				} else if (total >= 17) {
 					// Tier 3
 					switch (rollState) {
 						case RollState.DoubleBane:

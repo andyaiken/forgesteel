@@ -24,7 +24,8 @@ interface Props {
 	rollState: RollState;
 	creature: Hero | Monster | null;
 	onRollStateChange: (value: RollState) => void;
-	onRoll?: (tier: number) => void;
+	// Called with the tier rolled; and with no tier when dice are thrown, until they come to rest
+	onRoll?: (tier: number | null, critical: boolean) => void;
 }
 
 export const DieRollPanel = (props: Props) => {
@@ -51,10 +52,16 @@ export const DieRollPanel = (props: Props) => {
 		if (options.show3DDice) {
 			// The result is revealed once the dice come to rest
 			setDice(rolls.map(r => ({ type: DieType.D10, value: r })));
-			setRolling(true);
+			startRolling();
 		} else {
 			setTierResult(rolls, props.rollState);
 		}
+	};
+
+	// While dice are in the air there's no result, so the last one stops being shown
+	const startRolling = () => {
+		setRolling(true);
+		props.onRoll?.(null, false);
 	};
 
 	// Called after the first throw, and again after each die the user rerolls
@@ -64,30 +71,41 @@ export const DieRollPanel = (props: Props) => {
 		setTierResult(values, props.rollState);
 	};
 
+	// A critical hit is 19 or 20 on the dice themselves
+	const isCritical = (rolls: number[]) => (props.type === 'Power Roll') && (Collections.sum(rolls, r => r) >= 19);
+
+	const getTier = (rolls: number[], rollState: RollState) => {
+		// A critical hit is always tier 3, whatever is taken off the roll and even with a double bane
+		if (isCritical(rolls)) {
+			return 3;
+		}
+
+		const total = Collections.sum([ ...rolls, ...props.modifiers, RollLogic.getBonus(rollState) ], r => r);
+		const tier = (total <= 11) ? 1 : (total <= 16) ? 2 : 3;
+
+		switch (rollState) {
+			case RollState.DoubleBane:
+				return Math.max(1, tier - 1);
+			case RollState.DoubleEdge:
+				return Math.min(3, tier + 1);
+		}
+
+		return tier;
+	};
+
 	const setTierResult = (rolls: number[], rollState: RollState) => {
 		if (props.onRoll) {
-			let tier;
-
-			const total = Collections.sum([ ...rolls, ...props.modifiers, RollLogic.getBonus(rollState) ], r => r);
-			if (total <= 11) {
-				tier = 1;
-			} else if (total <= 16) {
-				tier = 2;
-			} else {
-				tier = 3;
-			}
-
-			switch (rollState) {
-				case RollState.DoubleBane:
-					tier = Math.max(1, tier - 1);
-					break;
-				case RollState.DoubleEdge:
-					tier = Math.min(3, tier + 1);
-					break;
-			}
-
-			props.onRoll(tier);
+			props.onRoll(getTier(rolls, rollState), isCritical(rolls));
 		}
+	};
+
+	// The dice flare for a critical hit, or for a tier 3 result
+	const getFlourish = (values: number[]) => {
+		if (props.type !== 'Power Roll') {
+			return null;
+		}
+
+		return isCritical(values) ? 'crit' : (getTier(values, props.rollState) === 3) ? 'high' : null;
 	};
 
 	const getTierMessage = (rollState: RollState, type: string = 'Power Roll') => {
@@ -160,7 +178,7 @@ export const DieRollPanel = (props: Props) => {
 				</Button>
 				{
 					dice ?
-						<DiceThrow dice={dice} onSettled={onDiceSettled} onReroll={() => setRolling(true)} />
+						<DiceThrow dice={dice} onSettled={onDiceSettled} onReroll={startRolling} getFlourish={getFlourish} />
 						: null
 				}
 				{
@@ -191,7 +209,8 @@ export const DieRollPanel = (props: Props) => {
 						: null
 				}
 				{
-					tierMessage ?
+					// A critical hit is tier 3 whatever the roll's state, so there's no tier to move
+					tierMessage && (rolling || !isCritical(results)) ?
 						<Alert
 							type='warning'
 							showIcon={true}
@@ -200,7 +219,7 @@ export const DieRollPanel = (props: Props) => {
 						: null
 				}
 				{
-					(props.type === 'Power Roll') && !rolling && (Collections.sum(results, r => r) >= 19) ?
+					!rolling && isCritical(results) ?
 						<Alert
 							type='success'
 							showIcon={true}

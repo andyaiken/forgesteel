@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { RollLogic } from '@/logic/roll-logic';
 import { RollModifierType } from '@/enums/roll-modifier-type';
+import { RollState } from '@/enums/roll-state';
 
 const { Edge, DoubleEdge, Bane, DoubleBane } = RollModifierType;
 
@@ -26,5 +27,18 @@ describe('RollLogic.combineModifiers', () => {
 		[ 'two edges and two banes', [ Edge, Bane, Edge, Bane ], null ]
 	])('%s', (_name, modifiers, expected) => {
 		expect(RollLogic.combineModifiers(modifiers)).toBe(expected);
+	});
+});
+
+describe('RollLogic.getOdds', () => {
+	test('a critical is always tier 3, even with a double bane', () => {
+		const odds = RollLogic.getOdds([ 0 ], RollState.DoubleBane);
+		// 19 on the dice two ways and 20 one way, of 100
+		expect(odds.filter(tier => tier === 3).length).toBe(3);
+	});
+
+	test('a critical is tier 3 however much is taken off the roll', () => {
+		const odds = RollLogic.getOdds([ -10 ], RollState.Standard);
+		expect(odds.filter(tier => tier === 3).length).toBe(3);
 	});
 });

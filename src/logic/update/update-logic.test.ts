@@ -11,6 +11,14 @@ describe('updateOptions', () => {
 
 		expect(options.show3DDice).toBe(false);
 	});
+
+	it('gives existing options plastic dice', () => {
+		const options = {} as Options;
+
+		UpdateLogic.updateOptions(options);
+
+		expect(options.diceStyle).toBe('plastic');
+	});
 });
 
 describe('updateSourcebook', () => {

@@ -47,6 +47,7 @@ export const AbilityModal = (props: Props) => {
 	const [ page, setPage ] = useState<string>('Ability Card');
 	const [ rollState, setRollState ] = useState<RollState>(props.rollState ?? RollState.Standard);
 	const [ tier, setTier ] = useState<number | null>(props.roll?.tier ?? null);
+	const [ critical, setCritical ] = useState<boolean>(props.roll?.critical ?? false);
 
 	const customization = hero ? hero.abilityCustomizations.find(ac => ac.abilityID === props.ability.id) : undefined;
 
@@ -212,6 +213,7 @@ export const AbilityModal = (props: Props) => {
 								hero={hero}
 								monster={props.monster}
 								highlightTier={tier || undefined}
+								highlightCritical={critical}
 								odds={odds}
 								mode={PanelMode.Full}
 							/>
@@ -240,7 +242,10 @@ export const AbilityModal = (props: Props) => {
 									rollState={rollState}
 									creature={hero || props.monster || null}
 									onRollStateChange={setRollState}
-									onRoll={setTier}
+									onRoll={(tier, critical) => {
+										setTier(tier);
+										setCritical(critical);
+									}}
 								/>
 								: null
 						}

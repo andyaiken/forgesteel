@@ -77,21 +77,26 @@ export const SettingsModal = (props: Props) => {
 			saveOptions(copy);
 		};
 
-		const setShow3DDice = (value: boolean) => {
+		const setDice = (value: 'plastic' | 'metal' | 'stone' | 'gem' | 'glass' | '') => {
 			const copy = Utils.copy(options);
-			copy.show3DDice = value;
+			if (value === '') {
+				copy.show3DDice = false;
+			} else {
+				copy.show3DDice = true;
+				copy.diceStyle = value;
+			}
 			setOptions(copy);
 			saveOptions(copy);
 		};
 
-		const setMotion = (value: Options['motion']) => {
+		const setMotion = (value: 'off' | 'subtle' | 'full') => {
 			const copy = Utils.copy(options);
 			copy.motion = value;
 			setOptions(copy);
 			saveOptions(copy);
 		};
 
-		const setSignatureDisplay = (value: Options['signatureDisplay']) => {
+		const setSignatureDisplay = (value: 'none' | 'gold edge' | 'gilt' | 'foil') => {
 			const copy = Utils.copy(options);
 			copy.signatureDisplay = value;
 			setOptions(copy);
@@ -112,7 +117,26 @@ export const SettingsModal = (props: Props) => {
 						]}
 					/>
 					<Toggle label='Show data source' value={options.showDataSource} onChange={setShowDataSource} />
-					<Toggle label='Show 3D dice when rolling' value={options.show3DDice} onChange={setShow3DDice} />
+					<LabelControl
+						label='Dice'
+						control={
+							<Select
+								style={{ width: '100%' }}
+								aria-label='Dice'
+								options={[
+									{ value: '', label: 'Off' },
+									{ value: 'plastic', label: 'Plastic' },
+									{ value: 'metal', label: 'Metal' },
+									{ value: 'stone', label: 'Stone' },
+									{ value: 'gem', label: 'Gem' },
+									{ value: 'glass', label: 'Glass' }
+								]}
+								optionRender={o => <div className='ds-text'>{o.data.label}</div>}
+								value={options.show3DDice ? options.diceStyle : ''}
+								onChange={setDice}
+							/>
+						}
+					/>
 					<LabelControl
 						label='Motion'
 						control={

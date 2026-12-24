@@ -1,5 +1,7 @@
-import type { DiceScene } from '@/components/panels/dice-stage/dice-scene';
+import { DICE_EXITS, DiceExit } from '@/components/panels/dice-stage/dice-exits';
+import type { DiceFlourish, DiceLook, DiceScene } from '@/components/panels/dice-stage/dice-scene';
 import { DieResult } from '@/models/die-result';
+import { getMotion } from '@/utils/motion';
 
 import './dice-stage.scss';
 
@@ -19,6 +21,8 @@ export interface ThrowCallbacks {
 	onSettled: (values: number[]) => void;
 	// If given, the user can click a die to reroll it; called when they do, just before the die is thrown
 	onReroll?: () => void;
+	// Whether what the dice came to is worth marking: they flare for a top result ('high') or a critical hit ('crit')
+	getFlourish?: (values: number[]) => DiceFlourish | null;
 }
 
 export interface Throw extends ThrowCallbacks {
@@ -27,6 +31,8 @@ export interface Throw extends ThrowCallbacks {
 	// Where on the screen the dice are thrown from, in client coordinates: what was pressed to throw them, say. It can be outside the area
 	from?: { x: number, y: number };
 	animate: boolean;
+	// What the dice look like they're made of
+	look?: DiceLook;
 }
 
 /**
@@ -44,6 +50,8 @@ class DiceStageSingleton {
 	// The latest throw each owner has asked for and not yet had made. The scene can take a moment to load,
 	// and by then the owner may have gone or thrown again: only the throw that's still wanted is made
 	private wanted = new Map<object, Throw>();
+	// How the dice last went when they were taken away: they go a different way each time
+	private lastExit: DiceExit | null = null;
 
 	// Throws the dice. If they can't be shown, the promise is rejected (and nothing has been called)
 	throw = async (owner: object, t: Throw) => {
@@ -76,11 +84,11 @@ class DiceStageSingleton {
 
 		this.owner = owner;
 		this.area = t.area;
-		this.callbacks = { onSettled: t.onSettled, onReroll: t.onReroll };
+		this.callbacks = { onSettled: t.onSettled, onReroll: t.onReroll, getFlourish: t.getFlourish };
 
 		scene.onSettled = this.onSettled;
 		scene.onReroll = t.onReroll ? this.onReroll : null;
-		scene.roll(t.dice, t.animate, { area: t.area, from: t.from });
+		scene.roll(t.dice, t.animate, { area: t.area, from: t.from, look: t.look });
 	};
 
 	// Changes what's called for the dice that are on the stage, if they're this owner's
@@ -99,18 +107,33 @@ class DiceStageSingleton {
 		}
 	};
 
-	private takeAway = () => {
+	// The dice are shown going, unless they're to go at once
+	private takeAway = (atOnce = false) => {
 		this.owner = null;
 		this.callbacks = null;
 		if (this.scene) {
 			this.scene.onSettled = null;
 			this.scene.onReroll = null;
-			this.scene.clear();
+			if (atOnce) {
+				this.scene.clear();
+			} else {
+				const exits = DICE_EXITS.filter(exit => exit !== this.lastExit);
+				this.lastExit = exits[Math.floor(Math.random() * exits.length)];
+				this.scene.leave(this.lastExit, getMotion());
+			}
 		}
 	};
 
 	private onSettled = (values: number[]) => {
-		this.callbacks?.onSettled(values);
+		const callbacks = this.callbacks;
+		if (!callbacks) {
+			return;
+		}
+
+		callbacks.onSettled(values);
+		if (this.callbacks === callbacks) {
+			this.scene?.flourish(callbacks.getFlourish ? callbacks.getFlourish(values) : null, getMotion());
+		}
 	};
 
 	private onReroll = () => {
@@ -184,7 +207,8 @@ class DiceStageSingleton {
 		if (this.scene.isRolling()) {
 			this.scene.finish();
 		} else {
-			this.takeAway();
+			// They're where they were for the window as it was
+			this.takeAway(true);
 		}
 	};
 }

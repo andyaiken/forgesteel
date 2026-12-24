@@ -801,6 +801,10 @@ export class UpdateLogic {
 			options.signatureDisplay = 'gold edge';
 		}
 
+		if (options.diceStyle === undefined) {
+			options.diceStyle = 'plastic';
+		}
+
 		if (options.motion === undefined) {
 			options.motion = 'full';
 		}

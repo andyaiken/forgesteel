@@ -38,6 +38,8 @@ interface Props {
 	repeatable?: boolean;
 	tags?: HeaderTag[];
 	highlightTier?: number;
+	// Whether the rolled tier came from a critical hit
+	highlightCritical?: boolean;
 	odds?: number[];
 	mode?: PanelMode;
 	// How the conditions that affect the ability are shown: each spelled out in a box of its own or, where the card is one of many and they're explained elsewhere on screen, named on one line (and spelled out in each one's tooltip)
@@ -269,6 +271,7 @@ export const AbilityPanel = (props: Props) => {
 						creature={props.hero || props.monster}
 						autoCalc={autoCalc}
 						highlightTier={props.highlightTier}
+						highlightCritical={props.highlightCritical}
 						odds={props.odds}
 					/>
 				);

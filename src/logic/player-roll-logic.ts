@@ -194,7 +194,8 @@ export class PlayerRollLogic {
 		const shown = bonuses.filter(b => b.value !== 0);
 		const total = Collections.sum(dice, d => d) + Collections.sum(shown, b => b.value);
 		if (spec.kind === 'power') {
-			tier = PlayerRollLogic.getTier(total, state);
+			// A critical is always tier 3, whatever is taken off the roll and even with a double bane
+			tier = critical ? 3 : PlayerRollLogic.getTier(total, state);
 		}
 		if (spec.kind === 'save') {
 			const threshold = hero ? CreatureLogic.getSaveThreshold(hero) : PlayerRollLogic.DEFAULT_SAVE;

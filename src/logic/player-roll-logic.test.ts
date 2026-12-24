@@ -94,6 +94,13 @@ describe('PlayerRollLogic', () => {
 		expect(roll.tier).toBe(3);
 	});
 
+	test('a critical is tier 3 even with a double bane or a penalty', () => {
+		expect(PlayerRollLogic.roll(power(), null, RollState.DoubleBane, 0, null, fixed(10, 9)).tier).toBe(3);
+		expect(PlayerRollLogic.roll(power(), null, RollState.Standard, -5, null, fixed(10, 10)).tier).toBe(3);
+		// One short of a critical, a double bane still lowers it
+		expect(PlayerRollLogic.roll(power(), null, RollState.DoubleBane, 0, null, fixed(9, 9)).tier).toBe(2);
+	});
+
 	test('a power roll records the characteristic chosen, but with no hero adds nothing for it', () => {
 		const roll = PlayerRollLogic.roll(power(Characteristic.Reason, Characteristic.Intuition), Characteristic.Intuition, RollState.Standard, 0, null, fixed(3, 3));
 		expect(roll.characteristic).toBe(Characteristic.Intuition);

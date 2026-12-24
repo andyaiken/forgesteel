@@ -1,5 +1,5 @@
 import { DiceStage, StageArea } from '@/components/panels/dice-stage/dice-stage';
-import { useEffect, useRef, useState } from 'react';
+import { RefObject, useEffect, useRef, useState } from 'react';
 import { DieResult } from '@/models/die-result';
 import { getMotion } from '@/utils/motion';
 import { useOptions } from '@/contexts/data-context';
@@ -14,6 +14,9 @@ interface Props {
 	onReroll?: () => void;
 	// Whether what the dice came to is worth marking: they flare for a top result ('high') or a critical hit ('crit')
 	getFlourish?: (values: number[]) => 'high' | 'crit' | null;
+	// If given, it's set to a function that rerolls one of the dice (by its place in `dice`), as a click on the die does:
+	// for a control that does the same for someone not using a pointer. Anything that calls it should carry `data-for-dice`, so that pressing it doesn't clear the dice away
+	rerollRef?: RefObject<((index: number) => void) | null>;
 }
 
 // Where the pointer last pressed, and when: dice are thrown from there, as that's what was pressed to throw them
@@ -91,13 +94,25 @@ export const DiceThrow = (props: Props) => {
 	});
 
 	const canReroll = props.onReroll !== undefined;
+	const canFlourish = props.getFlourish !== undefined;
 	useEffect(() => {
 		DiceStage.update(owner, {
 			onSettled: values => onSettledRef.current(values),
 			onReroll: canReroll ? () => onRerollRef.current?.() : undefined,
-			getFlourish: values => getFlourishRef.current ? getFlourishRef.current(values) : null
+			getFlourish: canFlourish ? values => getFlourishRef.current ? getFlourishRef.current(values) : null : undefined
 		});
-	}, [ owner, canReroll ]);
+	}, [ owner, canReroll, canFlourish ]);
+
+	const rerollRef = props.rerollRef;
+	useEffect(() => {
+		if (!rerollRef) {
+			return;
+		}
+		rerollRef.current = index => DiceStage.reroll(owner, index);
+		return () => {
+			rerollRef.current = null;
+		};
+	}, [ owner, rerollRef ]);
 
 	useEffect(() => {
 		let cancelled = false;
@@ -124,7 +139,7 @@ export const DiceThrow = (props: Props) => {
 				look: lookRef.current,
 				onSettled: values => onSettledRef.current(values),
 				onReroll: onRerollRef.current ? () => onRerollRef.current?.() : undefined,
-				getFlourish: values => getFlourishRef.current ? getFlourishRef.current(values) : null
+				getFlourish: getFlourishRef.current ? values => getFlourishRef.current ? getFlourishRef.current(values) : null : undefined
 			})
 			.catch((err: unknown) => {
 				console.error(err);

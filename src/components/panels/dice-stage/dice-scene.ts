@@ -308,6 +308,8 @@ export interface ThrowArea {
 }
 
 export interface ThrowOptions {
+	// The ways these dice might mark their result. What that needs is made ready before they're thrown, so that there's no pause when they land
+	ready?: DiceFlourish[];
 	// The part of the canvas the dice are kept to, in client coordinates; all of it if not given
 	area?: ThrowArea;
 	// Where on the screen the dice are thrown from, in client coordinates (it can be outside the area); the bottom edge of the area if not given
@@ -326,6 +328,8 @@ export class DiceScene {
 	private readonly resizeObserver: ResizeObserver;
 	private readonly geometries = new Map<DieType, BufferGeometry>();
 	private readonly materials = new Map<string, MeshPhysicalMaterial>();
+	// The materials that have been made ready to draw ahead of being needed
+	private readonly warmed = new Set<string>();
 	// The room the shinier dice reflect: made the first time one of them is thrown, and shared by all of them
 	private environment: Texture | null = null;
 
@@ -454,8 +458,74 @@ export class DiceScene {
 			};
 		});
 
+		if (options.ready) {
+			this.makeReady(options.ready);
+		}
+
 		this.animate = animate;
 		this.play();
+	};
+
+	// Makes what a flourish needs ahead of time: its textures are drawn and sent to the graphics card, and its shader is built.
+	// Done before the dice are thrown, where a moment's wait isn't seen; left until they land, it's a pause just as the result shows
+	private makeReady = (kinds: DiceFlourish[]) => {
+		const group = new Group();
+		this.dice.forEach(die => {
+			kinds.forEach(kind => {
+				const style = getFlourishStyle(die.plain, kind);
+				const key = `${die.track.definition.type}-${style.name}`;
+				if (this.warmed.has(key)) {
+					return;
+				}
+				this.warmed.add(key);
+
+				const material = this.getMaterial(die.track.definition, style);
+				[ material.map, material.emissiveMap, material.roughnessMap, material.metalnessMap ].forEach(texture => {
+					if (texture) {
+						this.renderer.initTexture(texture);
+					}
+				});
+				group.add(new Mesh(die.mesh.geometry, material));
+			});
+		});
+
+		if (group.children.length > 0) {
+			try {
+				this.renderer.compile(group, this.camera, this.scene);
+			} catch (err) {
+				// It'll be made when it's needed
+				console.error(err);
+			}
+		}
+	};
+
+	// Rerolls one of the dice, as a click on it does. Returns whether it was thrown
+	reroll = (index: number) => {
+		const simulation = this.simulation;
+		if (!simulation || !this.canReroll() || (index < 0) || (index >= simulation.tracks.length)) {
+			return false;
+		}
+
+		// As with any roll, the new value is decided first
+		const value = Random.die(simulation.tracks[index].definition.sides);
+
+		let rerolled: DiceSimulation;
+		try {
+			rerolled = DiceLogic.reroll(simulation, index, value, this.getTrayBounds());
+		} catch (err) {
+			console.error(err);
+			return false;
+		}
+
+		this.endFlourish();
+		this.simulation = rerolled;
+		this.dice.forEach((die, n) => die.track = rerolled.tracks[n]);
+		this.setHovered(-1);
+		document.body.style.cursor = '';
+
+		this.onReroll?.();
+		this.play();
+		return true;
 	};
 
 	// Takes the dice away
@@ -1176,8 +1246,7 @@ export class DiceScene {
 	};
 
 	private onClick = (event: MouseEvent) => {
-		const simulation = this.simulation;
-		if (!simulation || !this.canReroll()) {
+		if (!this.simulation || !this.canReroll()) {
 			return;
 		}
 
@@ -1190,25 +1259,7 @@ export class DiceScene {
 		event.stopPropagation();
 		event.preventDefault();
 
-		// As with any roll, the new value is decided first
-		const value = Random.die(simulation.tracks[index].definition.sides);
-
-		let rerolled: DiceSimulation;
-		try {
-			rerolled = DiceLogic.reroll(simulation, index, value, this.getTrayBounds());
-		} catch (err) {
-			console.error(err);
-			return;
-		}
-
-		this.endFlourish();
-		this.simulation = rerolled;
-		this.dice.forEach((die, n) => die.track = rerolled.tracks[n]);
-		this.setHovered(-1);
-		document.body.style.cursor = '';
-
-		this.onReroll?.();
-		this.play();
+		this.reroll(index);
 	};
 
 	private render = () => {

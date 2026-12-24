@@ -88,7 +88,7 @@ class DiceStageSingleton {
 
 		scene.onSettled = this.onSettled;
 		scene.onReroll = t.onReroll ? this.onReroll : null;
-		scene.roll(t.dice, t.animate, { area: t.area, from: t.from, look: t.look });
+		scene.roll(t.dice, t.animate, { area: t.area, from: t.from, look: t.look, ready: t.getFlourish ? [ 'high', 'crit' ] : undefined });
 	};
 
 	// Changes what's called for the dice that are on the stage, if they're this owner's
@@ -97,6 +97,11 @@ class DiceStageSingleton {
 			this.callbacks = callbacks;
 			this.scene.onReroll = callbacks.onReroll ? this.onReroll : null;
 		}
+	};
+
+	// Rerolls one of this owner's dice, if they're on the stage, at rest, and can be rerolled: what a click on the die does, for someone not using a pointer
+	reroll = (owner: object, index: number) => {
+		return (this.owner === owner) && !!this.scene && this.scene.reroll(index);
 	};
 
 	// Takes this owner's dice away, if they're still the ones on the stage
@@ -175,14 +180,18 @@ class DiceStageSingleton {
 		return this.loading;
 	};
 
+	// A press on something that works the dice (a button that rerolls one, say) isn't a press to be rid of them
+	private isForDice = (event: Event) => (event.target instanceof Element) && !!event.target.closest('[data-for-dice]');
+
 	private onPointerDown = (event: PointerEvent) => {
 		// A press on a die that can be rerolled is left for the reroll
-		this.onPress(() => !!this.scene && !!this.scene.onReroll && this.scene.hasDieAt(event.clientX, event.clientY));
+		this.onPress(() => this.isForDice(event) || (!!this.scene && !!this.scene.onReroll && this.scene.hasDieAt(event.clientX, event.clientY)));
 	};
 
 	private onKeyDown = (event: KeyboardEvent) => {
-		if (![ 'Shift', 'Control', 'Alt', 'Meta' ].includes(event.key)) {
-			this.onPress(() => false);
+		// Nor is moving the focus, which is how someone not using a pointer gets to such a button
+		if (![ 'Shift', 'Control', 'Alt', 'Meta', 'Tab' ].includes(event.key)) {
+			this.onPress(() => this.isForDice(event));
 		}
 	};
 

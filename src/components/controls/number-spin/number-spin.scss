@@ -39,3 +39,49 @@
 		flex: 1 1 0;
 	}
 }
+
+// A figure that has just changed rolls in from the side it changed toward: up from below for more, down from above for less.
+// It's quick, and the same at subtle and full: it says which way the number went. A second change part-way through starts it again
+:root:not([data-motion='off']) .number-spin .spin-middle {
+	&.rolled-up-0 .ant-statistic-content-value,
+	&.rolled-up-1 .ant-statistic-content-value {
+		display: inline-block;
+		animation: number-spin-up-0 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+	}
+
+	&.rolled-up-1 .ant-statistic-content-value {
+		animation-name: number-spin-up-1;
+	}
+
+	&.rolled-down-0 .ant-statistic-content-value,
+	&.rolled-down-1 .ant-statistic-content-value {
+		display: inline-block;
+		animation: number-spin-down-0 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+	}
+
+	&.rolled-down-1 .ant-statistic-content-value {
+		animation-name: number-spin-down-1;
+	}
+}
+
+@each $n in (0, 1) {
+	@keyframes number-spin-up-#{$n} {
+		from {
+			opacity: 0;
+			transform: translateY(0.45em);
+		}
+	}
+
+	@keyframes number-spin-down-#{$n} {
+		from {
+			opacity: 0;
+			transform: translateY(-0.45em);
+		}
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.number-spin .spin-middle .ant-statistic-content-value {
+		animation: none !important;
+	}
+}

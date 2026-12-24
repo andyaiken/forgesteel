@@ -74,6 +74,11 @@
 	view-transition-name: app-footer;
 }
 
+// A row that arrives is drawn after everything that was already there, so the footer is lifted above it
+::view-transition-group(app-footer) {
+	z-index: 1;
+}
+
 ::view-transition-old(app-footer),
 ::view-transition-new(app-footer) {
 	animation: none;

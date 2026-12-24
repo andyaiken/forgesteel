@@ -28,6 +28,11 @@
 	view-transition-name: app-header;
 }
 
+// A row that arrives is drawn after everything that was already there, so the header is lifted above it
+::view-transition-group(app-header) {
+	z-index: 1;
+}
+
 ::view-transition-old(app-header),
 ::view-transition-new(app-header) {
 	animation: none;

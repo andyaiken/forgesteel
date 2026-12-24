@@ -54,11 +54,18 @@
 	}
 }
 
-// An ability that has just joined the list (it can now be afforded, say) arrives: it rises into place at full, and fades in at subtle
+// Cards arriving and leaving: an ability that can now, or can no longer, be afforded, say. The cards around them slide to make room, which the panel does.
+// A card that's leaving stays where it is until it has gone, and then the others close up.
 :root[data-motion='full'] .abilities-section {
 	.abilities-grid > .arrived,
 	.abilities-list > .arrived {
-		animation: ability-arrived 350ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+		animation: ability-arrived 300ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+	}
+
+	.abilities-grid > .leaving,
+	.abilities-list > .leaving {
+		animation: ability-left 170ms ease-in both;
+		pointer-events: none;
 	}
 }
 
@@ -66,6 +73,26 @@
 	.abilities-grid > .arrived,
 	.abilities-list > .arrived {
 		animation: ability-faded-in 250ms ease-out both;
+	}
+
+	.abilities-grid > .leaving,
+	.abilities-list > .leaving {
+		animation: ability-faded-out 170ms ease-in both;
+		pointer-events: none;
+	}
+}
+
+@keyframes ability-arrived {
+	from {
+		opacity: 0;
+		transform: translateY(14px) scale(0.97);
+	}
+}
+
+@keyframes ability-left {
+	to {
+		opacity: 0;
+		transform: scale(0.94);
 	}
 }
 
@@ -75,9 +102,8 @@
 	}
 }
 
-@keyframes ability-arrived {
-	from {
+@keyframes ability-faded-out {
+	to {
 		opacity: 0;
-		transform: translateY(14px) scale(0.97);
 	}
 }

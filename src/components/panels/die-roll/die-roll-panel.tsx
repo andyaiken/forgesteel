@@ -1,5 +1,5 @@
 import { Alert, Button, Drawer, Flex, Segmented, Slider, Statistic } from 'antd';
-import { ReactNode, useState } from 'react';
+import { ReactNode, useEffect, useRef, useState } from 'react';
 import { BarChartOutlined } from '@ant-design/icons';
 import { Collections } from '@/utils/collections';
 import { CreatureLogic } from '@/logic/creature-logic';
@@ -57,6 +57,23 @@ export const DieRollPanel = (props: Props) => {
 			setTierResult(rolls, props.rollState);
 		}
 	};
+
+	// Rerolls one of the dice on the page
+	const rerollRef = useRef<((index: number) => void) | null>(null);
+	// The figures aren't shown while a die is in the air, so the button that rerolled it is gone, and the focus with it:
+	// it goes back to that die's button when the die lands, unless the user has moved on
+	const refocus = useRef<number | null>(null);
+	const rowRef = useRef<HTMLDivElement>(null);
+	useEffect(() => {
+		if (rolling || (refocus.current === null)) {
+			return;
+		}
+		const index = refocus.current;
+		refocus.current = null;
+		if (!document.activeElement || (document.activeElement === document.body)) {
+			rowRef.current?.querySelectorAll<HTMLElement>('.die-reroll')[index]?.focus();
+		}
+	}, [ rolling ]);
 
 	// While dice are in the air there's no result, so the last one stops being shown
 	const startRolling = () => {
@@ -178,13 +195,36 @@ export const DieRollPanel = (props: Props) => {
 				</Button>
 				{
 					dice ?
-						<DiceThrow dice={dice} onSettled={onDiceSettled} onReroll={startRolling} getFlourish={getFlourish} />
+						<DiceThrow dice={dice} onSettled={onDiceSettled} onReroll={startRolling} getFlourish={getFlourish} rerollRef={rerollRef} />
 						: null
 				}
 				{
 					(results.length > 0) && !rolling ?
-						<div className='result-row'>
-							{(props.type === 'Power Roll') ? results.map((r, n) => <Statistic key={n} title='d10' value={r} />) : null}
+						<div className='result-row' ref={rowRef}>
+							{
+								(props.type === 'Power Roll') ?
+									results.map((r, n) => (
+										// With dice on the page, a die's own figure rerolls it, as a click on the die does
+										dice && options.show3DDice ?
+											<button
+												key={n}
+												type='button'
+												className='die-reroll'
+												data-for-dice={true}
+												title='Reroll this die'
+												aria-label={`d10: ${r}. Reroll this die`}
+												onClick={() => {
+													refocus.current = n;
+													rerollRef.current?.(n);
+												}}
+											>
+												<Statistic title='d10' value={r} />
+											</button>
+											:
+											<Statistic key={n} title='d10' value={r} />
+									))
+									: null
+							}
 							{(props.type === 'Power Roll') ? props.modifiers.filter(m => m !== 0).map((m, n) => <Statistic key={n} title='Modifier' value={`${m >= 0 ? '+' : ''}${m}`} />) : null}
 							{(props.type === 'Power Roll') && bonus ? <Statistic title={bonus > 0 ? 'Edge' : 'Bane'} value={`${bonus >= 0 ? '+' : ''}${bonus}`} /> : null}
 							<Statistic className='total' title='Total' value={total} />

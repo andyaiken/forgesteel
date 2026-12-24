@@ -283,6 +283,21 @@ export const HeroHeaderPanel = (props: Props) => {
 		};
 	});
 
+	// If the sheet goes while the dice are in the air, the gain is made there and then: what they'll come to was decided when they were thrown
+	const thrownRef = useRef(thrown);
+	useEffect(() => {
+		thrownRef.current = thrown;
+	});
+	useEffect(() => {
+		return () => {
+			const last = thrownRef.current;
+			if (last && !last.settled) {
+				onThrownSettledRef.current(last.dice.map(d => d.value));
+				window.clearTimeout(rolledTimer.current);
+			}
+		};
+	}, []);
+
 	// A gain is an amount ('2') or dice ('1d3'): dice are rolled here and now
 	const claimGain = (listKey: string, gain: Gain) => {
 		if (!gain.onGain) {

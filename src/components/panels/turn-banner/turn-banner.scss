@@ -1,0 +1,94 @@
+.turn-banner {
+	position: fixed;
+	z-index: 20;
+	top: 76px;
+	left: 50%;
+	max-width: calc(100vw - 32px);
+	padding: 10px 28px;
+	border-radius: 999px;
+	background: var(--fs-surface-raised);
+	box-shadow: var(--fs-shadow-raised), 0 0 0 1px var(--fs-card-outline);
+	color: var(--fs-text-strong);
+	font-size: 22px;
+	font-weight: 700;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	pointer-events: none;
+	translate: -50% 0;
+	animation: turn-banner 2.8s ease-out both;
+
+	// The player's own turn: in the accent colour, bigger, and for longer
+	&.own {
+		padding: 14px 40px;
+		background: var(--fs-accent-light);
+		color: white;
+		font-size: 30px;
+		animation-duration: 3.8s;
+	}
+
+	:root[data-motion='subtle'] & {
+		animation-name: turn-banner-fade;
+	}
+
+	:root[data-motion='off'] & {
+		animation-name: turn-banner-show;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		animation-name: turn-banner-show;
+	}
+}
+
+@keyframes turn-banner {
+	from {
+		opacity: 0;
+		transform: translateY(-30px) scale(0.9);
+	}
+
+	10% {
+		opacity: 1;
+		transform: translateY(0) scale(1.04);
+	}
+
+	16% {
+		transform: translateY(0) scale(1);
+	}
+
+	85% {
+		opacity: 1;
+		transform: translateY(0) scale(1);
+	}
+
+	to {
+		opacity: 0;
+		transform: translateY(-16px) scale(1);
+	}
+}
+
+@keyframes turn-banner-fade {
+	from {
+		opacity: 0;
+	}
+
+	10%,
+	85% {
+		opacity: 1;
+	}
+
+	to {
+		opacity: 0;
+	}
+}
+
+// No motion: it's there, then it isn't
+@keyframes turn-banner-show {
+	from,
+	99% {
+		opacity: 1;
+	}
+
+	to {
+		opacity: 0;
+	}
+}

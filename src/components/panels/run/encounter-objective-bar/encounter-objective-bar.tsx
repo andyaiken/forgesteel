@@ -1,11 +1,14 @@
 import { Button, Popover, Tooltip } from 'antd';
 import { CheckCircleFilled, CloseCircleFilled, InfoCircleOutlined } from '@ant-design/icons';
 import { Encounter, EncounterObjectiveProgress } from '@/models/encounter';
-import { EncounterObjectiveLogic } from '@/logic/encounter-objective-logic';
+import { EncounterObjectiveLogic, EncounterObjectiveStatus } from '@/logic/encounter-objective-logic';
+import { CountingNumber } from '@/components/controls/counting-number/counting-number';
 import { Markdown } from '@/components/controls/markdown/markdown';
 import { NumberSpin } from '@/components/controls/number-spin/number-spin';
 import { Sourcebook } from '@/models/sourcebook';
 import { Utils } from '@/utils/utils';
+import { useChangeCount } from '@/hooks/use-change-count';
+import { useHeldValue } from '@/hooks/use-held-value';
 
 import './encounter-objective-bar.scss';
 
@@ -22,11 +25,20 @@ interface Props {
 export const EncounterObjectiveBar = (props: Props) => {
 	const setup = props.encounter.objective;
 	const objective = setup ? EncounterObjectiveLogic.getObjective(setup.objectiveID) : null;
+
+	// How it's going waits while a drawer covers the bar, so that the change is seen: the counts tick, and the outcome sweeps in
+	const status = JSON.parse(useHeldValue(JSON.stringify(EncounterObjectiveLogic.getStatus(props.encounter)))) as EncounterObjectiveStatus;
+	const outcomes = useChangeCount(status.outcome);
+
 	if (!setup || !objective) {
 		return null;
 	}
 
-	const status = EncounterObjectiveLogic.getStatus(props.encounter);
+	// A progress line, with its numbers counting to their new values
+	const getProgressLine = (line: string) => {
+		return line.split(/(\d+)/).map((part, n) => (n % 2 === 1 ? <CountingNumber key={n} value={Number(part)} /> : part));
+	};
+
 	const progress = EncounterObjectiveLogic.getProgress(props.encounter);
 
 	const updateProgress = (change: (progress: EncounterObjectiveProgress) => void) => {
@@ -73,6 +85,7 @@ export const EncounterObjectiveBar = (props: Props) => {
 
 	return (
 		<div className={`encounter-objective-bar ${outcomeClass}`}>
+			{(outcomes > 0) && status.outcome ? <span key={outcomes} className='objective-sweep' aria-hidden={true} /> : null}
 			<div className='objective-text'>
 				<div className='objective-title'>
 					{EncounterObjectiveLogic.getSummary(props.encounter)}
@@ -93,10 +106,10 @@ export const EncounterObjectiveBar = (props: Props) => {
 				</div>
 				<div className='objective-goal'>{status.goal}</div>
 				<div className='objective-progress'>
-					{status.progress.map((line, n) => <span key={n} className='objective-progress-item'>{line}</span>)}
+					{status.progress.map((line, n) => <span key={n} className='objective-progress-item'>{getProgressLine(line)}</span>)}
 					{
 						status.reason ?
-							<span className='objective-progress-item outcome'>
+							<span key={outcomes} className={outcomes > 0 ? 'objective-progress-item outcome arrived' : 'objective-progress-item outcome'}>
 								{status.outcome === 'heroes' ? <CheckCircleFilled /> : <CloseCircleFilled />} {status.reason}
 							</span>
 							: null

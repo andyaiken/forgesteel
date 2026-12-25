@@ -1,5 +1,5 @@
+import { AbilitySpend, ChatVoice, RollSpec } from '@/models/player-chat';
 import { AbilityUseMessage, MiniMoveMessage, PlayerMessage } from '@/models/player-message';
-import { ChatVoice, RollSpec } from '@/models/player-chat';
 import { JoinResult, JoinState, PlayerJoinLogic, PlayerJoinStatus } from '@/logic/player-join-logic';
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { useDataManager, useHeroes } from '@/contexts/data-context';
@@ -332,10 +332,14 @@ export const usePlayerJoin = (code: string | null, name: string) => {
 
 	// Use one of their hero's abilities, on these targets (minis on the shared map); the director's app makes its power roll and tells everyone
 	// actorID: who's using it, when it isn't the player's hero (a creature their hero controls)
-	const sendAbility = (abilityID: string, rollState: RollState, targetIDs: string[], actorID?: string) => {
+	// spend: what the hero spends on it beyond its own cost (extra costs, surges)
+	const sendAbility = (abilityID: string, rollState: RollState, targetIDs: string[], actorID?: string, spend?: AbilitySpend) => {
 		const message: AbilityUseMessage = { kind: 'ability-use', abilityID: abilityID, rollState: rollState, targetIDs: targetIDs };
 		if (actorID) {
 			message.actorID = actorID;
+		}
+		if (spend) {
+			message.spend = spend;
 		}
 		sendRef.current?.(message);
 	};

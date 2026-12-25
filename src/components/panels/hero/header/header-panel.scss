@@ -281,6 +281,13 @@
 		}
 	}
 
+	// What can be spent is tokens as well as a number: they overlap, like a stack on its side
+	.token-counter {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+	}
+
 	// Under the gauge: a section for each heroic resource, set out as the gauge sets out Stamina and Recoveries
 	.gauge-resource {
 		.header-text-panel > :not(.header-text-content) {

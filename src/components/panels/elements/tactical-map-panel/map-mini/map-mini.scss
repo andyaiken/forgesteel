@@ -11,6 +11,11 @@
 		bottom ease-in-out 0.2s,
 		opacity ease-in-out 0.2s;
 
+	// Just let go after a drag: it's already where it was dropped, so it doesn't slide there from where it started
+	&.settling {
+		transition: none;
+	}
+
 	&.selectable {
 		cursor: pointer;
 
@@ -39,11 +44,13 @@
 		outline-offset: 2px;
 	}
 
+	// Fine and translucent, like the ring on whoever is acting, and sized with the squares so it doesn't swamp a small mini
 	&.movable {
-		outline: 3px solid var(--fs-accent-light);
+		outline: max(1px, calc(var(--badge-size, 18px) * 0.08)) solid color-mix(in srgb, var(--fs-accent-light) 60%, transparent);
 
 		&:hover {
-			outline-width: 5px;
+			outline-width: max(2px, calc(var(--badge-size, 18px) * 0.16));
+			outline-color: var(--fs-accent-light);
 		}
 	}
 
@@ -384,5 +391,153 @@ html[data-theme='dark'] .mini-info {
 
 	.mini-info-stats .mini-info-stat.over .mini-info-stat-value {
 		color: #ff7875;
+	}
+}
+
+// Minis act. These sit on the parts inside the mini, since the mini itself is scaled for its size
+.map-mini-panel {
+	// Whose turn it is: a ring around the mini, which breathes at full motion
+	.mini-ring {
+		position: absolute;
+		inset: -6%;
+		border-radius: 50%;
+		border: max(1px, calc(var(--badge-size, 18px) * 0.08)) solid color-mix(in srgb, var(--fs-accent-light) 60%, transparent);
+		box-shadow: 0 0 calc(var(--badge-size, 18px) * 0.25) color-mix(in srgb, var(--fs-accent-light) 40%, transparent);
+		pointer-events: none;
+
+		:root[data-motion='full'] & {
+			animation: mini-ring 1.8s ease-in-out infinite;
+		}
+
+		@media (prefers-reduced-motion: reduce) {
+			animation: none !important;
+		}
+	}
+
+	// Stamina lost lifts off the mini
+	.mini-damage {
+		position: absolute;
+		z-index: 2;
+		left: 50%;
+		bottom: 70%;
+		translate: -50% 0;
+		padding: 0 calc(var(--badge-size, 18px) * 0.3);
+		border-radius: calc(var(--badge-size, 18px) * 0.6);
+		background: rgb(207, 19, 34);
+		color: white;
+		font-size: calc(var(--badge-size, 18px) * 0.85);
+		font-weight: 700;
+		line-height: calc(var(--badge-size, 18px) * 1.2);
+		white-space: nowrap;
+		pointer-events: none;
+		opacity: 0;
+		animation: mini-damage 1.3s ease-out both;
+
+		:root[data-motion='subtle'] & {
+			animation: mini-damage-fade 1.1s ease-out both;
+		}
+
+		:root[data-motion='off'] & {
+			animation: none;
+		}
+
+		@media (prefers-reduced-motion: reduce) {
+			animation: none;
+		}
+	}
+
+	// A defeated mini loses its colour
+	&.defeated .mini-content {
+		filter: grayscale(1);
+	}
+
+	// A mini that's new to the map drops in
+	&.dropped .mini-content {
+		animation: mini-drop 0.5s cubic-bezier(0.5, 0, 0.8, 0.5) both;
+
+		:root[data-motion='subtle'] & {
+			animation: mini-fade-in 0.4s ease-out both;
+		}
+
+		:root[data-motion='off'] & {
+			animation: none;
+		}
+
+		@media (prefers-reduced-motion: reduce) {
+			animation: none;
+		}
+	}
+}
+
+@keyframes mini-ring {
+	50% {
+		scale: 1.06;
+		opacity: 0.5;
+	}
+}
+
+@keyframes mini-damage {
+	from {
+		opacity: 0;
+		transform: translateY(40%) scale(0.6);
+	}
+
+	15% {
+		opacity: 1;
+		transform: translateY(0) scale(1.15);
+	}
+
+	25% {
+		transform: translateY(0) scale(1);
+	}
+
+	70% {
+		opacity: 1;
+	}
+
+	to {
+		opacity: 0;
+		transform: translateY(-120%) scale(1);
+	}
+}
+
+@keyframes mini-damage-fade {
+	from {
+		opacity: 0;
+	}
+
+	20%,
+	70% {
+		opacity: 1;
+	}
+
+	to {
+		opacity: 0;
+	}
+}
+
+@keyframes mini-fade-in {
+	from {
+		opacity: 0;
+	}
+}
+
+@keyframes mini-drop {
+	from {
+		opacity: 0;
+		transform: translateY(-160%) scale(1.25);
+	}
+
+	60% {
+		opacity: 1;
+		transform: translateY(0) scale(1);
+	}
+
+	75% {
+		transform: translateY(0) scale(1.08, 0.9);
+	}
+
+	to {
+		transform: translateY(0) scale(1);
 	}
 }

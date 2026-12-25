@@ -415,22 +415,29 @@ export class EncounterLogic {
 	};
 
 	static getMaliceGained = (encounter: Encounter) => {
+		return Collections.sum(EncounterLogic.getMaliceGainedParts(encounter), part => part.value);
+	};
+
+	/**
+	 * What the malice gained as the next round starts is made up of.
+	 */
+	static getMaliceGainedParts = (encounter: Encounter): { label: string, value: number }[] => {
 		if (encounter.heroes.length === 0) {
-			return 0;
+			return [];
 		}
 
-		let malice = 0;
+		const parts: { label: string, value: number }[] = [];
 
 		if (encounter.round === 0) {
 			// Gain malice equal to the average number of victories per hero
-			malice += Math.round(Collections.mean(encounter.heroes, h => h.state.victories));
+			parts.push({ label: 'victories', value: Math.round(Collections.mean(encounter.heroes, h => h.state.victories)) });
 		}
 
 		// Gain malice equal to the number of active heroes plus the number of the round that's starting
-		malice += encounter.heroes.filter(h => !h.state.defeated).length;
-		malice += encounter.round + 1;
+		parts.push({ label: 'heroes', value: encounter.heroes.filter(h => !h.state.defeated).length });
+		parts.push({ label: 'round', value: encounter.round + 1 });
 
-		return malice;
+		return parts.filter(part => part.value > 0);
 	};
 
 	static getAllMaliceFeatures = (encounter: Encounter, sourcebooks: Sourcebook[]): { group: string, features: Feature[] }[] => {

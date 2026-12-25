@@ -12,14 +12,56 @@
 	border-radius: 0 8px 8px 0;
 	background-color: var(--fs-surface);
 	color: var(--fs-text);
+	position: relative;
+	overflow: hidden;
+	transition: border-left-color 0.4s ease-out;
+
+	:root[data-motion='off'] & {
+		transition: none;
+	}
+
+	// The outcome sweeps across from the coloured edge, once. A flourish, so only at full
+	.objective-sweep {
+		position: absolute;
+		inset: 0;
+		pointer-events: none;
+		opacity: 0;
+		background: linear-gradient(90deg, var(--sweep) 0, transparent 60%);
+		transform-origin: 0 50%;
+		animation: objective-sweep 0.9s ease-out both;
+
+		:root[data-motion='subtle'] &,
+		:root[data-motion='off'] & {
+			animation: none;
+		}
+
+		@media (prefers-reduced-motion: reduce) {
+			animation: none;
+		}
+	}
+
+	.outcome.arrived {
+		animation: objective-outcome-in 0.35s cubic-bezier(0.2, 0.9, 0.3, 1) 0.2s both;
+
+		:root[data-motion='off'] & {
+			animation: none;
+		}
+
+		@media (prefers-reduced-motion: reduce) {
+			animation: none;
+		}
+	}
 
 	&.success {
+		--sweep: rgba(63, 156, 90, 0.35);
+
 		border-left-color: #3f9c5a;
 
 		.outcome { color: #3f9c5a; }
 	}
 
 	&.failure {
+		--sweep: rgba(208, 69, 59, 0.35);
 		border-left-color: #d0453b;
 
 		.outcome { color: #d0453b; }
@@ -95,5 +137,29 @@
 		.number-spin {
 			min-width: 170px;
 		}
+	}
+}
+
+@keyframes objective-sweep {
+	from {
+		opacity: 1;
+		scale: 0 1;
+	}
+
+	45% {
+		opacity: 1;
+		scale: 1 1;
+	}
+
+	to {
+		opacity: 0;
+		scale: 1 1;
+	}
+}
+
+@keyframes objective-outcome-in {
+	from {
+		opacity: 0;
+		transform: translateX(-8px);
 	}
 }

@@ -873,6 +873,7 @@ export const TacticalMapPanel = (props: Props) => {
 				if (group) {
 					return {
 						pending: EncounterLogic.isGroupPending(group, enc),
+						acting: group.encounterState === 'current',
 						arrivesInRound: group.arrivesInRound,
 						color: getEncounterGroupColor(group.color)?.value
 					};
@@ -881,6 +882,15 @@ export const TacticalMapPanel = (props: Props) => {
 		}
 
 		return null;
+	};
+
+	// Whether it's the turn of the hero a mini stands for: only in a fight they're in (a hero outside one may still say so, from their last)
+	const isHeroActing = (mini: MapMini) => {
+		if (!mini.content || (mini.content.type !== 'hero') || !props.encounters) {
+			return false;
+		}
+		const enc = props.encounters.find(e => e.id === mini.content!.encounterID);
+		return !!enc && enc.heroes.some(h => (h.id === mini.content!.id) && (h.state.encounterState === 'current'));
 	};
 
 	const getSelectedHeroEncounterConditions = () => {
@@ -2585,6 +2595,12 @@ export const TacticalMapPanel = (props: Props) => {
 		return true;
 	};
 
+	// The minis there were to see last time, on any level: one that's new since then has just arrived (a reinforcement, say)
+	const knownMiniIDs = useRef<Set<string> | null>(null);
+	useEffect(() => {
+		knownMiniIDs.current = new Set(map.items.filter(i => i.type === 'mini').filter(isMiniShown).map(m => m.id));
+	});
+
 	// The minis on the level below, seen (faintly, along with the rest of that level) through gaps in this one's floor; they can't be picked up from here
 	const getMinisBelow = (boundaries: MapBoundaries) => {
 		if (!levelBelowMap) {
@@ -2634,9 +2650,11 @@ export const TacticalMapPanel = (props: Props) => {
 				const movable = (props.display === TacticalMapDisplayType.Player) && !targeting && !!props.onMoveMini && !!props.movableMiniIDs?.includes(mini.id);
 				return (
 					<MapMiniPanel
-						key={content ? JSON.stringify(content) : JSON.stringify(mini)}
+						key={mini.id}
 						mini={mini}
 						content={content}
+						acting={groupInfo ? groupInfo.acting : isHeroActing(mini)}
+						arrived={(knownMiniIDs.current !== null) && !knownMiniIDs.current.has(mini.id)}
 						groupColor={groupInfo?.color}
 						arrivesInRound={groupInfo?.pending ? groupInfo.arrivesInRound : undefined}
 						elevation={mini.position.z - zLevel}

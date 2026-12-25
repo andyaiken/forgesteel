@@ -1,3 +1,4 @@
+import { CountingNumber } from '@/components/controls/counting-number/counting-number';
 import { Hero } from '@/models/hero';
 import { HeroLogic } from '@/logic/hero-logic';
 import { HeroToken } from '@/components/panels/token/token';
@@ -38,26 +39,30 @@ const PlayerPartyHero = (props: { hero: Hero }) => {
 
 	const description = [ hero.ancestry?.name, hero.class?.name ].filter(Boolean).join(' ');
 
+	// In a fight: whoever's turn it is stands out, and those who've had theirs stand back
+	const turn = hero.state.encounterState === 'current' ? ' acting' : (hero.state.encounterState === 'finished' ? ' acted' : '');
+
 	return (
-		<div className='player-party-hero'>
+		<div className={`player-party-hero${turn}${hero.state.defeated ? ' defeated' : ''}`}>
 			<HeroToken hero={hero} size={72} />
 			<div className='player-party-hero-name'>{hero.name || 'Hero'}</div>
 			<div className='player-party-hero-description'>{description}</div>
 			<div className='player-party-hero-stats'>
 				<div className='player-party-hero-stat full-width'>
 					<div className='player-party-hero-stat-label'>Stamina</div>
-					<div className='player-party-hero-stat-value'><b>{stamina}</b> / {staminaMax}</div>
+					<div className='player-party-hero-stat-value'><b><CountingNumber value={stamina} showChange={true} /></b> / {staminaMax}</div>
 					<div className='player-party-hero-stamina'>
-						<div className={HeroLogic.getCombatState(hero)} style={{ width: `${staminaPercent}%` }} />
+						<div className='ghost' style={{ width: `${staminaPercent}%` }} />
+						<div className={`fill ${HeroLogic.getCombatState(hero)}`} style={{ width: `${staminaPercent}%` }} />
 					</div>
 				</div>
 				<div className='player-party-hero-stat'>
 					<div className='player-party-hero-stat-label'>Recoveries</div>
-					<div className='player-party-hero-stat-value'><b>{recoveries}</b> / {recoveriesMax}</div>
+					<div className='player-party-hero-stat-value'><b><CountingNumber value={recoveries} /></b> / {recoveriesMax}</div>
 				</div>
 				<div className='player-party-hero-stat'>
 					<div className='player-party-hero-stat-label'>Victories</div>
-					<div className='player-party-hero-stat-value'><b>{hero.state.victories}</b></div>
+					<div className='player-party-hero-stat-value'><b><CountingNumber value={hero.state.victories} /></b></div>
 				</div>
 			</div>
 		</div>

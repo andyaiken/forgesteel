@@ -1,4 +1,4 @@
-import { ChatEntry, ChatParticipant, DIRECTOR_CHAT_ID, RollSpec } from '@/models/player-chat';
+import { AbilitySpend, ChatAbilityCost, ChatEntry, ChatParticipant, DIRECTOR_CHAT_ID, RollSpec } from '@/models/player-chat';
 import { HeroClaimLogic, HeroClaims } from '@/logic/hero-claim-logic';
 import { HeroTokenLogic, HeroTokenSpend } from '@/logic/hero-token-logic';
 import { MapMeasure, SharedMapMeasure } from '@/models/map-measure';
@@ -429,7 +429,7 @@ export class PlayerHostLogic {
 				PlayerHostLogic.receiveRoll(result, world, player, message.spec, message.characteristic, message.rollState, message.modifier, message.itemID);
 				break;
 			case 'ability-use':
-				PlayerHostLogic.receiveAbilityUse(result, world, player, message.abilityID, message.rollState, message.targetIDs, message.actorID);
+				PlayerHostLogic.receiveAbilityUse(result, world, player, message.abilityID, message.rollState, message.targetIDs, message.actorID, message.spend);
 				break;
 			case 'end-turn':
 				PlayerHostLogic.receiveEndTurn(result, world, player);
@@ -911,7 +911,7 @@ export class PlayerHostLogic {
 	 */
 	static getTargetNames = (world: HostWorld, targetIDs: unknown) => PlayerHostLogic.getTargets(world, targetIDs).map(t => t.name);
 
-	private static receiveAbilityUse = (result: HostResult, world: HostWorld, player: ConnectedPlayer, abilityID: unknown, rollState: unknown, targetIDs: unknown, actorID?: unknown) => {
+	private static receiveAbilityUse = (result: HostResult, world: HostWorld, player: ConnectedPlayer, abilityID: unknown, rollState: unknown, targetIDs: unknown, actorID?: unknown, spend?: unknown) => {
 		const state = result.state;
 		const hero = PlayerHostLogic.getPlayerHero(state, world, player.clientID);
 		if (!hero) {
@@ -934,7 +934,7 @@ export class PlayerHostLogic {
 		const participants = PlayerHostLogic.getParticipants(state.players, state.claims, world.campaignHeroes);
 		const self = participants.find(p => p.id === player.clientID) ?? { id: player.clientID, name: player.name };
 		// A hero's ability is paid for from their heroic resource; a creature they control doesn't pay for its abilities
-		PlayerHostLogic.applyAbility(result, world, self, ability, actor, actor === hero ? hero : null, rollState, targetIDs);
+		PlayerHostLogic.applyAbility(result, world, self, ability, actor, actor === hero ? hero : null, rollState, targetIDs, spend);
 	};
 
 	/**
@@ -942,19 +942,44 @@ export class PlayerHostLogic {
 	 * with what it does to each target for the director to apply.
 	 * A triggered action (but not a free one) takes the creature's reaction for the round, in the encounter they're in.
 	 */
-	private static applyAbility = (result: HostResult, world: HostWorld, self: ChatParticipant, ability: Ability, actor: Hero | Monster, payer: Hero | null, rollState: unknown, targetIDs: unknown, directorMapID?: string) => {
+	private static applyAbility = (result: HostResult, world: HostWorld, self: ChatParticipant, ability: Ability, actor: Hero | Monster, payer: Hero | null, rollState: unknown, targetIDs: unknown, spend?: unknown, directorMapID?: string, payMalice: boolean = false) => {
 		const roll = PlayerRollLogic.rollAbility(ability, actor, PlayerRollLogic.sanitizeRollState(rollState), world.rng);
 		const targets = PlayerHostLogic.getTargets(world, targetIDs, directorMapID);
+		const chosen = PlayerRollLogic.sanitizeSpend(spend, ability);
+		let cost: ChatAbilityCost | null = null;
+		let session: Session | null = null;
 
 		// Paid for wherever the hero is live (the encounter's copy if it's in one, otherwise the hero list)
-		const payment = payer ? PlayerRollLogic.payForAbility(ability, payer) : null;
-		let session: Session | null = null;
-		if (payment && payment.cost.paid) {
-			session = HeroLiveLogic.setLiveEncounterHero(payment.hero, world.session, world.selectedElementID);
+		// The ability is one of the payer's usable abilities, which already has their customization of it
+		const payment = payer ? PlayerRollLogic.payForAbility(ability, payer, true, chosen) : null;
+		if (payment) {
+			cost = payment.cost;
+		}
+		// Surges are spent whether or not there was enough to pay for it: they go on the roll, if what it did at the tier it reached can use them
+		const paidHero = payment && payment.cost.paid ? payment.hero : null;
+		const surged = payer ? PlayerRollLogic.spendSurges(paidHero ?? payer, chosen, targets.length > 0 ? targets[0].name : null, PlayerRollLogic.getTierEffect(ability, roll, actor)) : null;
+		const changedHero = surged ? surged.hero : paidHero;
+		if (changedHero) {
+			session = HeroLiveLogic.setLiveEncounterHero(changedHero, world.session, world.selectedElementID);
 			if (!session) {
-				result.saves.push({ kind: 'hero', hero: payment.hero });
+				result.saves.push({ kind: 'hero', hero: changedHero });
 			}
 		}
+
+		// One of the director's monsters pays from the malice of the encounter it's in (the selected one, if it's in more than one; otherwise the most recently started)
+		if (payMalice && CreatureLogic.isMonster(actor)) {
+			const current = session ?? world.session;
+			const encounters = current.encounters.filter(e => e.groups.flatMap(g => g.slots).flatMap(sl => sl.monsters).some(m => m.id === actor.id));
+			const encounter = encounters.find(e => e.id === world.selectedElementID) ?? encounters[encounters.length - 1];
+			const spent = encounter ? PlayerRollLogic.payMalice(ability, actor, encounter.malice, chosen) : null;
+			if (encounter && spent) {
+				cost = spent.cost;
+				if (spent.cost.paid) {
+					session = { ...current, encounters: current.encounters.map(e => e.id === encounter.id ? { ...e, malice: spent.malice } : e) };
+				}
+			}
+		}
+
 		if (AbilityLogic.usesReaction(ability)) {
 			session = PlayerHostLogic.setReactionUsed(session ?? world.session, actor.id, world.selectedElementID) ?? session;
 		}
@@ -962,13 +987,15 @@ export class PlayerHostLogic {
 			PlayerHostLogic.setSession(result, session);
 		}
 
-		const entry = PlayerRollLogic.createAbilityEntry(self, ability, actor, roll, targets.map(t => t.name), payment ? payment.cost : null, world.now);
+		const entry = PlayerRollLogic.createAbilityEntry(self, ability, actor, roll, targets.map(t => t.name), cost, world.now, surged ? surged.surges : null);
 		PlayerHostLogic.deliver(result, world, entry, false);
 
 		// What it does to each target goes on the table, for the director to apply
 		if (entry.ability && entry.ability.effect) {
 			const effect = entry.ability.effect;
-			const outcomes = targets.map(t => AbilityOutcomeLogic.getOutcome(effect, t.creature, t.miniID, t.name));
+			// Surges are for one target: the first one chosen gets the extra damage and the higher potency
+			const surgedEffect = surged ? AbilityLogic.addSurges(effect, surged.surges.damage * surged.surges.each, surged.surges.potency ? 1 : 0) : effect;
+			const outcomes = targets.map((t, n) => AbilityOutcomeLogic.getOutcome(n === 0 ? surgedEffect : effect, t.creature, t.miniID, t.name));
 			if (AbilityOutcomeLogic.getPendingCount(outcomes) > 0) {
 				PlayerHostLogic.putOnTable(result, world, {
 					id: Utils.guid(),
@@ -1152,10 +1179,10 @@ export class PlayerHostLogic {
 
 	/**
 	 * The director uses an ability as any hero or monster in the session's encounters (their monsters, or a hero they're playing for a missing player):
-	 * it's rolled with that creature's numbers, a hero pays for it from their heroic resource, and it's said to everyone.
+	 * it's rolled with that creature's numbers, a hero pays for it from their heroic resource and one of the director's monsters from its encounter's malice, and it's said to everyone.
 	 * Its targets are minis on the map the director chose them on.
 	 */
-	static directorUseAbility = (state: HostState, world: HostWorld, actorID: string, abilityID: string, rollState: RollState, mapID: string, targetIDs: string[]): HostResult => {
+	static directorUseAbility = (state: HostState, world: HostWorld, actorID: string, abilityID: string, rollState: RollState, mapID: string, targetIDs: string[], spend?: AbilitySpend): HostResult => {
 		const result = PlayerHostLogic.result(state);
 		const combatant = world.session.encounters.map(e => EncounterLogic.getCombatant(e, actorID)).find(c => !!c) ?? world.heroes.find(h => h.id === actorID) ?? null;
 		// A hero is played from wherever they're live
@@ -1169,7 +1196,7 @@ export class PlayerHostLogic {
 			.map(a => a.ability)
 			.find(a => a.id === abilityID);
 		if (ability) {
-			PlayerHostLogic.applyAbility(result, world, DIRECTOR_PARTICIPANT, ability, actor, CreatureLogic.isHero(actor) ? actor : null, rollState, targetIDs, mapID);
+			PlayerHostLogic.applyAbility(result, world, DIRECTOR_PARTICIPANT, ability, actor, CreatureLogic.isHero(actor) ? actor : null, rollState, targetIDs, spend, mapID, true);
 		}
 		return result;
 	};

@@ -238,7 +238,8 @@ export class AbilityLogic {
 
 	static usesPotency = (powerRoll: PowerRoll) => {
 		const match = (tier: string) => {
-			return /(<|>|=)\s*(weak|average|avg|strong)/.test(tier);
+			// As it's written in an ability ('M < [weak]'), or without the brackets
+			return /(<|>|=)\s*[[({]?(weak|average|avg|strong)/i.test(tier);
 		};
 
 		return [ powerRoll.tier1, powerRoll.tier2, powerRoll.tier3 ].some(tier => match(tier));
@@ -585,6 +586,31 @@ export class AbilityLogic {
 		} else {
 			return AbilityLogic.getTierEffect(value, tier, ability, distance, creature);
 		}
+	};
+
+	/**
+	 * A tier's effect, once it's been worked out for a hero (see getTierEffect), with surges spent on it:
+	 * extra damage is added to the damage it deals, and its potencies are raised.
+	 */
+	static addSurges = (text: string, damage: number, potency: number) => {
+		if (damage > 0) {
+			// The first damage it deals: '5 damage', '5 fire damage', '5 fire or lightning damage', '5 cold, fire, or sonic damage', '1d6 + 5 damage';
+			// a die alone ('1d6 damage') has it added on. Damage that whoever uses it takes themself ('you take 3 damage') isn't what it deals
+			const types = Object.values(DamageType).filter(t => t !== DamageType.Damage).join('|');
+			const regex = new RegExp(`(\\d*d\\d+|-?\\d+)(\\s+(?:(?:${types}),?\\s+(?:(?:or|and)\\s+)?)*(?:damage|dmg)\\b)`, 'gi');
+			let done = false;
+			text = text.replace(regex, (match: string, value: string, rest: string, offset: number, whole: string) => {
+				if (done || /\btakes?\s+$/i.test(whole.substring(0, offset))) {
+					return match;
+				}
+				done = true;
+				return /d/i.test(value) ? `${value} + ${damage}${rest}` : `${Number(value) + damage}${rest}`;
+			});
+		}
+		if (potency > 0) {
+			text = text.replace(/([MARIP]\s*<\s*)(-?\d+)/gi, (_match: string, start: string, value: string) => `${start}${Number(value) + potency}`);
+		}
+		return text;
 	};
 
 	static getTextEffect = (text: string, hero: Hero | undefined) => {

@@ -1,5 +1,5 @@
 import { Alert, Button, Drawer, Flex, Segmented, Slider, Statistic } from 'antd';
-import { ReactNode, useEffect, useRef, useState } from 'react';
+import { ReactNode, RefObject, useEffect, useRef, useState } from 'react';
 import { BarChartOutlined } from '@ant-design/icons';
 import { Collections } from '@/utils/collections';
 import { CreatureLogic } from '@/logic/creature-logic';
@@ -26,6 +26,8 @@ interface Props {
 	onRollStateChange: (value: RollState) => void;
 	// Called with the tier rolled; and with no tier when dice are thrown, until they come to rest
 	onRoll?: (tier: number | null, critical: boolean) => void;
+	// Give this to roll from somewhere else (the header of an ability's power roll, say): the panel then has no button of its own
+	rollRef?: RefObject<(() => void) | null>;
 }
 
 export const DieRollPanel = (props: Props) => {
@@ -57,6 +59,13 @@ export const DieRollPanel = (props: Props) => {
 			setTierResult(rolls, props.rollState);
 		}
 	};
+
+	const rollRef = props.rollRef;
+	useEffect(() => {
+		if (rollRef) {
+			rollRef.current = roll;
+		}
+	});
 
 	// Rerolls one of the dice on the page
 	const rerollRef = useRef<((index: number) => void) | null>(null);
@@ -190,9 +199,14 @@ export const DieRollPanel = (props: Props) => {
 						</Flex>
 						: null
 				}
-				<Button type='primary' block={true} onClick={roll}>
-					{(props.type === 'Power Roll') ? 'Roll 2d10' : 'Roll 1d10' }
-				</Button>
+				{
+					props.rollRef ?
+						null
+						:
+						<Button type='primary' block={true} onClick={roll}>
+							{(props.type === 'Power Roll') ? 'Roll 2d10' : 'Roll 1d10' }
+						</Button>
+				}
 				{
 					dice ?
 						<DiceThrow dice={dice} onSettled={onDiceSettled} onReroll={startRolling} getFlourish={getFlourish} rerollRef={rerollRef} />

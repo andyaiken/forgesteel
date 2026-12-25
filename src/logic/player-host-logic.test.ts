@@ -1,5 +1,6 @@
 import { HostResult, HostState, HostWorld, PlayerHostLogic } from '@/logic/player-host-logic';
 import { describe, expect, test } from 'vitest';
+import { Ability } from '@/models/ability';
 import { AbilityData } from '@/data/ability-data';
 import { AbilityUsage } from '@/enums/ability-usage';
 import { CaptainBonusType } from '@/enums/captain-bonus-type';
@@ -395,6 +396,141 @@ describe('PlayerHostLogic', () => {
 
 		// An ability that costs nothing saves nothing
 		expect(PlayerHostLogic.receive(state, world, { kind: 'ability-use', abilityID: 'grab', rollState: RollState.Standard, targetIDs: [] }, 'p-ann').saves).toEqual([]);
+	});
+
+	test('extra costs and surges chosen with an ability are paid for; the first target gets what the surges add; a monster the director uses pays in malice', () => {
+		// Keth has 6 Ferocity and 4 surges, and an ability that costs 3, with an extra cost of 2 and a repeatable one of 1
+		const keth = createHero('keth', 'Keth');
+		keth.class = FactoryLogic.createClass();
+		const smash: Ability = { ...Utils.copy(AbilityData.standardAbilities.find(a => a.id === 'grab')!), id: 'smash', name: 'Smash', cost: 3 };
+		smash.sections.filter(sec => sec.type === 'roll').forEach(sec => {
+			sec.roll.tier1 = sec.roll.tier2 = sec.roll.tier3 = '5 damage; M < [strong], grabbed';
+		});
+		smash.sections.push(
+			{ type: 'field', name: 'Harder', value: 2, repeatable: false, effect: 'It hurts more.' },
+			{ type: 'field', name: 'Again', value: 1, repeatable: true, effect: 'Another target.' },
+			// What it costs to keep it going isn't paid as it's used
+			{ type: 'field', name: 'Persist', value: 1, repeatable: false, effect: 'It goes on.' }
+		);
+		keth.class.featuresByLevel[0].features.push(FactoryLogic.feature.createAbility({ ability: smash }));
+		// An ability that only deals damage (and has a potency) at its higher tiers
+		const feint: Ability = { ...Utils.copy(AbilityData.standardAbilities.find(a => a.id === 'grab')!), id: 'feint', name: 'Feint' };
+		feint.sections.filter(sec => sec.type === 'roll').forEach(sec => {
+			sec.roll.tier1 = 'Slide 1';
+			sec.roll.tier2 = sec.roll.tier3 = '5 damage; M < [strong], grabbed';
+		});
+		keth.class.featuresByLevel[0].features.push(FactoryLogic.feature.createAbility({ ability: feint }));
+		keth.class.featuresByLevel
+			.flatMap(lvl => lvl.features)
+			.filter(f => f.type === FeatureType.HeroicResource)
+			.forEach(f => {
+				f.name = 'Ferocity';
+				(f as FeatureHeroicResource).data.value = 6;
+			});
+		keth.state.surges = 4;
+		// Might 2, so each surge adds 2 damage, and a strong potency is 2
+		keth.class.characteristics = [ { characteristic: Characteristic.Might, value: 2 } ];
+		const world = createWorld([ keth, createHero('lliarion', 'Lliarion') ]);
+		const encounter = FactoryLogic.createEncounter();
+		encounter.malice = 5;
+		const goblin = (id: string) => {
+			const monster = Utils.copy(MonsterData.angulotl.monsters[0]);
+			monster.id = id;
+			monster.stamina = 50;
+			monster.characteristics = monster.characteristics.map(c => ({ ...c, value: 2 }));
+			monster.state = { ...monster.state, staminaDamage: 0, staminaTemp: 0, conditions: [] };
+			return monster;
+		};
+		const first = goblin('first');
+		const costly: Ability = { ...Utils.copy(smash), id: 'costly', name: 'Costly', cost: 2 };
+		first.features.push(FactoryLogic.feature.createAbility({ ability: costly }));
+		encounter.groups.push({ ...FactoryLogic.createEncounterGroup(), slots: [ { ...FactoryLogic.createEncounterSlot('g'), monsters: [ first, goblin('second') ] } ] });
+		world.session.encounters.push(encounter);
+		const map = FactoryLogic.createTacticalMap();
+		map.items.push(
+			{ ...FactoryLogic.createMapMini(), id: 'm-first', content: { type: 'monster', encounterID: encounter.id, id: 'first' } },
+			{ ...FactoryLogic.createMapMini(), id: 'm-second', content: { type: 'monster', encounterID: encounter.id, id: 'second' } }
+		);
+		world.session.tacticalMaps.push(map);
+		world.session.playerViewID = map.id;
+		const state = createJoined(world);
+		const riders = smash.sections.map(sec => (sec.type === 'field') ? 1 : 0);
+		const ferocity = (hero: Hero) => HeroLogic.getHeroicResources(hero).find(r => r.name === 'Ferocity')?.value;
+		const savedHero = (r: HostResult) => r.saves.flatMap(sv => sv.kind === 'hero' ? [ sv.hero ] : [])[0];
+
+		// Both extra costs, two surges on damage and two on potency
+		const used = PlayerHostLogic.receive(state, world, { kind: 'ability-use', abilityID: 'smash', rollState: RollState.Standard, targetIDs: [ 'm-first', 'm-second' ], spend: { riders: riders, surgeDamage: 2, surgePotency: true } }, 'p-ann');
+		const ability = used.state.chatLog[0].ability!;
+		expect(ability.cost).toEqual({
+			resource: 'Ferocity',
+			amount: 6,
+			before: 6,
+			paid: true,
+			riders: [ { name: 'Harder', amount: 2, times: 1, effect: 'It hurts more.' }, { name: 'Again', amount: 1, times: 1, effect: 'Another target.' } ]
+		});
+		const each = PlayerRollLogic.getSurgeDamage(keth);
+		expect(each).toBe(2);
+		expect(ability.surges).toEqual({ damage: 2, each: each, potency: true, before: 4, target: MonsterLogic.getMonsterName(first) });
+		expect(ferocity(savedHero(used))).toBe(0);
+		expect(savedHero(used).state.surges).toBe(0);
+		// The first target gets the extra damage, and resists only at the higher potency; the second gets the ability as it is
+		const outcomes = tableOf(world, used)[0].outcomes!.outcomes;
+		expect(outcomes.map(o => o.parts.map(p => p.text))).toEqual([
+			[ `${5 + (2 * each)} damage`, 'grabbed' ],
+			[ '5 damage', 'resisted grabbed' ]
+		]);
+
+		// More than they have: a repeatable cost three times comes to 8, so nothing is paid; surges are spent as far as they go, damage first
+		const many = smash.sections.map(sec => (sec.type === 'field') ? (sec.repeatable ? 3 : 1) : 0);
+		keth.state.surges = 3;
+		const short = PlayerHostLogic.receive(state, world, { kind: 'ability-use', abilityID: 'smash', rollState: RollState.Standard, targetIDs: [], spend: { riders: many, surgeDamage: 9, surgePotency: true } }, 'p-ann');
+		expect(short.state.chatLog[0].ability!.cost).toMatchObject({ amount: 8, before: 6, paid: false });
+		expect(short.state.chatLog[0].ability!.surges).toEqual({ damage: 3, each: each, potency: false, before: 3, target: null });
+		expect(ferocity(savedHero(short))).toBe(6);
+		expect(savedHero(short).state.surges).toBe(0);
+
+		// With one surge, one is spent, however many are asked for
+		keth.state.surges = 1;
+		const few = PlayerHostLogic.receive(state, world, { kind: 'ability-use', abilityID: 'smash', rollState: RollState.Standard, targetIDs: [], spend: { riders: [], surgeDamage: 3, surgePotency: true } }, 'p-ann');
+		expect(few.state.chatLog[0].ability!.surges).toEqual({ damage: 1, each: each, potency: false, before: 1, target: null });
+
+		// Surges only go on what the roll did: at a tier with no damage and no potency, they're kept
+		keth.state.surges = 4;
+		const low = PlayerHostLogic.receive(state, { ...world, rng: () => 0 }, { kind: 'ability-use', abilityID: 'feint', rollState: RollState.Standard, targetIDs: [ 'm-first' ], spend: { riders: [], surgeDamage: 2, surgePotency: true } }, 'p-ann');
+		expect(low.state.chatLog[0].ability!.roll?.tier).toBe(1);
+		expect(low.state.chatLog[0].ability!.surges).toBeUndefined();
+		expect(low.saves.filter(sv => sv.kind === 'hero')).toEqual([]);
+		const high = PlayerHostLogic.receive(state, { ...world, rng: () => 0.99 }, { kind: 'ability-use', abilityID: 'feint', rollState: RollState.Standard, targetIDs: [ 'm-first' ], spend: { riders: [], surgeDamage: 2, surgePotency: true } }, 'p-ann');
+		expect(high.state.chatLog[0].ability!.surges).toMatchObject({ damage: 2, potency: true });
+
+		// Rubbish is ignored: a cost that isn't repeatable is paid once at most, and what isn't an extra cost isn't paid at all
+		const odd = PlayerHostLogic.receive(state, world, { kind: 'ability-use', abilityID: 'smash', rollState: RollState.Standard, targetIDs: [], spend: { riders: smash.sections.map(() => 5), surgeDamage: -1, surgePotency: 'yes' } as never }, 'p-ann');
+		expect(odd.state.chatLog[0].ability!.cost).toMatchObject({ amount: 3 + 2 + 5, paid: false });
+		expect(odd.state.chatLog[0].ability!.surges).toBeUndefined();
+		// No spend at all (an older app): its own cost, as before
+		const plain = PlayerHostLogic.receive(state, world, { kind: 'ability-use', abilityID: 'smash', rollState: RollState.Standard, targetIDs: [] }, 'p-ann');
+		expect(plain.state.chatLog[0].ability!.cost).toEqual({ resource: 'Ferocity', amount: 3, before: 6, paid: true });
+
+		// A hero in an encounter pays from the encounter's copy of them, and a triggered action still takes their reaction
+		const inEncounter = Utils.copy(keth);
+		const fighting: HostWorld = { ...world, session: { ...world.session, encounters: [ { ...encounter, heroes: [ inEncounter ] } ] } };
+		const fought = PlayerHostLogic.receive(state, fighting, { kind: 'ability-use', abilityID: 'smash', rollState: RollState.Standard, targetIDs: [ 'm-first' ], spend: { riders: [], surgeDamage: 1, surgePotency: false } }, 'p-ann');
+		expect(fought.saves.map(sv => sv.kind)).toEqual([ 'session' ]);
+		const fighter = fought.saves.flatMap(sv => sv.kind === 'session' ? [ sv.session ] : [])[0].encounters[0].heroes[0];
+		expect(ferocity(fighter)).toBe(3);
+		expect(fighter.state.surges).toBe(3);
+
+		// The director uses the goblin's ability with its extra cost: 2 + 2 malice, from the encounter's 5
+		const monsterUse = PlayerHostLogic.directorUseAbility(state, world, 'first', 'costly', RollState.Standard, map.id, [], { riders: costly.sections.map(sec => (sec.type === 'field') && !sec.repeatable ? 1 : 0), surgeDamage: 2, surgePotency: false });
+		expect(monsterUse.state.chatLog[0].ability!.cost).toEqual({ resource: 'Malice', amount: 4, before: 5, paid: true, riders: [ { name: 'Harder', amount: 2, times: 1, effect: 'It hurts more.' } ] });
+		expect(monsterUse.state.chatLog[0].ability!.surges).toBeUndefined();
+		const session = monsterUse.saves.flatMap(sv => sv.kind === 'session' ? [ sv.session ] : [])[0];
+		expect(session.encounters[0].malice).toBe(1);
+		// Without enough, nothing is spent
+		const world2 = after(world, monsterUse);
+		const again = PlayerHostLogic.directorUseAbility(monsterUse.state, world2, 'first', 'costly', RollState.Standard, map.id, []);
+		expect(again.state.chatLog[1].ability!.cost).toEqual({ resource: 'Malice', amount: 2, before: 1, paid: false });
+		expect(again.saves.filter(sv => sv.kind === 'session')).toEqual([]);
 	});
 
 	test('the director can use an ability as any monster or hero in an encounter, choosing targets on any map (hidden minis included); a hero still pays for it', () => {

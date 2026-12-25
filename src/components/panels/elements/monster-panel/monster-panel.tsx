@@ -53,6 +53,8 @@ interface Props {
 	live?: boolean;
 	// Use one of its abilities at the table (the director, for a monster on the map)
 	onUseAbility?: (ability: Ability) => void;
+	// The malice of the encounter the monster is in: its abilities can then be paid for from it
+	malice?: { value: number, onChange: (value: number) => void };
 }
 
 export const MonsterPanel = (props: Props) => {
@@ -323,6 +325,7 @@ export const MonsterPanel = (props: Props) => {
 								ability={selectedAbility}
 								monster={monster}
 								rollState={captained ? CaptainLogic.getRollState(monster, selectedAbility) : undefined}
+								malice={props.malice}
 								onClose={() => setSelectedAbility(null)}
 								onUse={
 									props.onUseAbility ?

@@ -7,6 +7,7 @@ import { ReactNode, useEffect, useMemo, useState } from 'react';
 import { TableLogic, TableViewer } from '@/logic/table-logic';
 import { useHeroes, useSourcebooks } from '@/contexts/data-context';
 import { Ability } from '@/models/ability';
+import { AbilitySpend } from '@/models/player-chat';
 import { AbilityUseBar } from '@/components/panels/ability-use-bar/ability-use-bar';
 import { AppHeader } from '@/components/panels/app-header/app-header';
 import { ButtonGroup } from '@/components/controls/button-group/button-group';
@@ -30,6 +31,7 @@ import { PlayerViewContent } from '@/components/panels/player-view-content/playe
 import { RollState } from '@/enums/roll-state';
 import { Sourcebook } from '@/models/sourcebook';
 import { TablePanel } from '@/components/panels/table/table-panel';
+import { TurnBanner } from '@/components/panels/turn-banner/turn-banner';
 import { Utils } from '@/utils/utils';
 import { useIsSmall } from '@/hooks/use-is-small';
 import { useMediaQuery } from '@/hooks/use-media-query';
@@ -51,6 +53,8 @@ interface UsingPick {
 	rollState: RollState;
 	/** The minis chosen as its targets */
 	targetIDs: string[];
+	/** What's spent on it beyond its own cost */
+	spend?: AbilitySpend;
 }
 
 const getStoredPick = (code: string): UsingPick | null => {
@@ -152,7 +156,7 @@ const Joined = (props: JoinedProps) => {
 	// The ability being used, once whoever's using it (with it) is here
 	const pickActor = usingPick ? (actors.find(a => a.id === (usingPick.actorID ?? hero?.id)) ?? null) : null;
 	const usingAbility = usingPick && pickActor ? (getAbilities(pickActor).find(a => a.ability.id === usingPick.abilityID)?.ability ?? null) : null;
-	const using = usingPick && usingAbility ? { ability: usingAbility, rollState: usingPick.rollState, targetIDs: usingPick.targetIDs } : null;
+	const using = usingPick && usingAbility ? { ability: usingAbility, rollState: usingPick.rollState, targetIDs: usingPick.targetIDs, spend: PlayerRollLogic.sanitizeSpend(usingPick.spend, usingAbility) } : null;
 	const finished = [ 'removed', 'stopped', 'outdated', 'director-outdated' ].includes(status);
 	const clientID = getClientID();
 
@@ -218,6 +222,9 @@ const Joined = (props: JoinedProps) => {
 	// Targets are minis on the shared map, so there are only targets to choose when a map is shared
 	const mapShared = !!session && session.tacticalMaps.some(m => m.id === session.playerViewID);
 	const usingNow = canUseAbilities ? using : null;
+	// A hero pays for what they use, and can spend more on it; a creature they control doesn't
+	const usingHero = usingNow && hero && pickActor && (pickActor.id === hero.id) ? hero : null;
+	const usingPurse = usingHero ? HeroLogic.getHeroicResources(usingHero).find(r => r.type === 'heroic') : undefined;
 	// It's the player's turn when the director has started their hero's turn in the encounter
 	const isTurn = !!hero && canUseAbilities && (hero.state.encounterState === 'current');
 	const endingTurnNow = isTurn && endingTurn;
@@ -289,7 +296,7 @@ const Joined = (props: JoinedProps) => {
 
 	const submitAbility = () => {
 		if (usingNow) {
-			props.connection.sendAbility(usingNow.ability.id, usingNow.rollState, mapShared ? usingNow.targetIDs : [], usingPick?.actorID);
+			props.connection.sendAbility(usingNow.ability.id, usingNow.rollState, mapShared ? usingNow.targetIDs : [], usingPick?.actorID, usingHero ? usingNow.spend : undefined);
 			setUsingPick(null);
 		}
 	};
@@ -373,6 +380,7 @@ const Joined = (props: JoinedProps) => {
 								: null
 						}
 						<div className='session-join-content'>
+							{session ? <TurnBanner session={session} heroID={yourHero?.id} /> : null}
 							{
 								session ?
 									<PlayerViewContent
@@ -413,6 +421,10 @@ const Joined = (props: JoinedProps) => {
 									onChangeRollState={rollState => setUsingPick(u => u ? { ...u, rollState: rollState } : u)}
 									targetCount={mapShared ? usingNow.targetIDs.length : null}
 									reactionUsed={!!pickActor?.state.reactionUsed}
+									spend={usingNow.spend}
+									onChangeSpend={usingHero ? spend => setUsingPick(u => u ? { ...u, spend: spend } : u) : undefined}
+									purse={usingPurse && usingHero ? { name: usingPurse.name, value: usingPurse.value, canBeNegative: usingPurse.canBeNegative, total: PlayerRollLogic.getTotalCost(usingNow.ability, usingHero, usingNow.spend, true) } : undefined}
+									surges={usingHero ? { value: usingHero.state.surges, each: PlayerRollLogic.getSurgeDamage(usingHero) } : undefined}
 									onCancel={() => setUsingPick(null)}
 									onUse={submitAbility}
 								/>

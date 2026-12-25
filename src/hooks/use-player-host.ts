@@ -1,4 +1,4 @@
-import { ChatEntry, ChatParticipant, DIRECTOR_CHAT_ID, RollSpec } from '@/models/player-chat';
+import { AbilitySpend, ChatEntry, ChatParticipant, DIRECTOR_CHAT_ID, RollSpec } from '@/models/player-chat';
 import { ConnectedPlayer, HostResult, HostState, HostWorld, PlayerHostLogic } from '@/logic/player-host-logic';
 import { HeroClaimLogic, HeroClaims } from '@/logic/hero-claim-logic';
 import { MapMeasure, SharedMapMeasure } from '@/models/map-measure';
@@ -17,6 +17,7 @@ import { PlayerSyncLogic } from '@/logic/player-sync-logic';
 import { PlayerTransport } from '@/services/player-link/player-transport';
 import { PlayerViewLogic } from '@/logic/player-view-logic';
 import { ReconnectLogic } from '@/logic/reconnect-logic';
+import { RemoteChanges } from '@/logic/remote-changes';
 import { RollState } from '@/enums/roll-state';
 import { SessionLogic } from '@/logic/session-logic';
 import { TableItem } from '@/models/table';
@@ -89,7 +90,7 @@ export interface PlayerHost {
 	sendRoll: (spec: RollSpec, rollState: RollState, modifier: number) => void;
 	// The director uses an ability as one of the session's heroes or monsters (by ID), on these minis
 	// (Works without hosting too, when the result goes nowhere but the director's own screen: returns the chat entry it made, if it made one)
-	sendAbility: (actorID: string, abilityID: string, rollState: RollState, mapID: string, targetIDs: string[]) => ChatEntry | null;
+	sendAbility: (actorID: string, abilityID: string, rollState: RollState, mapID: string, targetIDs: string[], spend?: AbilitySpend) => ChatEntry | null;
 	/** What's on the table */
 	table: TableItem[];
 	/** Ask some heroes (by ID) for a roll, which has these edges or banes */
@@ -295,7 +296,17 @@ export const usePlayerHost = (active: boolean, files: SharedFile[], onPing?: (pi
 					setError(null);
 				}
 			}
-			host().apply(PlayerHostLogic.receive(host().getState(), host().getWorld(), message, from));
+			const before = host().getWorld().session;
+			const result = PlayerHostLogic.receive(host().getState(), host().getWorld(), message, from);
+			// Whoever this changed in an encounter is marked as changed by this player, for the director to notice
+			result.saves.forEach(save => {
+				// (Not for moving a mini: that's seen on the map, and a turn's worth of steps would be a turn's worth of marks)
+				if ((save.kind === 'session') && (message.kind !== 'mini-move')) {
+					const player = result.state.players[from];
+					RemoteChanges.mark(RemoteChanges.getDifferences(before, save.session), player ? PlayerHostLogic.getSenderColor(result.state, player.clientID) : null);
+				}
+			});
+			host().apply(result);
 		});
 
 		const unsubscribeEvents = transport.subscribeEvents({
@@ -493,9 +504,9 @@ export const usePlayerHost = (active: boolean, files: SharedFile[], onPing?: (pi
 	};
 
 	// The director can use abilities without hosting: it's rolled and paid for all the same, and its card shown to them alone
-	const sendAbility = (actorID: string, abilityID: string, rollState: RollState, mapID: string, targetIDs: string[]) => {
+	const sendAbility = (actorID: string, abilityID: string, rollState: RollState, mapID: string, targetIDs: string[], spend?: AbilitySpend) => {
 		const before = getState().chatLog;
-		const result = PlayerHostLogic.directorUseAbility(getState(), getWorld(), actorID, abilityID, rollState, mapID, targetIDs);
+		const result = PlayerHostLogic.directorUseAbility(getState(), getWorld(), actorID, abilityID, rollState, mapID, targetIDs, spend);
 		apply(result);
 		return result.state.chatLog.find(e => !before.includes(e)) ?? null;
 	};

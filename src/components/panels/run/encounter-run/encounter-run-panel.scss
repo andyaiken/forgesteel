@@ -170,3 +170,154 @@
 		animation: none;
 	}
 }
+
+// Malice is tokens as well as a number, under it
+.encounter-run-panel .malice-counter {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+
+	.resource-tokens {
+		min-height: 13px;
+		padding-left: 3px;
+	}
+}
+
+// How many are in each section of the list, beside its heading
+.encounter-run-panel .section-count {
+	margin-left: 8px;
+	font-weight: 400;
+	opacity: 0.5;
+	font-variant-numeric: tabular-nums;
+}
+
+// The round number turns over as a round starts
+.encounter-run-panel .round-number {
+	display: inline-block;
+
+	&.turned {
+		animation: round-number-turn 0.35s cubic-bezier(0.3, 1.4, 0.5, 1) both;
+
+		:root[data-motion='subtle'] & {
+			animation: round-number-fade 0.2s ease-out both;
+		}
+
+		:root[data-motion='off'] & {
+			animation: none;
+		}
+
+		@media (prefers-reduced-motion: reduce) {
+			animation: none;
+		}
+	}
+}
+
+@keyframes round-number-turn {
+	from {
+		opacity: 0;
+		transform: perspective(120px) rotateX(-90deg) translateY(-6px);
+	}
+
+	to {
+		opacity: 1;
+		transform: perspective(120px) rotateX(0deg) translateY(0);
+	}
+}
+
+@keyframes round-number-fade {
+	from {
+		opacity: 0;
+	}
+}
+
+// The turn button hands over: its new label slides up into place, and when it's the Director's move again the button pulses once
+.encounter-run-panel .initiative-button {
+	.turn-label.handed {
+		animation: turn-label-in 0.28s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+
+		:root[data-motion='subtle'] & {
+			animation: round-number-fade 0.2s ease-out both;
+		}
+
+		:root[data-motion='off'] & {
+			animation: none;
+		}
+
+		@media (prefers-reduced-motion: reduce) {
+			animation: none;
+		}
+	}
+
+	.turn-pulse {
+		position: absolute;
+		inset: 0;
+		// (It stays inside the button, which can't clip it: that would clip the ripple of a click too)
+		border-radius: inherit;
+		pointer-events: none;
+		opacity: 0;
+		background: radial-gradient(ellipse at 50% 50%, rgba(255, 255, 255, 0.45), rgba(255, 255, 255, 0) 70%);
+		animation: turn-pulse 0.9s ease-out 0.15s both;
+
+		:root[data-motion='subtle'] &,
+		:root[data-motion='off'] & {
+			animation: none;
+		}
+
+		@media (prefers-reduced-motion: reduce) {
+			animation: none;
+		}
+	}
+
+	// The notice of who won unfolds from where the button was
+	&.victory-alert.unfold {
+		transform-origin: 50% 0;
+		animation: victory-unfold 0.45s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+
+		:root[data-motion='subtle'] & {
+			animation: round-number-fade 0.25s ease-out both;
+		}
+
+		:root[data-motion='off'] & {
+			animation: none;
+		}
+
+		@media (prefers-reduced-motion: reduce) {
+			animation: none;
+		}
+	}
+}
+
+@keyframes turn-label-in {
+	from {
+		opacity: 0;
+		transform: translateY(14px);
+	}
+}
+
+@keyframes turn-pulse {
+	from {
+		opacity: 0;
+		scale: 0.3 1;
+	}
+
+	30% {
+		opacity: 1;
+	}
+
+	to {
+		opacity: 0;
+		scale: 1 1;
+	}
+}
+
+@keyframes victory-unfold {
+	from {
+		opacity: 0.4;
+		clip-path: inset(0 0 calc(100% - 60px) 0 round 8px);
+	}
+
+	to {
+		opacity: 1;
+		clip-path: inset(0 0 0 0 round 8px);
+	}
+}

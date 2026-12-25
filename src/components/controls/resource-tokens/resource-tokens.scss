@@ -1,0 +1,66 @@
+// Tokens overlap, like a stack on its side
+.resource-tokens {
+	display: flex;
+	align-items: center;
+	padding-left: 4px;
+
+	// Where the last token is: what's spent leaves from here
+	.resource-tokens-end {
+		flex: 0 0 auto;
+		margin-left: -6px;
+		width: 1px;
+		height: 13px;
+	}
+
+	.resource-token {
+		flex: 0 0 auto;
+		margin-left: -3px;
+		width: 9px;
+		height: 9px;
+		border-radius: 50%;
+		border: 1px solid var(--fs-surface);
+		background: var(--fs-accent);
+
+		// A surge is a crystal
+		&.surge {
+			height: 13px;
+			border: none;
+			border-radius: 0;
+			clip-path: polygon(50% 0, 100% 35%, 50% 100%, 0 35%);
+			background: linear-gradient(115deg, var(--surge-crystal-light) 0 45%, var(--surge-crystal) 45% 100%);
+		}
+
+		// Malice is a dark shard
+		&.malice {
+			width: 10px;
+			height: 10px;
+			border: none;
+			border-radius: 0;
+			clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+			background: linear-gradient(135deg, var(--malice-token-light) 0 50%, var(--malice-token) 50% 100%);
+		}
+	}
+}
+
+// A token that has just been gained drops onto the stack; several go one after another
+:root[data-motion='full'] .resource-token.arrived {
+	animation: resource-token-arrived 260ms cubic-bezier(0.3, 1.5, 0.5, 1) both;
+	animation-delay: calc(max(var(--token-order, 0), 0) * 60ms);
+}
+
+:root[data-motion='subtle'] .resource-token.arrived {
+	animation: resource-token-faded-in 200ms ease-out both;
+}
+
+@keyframes resource-token-arrived {
+	from {
+		opacity: 0;
+		transform: translateY(-9px) scale(0.6);
+	}
+}
+
+@keyframes resource-token-faded-in {
+	from {
+		opacity: 0;
+	}
+}

@@ -24,3 +24,36 @@
 		}
 	}
 }
+
+// What the ability is paid for from: its name, a token for each, and how many
+.ability-modal .ability-purse {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin-bottom: 10px;
+	padding: 6px 12px;
+	border: 1px solid var(--fs-border);
+	border-radius: 8px;
+	background: var(--fs-surface);
+
+	.purse-name {
+		flex: 1 1 auto;
+		font-size: 10px;
+		font-weight: 600;
+		letter-spacing: 0.1em;
+		text-transform: uppercase;
+		color: var(--fs-text-muted);
+	}
+
+	.purse-value {
+		min-width: 22px;
+		text-align: right;
+		font-size: 16px;
+		font-weight: 700;
+		color: var(--fs-text-strong);
+
+		&.warning {
+			color: var(--gauge-dying);
+		}
+	}
+}

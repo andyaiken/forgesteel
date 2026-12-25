@@ -1,0 +1,88 @@
+// A connected player has just changed this: its edge shows in their colour for a moment, with a dot at its corner that lingers a little
+.remote-mark {
+	--remote-mark: var(--fs-accent);
+
+	position: absolute;
+	inset: 0;
+	border-radius: inherit;
+	pointer-events: none;
+	box-shadow: inset 0 0 0 2px var(--remote-mark);
+	opacity: 0;
+	animation: remote-mark-pulse 1.4s ease-out both;
+
+	.remote-mark-dot {
+		position: absolute;
+		top: 3px;
+		left: 3px;
+		width: 7px;
+		height: 7px;
+		border-radius: 50%;
+		background: var(--remote-mark);
+		box-shadow: 0 0 0 2px var(--fs-surface);
+	}
+
+	// At subtle it shows and fades, without the beat
+	:root[data-motion='subtle'] & {
+		animation-name: remote-mark-fade;
+	}
+
+	// With no motion there's still something to see: the mark shows, then goes
+	:root[data-motion='off'] & {
+		animation: remote-mark-show 1.4s steps(1, end) both;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		animation: remote-mark-show 1.4s steps(1, end) both;
+	}
+}
+
+@keyframes remote-mark-pulse {
+	from {
+		opacity: 0;
+	}
+
+	12% {
+		opacity: 1;
+	}
+
+	30% {
+		opacity: 0.45;
+	}
+
+	45% {
+		opacity: 1;
+	}
+
+	75% {
+		opacity: 1;
+	}
+
+	to {
+		opacity: 0;
+	}
+}
+
+@keyframes remote-mark-fade {
+	from {
+		opacity: 0;
+	}
+
+	15%,
+	75% {
+		opacity: 1;
+	}
+
+	to {
+		opacity: 0;
+	}
+}
+
+@keyframes remote-mark-show {
+	from {
+		opacity: 1;
+	}
+
+	to {
+		opacity: 0;
+	}
+}

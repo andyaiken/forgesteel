@@ -1,12 +1,11 @@
-import { Alert, Button, Flex, Popover, Segmented, Space, Tag, Tooltip } from 'antd';
+import { Alert, Button, Flex, Popover, Segmented, Space, Tag } from 'antd';
 import { CSSProperties, useState } from 'react';
 import { DownOutlined, EllipsisOutlined, GiftOutlined, HeartFilled, PlusOutlined } from '@ant-design/icons';
 import { Encounter, EncounterGroup } from '@/models/encounter';
 import { GroupColorDot, GroupColorPicker } from '@/components/controls/group-color/group-color';
 import { HeroInfo, MonsterInfo, TerrainInfo } from '@/components/panels/token/token';
 import { Characteristic } from '@/enums/characteristic';
-import { Condition } from '@/models/condition';
-import { ConditionLogic } from '@/logic/condition-logic';
+import { ConditionTags } from '@/components/panels/condition-tags/condition-tags';
 import { CountingNumber } from '@/components/controls/counting-number/counting-number';
 import { DangerButton } from '@/components/controls/danger-button/danger-button';
 import { DropdownButton } from '@/components/controls/dropdown-button/dropdown-button';
@@ -15,11 +14,11 @@ import { FactionType } from '@/enums/faction-type';
 import { Format } from '@/utils/format';
 import { Hero } from '@/models/hero';
 import { HeroLogic } from '@/logic/hero-logic';
-import { Markdown } from '@/components/controls/markdown/markdown';
 import { Monster } from '@/models/monster';
 import { MonsterLogic } from '@/logic/monster-logic';
 import { MonsterOrganizationType } from '@/enums/monster-organization-type';
 import { NumberSpin } from '@/components/controls/number-spin/number-spin';
+import { RemoteMark } from '@/components/panels/remote-mark/remote-mark';
 import { Sourcebook } from '@/models/sourcebook';
 import { SourcebookLogic } from '@/logic/sourcebook-logic';
 import { Terrain } from '@/models/terrain';
@@ -28,6 +27,7 @@ import { TextInput } from '@/components/controls/text-input/text-input';
 import { Toggle } from '@/components/controls/toggle/toggle';
 import { getEncounterGroupColor } from '@/data/encounter-group-colors';
 import { useDimensions } from '@/hooks/use-dimensions';
+import { useHeldValue } from '@/hooks/use-held-value';
 
 import './encounter-group-panel.scss';
 
@@ -36,26 +36,55 @@ const widthStaminaColumn = 90;
 const widthCharacteristicsColumn = 80;
 const widthStatsColumn = 75;
 
-const getConditionTag = (condition: Condition) => {
-	const text = ConditionLogic.getText(condition);
+// A thin bar of what's left, under the figure. A loss leaves a paler ghost of itself for a moment, to show how big it was.
+// Like the figure, it waits while something covers the list
+const StaminaBar = (props: { value: number, max: number }) => {
+	const shown = useHeldValue(props.value);
+	// (What it has at its best waits with it, so that the two are never out of step)
+	const max = useHeldValue(props.max);
+
+	// A loss lands as a hit on the row, as hard as its share of what the creature has at its best
+	// (Not when what it has at its best changes, like a squad that a minion is taken out of: that isn't damage)
+	const [ seen, setSeen ] = useState({ value: shown, max: max, hits: 0, strength: 0 });
+	if ((seen.value !== shown) || (seen.max !== max)) {
+		const loss = seen.value - shown;
+		const hit = (loss > 0) && (max > 0) && (seen.max === max);
+		setSeen(hit ? { value: shown, max: max, hits: seen.hits + 1, strength: Math.min(Math.max(loss / max, 0.1), 1) } : { ...seen, value: shown, max: max });
+	}
+
+	const width = `${max > 0 ? Math.min(Math.max(shown / max, 0), 1) * 100 : 0}%`;
+	const state = shown <= 0 ? 'dying' : (shown <= Math.floor(max / 2) ? 'winded' : 'healthy');
+	const bar = (
+		<span className={`stamina-bar ${state}`} aria-hidden={true}>
+			<span className='stamina-bar-ghost' style={{ width: width }} />
+			<span className='stamina-bar-fill' style={{ width: width }} />
+		</span>
+	);
 	return (
-		<Tooltip key={condition.id} classNames={{ root: 'condition-rules-tooltip' }} title={text ? <Markdown text={text} /> : null}>
-			<Tag variant='outlined'>{ConditionLogic.getFullDescription(condition)}</Tag>
-		</Tooltip>
+		<>
+			{bar}
+			{seen.hits > 0 ? <span key={seen.hits} className='stamina-hit' style={{ '--hit': seen.strength } as CSSProperties} aria-hidden={true} /> : null}
+		</>
 	);
 };
 
 // What's left of a creature's Stamina, which counts down (or up) as it changes: "13 / 33 +5", or just "33" if it's unhurt
-const StaminaFigure = (props: { max: number, damage: number, temp: number }) => (
-	<span>
-		<CountingNumber
-			value={Math.max(props.max - props.damage, 0)}
-			showChange={true}
-			format={value => value < props.max ? `${value} / ${props.max}` : value}
-		/>
-		{props.temp > 0 ? ` +${props.temp}` : null}
-	</span>
-);
+const StaminaFigure = (props: { max: number, damage: number, temp: number }) => {
+	const value = Math.max(props.max - props.damage, 0);
+	return (
+		<span className='stamina-figure'>
+			<span>
+				<CountingNumber
+					value={value}
+					showChange={true}
+					format={v => v < props.max ? `${v} / ${props.max}` : v}
+				/>
+				<CountingNumber value={props.temp} format={v => v > 0 ? <span className='stamina-temp'>+{v}</span> : null} />
+			</span>
+			<StaminaBar value={value} max={props.max} />
+		</span>
+	);
+};
 
 interface EncounterGroupHeroProps {
 	hero: Hero;
@@ -83,8 +112,11 @@ export const EncounterGroupHero = (props: EncounterGroupHeroProps) => {
 	const showCharacteristics = size.width >= (widthBase + widthStaminaColumn + widthCharacteristicsColumn);
 	const showStats = size.width >= (widthBase + widthStaminaColumn + widthCharacteristicsColumn + widthStatsColumn);
 
+	// A defeat is seen to land: like the Stamina figure, it waits while something covers the list
+	const defeated = useHeldValue(props.hero.state.defeated);
+
 	let className = 'encounter-group';
-	if (props.hero.state.defeated) {
+	if (defeated) {
 		className += ' defeated';
 	} else if (props.hero.state.encounterState === 'finished') {
 		className += ' acted';
@@ -125,9 +157,10 @@ export const EncounterGroupHero = (props: EncounterGroupHeroProps) => {
 					<Flex key='minions' align='center' gap={5}>
 						<div
 							style={{ flex: '1 1 0' }}
-							className={props.hero.state.defeated ? 'encounter-slot-row defeated' : 'encounter-slot-row'}
+							className={defeated ? 'encounter-slot-row defeated' : 'encounter-slot-row'}
 							onClick={() => props.onSelect(props.hero)}
 						>
+							<RemoteMark id={props.hero.id} />
 							<div className='name-column'>
 								<HeroInfo hero={props.hero} />
 							</div>
@@ -191,7 +224,7 @@ export const EncounterGroupHero = (props: EncounterGroupHeroProps) => {
 									{[ 'healthy', 'injured' ].includes(HeroLogic.getCombatState(props.hero)) ? null : <Tag variant='outlined'>{Format.capitalize(HeroLogic.getCombatState(props.hero))}</Tag>}
 									{props.hero.state.hidden ? <Tag variant='outlined'>Hidden</Tag> : null}
 									{props.hero.state.reactionUsed ? <Tag variant='outlined'>Reaction used</Tag> : null}
-									{props.hero.state.conditions.map(getConditionTag)}
+									<ConditionTags conditions={props.hero.state.conditions} />
 								</Flex>
 							</div>
 						</div>
@@ -313,7 +346,7 @@ interface EncounterGroupMonsterProps {
 }
 
 export const EncounterGroupMonster = (props: EncounterGroupMonsterProps) => {
-	const defeated = props.group.slots.every(s => s.state.defeated || s.monsters.every(m => m.state.defeated));
+	const defeated = useHeldValue(props.group.slots.every(s => s.state.defeated || s.monsters.every(m => m.state.defeated)));
 	let className = 'encounter-group';
 	if (defeated) {
 		className += ' defeated';
@@ -472,6 +505,12 @@ export const MonsterSlot = (props: MonsterSlotProps) => {
 	const isMinionSlot = props.slot.monsters.every(m => m.role.organization === MonsterOrganizationType.Minion);
 	const [ showMonsters, setShowMonsters ] = useState<boolean>(!isMinionSlot);
 
+	// A defeat is seen to land: like the Stamina figure, it waits while something covers the list
+	const slotDefeated = useHeldValue(props.slot.state.defeated);
+	const defeatedIDs = useHeldValue(props.slot.monsters.filter(m => props.slot.state.defeated || m.state.defeated).map(m => m.id).join(' ')).split(' ');
+	// How many minions the squad's Stamina leaves standing, or fewer if more have been marked as defeated
+	const minionsLeft = useHeldValue(props.slot.state.defeated ? 0 : Math.min(props.slot.monsters.filter(m => !m.state.defeated).length, MonsterLogic.getExpectedMinionCount(props.slot)));
+
 	const monsterGroup = SourcebookLogic.getMonsterGroup(props.sourcebooks, props.slot.monsterID);
 	const allItems = SourcebookLogic.getItems(props.sourcebooks);
 	const itemTags = props.slot.customization.itemIDs
@@ -535,11 +574,15 @@ export const MonsterSlot = (props: MonsterSlotProps) => {
 					<Flex key='minions' align='center' gap={5}>
 						<div
 							style={{ flex: '1 1 0' }}
-							className={props.slot.state.defeated ? 'encounter-slot-row minion defeated' : 'encounter-slot-row minion'}
+							className={slotDefeated ? 'encounter-slot-row minion defeated' : 'encounter-slot-row minion'}
 							onClick={() => props.onSelectMinionSlot(props.slot)}
 						>
+							<RemoteMark id={props.slot.id} />
 							<div className='name-column'>
 								<b>Minions</b>
+								<span className='minion-pips' aria-hidden={true}>
+									{props.slot.monsters.map((_m, n) => <span key={n} className={n < minionsLeft ? 'minion-pip' : 'minion-pip lost'} />)}
+								</span>
 							</div>
 							{
 								showStamina ?
@@ -597,7 +640,7 @@ export const MonsterSlot = (props: MonsterSlotProps) => {
 								<Flex gap={3}>
 									{getMinionCaptainTag()}
 									{itemTags}
-									{props.slot.state.conditions.map(getConditionTag)}
+									<ConditionTags conditions={props.slot.state.conditions} />
 								</Flex>
 							</div>
 						</div>
@@ -621,9 +664,10 @@ export const MonsterSlot = (props: MonsterSlotProps) => {
 						<Flex key={monster.id} align='center' gap={5}>
 							<div
 								style={{ flex: '1 1 0' }}
-								className={props.slot.state.defeated || monster.state.defeated ? 'encounter-slot-row defeated' : 'encounter-slot-row'}
+								className={defeatedIDs.includes(monster.id) ? 'encounter-slot-row defeated' : 'encounter-slot-row'}
 								onClick={() => props.onSelectMonster(monster, monsterGroup ? monsterGroup.id : '')}
 							>
+								<RemoteMark id={monster.id} />
 								<div className='name-column'>
 									<MonsterInfo monster={monster} />
 								</div>
@@ -688,7 +732,7 @@ export const MonsterSlot = (props: MonsterSlotProps) => {
 										{monster.state.hidden ? <Tag variant='outlined'>Hidden</Tag> : null}
 										{monster.state.reactionUsed ? <Tag variant='outlined'>Reaction used</Tag> : null}
 										{isMinionSlot ? null : itemTags}
-										{monster.state.conditions.map(getConditionTag)}
+										<ConditionTags conditions={monster.state.conditions} />
 									</Flex>
 								</div>
 							</div>

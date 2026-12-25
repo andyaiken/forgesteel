@@ -1,6 +1,6 @@
+import { CSSProperties, useEffect, useState } from 'react';
 import { GridOffset, useGridDrag } from '@/hooks/use-grid-drag';
 import { HeroInfo, HeroToken, MonsterInfo, MonsterToken } from '@/components/panels/token/token';
-import { CSSProperties } from 'react';
 import { Condition } from '@/models/condition';
 import { ConditionEndType } from '@/enums/condition-type';
 import { ConditionLogic } from '@/logic/condition-logic';
@@ -24,6 +24,10 @@ interface Props {
 	content: Hero | Monster | null;
 	groupColor?: string;
 	arrivesInRound?: number;
+	// It's this hero's turn, or this monster's group's
+	acting?: boolean;
+	// The mini is new to the map since it was last drawn: it drops in
+	arrived?: boolean;
 	// How many squares the mini is above the floor of the level being shown
 	elevation?: number;
 	display: TacticalMapDisplayType;
@@ -133,6 +137,40 @@ export const MapMiniPanel = (props: Props) => {
 		}
 		return { max: max, current: max - monster.state.staminaDamage, temp: monster.state.staminaTemp, state: MonsterLogic.getCombatState(monster) };
 	};
+
+	// What's just happened to it, to be shown as it happens: Stamina lost lifts off it, and one that arrives drops in
+	const staminaNow = getStamina();
+	const now = {
+		stamina: staminaNow ? staminaNow.current : null,
+		max: staminaNow ? staminaNow.max : null,
+		defeated: !!props.content && props.content.state.defeated,
+		pending: !!props.arrivesInRound
+	};
+	const [ seen, setSeen ] = useState({ ...now, hits: 0, loss: 0, dropped: !!props.arrived });
+	if (!Object.is(seen.stamina, now.stamina) || !Object.is(seen.max, now.max) || (seen.defeated !== now.defeated) || (seen.pending !== now.pending)) {
+		const loss = (seen.stamina !== null) && (now.stamina !== null) && (seen.max === now.max) ? seen.stamina - now.stamina : 0;
+		setSeen({
+			...now,
+			hits: loss > 0 ? seen.hits + 1 : seen.hits,
+			loss: loss > 0 ? loss : seen.loss,
+			dropped: seen.dropped || (seen.pending && !now.pending)
+		});
+	}
+	const lively = props.display !== TacticalMapDisplayType.Thumbnail;
+
+	// When a drag is let go the mini is already where it was dropped: for a moment it mustn't glide, or it would slide there from where it started
+	const dragging = drag.path.length > 1;
+	const [ settle, setSettle ] = useState({ dragging: dragging, settling: false });
+	if (settle.dragging !== dragging) {
+		setSettle({ dragging: dragging, settling: !dragging });
+	}
+	useEffect(() => {
+		if (!settle.settling) {
+			return;
+		}
+		const timer = setTimeout(() => setSettle(s => ({ ...s, settling: false })), 80);
+		return () => clearTimeout(timer);
+	}, [ settle.settling ]);
 
 	const getConditionEnds = (condition: Condition) => {
 		switch (condition.ends) {
@@ -312,6 +350,20 @@ export const MapMiniPanel = (props: Props) => {
 	if (props.elevation) {
 		className += ' elevated';
 	}
+	if (settle.settling) {
+		className += ' settling';
+	}
+	if (lively) {
+		if (props.acting && !now.defeated) {
+			className += ' acting';
+		}
+		if (now.defeated) {
+			className += ' defeated';
+		}
+		if (seen.dropped) {
+			className += ' dropped';
+		}
+	}
 
 	// The badges (how far it's moved, top left; its conditions, top right; how high it is, bottom right) are sized for the squares: a bit under half of one, within limits.
 	// On a map zoomed out so far that their numbers couldn't be read, they're just dots (the mini's popover still gives the numbers)
@@ -380,9 +432,11 @@ export const MapMiniPanel = (props: Props) => {
 							})
 							: null
 					}
+					{lively && props.acting && !now.defeated ? <div className='mini-ring' /> : null}
 					<div className='mini-content'>
 						{getContent()}
 					</div>
+					{lively && (seen.hits > 0) ? <div key={seen.hits} className='mini-damage'>−{seen.loss}</div> : null}
 					{
 						movement ?
 							<div className={(movement.moved > movement.speed ? 'mini-moved over' : (movement.moved === movement.speed ? 'mini-moved full' : 'mini-moved')) + (badgeDots ? ' dot' : '')}>

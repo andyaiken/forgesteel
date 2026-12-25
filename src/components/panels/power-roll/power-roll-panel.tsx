@@ -1,9 +1,10 @@
-import { Button, Segmented, Space } from 'antd';
+import { Button, Segmented } from 'antd';
 import { Ability } from '@/models/ability';
 import { AbilityDistanceType } from '@/enums/ability-distance-type';
 import { AbilityKeyword } from '@/enums/ability-keyword';
 import { AbilityLogic } from '@/logic/ability-logic';
 import { BarChartOutlined } from '@ant-design/icons';
+import { ButtonGroup } from '@/components/controls/button-group/button-group';
 import { Collections } from '@/utils/collections';
 import { CreatureLogic } from '@/logic/creature-logic';
 import { DamageType } from '@/enums/damage-type';
@@ -28,6 +29,10 @@ interface Props {
 	// Whether the rolled tier came from a critical hit
 	highlightCritical?: boolean;
 	odds?: number[];
+	// Give this to have the header roll the dice: where the bonus has been worked out, the button is in place of the characteristics it came from
+	onRoll?: () => void;
+	// Surges spent on the roll: the damage they add, and how much they raise its potencies by (shown in the tiers where they've been worked out)
+	surges?: { damage: number, potency: number };
 }
 
 export const PowerRollPanel = (props: Props) => {
@@ -37,7 +42,7 @@ export const PowerRollPanel = (props: Props) => {
 	const [ showOdds, setShowOdds ] = useState<boolean>(false);
 
 	// The roll on the left of the header, and the characteristic it uses on the right
-	const getHeader = (): { roll: string, characteristic: string } => {
+	const getHeader = (): { roll: string, characteristic: string, worked?: boolean } => {
 		if (props.test) {
 			if (props.powerRoll.characteristic.length === 0) {
 				return { roll: 'Test', characteristic: '' };
@@ -63,7 +68,7 @@ export const PowerRollPanel = (props: Props) => {
 				bonus = Collections.max(values, v => v) || 0;
 			}
 			const sign = bonus >= 0 ? '+' : '';
-			return { roll: `2d10 ${sign} ${bonus}`, characteristic: characteristic };
+			return { roll: `2d10 ${sign} ${bonus}`, characteristic: characteristic, worked: true };
 		}
 
 		if (rollCharacteristics.length > 0) {
@@ -175,7 +180,8 @@ export const PowerRollPanel = (props: Props) => {
 
 	const getTier = (tier: number, value: string) => {
 		if (props.autoCalc && props.ability) {
-			return AbilityLogic.getTierEffectCreature(value, tier, props.ability, distance, props.creature);
+			const effect = AbilityLogic.getTierEffectCreature(value, tier, props.ability, distance, props.creature);
+			return props.surges ? AbilityLogic.addSurges(effect, props.surges.damage, props.surges.potency) : effect;
 		}
 
 		return value;
@@ -188,28 +194,50 @@ export const PowerRollPanel = (props: Props) => {
 		<div className='power-roll-panel'>
 			<div className='power-roll-row power-roll-header'>
 				<div className='power-roll-title'>{header.roll}</div>
-				{header.characteristic ? <div className='power-roll-characteristic'>{header.characteristic}</div> : null}
-				<Space onClick={e => e.stopPropagation()}>
-					{
-						props.autoCalc && props.ability && (props.ability.distance.length > 1) ?
-							<Segmented
-								options={props.ability.distance.map(d => d.type)}
-								value={distance}
-								onChange={setDistance}
-							/>
-							: null
-					}
-					{
-						props.odds ?
-							<Button
-								type='text'
-								title='Odds'
-								icon={<BarChartOutlined style={showOdds ? { color: 'var(--fs-accent)' } : undefined} />}
-								onClick={() => setShowOdds(!showOdds)}
-							/>
-							: null
-					}
-				</Space>
+				{header.characteristic && !(props.onRoll && header.worked) ? <div className='power-roll-characteristic'>{header.characteristic}</div> : null}
+				<div className='power-roll-buttons' onClick={e => e.stopPropagation()} hidden={!props.onRoll && !props.odds && !(props.autoCalc && props.ability && (props.ability.distance.length > 1))}>
+					<ButtonGroup
+						buttons={[
+							props.onRoll ?
+								{
+									type: 'control',
+									control: (
+										<Button
+											key='roll'
+											className='power-roll-button'
+											type='text'
+											title={header.worked && header.characteristic ? `Roll ${header.roll} (${header.characteristic})` : 'Roll 2d10'}
+											onClick={() => props.onRoll?.()}
+										>
+											Roll
+										</Button>
+									)
+								}
+								: null,
+							props.autoCalc && props.ability && (props.ability.distance.length > 1) ?
+								{
+									type: 'control',
+									control: (
+										<Segmented
+											key='distance'
+											options={props.ability.distance.map(d => d.type)}
+											value={distance}
+											onChange={setDistance}
+										/>
+									)
+								}
+								: null,
+							props.odds ?
+								{
+									type: 'button',
+									tooltip: 'Odds',
+									icon: <BarChartOutlined style={showOdds ? { color: 'var(--fs-accent)' } : undefined} />,
+									onClick: () => setShowOdds(!showOdds)
+								}
+								: null
+						]}
+					/>
+				</div>
 			</div>
 			<div className={getRowClass(1)}>
 				<div className='tier'>!</div>

@@ -609,3 +609,29 @@ describe('clearCaptain', () => {
 		expect(other.state.captainID).toBe('someone-else');
 	});
 });
+
+describe('getMaliceGainedParts', () => {
+	test('the malice gained as a round starts is made up of its parts, which add up to it', () => {
+		const encounter = FactoryLogic.createEncounter();
+		expect(EncounterLogic.getMaliceGainedParts(encounter)).toEqual([]);
+		expect(EncounterLogic.getMaliceGained(encounter)).toBe(0);
+
+		const heroes = [ FactoryLogic.createHero(), FactoryLogic.createHero(), FactoryLogic.createHero() ];
+		heroes.forEach(h => h.state.victories = 2);
+		encounter.heroes = heroes;
+
+		// Before the first round, the heroes' victories count too
+		expect(EncounterLogic.getMaliceGainedParts(encounter)).toEqual([ { label: 'victories', value: 2 }, { label: 'heroes', value: 3 }, { label: 'round', value: 1 } ]);
+		expect(EncounterLogic.getMaliceGained(encounter)).toBe(6);
+
+		// Later, it's the heroes still standing and the round that's starting
+		encounter.round = 2;
+		heroes[0].state.defeated = true;
+		expect(EncounterLogic.getMaliceGainedParts(encounter)).toEqual([ { label: 'heroes', value: 2 }, { label: 'round', value: 3 } ]);
+		expect(EncounterLogic.getMaliceGained(encounter)).toBe(5);
+
+		// A part that comes to nothing isn't one
+		heroes.forEach(h => h.state.defeated = true);
+		expect(EncounterLogic.getMaliceGainedParts(encounter)).toEqual([ { label: 'round', value: 3 } ]);
+	});
+});

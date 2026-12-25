@@ -16,10 +16,11 @@ const isEditingText = (target: EventTarget | null) => {
 
 /**
  * Keeps a value with an undo / redo history.
- * set() records the previous value; undo() and redo() step through the history and report the new value through onChange.
+ * set() records the previous value; undo() and redo() step through the history and report the new value through onChange
+ * (and, for anything that wants to show what the step changed, both values through onStep).
  * Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z (or Ctrl+Y) work too, except while typing in a text field (which has its own undo) or with a drawer open.
  */
-export const useUndoHistory = <T>(initial: T, onChange: (value: T) => void, options?: { limit?: number, keyboard?: boolean }) => {
+export const useUndoHistory = <T>(initial: T, onChange: (value: T) => void, options?: { limit?: number, keyboard?: boolean, onStep?: (from: T, to: T) => void }) => {
 	const limit = options?.limit ?? 50;
 	const keyboard = options?.keyboard ?? true;
 	const [ history, setHistory ] = useState<History<T>>({ past: [], present: initial, future: [] });
@@ -40,6 +41,7 @@ export const useUndoHistory = <T>(initial: T, onChange: (value: T) => void, opti
 		}
 		const previous = history.past[history.past.length - 1];
 		setHistory({ past: history.past.slice(0, -1), present: previous, future: [ history.present, ...history.future ] });
+		options?.onStep?.(history.present, previous);
 		onChange(previous);
 	};
 
@@ -49,6 +51,7 @@ export const useUndoHistory = <T>(initial: T, onChange: (value: T) => void, opti
 		}
 		const next = history.future[0];
 		setHistory({ past: [ ...history.past, history.present ], present: next, future: history.future.slice(1) });
+		options?.onStep?.(history.present, next);
 		onChange(next);
 	};
 

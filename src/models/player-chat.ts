@@ -61,8 +61,48 @@ export interface ChatAbility {
 	effect: string;
 	/** The names of the creatures the player chose as its targets, if any */
 	targets: string[];
-	/** If it costs heroic resource: what it cost, and whether the hero had enough to pay it */
+	/** If it costs heroic resource (or, for a monster, malice): what it cost, and whether there was enough to pay it */
 	cost?: ChatAbilityCost | null;
+	/** If the hero spent surges on it: how many, and what they added */
+	surges?: ChatAbilitySurges | null;
+}
+
+/**
+ * What someone chooses to spend on an ability, beyond its own cost.
+ */
+export interface AbilitySpend {
+	/** How many times each of its extra costs is paid: one number for each of the ability's sections, in order (0 for a section that isn't an extra cost) */
+	riders: number[];
+	/** How many surges are spent on extra damage (up to 3) */
+	surgeDamage: number;
+	/** Whether two surges are spent to raise its potency by 1 */
+	surgePotency: boolean;
+}
+
+/**
+ * One of an ability's extra costs that was chosen.
+ */
+export interface ChatAbilityRider {
+	name: string;
+	/** What it costs each time */
+	amount: number;
+	times: number;
+	effect: string;
+}
+
+/**
+ * The surges a hero spent on an ability.
+ */
+export interface ChatAbilitySurges {
+	/** How many went on extra damage, and how much damage each added */
+	damage: number;
+	each: number;
+	/** Whether two more went on raising its potency by 1 */
+	potency: boolean;
+	/** How many the hero had before */
+	before: number;
+	/** The target that gets the extra (the first one chosen); null if no targets were chosen */
+	target: string | null;
 }
 
 /**
@@ -111,12 +151,15 @@ export interface ChatOutcomeCondition {
  * What using an ability cost the hero.
  */
 export interface ChatAbilityCost {
-	/** The heroic resource it's paid in, such as Ferocity */
+	/** What it's paid in: a heroic resource such as Ferocity, or Malice */
 	resource: string;
+	/** Everything it cost: its own cost, and any extra costs chosen */
 	amount: number;
+	/** The extra costs that were chosen, if any */
+	riders?: ChatAbilityRider[];
 	/** How much the hero had before */
 	before: number;
-	/** True if it was paid; false if the hero didn't have enough (and the resource can't go below zero), so nothing was spent */
+	/** True if it was paid; false if there wasn't enough (and the resource can't go below zero), so nothing was spent and the extra costs don't apply */
 	paid: boolean;
 }
 

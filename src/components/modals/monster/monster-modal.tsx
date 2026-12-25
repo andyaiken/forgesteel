@@ -189,6 +189,18 @@ export const MonsterModal = (props: Props) => {
 							mode={PanelMode.Full}
 							hasCaptain={props.hasCaptain ?? (props.encounter ? CaptainLogic.hasCaptain(props.encounter.groups.flatMap(g => g.slots), monster) : false)}
 							onUseAbility={props.onUseAbility}
+							malice={
+								props.encounter && props.updateEncounter ?
+									{
+										value: props.encounter.malice,
+										onChange: value => {
+											const copy = Utils.copy(props.encounter!);
+											copy.malice = value;
+											props.updateEncounter!(copy);
+										}
+									}
+									: undefined
+							}
 						/>
 						{
 							props.controller && props.onChange ?

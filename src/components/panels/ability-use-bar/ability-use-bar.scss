@@ -17,8 +17,43 @@
 		flex: 1 1 100%;
 	}
 
+	// What's spent on it: its extra costs, what it all comes to, and surges
+	.ability-use-bar-spend {
+		flex: 1 1 100%;
+		order: 1;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 6px 12px;
+		font-size: 12px;
+
+		.spend-rider,
+		.spend-surges {
+			display: inline-flex;
+			flex-wrap: wrap;
+			align-items: center;
+			gap: 6px;
+		}
+
+		.spend-rider-label.chosen,
+		.spend-total {
+			font-weight: 600;
+		}
+
+		.spend-total.short {
+			color: var(--ant-color-error, rgb(207, 19, 34));
+		}
+	}
+
 	.ability-use-bar-buttons {
 		display: flex;
 		gap: 8px;
+	}
+}
+
+// On a phone the bar's parts stack: what's spent comes before the buttons that use it
+@media (max-width: 600px) {
+	.ability-use-bar .ability-use-bar-buttons {
+		order: 2;
 	}
 }

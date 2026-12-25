@@ -3,6 +3,7 @@ import { AppFooter, FooterParams } from '@/components/panels/app-footer/app-foot
 import { CheckCircleFilled, PlayCircleOutlined, ReadOutlined } from '@ant-design/icons';
 import { useEffect, useState } from 'react';
 import { useHeroes, useOptions, useSession } from '@/contexts/data-context';
+import { AbilitySpend } from '@/models/player-chat';
 import { AbilityUseBar } from '@/components/panels/ability-use-bar/ability-use-bar';
 import { AdventureLogic } from '@/logic/adventure-logic';
 import { AppHeader } from '@/components/panels/app-header/app-header';
@@ -24,6 +25,7 @@ import { ErrorBoundary } from '@/components/controls/error-boundary/error-bounda
 import { Format } from '@/utils/format';
 import { HeaderText } from '@/components/controls/header-text/header-text';
 import { Hero } from '@/models/hero';
+import { HeroLogic } from '@/logic/hero-logic';
 import { Modal } from '@/components/modals/modal/modal';
 import { Monster } from '@/models/monster';
 import { Montage } from '@/models/montage';
@@ -124,7 +126,7 @@ export const SessionDirectorPage = (props: Props) => {
 	// The objective's bonus conditions the Director says were met, which can raise the victories awarded
 	const [ bonusIDs, setBonusIDs ] = useState<string[]>([]);
 	// The ability the director is using, as someone: the map its targets are chosen on, and the minis chosen
-	const [ directorPick, setDirectorPick ] = useState<{ mapID: string, actorID: string, abilityID: string, rollState: RollState, targetIDs: string[] } | null>(null);
+	const [ directorPick, setDirectorPick ] = useState<{ mapID: string, actorID: string, abilityID: string, rollState: RollState, targetIDs: string[], spend?: AbilitySpend } | null>(null);
 	// Not hosting, there's no chat: the card for the ability just used is shown instead (by its chat entry)
 	useTitle('Session');
 
@@ -246,6 +248,16 @@ export const SessionDirectorPage = (props: Props) => {
 				const pick = directorPick && (directorPick.mapID === map.id) ? directorPick : null;
 				const pickActor = pick ? findCreature(pick.actorID) : null;
 				const pickAbility = pick && pickActor ? (getAbilities(pickActor).find(a => a.ability.id === pick.abilityID)?.ability ?? null) : null;
+				// What pays for it: a hero's heroic resource, or (for one of the director's monsters) the malice of the encounter it's in
+				const pickSpend = pickAbility ? PlayerRollLogic.sanitizeSpend(pick?.spend, pickAbility) : undefined;
+				const pickHero = pickActor && CreatureLogic.isHero(pickActor) ? pickActor : null;
+				const pickResource = pickHero ? HeroLogic.getHeroicResources(pickHero).find(r => r.type === 'heroic') : undefined;
+				const pickEncounters = pickActor && !pickHero ? session.encounters.filter(e => e.groups.flatMap(g => g.slots).flatMap(sl => sl.monsters).some(m => m.id === pickActor.id)) : [];
+				const pickEncounter = pickEncounters.find(e => e.id === selectedElementID) ?? pickEncounters[pickEncounters.length - 1];
+				const pickTotal = pickActor && pickAbility && pickSpend ? PlayerRollLogic.getTotalCost(pickAbility, pickActor, pickSpend, true) : 0;
+				const pickPurse = pickResource ?
+					{ name: pickResource.name, value: pickResource.value, canBeNegative: pickResource.canBeNegative, total: pickTotal }
+					: pickEncounter ? { name: 'Malice', value: pickEncounter.malice, canBeNegative: false, total: pickTotal } : undefined;
 				return (
 					<div className='session-page-content-container'>
 						<TacticalMapPanel
@@ -274,10 +286,14 @@ export const SessionDirectorPage = (props: Props) => {
 										onChangeRollState={rollState => setDirectorPick(p => p ? { ...p, rollState: rollState } : p)}
 										targetCount={pick.targetIDs.length}
 										reactionUsed={!!pickActor.state.reactionUsed}
+										spend={pickSpend}
+										onChangeSpend={pickPurse || pickHero ? spend => setDirectorPick(p => p ? { ...p, spend: spend } : p) : undefined}
+										purse={pickPurse}
+										surges={pickHero ? { value: pickHero.state.surges, each: PlayerRollLogic.getSurgeDamage(pickHero) } : undefined}
 										onCancel={() => setDirectorPick(null)}
 										onUse={() => {
 											// What it does to its targets goes on the table, for the director to apply (hosting or not)
-											playerHost.sendAbility(pick.actorID, pick.abilityID, pick.rollState, pick.mapID, pick.targetIDs);
+											playerHost.sendAbility(pick.actorID, pick.abilityID, pick.rollState, pick.mapID, pick.targetIDs, pickSpend);
 											setDirectorPick(null);
 										}}
 									/>
@@ -633,6 +649,8 @@ export const SessionDirectorPage = (props: Props) => {
 			copy.state.victories += encounterRewards.victories;
 			copy.state.wealth += encounterRewards.wealth;
 			copy.state.renown += encounterRewards.renown;
+			// The fight is over, so it's nobody's turn (what players are shown goes by this)
+			copy.state.encounterState = 'ready';
 			props.updateHero(copy);
 		});
 

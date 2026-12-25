@@ -1,4 +1,4 @@
-import { ChatEntry, ChatParticipant, RollSpec } from '@/models/player-chat';
+import { AbilitySpend, ChatEntry, ChatParticipant, RollSpec } from '@/models/player-chat';
 import { MapMeasure, SharedMapMeasure } from '@/models/map-measure';
 import { CampaignRules } from '@/logic/hero-submit-logic';
 import { Characteristic } from '@/enums/characteristic';
@@ -313,6 +313,8 @@ export interface AbilityUseMessage {
 	targetIDs: string[];
 	/** Who's using it, when it isn't the player's hero: the ID of a creature their hero controls (a companion, retainer or summon) */
 	actorID?: string;
+	/** What the hero spends on it beyond its own cost: extra costs, and surges (older apps don't send one) */
+	spend?: AbilitySpend;
 }
 
 /**

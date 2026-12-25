@@ -1,0 +1,112 @@
+// A creature's conditions come and go
+.condition-tag {
+	&.arrived {
+		animation: condition-tag-arrive 0.25s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+	}
+
+	&.leaving {
+		pointer-events: none;
+		animation: condition-tag-burst 0.28s ease-out both;
+	}
+
+	// A failed save: the condition lands again, and stays
+	&.thud {
+		animation: condition-tag-thud 0.38s cubic-bezier(0.3, 0, 0.3, 1) both;
+	}
+
+	// At subtle they fade, and a failed save only shows its colour
+	:root[data-motion='subtle'] & {
+		&.arrived {
+			animation-name: condition-tag-fade-in;
+			animation-timing-function: ease-out;
+		}
+
+		&.leaving {
+			animation-name: condition-tag-fade-out;
+		}
+
+		&.thud {
+			animation-name: condition-tag-flash;
+		}
+	}
+
+	:root[data-motion='off'] & {
+		animation: none;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		animation: none;
+	}
+}
+
+@keyframes condition-tag-arrive {
+	from {
+		opacity: 0;
+		scale: 0.6;
+	}
+
+	to {
+		opacity: 1;
+		scale: 1;
+	}
+}
+
+@keyframes condition-tag-burst {
+	from {
+		opacity: 1;
+		scale: 1;
+	}
+
+	40% {
+		opacity: 1;
+		scale: 1.25;
+	}
+
+	to {
+		opacity: 0;
+		scale: 1.5;
+	}
+}
+
+@keyframes condition-tag-thud {
+	from {
+		translate: 0 -5px;
+		scale: 1.12;
+		border-color: var(--ant-color-error);
+		color: var(--ant-color-error);
+	}
+
+	35% {
+		translate: 0 1px;
+		scale: 0.97;
+		border-color: var(--ant-color-error);
+		color: var(--ant-color-error);
+	}
+
+	60% {
+		translate: 0 0;
+		scale: 1;
+		border-color: var(--ant-color-error);
+		color: var(--ant-color-error);
+	}
+}
+
+@keyframes condition-tag-flash {
+	from,
+	60% {
+		border-color: var(--ant-color-error);
+		color: var(--ant-color-error);
+	}
+}
+
+@keyframes condition-tag-fade-in {
+	from {
+		opacity: 0;
+	}
+}
+
+@keyframes condition-tag-fade-out {
+	to {
+		opacity: 0;
+	}
+}

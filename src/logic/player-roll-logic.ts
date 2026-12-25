@@ -1,6 +1,6 @@
-import { ChatAbilityCost, ChatEntry, ChatParticipant, ChatRoll, RollSpec } from '@/models/player-chat';
+import { Ability, AbilitySectionField } from '@/models/ability';
+import { AbilitySpend, ChatAbility, ChatAbilityCost, ChatAbilityRider, ChatAbilitySurges, ChatEntry, ChatParticipant, ChatRoll, RollSpec } from '@/models/player-chat';
 import { TableActor, TableHero, TableItem, TableRollRequest } from '@/models/table';
-import { Ability } from '@/models/ability';
 import { AbilityData } from '@/data/ability-data';
 import { AbilityLogic } from '@/logic/ability-logic';
 import { Characteristic } from '@/enums/characteristic';
@@ -250,6 +250,7 @@ export class PlayerRollLogic {
 	/**
 	 * The abilities a creature can use at the table.
 	 * A hero: their own, all the standard ones, and their free strikes. A creature they control: its own abilities.
+	 * A hero's abilities come with the hero's customizations already applied.
 	 */
 	static getUsableAbilities = (creature: Hero | Monster, sourcebooks: Sourcebook[]): { ability: Ability, source: string }[] => {
 		if (!CreatureLogic.isHero(creature)) {
@@ -260,23 +261,24 @@ export class PlayerRollLogic {
 		const hero = creature;
 		return [
 			...HeroLogic.getAbilities(hero, sourcebooks, AbilityData.standardAbilities.map(a => a.id)).map(a => ({ ability: a.ability, source: a.source })),
-			{ ability: AbilityData.freeStrikeMelee, source: 'Standard' },
-			{ ability: AbilityData.freeStrikeRanged, source: 'Standard' }
+			{ ability: HeroLogic.applyAbilityCustomization(hero, AbilityData.freeStrikeMelee), source: 'Standard' },
+			{ ability: HeroLogic.applyAbilityCustomization(hero, AbilityData.freeStrikeRanged), source: 'Standard' }
 		];
 	};
 
 	/**
 	 * What an ability costs a hero in heroic resource, as their sheet works it out: its cost, changed by the hero's own
 	 * customization of it and by any of their features that change the cost of abilities like it (though never below 1); 0 for none.
+	 * Say so if the ability already has the hero's customization applied (as their own list of abilities does), so that it isn't applied twice.
 	 */
-	static getAbilityCost = (ability: Ability, creature: Hero | Monster) => {
+	static getAbilityCost = (ability: Ability, creature: Hero | Monster, customized: boolean = false) => {
 		// A creature a hero controls has no heroic resource to pay with
 		if (!CreatureLogic.isHero(creature)) {
 			return 0;
 		}
 		const hero = creature;
-		const customized = HeroLogic.applyAbilityCustomization(hero, ability);
-		if ((customized.cost === 'signature') || (customized.cost <= 0)) {
+		const cost = (customized ? ability : HeroLogic.applyAbilityCustomization(hero, ability)).cost;
+		if ((cost === 'signature') || (cost <= 0)) {
 			return 0;
 		}
 		const keywords = AbilityLogic.getKeywords(ability, hero);
@@ -285,15 +287,15 @@ export class PlayerRollLogic {
 			.filter(f => f.type === FeatureType.AbilityCost)
 			.filter(f => f.data.keywords.every(k => keywords.includes(k)))
 			.reduce((sum, f) => sum + f.data.modifier, 0);
-		return Math.max(customized.cost + modifier, 1);
+		return Math.max(cost + modifier, 1);
 	};
 
 	/**
 	 * Whether a hero can use an ability right now, as far as its cost goes: it costs nothing, or they have enough heroic resource
 	 * (or their resource can go below zero, or they have none to pay with).
 	 */
-	static canAffordAbility = (ability: Ability, hero: Hero) => {
-		const amount = PlayerRollLogic.getAbilityCost(ability, hero);
+	static canAffordAbility = (ability: Ability, hero: Hero, customized: boolean = false) => {
+		const amount = PlayerRollLogic.getAbilityCost(ability, hero, customized);
 		const resource = HeroLogic.getHeroicResources(hero).find(r => r.type === 'heroic');
 		if ((amount <= 0) || !resource) {
 			return true;
@@ -301,12 +303,65 @@ export class PlayerRollLogic {
 		return resource.canBeNegative || (resource.value >= amount);
 	};
 
+	// The most times a repeatable extra cost can be paid in one use
+	static MAX_RIDER_TIMES = 10;
+
 	/**
-	 * Pay for a hero's ability from their heroic resource: returns a copy of the hero with it spent, and what it cost;
-	 * or null if it costs nothing (or the hero has no heroic resource). A hero without enough isn't charged, unless their resource can go below zero.
+	 * Whether one of an ability's sections is an extra cost that can be paid as it's used.
+	 * (What it costs to keep an ability going, 'Persist', is paid on later turns, not now.)
 	 */
-	static payForAbility = (ability: Ability, hero: Hero): { hero: Hero, cost: ChatAbilityCost } | null => {
-		const amount = PlayerRollLogic.getAbilityCost(ability, hero);
+	static isExtraCost = (section: Ability['sections'][number]): section is AbilitySectionField => {
+		return (section.type === 'field') && (section.value > 0) && !/^persist/i.test(section.name.trim());
+	};
+
+	/**
+	 * Nothing spent on an ability beyond its own cost.
+	 */
+	static getNoSpend = (): AbilitySpend => ({ riders: [], surgeDamage: 0, surgePotency: false });
+
+	/**
+	 * Check what someone sent as their extra spending on an ability: only the extra costs the ability has (once each, unless it's repeatable),
+	 * and only the surges its power roll can use (up to three on damage, if it deals any; two on potency, if it has one).
+	 */
+	static sanitizeSpend = (spend: unknown, ability: Ability): AbilitySpend => {
+		const given = (spend && (typeof spend === 'object') ? spend : {}) as Partial<Record<keyof AbilitySpend, unknown>>;
+		const whole = (value: unknown, max: number) => {
+			const n = Math.floor(Number(value));
+			return Number.isFinite(n) ? Math.min(Math.max(n, 0), max) : 0;
+		};
+		const riders = Array.isArray(given.riders) ? given.riders as unknown[] : [];
+		const roll = ability.sections.find(s => s.type === 'roll');
+		return {
+			riders: ability.sections.map((s, n) => PlayerRollLogic.isExtraCost(s) ? whole(riders[n], s.repeatable ? PlayerRollLogic.MAX_RIDER_TIMES : 1) : 0),
+			surgeDamage: roll && AbilityLogic.usesDamage(ability) ? whole(given.surgeDamage, 3) : 0,
+			surgePotency: !!roll && AbilityLogic.usesPotency(roll.roll) && (given.surgePotency === true)
+		};
+	};
+
+	/**
+	 * The extra costs of an ability that were chosen.
+	 */
+	static getRiders = (ability: Ability, spend: AbilitySpend): ChatAbilityRider[] => {
+		return ability.sections.flatMap((s, n) => PlayerRollLogic.isExtraCost(s) && ((spend.riders[n] || 0) > 0) ? [ { name: s.name, amount: s.value, times: spend.riders[n], effect: s.effect } ] : []);
+	};
+
+	/**
+	 * Everything an ability costs whoever uses it, with the extra costs chosen: a hero pays in heroic resource (see getAbilityCost), a monster in malice.
+	 */
+	static getTotalCost = (ability: Ability, creature: Hero | Monster, spend: AbilitySpend, customized: boolean = false) => {
+		const base = CreatureLogic.isHero(creature) ?
+			PlayerRollLogic.getAbilityCost(ability, creature, customized)
+			: ((ability.cost !== 'signature') && (ability.cost > 0) ? ability.cost : 0);
+		return base + PlayerRollLogic.getRiders(ability, spend).reduce((sum, r) => sum + (r.amount * r.times), 0);
+	};
+
+	/**
+	 * Pay for a hero's ability from their heroic resource, with any extra costs chosen: returns a copy of the hero with it spent, and what it cost;
+	 * or null if it costs nothing (or the hero has no heroic resource). A hero without enough for all of it isn't charged, unless their resource can go below zero.
+	 */
+	static payForAbility = (ability: Ability, hero: Hero, customized: boolean = false, spend?: AbilitySpend): { hero: Hero, cost: ChatAbilityCost } | null => {
+		const riders = spend ? PlayerRollLogic.getRiders(ability, spend) : [];
+		const amount = PlayerRollLogic.getTotalCost(ability, hero, spend ?? PlayerRollLogic.getNoSpend(), customized);
 		const resource = HeroLogic.getHeroicResources(hero).find(r => r.type === 'heroic');
 		if ((amount <= 0) || !resource) {
 			return null;
@@ -319,7 +374,58 @@ export class PlayerRollLogic {
 				.filter(f => (f.type === FeatureType.HeroicResource) && (f.id === resource.id))
 				.forEach(f => (f as FeatureHeroicResource).data.value -= amount);
 		}
-		return { hero: copy, cost: { resource: resource.name, amount: amount, before: resource.value, paid: paid } };
+		const cost: ChatAbilityCost = { resource: resource.name, amount: amount, before: resource.value, paid: paid };
+		if (riders.length > 0) {
+			cost.riders = riders;
+		}
+		return { hero: copy, cost: cost };
+	};
+
+	/**
+	 * Pay for a monster's ability from malice, with any extra costs chosen: what's left, and what it cost; or null if it costs nothing.
+	 * If there isn't enough for all of it, nothing is spent.
+	 */
+	static payMalice = (ability: Ability, monster: Monster, malice: number, spend: AbilitySpend): { malice: number, cost: ChatAbilityCost } | null => {
+		const riders = PlayerRollLogic.getRiders(ability, spend);
+		const amount = PlayerRollLogic.getTotalCost(ability, monster, spend);
+		if (amount <= 0) {
+			return null;
+		}
+		const paid = malice >= amount;
+		const cost: ChatAbilityCost = { resource: 'Malice', amount: amount, before: malice, paid: paid };
+		if (riders.length > 0) {
+			cost.riders = riders;
+		}
+		return { malice: paid ? malice - amount : malice, cost: cost };
+	};
+
+	/**
+	 * How much damage each surge a hero spends on an ability adds: their highest characteristic.
+	 */
+	static getSurgeDamage = (hero: Hero) => HeroLogic.getPotency(hero, 'strong');
+
+	/**
+	 * Spend a hero's surges on an ability, as far as they have them (damage first) and as far as its effect can use them: a copy of the hero with them spent, and what they add;
+	 * or null if none are spent.
+	 */
+	static spendSurges = (hero: Hero, spend: AbilitySpend, target: string | null, effect?: string): { hero: Hero, surges: ChatAbilitySurges } | null => {
+		// Given what the ability did at the tier it reached, surges only go on what's there to add to: no damage, or no potency, and they're kept
+		if (effect !== undefined) {
+			spend = {
+				...spend,
+				surgeDamage: AbilityLogic.addSurges(effect, 1, 0) !== effect ? spend.surgeDamage : 0,
+				surgePotency: spend.surgePotency && (AbilityLogic.addSurges(effect, 0, 1) !== effect)
+			};
+		}
+		const before = hero.state.surges;
+		const damage = Math.min(spend.surgeDamage, Math.max(before, 0));
+		const potency = spend.surgePotency && ((before - damage) >= 2);
+		if ((damage <= 0) && !potency) {
+			return null;
+		}
+		const copy = Utils.copy(hero);
+		copy.state.surges = before - damage - (potency ? 2 : 0);
+		return { hero: copy, surges: { damage: damage, each: PlayerRollLogic.getSurgeDamage(hero), potency: potency, before: before, target: target } };
 	};
 
 	/**
@@ -356,7 +462,11 @@ export class PlayerRollLogic {
 	/**
 	 * A chat entry for a hero (or a creature they control) using an ability, said to everyone.
 	 */
-	static createAbilityEntry = (from: ChatParticipant, ability: Ability, hero: Hero | Monster, roll: ChatRoll | null, targets: string[], cost: ChatAbilityCost | null, now = Date.now()): ChatEntry => {
+	static createAbilityEntry = (from: ChatParticipant, ability: Ability, hero: Hero | Monster, roll: ChatRoll | null, targets: string[], cost: ChatAbilityCost | null, now = Date.now(), surges: ChatAbilitySurges | null = null): ChatEntry => {
+		const used: ChatAbility = { ability: CreatureLogic.isHero(hero) ? PlayerRollLogic.getCustomizedAbility(ability, hero) : Utils.copy(ability), heroID: hero.id, roll: roll, effect: PlayerRollLogic.getTierEffect(ability, roll, hero), targets: targets, cost: cost };
+		if (surges) {
+			used.surges = surges;
+		}
 		return {
 			id: Utils.guid(),
 			sentAt: now,
@@ -365,7 +475,7 @@ export class PlayerRollLogic {
 			text: '',
 			hero: PlayerRollLogic.getActorName(hero),
 			language: null,
-			ability: { ability: CreatureLogic.isHero(hero) ? PlayerRollLogic.getCustomizedAbility(ability, hero) : Utils.copy(ability), heroID: hero.id, roll: roll, effect: PlayerRollLogic.getTierEffect(ability, roll, hero), targets: targets, cost: cost }
+			ability: used
 		};
 	};
 

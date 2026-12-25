@@ -78,6 +78,7 @@
 			}
 
 			.encounter-slot-row {
+				position: relative;
 				display: flex;
 				flex-direction: row;
 				align-items: center;
@@ -107,9 +108,57 @@
 					border: 1px solid var(--fs-border);
 				}
 
+				// A defeat is struck through the name: the line is drawn across it, and the token drains to grey.
+				// (The token knows it's defeated before the row shows it, if a drawer covered the list: it follows the row)
+				.name-column .combatant-name,
+				.name-column .combatant-info,
+				.name-column > b {
+					// A line for each line of the text, if it wraps: the picture is one line high, and repeats down
+					background: linear-gradient(transparent calc(55% - 0.5px), currentColor calc(55% - 0.5px), currentColor calc(55% + 0.5px), transparent calc(55% + 0.5px)) repeat-y 0 0 / 0 1lh;
+					transition: background-size 0.25s ease-out;
+				}
+
+				.name-column .combatant-name {
+					width: fit-content;
+					max-width: 100%;
+				}
+
+				.name-column .combatant-info {
+					width: fit-content;
+				}
+
+				.name-column .inner-token {
+					transition: filter 0.3s;
+				}
+
+				&:not(.defeated) .name-column .inner-token.defeated {
+					text-decoration: none;
+					filter: none;
+				}
+
+				@media (prefers-reduced-motion: reduce) {
+					.name-column .combatant-name,
+					.name-column .combatant-info,
+					.name-column > b,
+					.name-column .inner-token {
+						transition: none;
+					}
+				}
+
+				:root[data-motion='off'] & {
+					.name-column .combatant-name,
+					.name-column .combatant-info,
+					.name-column > b,
+					.name-column .inner-token {
+						transition: none;
+					}
+				}
+
 				&.defeated {
-					.name-column {
-						text-decoration: line-through;
+					.name-column .combatant-name,
+					.name-column .combatant-info,
+					.name-column > b {
+						background-size: 100% 1lh;
 					}
 
 					.name-column,
@@ -202,5 +251,146 @@
 		&.hero {
 			--side-tint: rgba(0, 255, 0, 0.02);
 		}
+	}
+}
+
+// What's left of a creature's Stamina: the figure, with a thin bar of it underneath
+.stamina-column .stamina-figure {
+	display: inline-flex;
+	flex-direction: column;
+	align-items: stretch;
+	min-width: 44px;
+	text-align: right;
+
+	.stamina-temp {
+		margin-left: 0.3em;
+	}
+
+	.stamina-bar {
+		--stamina-bar: #3f9c5a;
+
+		position: relative;
+		display: block;
+		height: 3px;
+		margin-top: 2px;
+		border-radius: 2px;
+		overflow: hidden;
+		background: rgba(125, 125, 125, 0.25);
+
+		&.winded {
+			--stamina-bar: #d4a017;
+		}
+
+		&.dying {
+			--stamina-bar: #d0453b;
+		}
+
+		.stamina-bar-fill,
+		.stamina-bar-ghost {
+			position: absolute;
+			top: 0;
+			bottom: 0;
+			left: 0;
+			background: var(--stamina-bar);
+		}
+
+		.stamina-bar-fill {
+			transition: width 0.2s ease-out, background-color 0.2s;
+		}
+
+		// What was just lost stays a moment, then drains away
+		.stamina-bar-ghost {
+			opacity: 0.4;
+			transition: width 0.5s ease-in 0.45s, background-color 0.2s;
+		}
+
+		@media (prefers-reduced-motion: reduce) {
+			.stamina-bar-fill,
+			.stamina-bar-ghost {
+				transition: none;
+			}
+		}
+
+		:root[data-motion='off'] & {
+			.stamina-bar-fill,
+			.stamina-bar-ghost {
+				transition: none;
+			}
+		}
+	}
+}
+
+// A squad's minions, a pip for each: one goes out as a minion falls
+.encounter-slot-row .minion-pips {
+	display: inline-flex;
+	flex-wrap: wrap;
+	gap: 3px;
+
+	.minion-pip {
+		width: 7px;
+		height: 7px;
+		border-radius: 50%;
+		border: 1px solid currentColor;
+		background: currentColor;
+		transition: background-color 0.2s, opacity 0.2s, scale 0.3s cubic-bezier(0.3, 2.2, 0.5, 1);
+
+		&.lost {
+			background: transparent;
+			opacity: 0.45;
+			scale: 0.7;
+		}
+
+		@media (prefers-reduced-motion: reduce) {
+			transition: none;
+		}
+
+		:root[data-motion='off'] & {
+			transition: none;
+		}
+
+		// The pop is a flourish
+		:root[data-motion='subtle'] & {
+			transition: background-color 0.2s, opacity 0.2s;
+		}
+	}
+}
+
+// A hit: a loss of Stamina flashes across the creature's row, wider and for longer for a bigger share of what it has.
+// A flourish, so only at full; nothing moves, since the row is there to be clicked
+.encounter-slot-row .stamina-hit {
+	--hit: 0.5;
+
+	position: absolute;
+	inset: 0;
+	border-radius: 5px;
+	pointer-events: none;
+	opacity: 0;
+	background: radial-gradient(ellipse at 45% 50%, rgba(208, 69, 59, calc(0.25 + (var(--hit) * 0.5))) 0, rgba(208, 69, 59, calc(0.08 + (var(--hit) * 0.25))) calc(15% + (var(--hit) * 45%)), transparent calc(30% + (var(--hit) * 70%)));
+	animation: stamina-hit calc(0.3s + (var(--hit) * 0.35s)) ease-out both;
+
+	:root[data-motion='subtle'] &,
+	:root[data-motion='off'] & {
+		animation: none;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		animation: none;
+	}
+}
+
+@keyframes stamina-hit {
+	from {
+		opacity: 1;
+		scale: 0.6 1;
+	}
+
+	25% {
+		opacity: 1;
+		scale: 1 1;
+	}
+
+	to {
+		opacity: 0;
+		scale: 1 1;
 	}
 }

@@ -2,7 +2,7 @@ import { Alert, Button, Divider, Flex, Space } from 'antd';
 import { ConditionEndType, ConditionType } from '@/enums/condition-type';
 import { Encounter, EncounterGroup } from '@/models/encounter';
 import { HeroInfo, MonsterInfo } from '@/components/panels/token/token';
-import { useContext, useEffect, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
 import { Condition } from '@/models/condition';
 import { ConditionLogic } from '@/logic/condition-logic';
 import { DiceThrow } from '@/components/panels/dice-stage/dice-throw';
@@ -10,6 +10,7 @@ import { DieResult } from '@/models/die-result';
 import { DieType } from '@/enums/die-type';
 import { EncounterLogic } from '@/logic/encounter-logic';
 import { FactionType } from '@/enums/faction-type';
+import { FailedSaves } from '@/components/panels/condition-tags/condition-tags';
 import { Field } from '@/components/controls/field/field';
 import { Format } from '@/utils/format';
 import { GroupColorDot } from '@/components/controls/group-color/group-color';
@@ -38,6 +39,8 @@ export const EncounterTurnModal = (props: Props) => {
 	const host = useContext(PlayerHostContext);
 	const canAskForInitiative = !!host && !!host.code && (host.players.length > 0);
 	const [ askedForInitiative, setAskedForInitiative ] = useState(false);
+	// The conditions whose save, rolled here, has been counted as failed
+	const failedSavesRef = useRef(new Set<string>());
 
 	// The encounter can change while this is open (such as when a player rolls initiative)
 	useEffect(() => {
@@ -86,6 +89,19 @@ export const EncounterTurnModal = (props: Props) => {
 											label='Save Ends'
 											text1to5='With this roll, typically the condition would **persist**.'
 											text6to0='With this roll, typically the condition would **end**.'
+											onRoll={value => {
+												// A failed save shows on the condition's tag in the list. With dice on the table it can be rolled again:
+												// it's the roll that stands that counts, and it counts once
+												const failed = value <= 5;
+												const counted = failedSavesRef.current.has(c.id);
+												if (failed && !counted) {
+													failedSavesRef.current.add(c.id);
+													FailedSaves.add(c.id);
+												} else if (!failed && counted) {
+													failedSavesRef.current.delete(c.id);
+													FailedSaves.remove(c.id);
+												}
+											}}
 										/>
 										: null
 								}
@@ -490,6 +506,8 @@ interface SimpleRollPanelProps {
 	label: string;
 	text1to5: string;
 	text6to0: string;
+	// Told what was rolled, once it's known
+	onRoll?: (value: number) => void;
 }
 
 const SimpleRollPanel = (props: SimpleRollPanelProps) => {
@@ -506,6 +524,8 @@ const SimpleRollPanel = (props: SimpleRollPanelProps) => {
 			// The result is revealed once the die comes to rest
 			setDice([ { type: DieType.D10, value: value } ]);
 			setRolling(true);
+		} else {
+			props.onRoll?.(value);
 		}
 	};
 
@@ -525,6 +545,7 @@ const SimpleRollPanel = (props: SimpleRollPanelProps) => {
 						onSettled={values => {
 							setRoll(values[0]);
 							setRolling(false);
+							props.onRoll?.(values[0]);
 						}}
 						onReroll={() => setRolling(true)}
 					/>

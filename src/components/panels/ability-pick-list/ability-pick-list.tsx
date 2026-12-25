@@ -36,7 +36,8 @@ export const AbilityPickList = (props: Props) => {
 
 	const getRow = (ability: Ability, source: string) => {
 		// What it costs this hero, as the director will charge it
-		const cost = PlayerRollLogic.getAbilityCost(ability, props.creature);
+		// (the abilities listed already have the hero's customizations)
+		const cost = PlayerRollLogic.getAbilityCost(ability, props.creature, true);
 		return (
 			<button
 				key={ability.id}

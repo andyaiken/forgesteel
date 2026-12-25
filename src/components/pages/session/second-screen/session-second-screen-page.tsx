@@ -3,6 +3,7 @@ import { AppHeader } from '@/components/panels/app-header/app-header';
 import { ErrorBoundary } from '@/components/controls/error-boundary/error-boundary';
 import { PlayerViewContent } from '@/components/panels/player-view-content/player-view-content';
 import { Sourcebook } from '@/models/sourcebook';
+import { TurnBanner } from '@/components/panels/turn-banner/turn-banner';
 import { useSecondScreenClient } from '@/hooks/use-second-screen';
 import { useSession } from '@/contexts/data-context';
 
@@ -26,6 +27,7 @@ export const SessionSecondScreenPage = (props: Props) => {
 				<ErrorBoundary>
 					<div className='session-second-screen-page-content'>
 						<PlayerViewContent session={session} sourcebooks={props.sourcebooks} pings={client.pings} measures={client.measures} />
+						<TurnBanner session={session} />
 					</div>
 				</ErrorBoundary>
 				<AppFooter

@@ -1,0 +1,84 @@
+// What flies between a gain, a counter and a cost. Above the page and its drawers, and below the dice
+.resource-motes-layer {
+	position: fixed;
+	inset: 0;
+	z-index: 2500;
+	pointer-events: none;
+	overflow: hidden;
+
+	> * {
+		position: absolute;
+		// Each is placed by its centre
+		margin: 0;
+		translate: -50% -50%;
+		will-change: transform, opacity;
+	}
+
+	.resource-mote-label {
+		translate: none;
+		// (Across, it's centred on its point as it's added, once its width is known)
+		margin: -0.6em 0 0 -1em;
+		min-width: 2em;
+		text-align: center;
+		white-space: nowrap;
+		font-size: 13px;
+		font-weight: 700;
+		line-height: 1.2;
+		font-variant-numeric: tabular-nums;
+		color: var(--fs-accent);
+		text-shadow: 0 0 6px var(--fs-surface);
+
+		// Malice says what it's for, and crosses the turn button on its way: it carries its own ground to be read against
+		&.malice {
+			padding: 1px 7px;
+			border-radius: 10px;
+			color: var(--malice-token);
+			background: var(--fs-surface);
+			text-shadow: none;
+			box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+
+			html[data-theme='dark'] & {
+				color: var(--malice-token-light);
+			}
+		}
+	}
+
+	.resource-mote {
+		translate: none;
+		margin: -3px 0 0 -3px;
+		width: 6px;
+		height: 6px;
+		border-radius: 50%;
+		background: var(--fs-accent);
+		box-shadow: 0 0 6px 1px var(--fs-accent);
+
+		// A surge is a small crystal
+		&.surge {
+			margin: -5px 0 0 -3.5px;
+			width: 7px;
+			height: 10px;
+			border-radius: 0;
+			box-shadow: none;
+			clip-path: polygon(50% 0, 100% 35%, 50% 100%, 0 35%);
+			background: linear-gradient(115deg, var(--surge-crystal-light) 0 45%, var(--surge-crystal) 45% 100%);
+		}
+
+		// Malice is a small dark shard
+		&.malice {
+			margin: -4px 0 0 -4px;
+			width: 8px;
+			height: 8px;
+			border-radius: 0;
+			box-shadow: none;
+			clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+			background: linear-gradient(135deg, var(--malice-token-light) 0 50%, var(--malice-token) 50% 100%);
+		}
+	}
+}
+
+:root {
+	--surge-crystal: #3aa0c8;
+	--surge-crystal-light: #a6e4f7;
+	--malice-token: #8f1d2c;
+	--malice-token-light: #d9485a;
+}

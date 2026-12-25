@@ -21,6 +21,7 @@ import { HeroClass } from '@/models/class';
 import { HeroHeaderPanel } from '@/components/panels/hero/header/header-panel';
 import { HeroLogic } from '@/logic/hero-logic';
 import { HeroModalType } from '@/enums/hero-modal-type';
+import { HeroSheetStore } from '@/components/panels/hero/hero-sheet-store';
 import { Kit } from '@/models/kit';
 import { Monster } from '@/models/monster';
 import { PlayerRollLogic } from '@/logic/player-roll-logic';
@@ -70,7 +71,20 @@ interface Props {
 
 export const HeroPanel = (props: Props) => {
 	const hero = props.hero;
-	const changeHero = props.onChange;
+	// What the sheet itself changes: the store is told, as it may make what's been paid impossible to take back
+	const changeHero = (changed: Hero) => {
+		HeroSheetStore.changedBySheet(hero, changed);
+		props.onChange(changed);
+	};
+
+	// What's opened from the sheet but drawn elsewhere (an ability's card) gets the hero as they are now from here, and changes them as the sheet does
+	useEffect(() => {
+		HeroSheetStore.setSheet(hero, props.onChange);
+	});
+	const heroID = hero.id;
+	useEffect(() => {
+		return () => HeroSheetStore.clearSheet(heroID);
+	}, [ heroID ]);
 
 	// What changes during a fight (vitals, resources, conditions) is a sidebar on the right if there's room beside the tabs;
 	// otherwise it's a bar along the bottom that opens a drawer
@@ -287,7 +301,8 @@ export const HeroPanel = (props: Props) => {
 
 			switch (filter) {
 				case 'Usable Now':
-					return own.filter(a => PlayerRollLogic.canAffordAbility(a.ability, hero));
+					// These already have the hero's customizations
+					return own.filter(a => PlayerRollLogic.canAffordAbility(a.ability, hero, true));
 				case 'Free Strikes':
 					return [ ...freeStrikes, ...abilities.filter(a => a.ability.type.freeStrike) ];
 				case 'Standard':

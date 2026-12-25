@@ -1,7 +1,7 @@
 import { Ability, AbilitySectionField, AbilitySectionPackage, AbilitySectionRoll, AbilitySectionText } from '@/models/ability';
 import { Alert, Flex, Popover, Space, Tag } from 'antd';
-import { CSSProperties, Fragment, useState } from 'react';
-import { CopyOutlined, ThunderboltFilled, ThunderboltOutlined, WarningFilled } from '@ant-design/icons';
+import { CSSProperties, Fragment, ReactNode, useEffect, useRef, useState } from 'react';
+import { CheckOutlined, CopyOutlined, ThunderboltFilled, ThunderboltOutlined, UndoOutlined, WarningFilled } from '@ant-design/icons';
 import { HeaderTag, HeaderText } from '@/components/controls/header-text/header-text';
 import { Pill, ResourcePill } from '@/components/controls/pill/pill';
 import { AbilityData } from '@/data/ability-data';
@@ -10,6 +10,7 @@ import { AbilityKeyword } from '@/enums/ability-keyword';
 import { AbilityLogic } from '@/logic/ability-logic';
 import { AbilityUsage } from '@/enums/ability-usage';
 import { ButtonGroup } from '@/components/controls/button-group/button-group';
+import { Characteristic } from '@/enums/characteristic';
 import { Collections } from '@/utils/collections';
 import { ConditionType } from '@/enums/condition-type';
 import { ErrorBoundary } from '@/components/controls/error-boundary/error-boundary';
@@ -25,10 +26,26 @@ import { PanelMode } from '@/enums/panel-mode';
 import { PowerRollPanel } from '@/components/panels/power-roll/power-roll-panel';
 import { RollModifierPanel } from '@/components/panels/roll-modifier-panel/roll-modifier-panel';
 import { SheetFormatter } from '@/logic/classic-sheet/sheet-formatter';
+import { getMotion } from '@/utils/motion';
+import { useChangeCount } from '@/hooks/use-change-count';
 import { useClipboard } from '@/hooks/use-clipboard';
 import { useOptions } from '@/contexts/data-context';
 
 import './ability-panel.scss';
+
+// Somewhere to pay for the ability from (a hero's heroic resource, an encounter's malice), and what has been paid so far
+export interface AbilityPay {
+	available: number;
+	canBeNegative?: boolean;
+	// How many times each cost has been paid: 'cost' for the ability's own, and 'field-n' for the nth of its sections
+	paid: Record<string, number>;
+	// For a moment after a paid cost goes back to being unpaid by itself, its button does nothing: a press then was meant to take the payment back
+	settling?: boolean;
+	// How many surges the hero has, to have them spent here too (on extra damage, or a higher potency): those are paid with the keys 'surge-damage' and 'surge-potency'
+	surges?: number;
+	// Pay a cost once more (times is 1) or take one payment back (-1); the element is what was pressed
+	onPay: (key: string, amount: number, times: 1 | -1, element: HTMLElement) => void;
+}
 
 interface Props {
 	ability: Ability;
@@ -41,6 +58,10 @@ interface Props {
 	// Whether the rolled tier came from a critical hit
 	highlightCritical?: boolean;
 	odds?: number[];
+	// Give this to have the power roll's header roll the dice
+	onRoll?: () => void;
+	// Give this to make each cost a button that pays it
+	pay?: AbilityPay;
 	mode?: PanelMode;
 	// How the conditions that affect the ability are shown: each spelled out in a box of its own or, where the card is one of many and they're explained elsewhere on screen, named on one line (and spelled out in each one's tooltip)
 	warnings?: 'full' | 'brief';
@@ -48,6 +69,62 @@ interface Props {
 	layout?: 'card' | 'row';
 	style?: CSSProperties;
 }
+
+interface PayButtonProps {
+	amount: number;
+	repeatable: boolean;
+	isPaid: boolean;
+	canPay: boolean;
+	settling: boolean;
+	// What it says, in place of 'Pay' (or 'Paid') and the amount
+	label?: ReactNode;
+	paidLabel?: ReactNode;
+	// What it does, in place of 'Pay' and the amount
+	title?: string;
+	// Whether it flares when it becomes affordable (it does unless this is false)
+	flare?: boolean;
+	onPress: (element: HTMLElement) => void;
+}
+
+// A cost as a button that pays it. Like a cost that's only shown, it lights up the moment it can be paid: at full it flares, at subtle it fades into its new colour.
+// It's the same button throughout (it may have the focus), so the flare is played on it, not by putting a new one in its place
+const PayButton = (props: PayButtonProps) => {
+	const ref = useRef<HTMLButtonElement>(null);
+	const changes = useChangeCount(props.canPay);
+	useEffect(() => {
+		// Only when it has just become affordable: not when it's shown, and not when a payment is taken back
+		const button = ref.current;
+		const motion = getMotion();
+		if ((changes === 0) || (props.flare === false) || !button || !button.classList.contains('satisfied') || (motion === 'off')) {
+			return;
+		}
+
+		const before = { borderColor: getComputedStyle(button).getPropertyValue('--fs-accent').trim() || 'rgb(30, 91, 184)', backgroundColor: 'rgb(230, 244, 255)', color: 'rgb(9, 88, 217)' };
+		const flare = (motion === 'full') ?
+			button.animate([
+				{ ...before, transform: 'scale(1)', boxShadow: '0 0 0 0 rgba(22, 119, 0, 0.6)', transformOrigin: 'left center' },
+				{ transform: 'scale(1.15)', boxShadow: '0 0 0 0 rgba(22, 119, 0, 0.6)', transformOrigin: 'left center', offset: 0.35 },
+				{ transform: 'scale(1)', boxShadow: '0 0 0 8px rgba(22, 119, 0, 0)', transformOrigin: 'left center' }
+			], { duration: 600, easing: 'ease-out' })
+			:
+			button.animate([ before, {} ], { duration: 300, easing: 'ease-out' });
+		return () => flare.cancel();
+	}, [ changes, props.flare ]);
+
+	return (
+		<button
+			ref={ref}
+			type='button'
+			className={props.isPaid ? 'pill pay-button paid' : props.canPay ? 'pill pay-button satisfied' : 'pill pay-button'}
+			disabled={props.settling || (!props.isPaid && !props.canPay)}
+			aria-pressed={props.repeatable ? undefined : props.isPaid}
+			title={props.title ?? (props.isPaid ? `Paid ${props.amount}: press to take it back` : props.canPay ? `Pay ${props.amount}` : `Not enough to pay ${props.amount}`)}
+			onClick={e => props.onPress(e.currentTarget)}
+		>
+			{props.isPaid ? <><CheckOutlined /> {props.paidLabel ?? <>Paid {props.amount}</>}</> : (props.label ?? <>Pay {props.amount}{props.repeatable ? '+' : null}</>)}
+		</button>
+	);
+};
 
 export const AbilityPanel = (props: Props) => {
 	const [ autoCalc, setAutoCalc ] = useState<boolean>(true);
@@ -211,6 +288,123 @@ export const AbilityPanel = (props: Props) => {
 		));
 	};
 
+	// A cost: a button that pays it, where there's something to pay from.
+	// One that's paid once is taken back by pressing it again; one that can be paid over and over counts up, with a button beside it to take one back
+	const getCostPill = (key: string, amount: number, repeatable: boolean | undefined, satisfied: boolean | undefined, units?: string) => {
+		const pay = props.pay;
+		if (!pay) {
+			return <ResourcePill value={amount} units={units} repeatable={repeatable} satisfied={satisfied} />;
+		}
+
+		const times = pay.paid[key] || 0;
+		const canPay = !!pay.canBeNegative || (pay.available >= amount);
+		const isPaid = !repeatable && (times > 0);
+		return (
+			<span className='ability-pay' onClick={e => e.stopPropagation()}>
+				<PayButton amount={amount} repeatable={!!repeatable} isPaid={isPaid} canPay={canPay} settling={!!pay.settling} onPress={element => pay.onPay(key, amount, isPaid ? -1 : 1, element)} />
+				{
+					repeatable && (times > 0) ?
+						<>
+							<span className='pay-times'>×{times}</span>
+							<button type='button' className='pay-undo' title={`Take back ${amount}`} aria-label={`Take back ${amount}`} onClick={e => pay.onPay(key, amount, -1, e.currentTarget)}>
+								<UndoOutlined />
+							</button>
+						</>
+						: null
+				}
+			</span>
+		);
+	};
+
+	// Surges are spent on the ability's first roll, if it has more than one
+	const firstRoll = props.ability.sections.findIndex(s => s.type === 'roll');
+
+	// What the surges spent on the roll add to it
+	const getSurgeDamage = (hero: Hero) => Math.max(...[ Characteristic.Might, Characteristic.Agility, Characteristic.Reason, Characteristic.Intuition, Characteristic.Presence ].map(ch => HeroLogic.getCharacteristic(hero, ch)));
+	const getSurgesSpent = () => {
+		const pay = props.pay;
+		if (!pay || (pay.surges === undefined) || !props.hero) {
+			return undefined;
+		}
+		const onDamage = pay.paid['surge-damage'] || 0;
+		const onPotency = pay.paid['surge-potency'] || 0;
+		return (onDamage > 0) || (onPotency > 0) ? { damage: onDamage * getSurgeDamage(props.hero), potency: onPotency > 0 ? 1 : 0 } : undefined;
+	};
+
+	// Surges are spent on a roll: one to three for extra damage, each as much as the hero's highest characteristic, or two for a higher potency; either way, for one target
+	const getSurges = (roll: AbilitySectionRoll['roll']) => {
+		const pay = props.pay;
+		if (!pay || (pay.surges === undefined) || !props.hero) {
+			return null;
+		}
+
+		const hero = props.hero;
+		const damage = AbilityLogic.usesDamage(props.ability);
+		const potency = AbilityLogic.usesPotency(roll);
+		const onDamage = pay.paid['surge-damage'] || 0;
+		const onPotency = pay.paid['surge-potency'] || 0;
+		if ((!damage && !potency) || ((pay.surges <= 0) && (onDamage === 0) && (onPotency === 0))) {
+			return null;
+		}
+
+		const each = getSurgeDamage(hero);
+		const effects = [
+			onDamage > 0 ? `+${onDamage * each} damage` : '',
+			onPotency > 0 ? 'potency +1' : ''
+		].filter(e => !!e);
+
+		return (
+			<div className='ability-surges' onClick={e => e.stopPropagation()}>
+				<span className='surges-label'>Surges</span>
+				{
+					damage ?
+						<span className='ability-pay'>
+							<PayButton
+								amount={1}
+								repeatable={true}
+								isPaid={false}
+								canPay={(pay.surges >= 1) && (onDamage < 3)}
+								settling={!!pay.settling}
+								label={<>1: +{each} damage</>}
+								flare={false}
+								title={onDamage >= 3 ? 'No more than 3 surges can be spent on damage' : (pay.surges >= 1) ? `Spend a surge: +${each} damage for one target` : 'No surges to spend'}
+								onPress={element => pay.onPay('surge-damage', 1, 1, element)}
+							/>
+							{
+								onDamage > 0 ?
+									<>
+										<span className='pay-times'>×{onDamage}</span>
+										<button type='button' className='pay-undo' title='Take back a surge' aria-label='Take back a surge' onClick={e => pay.onPay('surge-damage', 1, -1, e.currentTarget)}>
+											<UndoOutlined />
+										</button>
+									</>
+									: null
+							}
+						</span>
+						: null
+				}
+				{
+					potency ?
+						<span className='ability-pay'>
+							<PayButton
+								amount={2}
+								repeatable={false}
+								isPaid={onPotency > 0}
+								canPay={pay.surges >= 2}
+								settling={!!pay.settling}
+								label='2: potency +1'
+								paidLabel='Potency +1'
+								title={onPotency > 0 ? 'Spent 2 surges: press to take them back' : (pay.surges >= 2) ? 'Spend 2 surges: potency +1 for one target' : 'Not enough surges'}
+								onPress={element => pay.onPay('surge-potency', 2, onPotency > 0 ? -1 : 1, element)}
+							/>
+						</span>
+						: null
+				}
+				{effects.length > 0 ? <span className='surges-effect' aria-live='polite'>{effects.join(' and ')} for one target</span> : null}
+			</div>
+		);
+	};
+
 	const getRibbon = () => {
 		if (isSignature) {
 			return (
@@ -221,14 +415,7 @@ export const AbilityPanel = (props: Props) => {
 		const cost = getCost();
 		if (cost > 0) {
 			const resource = props.hero ? Collections.sum(HeroLogic.getHeroicResources(props.hero), r => r.value) : 0;
-			return (
-				<ResourcePill
-					value={cost}
-					units={cost === 1 ? 'pt' : 'pts'}
-					repeatable={props.repeatable ?? props.ability.repeatable}
-					satisfied={props.hero && (cost <= resource)}
-				/>
-			);
+			return getCostPill('cost', cost, props.repeatable ?? props.ability.repeatable, props.hero && (cost <= resource), cost === 1 ? 'pt' : 'pts');
 		}
 
 		return null;
@@ -250,13 +437,7 @@ export const AbilityPanel = (props: Props) => {
 						danger={(section.name === 'Strained') && (resource < 0)}
 						label={section.name}
 						labelTag={
-							section.value ?
-								<ResourcePill
-									value={section.value}
-									repeatable={section.repeatable}
-									satisfied={props.hero && (cost <= resource)}
-								/>
-								: null
+							section.value ? getCostPill(`field-${index}`, section.value, section.repeatable, props.hero && (cost <= resource)) : null
 						}
 						value={<Markdown text={parseText(section.effect)} useSpan={true} />}
 					/>
@@ -264,16 +445,20 @@ export const AbilityPanel = (props: Props) => {
 			}
 			case 'roll': {
 				return (
-					<PowerRollPanel
-						key={index}
-						powerRoll={section.roll}
-						ability={props.ability}
-						creature={props.hero || props.monster}
-						autoCalc={autoCalc}
-						highlightTier={props.highlightTier}
-						highlightCritical={props.highlightCritical}
-						odds={props.odds}
-					/>
+					<Fragment key={index}>
+						<PowerRollPanel
+							powerRoll={section.roll}
+							ability={props.ability}
+							creature={props.hero || props.monster}
+							autoCalc={autoCalc}
+							highlightTier={props.highlightTier}
+							highlightCritical={props.highlightCritical}
+							odds={props.odds}
+							onRoll={props.onRoll}
+							surges={index === firstRoll ? getSurgesSpent() : undefined}
+						/>
+						{index === firstRoll ? getSurges(section.roll) : null}
+					</Fragment>
 				);
 			}
 			case 'package': {

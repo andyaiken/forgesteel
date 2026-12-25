@@ -229,6 +229,16 @@ describe('PlayerRollLogic paying for abilities', () => {
 		const hero = createHero(5);
 		hero.abilityCustomizations.push({ abilityID: 'grab', name: '', description: '', notes: '', costModifier: 1, distanceBonus: 0, damageBonus: 0, characteristic: null });
 		expect(PlayerRollLogic.getAbilityCost(costly, hero)).toBe(4);
+		// An ability that already has the customization (as the hero's own list of abilities does) isn't changed by it again
+		const customized = HeroLogic.applyAbilityCustomization(hero, costly);
+		expect(PlayerRollLogic.getAbilityCost(customized, hero, true)).toBe(4);
+		expect(PlayerRollLogic.canAffordAbility(customized, createHero(4), true)).toBe(true);
+		expect(PlayerRollLogic.payForAbility(customized, hero, true)!.cost.amount).toBe(4);
+
+		// A hero's usable abilities all have their customizations, their free strikes too
+		hero.abilityCustomizations.push({ abilityID: AbilityData.freeStrikeMelee.id, name: '', description: '', notes: '', costModifier: 2, distanceBonus: 0, damageBonus: 0, characteristic: null });
+		const strike = PlayerRollLogic.getUsableAbilities(hero, []).map(a => a.ability).find(a => a.id === AbilityData.freeStrikeMelee.id)!;
+		expect(PlayerRollLogic.getAbilityCost(strike, hero, true)).toBe(PlayerRollLogic.getAbilityCost(AbilityData.freeStrikeMelee, hero));
 
 		hero.class!.featuresByLevel[0].features.push(FactoryLogic.feature.createAbilityCost({ id: 'cheaper', keywords: [], modifier: -10 }));
 		expect(PlayerRollLogic.getAbilityCost(costly, hero)).toBe(1);

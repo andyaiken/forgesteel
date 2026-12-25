@@ -58,6 +58,14 @@ $roles: (
 			filter: grayscale(1);
 		}
 
+		// The letters are centred by their own height (capitals, from their tops to the line they stand on), not by the font's line,
+		// which has room below for descenders that capitals don't have: that left them sitting low
+		.monogram {
+			display: block;
+			line-height: 1;
+			text-box: trim-both cap alphabetic;
+		}
+
 		.portrait {
 			aspect-ratio: 1/1;
 			width: 100%;

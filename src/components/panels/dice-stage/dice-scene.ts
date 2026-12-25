@@ -1,10 +1,15 @@
-import { BufferGeometry, CanvasTexture, CircleGeometry, Color, DirectionalLight, DoubleSide, Float32BufferAttribute, Group, HemisphereLight, Material, MathUtils, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, Object3D, OrthographicCamera, PCFShadowMap, PMREMGenerator, PlaneGeometry, Points, PointsMaterial, Quaternion, Raycaster, RingGeometry, SRGBColorSpace, Scene, ShadowMaterial, Sprite, SpriteMaterial, Texture, Vector2, Vector3, WebGLRenderer } from 'three';
+import { BufferGeometry, CanvasTexture, Color, DataTexture, DirectionalLight, DoubleSide, Float32BufferAttribute, Group, HemisphereLight, LinearFilter, LinearMipmapLinearFilter, MathUtils, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, Object3D, OrthographicCamera, PCFShadowMap, PMREMGenerator, PlaneGeometry, Points, PointsMaterial, Quaternion, Raycaster, RepeatWrapping, RingGeometry, SRGBColorSpace, Scene, ShadowMaterial, Sprite, SpriteMaterial, Texture, Vector2, Vector3, WebGLRenderer } from 'three';
 import { DiceLogic, DiceSimulation, DieDefinition, DieTrack, TrayBounds } from '@/logic/dice-logic';
+import { ExitRun, ExitStage, LeavingDie, easeIn, easeOut, span, standSquare } from '@/components/panels/dice-stage/dice-exit-tools';
+import { GemCut, GemLight, GemMaterial, GemStone, cutGem } from '@/components/panels/dice-stage/dice-gem';
 import { DiceExit } from '@/components/panels/dice-stage/dice-exits';
 import { DieResult } from '@/models/die-result';
 import { DieType } from '@/enums/die-type';
 import { Random } from '@/utils/random';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { startMelt } from '@/components/panels/dice-stage/dice-exit-melt';
+import { startPortal } from '@/components/panels/dice-stage/dice-exit-portal';
+import { startSmoke } from '@/components/panels/dice-stage/dice-exit-smoke';
 
 // The three.js side of the dice stage.
 // This module (and three.js and cannon-es with it) is only loaded when dice are first rolled.
@@ -29,7 +34,7 @@ const PIXELS_PER_UNIT = 62;
 const DIE_TOP_HEIGHT = 1.3;
 const WALL_MARGIN = 0.05;
 
-interface DieStyle {
+export interface DieStyle {
 	name: string;
 	face: string;
 	ink: string;
@@ -41,9 +46,11 @@ interface DieStyle {
 	surface?: DieSurface;
 	// Markings in the material itself, drawn under the numbers: flecks or veins, in these colours
 	pattern?: { type: 'flecks' | 'veins', colors: string[] };
+	// The stone it's cut from, if it's a gemstone: a clear one that's looked into, not a surface that's looked at
+	gem?: GemStone;
 }
 
-interface DieSurface {
+export interface DieSurface {
 	roughness: number;
 	metalness: number;
 	clearcoat: number;
@@ -60,7 +67,7 @@ interface DieSurface {
 const PLASTIC: DieSurface = { roughness: 0.45, metalness: 0, clearcoat: 0.6, clearcoatRoughness: 0.3 };
 const METAL: DieSurface = { roughness: 0.3, metalness: 1, clearcoat: 0, clearcoatRoughness: 0, inkRoughness: 0.6, inkMetalness: 0, reflection: 1.25 };
 const STONE: DieSurface = { roughness: 0.9, metalness: 0, clearcoat: 0.05, clearcoatRoughness: 0.8 };
-const GEM: DieSurface = { roughness: 0.08, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.03, reflection: 0.3, seeThrough: true };
+const GEM: DieSurface = { roughness: 0.08, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.03, inkRoughness: 0.5, inkMetalness: 0, seeThrough: true };
 const GLASS: DieSurface = { roughness: 0.05, metalness: 0, clearcoat: 0.6, clearcoatRoughness: 0.05, reflection: 0.22, seeThrough: true };
 
 // What the dice look like they're made of
@@ -69,34 +76,11 @@ export type DiceLook = 'plastic' | 'metal' | 'stone' | 'gem' | 'glass';
 // How the dice mark a result when they come to rest: 'high' is a top result, 'crit' a critical hit
 export type DiceFlourish = 'high' | 'crit';
 
-// A die on its way out
-interface LeavingDie {
-	mesh: Mesh;
-	// Its own material, which can be faded without changing any other die
-	material: MeshPhysicalMaterial;
-	definition: DieDefinition;
-	scale: number;
-	// Its colours, for what it turns into
-	face: Color;
-	ink: Color;
-}
-
-// An exit, once it's been set up: how long it takes, and what it looks like at each moment (k runs from 0 to 1; dt is the seconds since the last moment)
-interface ExitRun {
-	duration: number;
-	update: (k: number, dt: number) => void;
-}
-
 const toColor = (style: string) => {
 	// A colour that's partly see-through is drawn here without that
 	const parts = /^rgba\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/.exec(style);
 	return new Color(parts ? `rgb(${parts[1]}, ${parts[2]}, ${parts[3]})` : style);
 };
-
-// How far along a stretch of an exit things are: 0 before it, 1 after it
-const span = (k: number, from: number, to: number) => Math.min(Math.max((k - from) / (to - from), 0), 1);
-const easeOut = (t: number) => 1 - ((1 - t) ** 3);
-const easeIn = (t: number) => t ** 3;
 
 const UP = new Vector3(0, 1, 0);
 const randomVector = () => new Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5);
@@ -113,10 +97,12 @@ const getShards = (geometry: BufferGeometry): Shard[] => {
 	const normal = geometry.getAttribute('normal');
 	const uv = geometry.getAttribute('uv');
 
-	// The geometry isn't indexed, and every corner of a face has the face's normal: the triangles with the same normal are one face
+	// The geometry isn't indexed, and every corner of a face has the face's normal: the triangles with the same normal are one face.
+	// A die that's cut with more facets than it has faces says which piece each one is part of
+	const piece = geometry.getAttribute('piece');
 	const faces = new Map<string, number[]>();
 	for (let n = 0; n < position.count; n += 3) {
-		const key = [ normal.getX(n), normal.getY(n), normal.getZ(n) ].map(v => v.toFixed(2)).join(' ');
+		const key = piece ? piece.getX(n).toString() : [ normal.getX(n), normal.getY(n), normal.getZ(n) ].map(v => v.toFixed(2)).join(' ');
 		faces.set(key, [ ...(faces.get(key) || []), n, n + 1, n + 2 ]);
 	}
 
@@ -129,12 +115,22 @@ const getShards = (geometry: BufferGeometry): Shard[] => {
 		shard.setAttribute('position', new Float32BufferAttribute(corners.flatMap(n => [ position.getX(n) - centre.x, position.getY(n) - centre.y, position.getZ(n) - centre.z ]), 3));
 		shard.setAttribute('normal', new Float32BufferAttribute(corners.flatMap(n => [ normal.getX(n), normal.getY(n), normal.getZ(n) ]), 3));
 		shard.setAttribute('uv', new Float32BufferAttribute(corners.flatMap(n => [ uv.getX(n), uv.getY(n) ]), 2));
+		// Whatever else the die's material is told about each corner, the piece's corners keep
+		Object.entries(geometry.attributes).forEach(([ name, attribute ]) => {
+			if (!shard.hasAttribute(name)) {
+				shard.setAttribute(name, new Float32BufferAttribute(corners.flatMap(n => Array.from({ length: attribute.itemSize }, (_, part) => attribute.getComponent(n, part))), attribute.itemSize));
+			}
+		});
 
 		return { geometry: shard, centre: centre, normal: new Vector3().fromBufferAttribute(normal, corners[0]) };
 	});
 };
 
 const CRIT_GOLD = '#ffc53d';
+
+// The colours of the page the dice lie on, which a gemstone shows through itself
+const PAGE = 'rgb(250, 250, 251)';
+const PAGE_ON_DARK = 'rgb(30, 32, 36)';
 
 const DARK_DIE: DieStyle = { name: 'dark', face: '#1c1c1e', ink: '#f4f4f4', rim: 'rgba(255, 255, 255, 0.1)' };
 const LIGHT_DIE: DieStyle = { name: 'light', face: '#e4e4e4', ink: '#141414', rim: 'rgba(0, 0, 0, 0.15)' };
@@ -151,8 +147,8 @@ const LOOKS: Record<Exclude<DiceLook, 'plastic'>, [ DieStyle, DieStyle ]> = {
 		{ name: 'light-marble', face: '#ece8df', ink: '#1d1c1a', rim: 'rgba(0, 0, 0, 0.16)', surface: STONE, pattern: { type: 'veins', colors: [ 'rgba(120, 118, 112, 0.55)', 'rgba(160, 150, 135, 0.4)' ] } }
 	],
 	gem: [
-		{ name: 'dark-ruby', face: 'rgba(132, 6, 36, 0.95)', ink: '#ffffff', rim: 'rgba(255, 190, 205, 0.75)', surface: GEM },
-		{ name: 'dark-sapphire', face: 'rgba(14, 46, 140, 0.95)', ink: '#ffffff', rim: 'rgba(190, 215, 255, 0.75)', surface: GEM }
+		{ name: 'dark-ruby', face: '#c4123c', ink: '#ffffff', rim: 'transparent', surface: GEM, gem: { across: [ 0.9, 0.06, 0.1 ], along: [ 0.9, 0.03, 0.2 ] } },
+		{ name: 'dark-sapphire', face: '#1844d0', ink: '#ffffff', rim: 'transparent', surface: GEM, gem: { across: [ 0.05, 0.42, 0.9 ], along: [ 0.19, 0.12, 0.9 ] } }
 	],
 	glass: [
 		{ name: 'dark-smoke', face: 'rgba(38, 46, 60, 0.72)', ink: '#ffffff', rim: 'rgba(255, 255, 255, 0.8)', surface: GLASS },
@@ -214,6 +210,8 @@ interface ActiveDie {
 	style: DieStyle;
 	// Its style when it isn't marking a result
 	plain: DieStyle;
+	// The light it lets through onto the table, if it's a gemstone
+	light?: GemLight;
 }
 
 // A die's style while it marks a result. A critical hit turns its numbers and edges gold, and they stay lit; a top result is a flash of light from the whole die
@@ -327,6 +325,8 @@ export class DiceScene {
 	private readonly sun: DirectionalLight;
 	private readonly resizeObserver: ResizeObserver;
 	private readonly geometries = new Map<DieType, BufferGeometry>();
+	// The dice as they're cut when they're gemstones
+	private readonly cuts = new Map<DieType, GemCut>();
 	private readonly materials = new Map<string, MeshPhysicalMaterial>();
 	// The materials that have been made ready to draw ahead of being needed
 	private readonly warmed = new Set<string>();
@@ -357,10 +357,16 @@ export class DiceScene {
 	// Dice on their way out: no longer the dice on the table, but still drawn until they've gone
 	private leaving: { remove: () => void } | null = null;
 	private leaveFrameID = 0;
-	private readonly shards = new Map<DieType, Shard[]>();
+	private readonly shards = new Map<BufferGeometry, Shard[]>();
 	private softDot: CanvasTexture | null = null;
+	private noise: DataTexture | null = null;
 	// How dark the dice's shadows are
 	private shadow = 0.32;
+	// What the dice on the table look like they're made of
+	private look: DiceLook = 'plastic';
+	private spentLights: GemLight[] = [];
+	// Whether the page they were thrown onto is dark
+	private onDark = false;
 
 	// Called with the values the dice show, each time they come to rest
 	onSettled: ((values: number[]) => void) | null = null;
@@ -418,8 +424,7 @@ export class DiceScene {
 		cancelAnimationFrame(this.frameID);
 		this.endLeave();
 		this.endFlourish();
-		this.dice.forEach(d => this.scene.remove(d.mesh));
-		this.dice = [];
+		this.removeDice();
 		if (this.hovered !== -1) {
 			document.body.style.cursor = '';
 		}
@@ -438,7 +443,9 @@ export class DiceScene {
 		const simulation = DiceLogic.simulate(dice, this.getTrayBounds(), Math.random, from ? { x: from.x, z: from.z } : undefined);
 		this.simulation = simulation;
 		const onDark = document.documentElement.getAttribute('data-theme') === 'dark';
+		this.onDark = onDark;
 		const look = options.look || 'plastic';
+		this.look = look;
 		// A die that's seen through lets light through too
 		this.shadow = (look === 'glass') ? 0.2 : (look === 'gem') ? 0.27 : 0.32;
 		this.floor.material.opacity = this.shadow;
@@ -446,15 +453,21 @@ export class DiceScene {
 			// In a pair, the second die is light so the two can be told apart
 			const second = (simulation.tracks.length === 2) && (n === 1);
 			const style = (look === 'plastic') ? (second ? LIGHT_DIE : onDark ? DARK_DIE_ON_DARK : DARK_DIE) : LOOKS[look][second ? 1 : 0];
-			const mesh = new Mesh(this.getGeometry(track.definition), this.getMaterial(track.definition, style));
+			const mesh = new Mesh(this.getGeometry(track.definition, style), this.getMaterial(track.definition, style));
 			mesh.castShadow = true;
 			this.scene.add(mesh);
+
+			const light = style.gem ? new GemLight(mesh, this.getCut(track.definition), style.gem, this.getSunDirection(), onDark) : undefined;
+			if (light) {
+				this.scene.add(light);
+			}
 
 			return {
 				track: track,
 				mesh: mesh,
 				style: style,
-				plain: style
+				plain: style,
+				light: light
 			};
 		});
 
@@ -473,7 +486,7 @@ export class DiceScene {
 		this.dice.forEach(die => {
 			kinds.forEach(kind => {
 				const style = getFlourishStyle(die.plain, kind);
-				const key = `${die.track.definition.type}-${style.name}`;
+				const key = this.getMaterialKey(die.track.definition, style);
 				if (this.warmed.has(key)) {
 					return;
 				}
@@ -534,8 +547,7 @@ export class DiceScene {
 		this.frameID = 0;
 		this.endLeave();
 		this.endFlourish();
-		this.dice.forEach(d => this.scene.remove(d.mesh));
-		this.dice = [];
+		this.removeDice();
 		this.simulation = null;
 		this.settled = false;
 		if (this.hovered !== -1) {
@@ -560,6 +572,8 @@ export class DiceScene {
 
 		this.endLeave();
 		this.setHovered(-1);
+		// The pointer may have been over a die that could be rerolled
+		document.body.style.cursor = '';
 
 		// The dice are drawn as they are now (gold, if they are) while they go, each with a material of its own that can fade
 		const flashing = this.flourishing === 'high';
@@ -568,18 +582,24 @@ export class DiceScene {
 			material.transparent = true;
 			if (flashing) {
 				// A flash that's still dying away isn't taken with them
-				material.emissiveIntensity = 0;
+				this.setGlowOf(material, die.style, 0);
 			}
 			die.mesh.material = material;
 			return {
 				mesh: die.mesh,
 				material: material,
 				definition: die.track.definition,
+				geometry: die.mesh.geometry,
 				scale: die.mesh.scale.x,
 				face: toColor(die.style.face),
-				ink: toColor(die.style.ink)
+				ink: toColor(die.style.ink),
+				look: this.look,
+				style: die.style
 			};
 		});
+
+		// The light that gemstones let through onto the table goes as their shadows do
+		const lights = this.dice.flatMap(die => die.light ? [ die.light ] : []);
 
 		// They're no longer the dice on the table
 		cancelAnimationFrame(this.frameID);
@@ -594,8 +614,8 @@ export class DiceScene {
 		this.hovered = -1;
 
 		// Whatever an exit adds to the scene is taken out of it, and whatever it makes is thrown away, when it ends
-		const added: Object3D[] = dice.map(die => die.mesh);
-		const made: { dispose: () => void }[] = dice.map(die => die.material);
+		const added: Object3D[] = [ ...dice.map(die => die.mesh), ...lights ];
+		const made: { dispose: () => void }[] = [ ...dice.map(die => die.material), ...lights.map(light => ({ dispose: () => this.spentLights.push(light) })) ];
 		this.leaving = {
 			remove: () => {
 				added.forEach(object => object.removeFromParent());
@@ -604,7 +624,7 @@ export class DiceScene {
 			}
 		};
 
-		const run = this.startExit((motion === 'full') ? exit : 'fade', dice, added, made);
+		const run = this.startExit((motion === 'full') ? exit : 'fade', dice, lights, added, made);
 		// The first drawing can take a while, as what's new in it has to be made ready: the clock starts with the one after
 		let start: number | null = null;
 		let last = 0;
@@ -631,7 +651,7 @@ export class DiceScene {
 		step(performance.now(), true);
 	};
 
-	private startExit = (exit: DiceExit, dice: LeavingDie[], added: Object3D[], made: { dispose: () => void }[]): ExitRun => {
+	private startExit = (exit: DiceExit, dice: LeavingDie[], lights: GemLight[], added: Object3D[], made: { dispose: () => void }[]): ExitRun => {
 		const add = <T extends Object3D>(object: T, parent: Object3D = this.scene) => {
 			parent.add(object);
 			if (parent === this.scene) {
@@ -639,37 +659,64 @@ export class DiceScene {
 			}
 			return object;
 		};
-		const make = <T extends Material>(material: T) => {
-			made.push(material);
-			return material;
+		const keep = <T extends { dispose: () => void }>(thing: T) => {
+			made.push(thing);
+			return thing;
 		};
-		const setShadow = (amount: number) => this.floor.material.opacity = this.shadow * Math.min(Math.max(amount, 0), 1);
-		const onDark = document.documentElement.getAttribute('data-theme') === 'dark';
+		// The light that gemstones let through goes with the shadows, unless the stones break up: then it's gone almost at once
+		let broken = false;
+		const setLights = (amount: number) => lights.forEach(light => light.setStrength(amount));
+		// A gemstone's pieces are splinters of it: it turns into them in the moment it breaks
+		const setBroken = (amount: number) => dice.forEach(die => {
+			if (die.material instanceof GemMaterial) {
+				die.material.setBroken(amount);
+			}
+		});
+		const setShadow = (amount: number) => {
+			this.floor.material.opacity = this.shadow * Math.min(Math.max(amount, 0), 1);
+			if (!broken) {
+				setLights(amount);
+			}
+		};
+
+		// What the exits that have files of their own are given to work with
+		const far = this.toTable({ x: -1, y: 1 }, 0);
+		const near = this.toTable({ x: 1, y: -1 }, 0);
+		const stage: ExitStage = {
+			dice: dice,
+			scene: this.scene,
+			camera: this.camera,
+			renderer: this.renderer,
+			sunDirection: this.getSunDirection(),
+			onDark: document.documentElement.getAttribute('data-theme') === 'dark',
+			view: { minX: far.x, maxX: near.x, minZ: far.z, maxZ: near.z },
+			pixelsPerUnit: PIXELS_PER_UNIT,
+			add: add,
+			keep: keep,
+			setShadow: setShadow,
+			getSoftDot: this.getSoftDot,
+			getNoise: this.getNoise,
+			getEnvironment: this.getEnvironment
+		};
 
 		// A die's faces as separate pieces, in a group that stands where the die did
 		const breakUp = (die: LeavingDie) => {
-			let shards = this.shards.get(die.definition.type);
+			let shards = this.shards.get(die.geometry);
 			if (!shards) {
-				shards = getShards(this.getGeometry(die.definition));
-				this.shards.set(die.definition.type, shards);
+				shards = getShards(die.geometry);
+				this.shards.set(die.geometry, shards);
 			}
 
 			die.material.side = DoubleSide;
+			// A gem only casts a shadow from its far side while it's whole; a piece of one is a sheet, and has to cast from both
+			die.material.shadowSide = DoubleSide;
+			broken = true;
 			const group = add(new Group());
 			group.position.copy(die.mesh.position);
 			group.quaternion.copy(die.mesh.quaternion);
 			group.scale.copy(die.mesh.scale);
 			die.mesh.removeFromParent();
 			return { group: group, shards: shards, toLocal: die.mesh.quaternion.clone().invert() };
-		};
-
-		// A die inside a group that stands square to the table, so that it can be squashed and stretched along the table and not along its own faces
-		const standSquare = (die: LeavingDie) => {
-			const group = add(new Group());
-			group.position.copy(die.mesh.position);
-			die.mesh.position.set(0, 0, 0);
-			group.add(die.mesh);
-			return group;
 		};
 
 		switch (exit) {
@@ -726,6 +773,8 @@ export class DiceScene {
 						// The pieces are whole for a moment, then fade as they fly
 						dice.forEach(die => die.material.opacity = Math.min(1, (1 - k) / 0.55));
 						setShadow((1 - k) / 0.55);
+						setLights(1 - span(k, 0, 0.1));
+						setBroken(span(k, 0, 0.12));
 					}
 				};
 			}
@@ -760,72 +809,15 @@ export class DiceScene {
 						});
 						dice.forEach(die => die.material.opacity = 1 - span(k, 0.6, 1));
 						setShadow(1 - span(k, 0.5, 1));
+						setLights(1 - span(k, 0, 0.1));
+						setBroken(0.01 + (0.3 * span(k, 0.02, 0.1)));
 					}
 				};
 			}
-			case 'smoke': {
-				// It's gone in a blink, and a puff of smoke spreads and thins where it was
-				const dot = this.getSoftDot();
-				const puffs = dice.flatMap(die => Array.from({ length: 9 }, () => {
-					const material = make(new SpriteMaterial({ map: dot, color: onDark ? '#c9ced6' : '#7d838c', transparent: true, opacity: 0, depthWrite: false }));
-					const sprite = add(new Sprite(material));
-					const from = die.mesh.position.clone().add(new Vector3((Math.random() - 0.5) * 0.5, 0.8, (Math.random() - 0.5) * 0.5));
-					sprite.position.copy(from);
-					return {
-						sprite: sprite,
-						material: material,
-						from: from,
-						drift: new Vector3((Math.random() - 0.5) * 2.2, 0, -0.4 - (Math.random() * 1.6)),
-						size: 0.9 + (Math.random() * 0.9),
-						delay: Math.random() * 0.15
-					};
-				}));
-				return {
-					duration: 0.9,
-					update: k => {
-						dice.forEach(die => {
-							die.mesh.scale.setScalar(die.scale * Math.max(1 - span(k, 0, 0.14), 0.001));
-							die.material.opacity = 1 - span(k, 0.04, 0.14);
-						});
-						puffs.forEach(puff => {
-							const t = span(k, puff.delay, 1);
-							puff.sprite.position.copy(puff.from).addScaledVector(puff.drift, easeOut(t));
-							puff.sprite.scale.setScalar(puff.size * (0.7 + (2.1 * easeOut(t))));
-							puff.material.opacity = 0.7 * span(k, 0, 0.1) * (1 - t);
-						});
-						setShadow(1 - span(k, 0, 0.14));
-					}
-				};
-			}
-			case 'melt': {
-				// It sinks into a puddle of itself, which runs down and off the bottom of the screen
-				const puddleGeometry = new CircleGeometry(1, 48);
-				made.push(puddleGeometry);
-				const puddles = dice.map(die => {
-					const at = die.mesh.position.clone();
-					const puddle = add(new Mesh(puddleGeometry, make(new MeshBasicMaterial({ color: die.face.clone().lerp(new Color('#808080'), 0.15), transparent: true, depthWrite: false }))));
-					puddle.rotation.x = -Math.PI / 2;
-					puddle.position.set(at.x, 0.03, at.z);
-					puddle.scale.setScalar(0.001);
-					return { group: standSquare(die), die: die, puddle: puddle, z: at.z, late: Math.random() * 0.12 };
-				});
-				return {
-					duration: 1.3,
-					update: k => {
-						puddles.forEach(p => {
-							const slump = easeOut(span(k, 0, 0.42));
-							const run = easeIn(span(k, 0.38 + p.late, 1));
-							// The die spreads as it sinks, and is gone into the puddle
-							p.group.scale.set((1 + (0.5 * slump)) * (1 - (0.7 * span(k, 0.15, 0.42))), Math.max(1 - slump, 0.02), (1 + (0.5 * slump)) * (1 - (0.7 * span(k, 0.15, 0.42))));
-							p.die.material.opacity = 1 - span(k, 0.22, 0.42);
-							// The puddle is flat on the table: its second axis runs down the screen
-							p.puddle.scale.set(Math.max(1.35 * slump * (1 - (0.6 * run)), 0.001), Math.max(1.35 * slump * (1 + (3 * run)), 0.001), 1);
-							p.puddle.position.z = p.z + (28 * run);
-						});
-						setShadow(1 - span(k, 0, 0.3));
-					}
-				};
-			}
+			case 'smoke':
+				return startSmoke(stage);
+			case 'melt':
+				return startMelt(stage);
 			case 'teleport': {
 				// It's drawn up into a line of light, which goes with a flash
 				const dot = this.getSoftDot();
@@ -833,10 +825,10 @@ export class DiceScene {
 					die.material.emissiveMap = null;
 					die.material.emissive.set('#bfe4ff');
 					die.material.needsUpdate = true;
-					const material = make(new SpriteMaterial({ map: dot, color: '#dff2ff', transparent: true, opacity: 0, depthWrite: false }));
+					const material = keep(new SpriteMaterial({ map: dot, color: '#dff2ff', transparent: true, opacity: 0, depthWrite: false }));
 					const flash = add(new Sprite(material));
 					flash.position.copy(die.mesh.position).setY(2);
-					return { group: standSquare(die), die: die, flash: flash, material: material };
+					return { group: standSquare(stage, die), die: die, flash: flash, material: material };
 				});
 				return {
 					duration: 0.55,
@@ -855,60 +847,13 @@ export class DiceScene {
 					}
 				};
 			}
-			case 'portal': {
-				// A ring of sparks opens under it, it drops away through the hole, and the ring closes
-				const ringGeometry = new RingGeometry(1.08, 1.24, 64);
-				const holeGeometry = new CircleGeometry(1.08, 64);
-				made.push(ringGeometry, holeGeometry);
-				const portals = dice.map(die => {
-					const at = die.mesh.position;
-					const ring = add(new Mesh(ringGeometry, make(new MeshBasicMaterial({ color: '#ff8a1e', transparent: true, depthWrite: false }))));
-					const hole = add(new Mesh(holeGeometry, make(new MeshBasicMaterial({ color: '#150a02', transparent: true, opacity: 0.9, depthWrite: false }))));
-					ring.rotation.x = -Math.PI / 2;
-					hole.rotation.x = -Math.PI / 2;
-					ring.position.set(at.x, 0.05, at.z);
-					hole.position.set(at.x, 0.04, at.z);
-
-					const count = 70;
-					const sparkGeometry = new BufferGeometry();
-					sparkGeometry.setAttribute('position', new Float32BufferAttribute(new Float32Array(count * 3), 3));
-					made.push(sparkGeometry);
-					const sparks = add(new Points(sparkGeometry, make(new PointsMaterial({ color: '#ffc46b', size: 3, sizeAttenuation: false, transparent: true, depthWrite: false }))));
-					sparks.position.set(at.x, 0.06, at.z);
-					return { die: die, ring: ring, hole: hole, sparks: sparks, count: count };
-				});
-				return {
-					duration: 1.25,
-					update: (k, dt) => {
-						const open = easeOut(span(k, 0, 0.25)) * (1 - easeIn(span(k, 0.78, 1)));
-						const fall = easeIn(span(k, 0.28, 0.68));
-						portals.forEach(portal => {
-							portal.ring.scale.setScalar(Math.max(open, 0.001));
-							portal.hole.scale.setScalar(Math.max(open, 0.001));
-							portal.ring.rotation.z += dt * 5;
-
-							// Sparks fly off the rim, a new lot each moment
-							const position = portal.sparks.geometry.getAttribute('position');
-							for (let n = 0; n < portal.count; ++n) {
-								const angle = Math.random() * Math.PI * 2;
-								const radius = open * (1.1 + ((Math.random() ** 2) * 0.6));
-								position.setXYZ(n, Math.cos(angle) * radius, 0, Math.sin(angle) * radius);
-							}
-							position.needsUpdate = true;
-
-							portal.die.mesh.scale.setScalar(portal.die.scale * Math.max(1 - fall, 0.001));
-							portal.die.mesh.rotateOnWorldAxis(UP, dt * 9 * fall);
-							portal.die.material.color.setScalar(1 - (0.75 * fall));
-						});
-						setShadow(1 - span(k, 0.05, 0.3));
-					}
-				};
-			}
+			case 'portal':
+				return startPortal(stage);
 			case 'mist': {
 				// It turns to a mist of specks, which the wind takes
 				const clouds = dice.map(die => {
 					die.mesh.updateMatrixWorld();
-					const corners = this.getGeometry(die.definition).getAttribute('position');
+					const corners = die.geometry.getAttribute('position');
 					const count = 420;
 					const positions = new Float32Array(count * 3);
 					const colors = new Float32Array(count * 3);
@@ -931,11 +876,10 @@ export class DiceScene {
 							delay: 0.35 * Math.min(Math.max((point.x - die.mesh.position.x + 0.8) / 1.6, 0), 1) * Math.random()
 						};
 					});
-					const geometry = new BufferGeometry();
+					const geometry = keep(new BufferGeometry());
 					geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
 					geometry.setAttribute('color', new Float32BufferAttribute(colors, 3));
-					made.push(geometry);
-					const material = make(new PointsMaterial({ size: 3.2, sizeAttenuation: false, vertexColors: true, transparent: true, depthWrite: false }));
+					const material = keep(new PointsMaterial({ size: 3.2, sizeAttenuation: false, vertexColors: true, transparent: true, depthWrite: false }));
 					add(new Points(geometry, material));
 					return { die: die, geometry: geometry, material: material, specks: specks };
 				});
@@ -981,6 +925,28 @@ export class DiceScene {
 		}
 
 		return this.softDot;
+	};
+
+	// Random values that tile, for whatever is uneven: smoke, fire, the edge of a puddle. Each of its four channels is a pattern of its own
+	private getNoise = () => {
+		if (!this.noise) {
+			const size = 256;
+			const data = new Uint8Array(size * size * 4);
+			// The same values every time
+			const rand = seeded(2718);
+			for (let n = 0; n < data.length; ++n) {
+				data[n] = Math.floor(rand() * 256);
+			}
+			this.noise = new DataTexture(data, size, size);
+			this.noise.wrapS = RepeatWrapping;
+			this.noise.wrapT = RepeatWrapping;
+			this.noise.magFilter = LinearFilter;
+			this.noise.minFilter = LinearMipmapLinearFilter;
+			this.noise.generateMipmaps = true;
+			this.noise.needsUpdate = true;
+		}
+
+		return this.noise;
 	};
 
 	// Has the dice (which have come to rest) mark their result. A top result is a flash of light and a small swell;
@@ -1067,7 +1033,8 @@ export class DiceScene {
 	// Brings dice that are in the air straight to rest
 	finish = () => {
 		if (this.simulation && !this.settled) {
-			this.startTime = performance.now() - (this.simulation.duration * 1000);
+			// Not a time worked out from how long the throw lasts: sums like that can come out a hair short, and the dice would be in the air for one frame more
+			this.startTime = -Infinity;
 		}
 	};
 
@@ -1085,11 +1052,16 @@ export class DiceScene {
 		this.ringGeometry?.dispose();
 		this.shards.forEach(shards => shards.forEach(shard => shard.geometry.dispose()));
 		this.softDot?.dispose();
+		this.noise?.dispose();
+		this.spentLights.forEach(light => light.dispose());
+		this.spentLights = [];
 		this.resizeObserver.disconnect();
 		window.removeEventListener('pointermove', this.onPointerMove);
 		window.removeEventListener('click', this.onClick, true);
 
+		this.dice.forEach(die => die.light?.dispose());
 		this.geometries.forEach(g => g.dispose());
+		this.cuts.forEach(cut => cut.geometry.dispose());
 		this.environment?.dispose();
 		this.materials.forEach(m => {
 			m.map?.dispose();
@@ -1116,7 +1088,8 @@ export class DiceScene {
 		this.settled = false;
 
 		const now = performance.now();
-		this.startTime = this.animate ? now : now - (simulation.duration * 1000);
+		// Dice that aren't shown being thrown are at rest from the first frame
+		this.startTime = this.animate ? now : -Infinity;
 		this.frame(now);
 	};
 
@@ -1151,9 +1124,29 @@ export class DiceScene {
 
 	private setGlow = (level: number) => {
 		this.glowLevel = level;
+		this.dice.forEach(die => this.setGlowOf(die.mesh.material as MeshPhysicalMaterial, die.style, die.style.glow ? level : 0));
+	};
+
+	// A die gives off light by glowing. A gemstone that's to give off light from all of itself blazes instead: there's more of the light that's seen inside it
+	private setGlowOf = (material: MeshPhysicalMaterial, style: DieStyle, level: number) => {
+		if ((material instanceof GemMaterial) && (style.glow?.from === 'die')) {
+			material.setFlash(level);
+			material.emissiveIntensity = 0;
+		} else {
+			material.emissiveIntensity = level;
+		}
+	};
+
+	// Takes the dice on the table out of the scene (it doesn't draw)
+	private removeDice = () => {
 		this.dice.forEach(die => {
-			(die.mesh.material as MeshPhysicalMaterial).emissiveIntensity = die.style.glow ? level : 0;
+			this.scene.remove(die.mesh);
+			if (die.light) {
+				this.scene.remove(die.light);
+				this.spentLights.push(die.light);
+			}
 		});
+		this.dice = [];
 	};
 
 	// Removes dice that are on their way out, at once (it doesn't draw)
@@ -1182,7 +1175,7 @@ export class DiceScene {
 			this.glowLevel = 0;
 			this.dice.forEach((die, n) => {
 				die.style = die.plain;
-				const style = (n === this.hovered) ? { ...die.style, name: `${die.style.name}-highlight`, rim: this.accent } : die.style;
+				const style = (n === this.hovered) ? this.getHighlightStyle(die.style) : die.style;
 				die.mesh.material = this.getMaterial(die.track.definition, style);
 				die.mesh.scale.setScalar(1);
 			});
@@ -1206,6 +1199,12 @@ export class DiceScene {
 		return hit ? this.dice.findIndex(d => d.mesh === hit.object) : -1;
 	};
 
+	// A die's style when its edges are picked out in the accent colour. On a gemstone it's a paler tint of that colour, which stands out against a stone of any colour (a blue one too)
+	private getHighlightStyle = (style: DieStyle): DieStyle => {
+		const rim = style.gem ? toColor(this.accent).lerp(new Color('#ffffff'), 0.4).getStyle() : this.accent;
+		return { ...style, name: `${style.name}-highlight`, rim: rim };
+	};
+
 	// A die that can be clicked to reroll it has its edges picked out in the accent colour
 	private setHovered = (index: number) => {
 		if (index === this.hovered) {
@@ -1215,9 +1214,9 @@ export class DiceScene {
 		const set = (n: number, highlight: boolean) => {
 			const die = this.dice[n];
 			if (die) {
-				const style = highlight ? { ...die.style, name: `${die.style.name}-highlight`, rim: this.accent } : die.style;
+				const style = highlight ? this.getHighlightStyle(die.style) : die.style;
 				const material = this.getMaterial(die.track.definition, style);
-				material.emissiveIntensity = style.glow ? this.glowLevel : 0;
+				this.setGlowOf(material, style, style.glow ? this.glowLevel : 0);
 				die.mesh.material = material;
 			}
 		};
@@ -1264,6 +1263,13 @@ export class DiceScene {
 
 	private render = () => {
 		this.renderer.render(this.scene, this.camera);
+
+		// Lights from gemstones that have gone are only thrown away once the next dice have been drawn.
+		// What draws them is built the first time it's needed and thrown away with the last light that uses it: this way the next gemstones' lights take it over, and the start of their throw isn't held up building it again
+		if ((this.spentLights.length > 0) && (this.dice.length > 0)) {
+			this.spentLights.forEach(light => light.dispose());
+			this.spentLights = [];
+		}
 	};
 
 	private resize = () => {
@@ -1345,8 +1351,25 @@ export class DiceScene {
 		};
 	};
 
+	// The way the sun lies from the table
+	private getSunDirection = () => this.sun.position.clone().sub(this.sun.target.position).normalize();
+
+	private getCut = (definition: DieDefinition) => {
+		let cut = this.cuts.get(definition.type);
+		if (!cut) {
+			cut = cutGem(definition);
+			this.cuts.set(definition.type, cut);
+		}
+
+		return cut;
+	};
+
 	// Each scene has its own copy, so disposing one scene can't affect another
-	private getGeometry = (definition: DieDefinition) => {
+	private getGeometry = (definition: DieDefinition, style: DieStyle) => {
+		if (style.gem) {
+			return this.getCut(definition).geometry;
+		}
+
 		let geometry = this.geometries.get(definition.type);
 		if (!geometry) {
 			geometry = definition.geometry.clone();
@@ -1368,8 +1391,11 @@ export class DiceScene {
 		return this.environment;
 	};
 
+	// A gemstone shows the page it lies on through itself, so it has one material for a light page and another for a dark one
+	private getMaterialKey = (definition: DieDefinition, style: DieStyle) => `${definition.type}-${style.name}${(style.gem && this.onDark) ? '-on-dark' : ''}`;
+
 	private getMaterial = (definition: DieDefinition, style: DieStyle) => {
-		const key = `${definition.type}-${style.name}`;
+		const key = this.getMaterialKey(definition, style);
 		let material = this.materials.get(key);
 		if (!material) {
 			const texture = new CanvasTexture(drawAtlas(definition, style));
@@ -1377,7 +1403,12 @@ export class DiceScene {
 			texture.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
 
 			const surface = style.surface || PLASTIC;
-			material = new MeshPhysicalMaterial({
+			// On a screen with big pixels a gemstone takes more care over what's seen inside it
+			material = style.gem ?
+				new GemMaterial(this.getCut(definition), style.gem, new Color(this.onDark ? PAGE_ON_DARK : PAGE), this.getSunDirection(), this.renderer.getPixelRatio() < 1.5)
+				:
+				new MeshPhysicalMaterial();
+			material.setValues({
 				map: texture,
 				roughness: surface.roughness,
 				metalness: surface.metalness,
@@ -1386,10 +1417,11 @@ export class DiceScene {
 			});
 
 			if ((surface.inkRoughness !== undefined) || (surface.inkMetalness !== undefined)) {
-				// The numbers and edges are of something other than the die: one picture gives how rough (its green) and how much metal (its blue) each part is
-				const part = (roughness: number, metalness: number) => `rgb(0, ${Math.round(roughness * 255)}, ${Math.round(metalness * 255)})`;
-				const ink = part(surface.inkRoughness ?? surface.roughness, surface.inkMetalness ?? surface.metalness);
-				const parts = new CanvasTexture(drawAtlas(definition, { name: 'parts', face: part(surface.roughness, surface.metalness), ink: ink, rim: ink }));
+				// The numbers and edges are of something other than the die: one picture gives how rough (its green) and how much metal (its blue) each part is.
+				// On a gemstone they're paint on the stone, and the picture gives where there's paint too (its red); its edges are bare stone unless they've been given a colour
+				const part = (roughness: number, metalness: number, paint = false) => `rgb(${paint ? 255 : 0}, ${Math.round(roughness * 255)}, ${Math.round(metalness * 255)})`;
+				const ink = part(surface.inkRoughness ?? surface.roughness, surface.inkMetalness ?? surface.metalness, !!style.gem);
+				const parts = new CanvasTexture(drawAtlas(definition, { name: 'parts', face: part(surface.roughness, surface.metalness), ink: ink, rim: (style.rim === 'transparent') ? style.rim : ink }));
 				parts.anisotropy = texture.anisotropy;
 				material.roughnessMap = parts;
 				material.metalnessMap = parts;

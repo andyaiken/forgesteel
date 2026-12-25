@@ -1,12 +1,16 @@
 import { Button, Select, Space, Tabs } from 'antd';
 import { CaretDownOutlined, CaretUpOutlined, PlusOutlined } from '@ant-design/icons';
 import { OutcomeLadder, getInterestColor } from '@/components/panels/outcome-ladder/outcome-ladder';
+import { TabLabel, useTabMarks } from '@/components/controls/tab-label/tab-label';
+import { UndoStepContext, useUndoHistory } from '@/hooks/use-undo-history';
+import { useEffect, useState } from 'react';
 import { AttitudeType } from '@/enums/attitude-type';
 import { Collections } from '@/utils/collections';
 import { DangerButton } from '@/components/controls/danger-button/danger-button';
 import { Empty } from '@/components/controls/empty/empty';
 import { Expander } from '@/components/controls/expander/expander';
 import { Field } from '@/components/controls/field/field';
+import { FoldingList } from '@/components/controls/folding-list/folding-list';
 import { HeaderText } from '@/components/controls/header-text/header-text';
 import { MarkdownEditor } from '@/components/controls/markdown/markdown';
 import { NameDescEditPanel } from '@/components/panels/edit/name-desc-edit/name-desc-edit-panel';
@@ -20,8 +24,8 @@ import { SelectablePanel } from '@/components/controls/selectable-panel/selectab
 import { Sourcebook } from '@/models/sourcebook';
 import { SourcebookLogic } from '@/logic/sourcebook-logic';
 import { StepTrack } from '@/components/controls/step-track/step-track';
+import { UndoButtons } from '@/components/controls/undo-buttons/undo-buttons';
 import { Utils } from '@/utils/utils';
-import { useState } from 'react';
 
 import './negotiation-edit-panel.scss';
 
@@ -33,9 +37,29 @@ interface Props {
 }
 
 export const NegotiationEditPanel = (props: Props) => {
-	const [ negotiation, setNegotiation ] = useState<Negotiation>(props.negotiation);
+	// Motivations and pitfalls have nothing of their own to tell them apart (two can have the same trait),
+	// so each row is given a key here that stays with it as rows are added, moved and removed
+	const [ rowKeys, setRowKeys ] = useState({
+		motivations: props.negotiation.motivations.map(() => Utils.guid()),
+		pitfalls: props.negotiation.pitfalls.map(() => Utils.guid())
+	});
+	// The keys that went with each state of the negotiation, so that undo and redo bring the rows back as themselves
+	const [ keysFor ] = useState(() => new WeakMap<Negotiation, typeof rowKeys>());
+	// (Undo and redo tell whoever owns the negotiation, as an edit does)
+	const history = useUndoHistory<Negotiation>(props.negotiation, props.onChange, {
+		onStep: (_, to) => setRowKeys(keysFor.get(to) ?? { motivations: to.motivations.map(() => Utils.guid()), pitfalls: to.pitfalls.map(() => Utils.guid()) })
+	});
+	const negotiation = history.value;
+	const setNegotiation = history.set;
+	useEffect(() => {
+		keysFor.set(negotiation, rowKeys);
+	}, [ keysFor, negotiation, rowKeys ]);
 	// The outcome being written, on the Outcomes tab: to begin with, the one the negotiation would end on if nothing changed
 	const [ selectedOutcome, setSelectedOutcome ] = useState(props.negotiation.interest);
+	// The tab that's showing, so that a tab whose contents change out of sight can say so
+	// (The outcomes are laid out from the interest the negotiation starts at, which is set on the Details tab)
+	const [ activeTab, setActiveTab ] = useState('1');
+	const marks = useTabMarks(activeTab, { 5: negotiation.interest });
 
 	const getNameAndDescriptionSection = () => {
 		const onChange = (name: string, desc: string) => {
@@ -149,6 +173,7 @@ export const NegotiationEditPanel = (props: Props) => {
 				trait: NegotiationTrait.Benevolence,
 				description: ''
 			});
+			setRowKeys({ ...rowKeys, motivations: [ ...rowKeys.motivations, Utils.guid() ] });
 			setNegotiation(copy);
 			props.onChange(copy);
 		};
@@ -172,13 +197,15 @@ export const NegotiationEditPanel = (props: Props) => {
 		const moveMotivation = (index: number, direction: 'up' | 'down') => {
 			const copy = Utils.copy(negotiation);
 			copy.motivations = Collections.move(copy.motivations, index, direction);
+			setRowKeys({ ...rowKeys, motivations: Collections.move([ ...rowKeys.motivations ], index, direction) });
 			setNegotiation(copy);
 			props.onChange(copy);
 		};
 
-		const deleteMotivation = (trait: NegotiationTrait) => {
+		const deleteMotivation = (index: number) => {
 			const copy = Utils.copy(negotiation);
-			copy.motivations = copy.motivations.filter(m => m.trait !== trait);
+			copy.motivations = copy.motivations.filter((_, n) => n !== index);
+			setRowKeys({ ...rowKeys, motivations: rowKeys.motivations.filter((_, n) => n !== index) });
 			setNegotiation(copy);
 			props.onChange(copy);
 		};
@@ -192,15 +219,15 @@ export const NegotiationEditPanel = (props: Props) => {
 				>
 					Motivations
 				</HeaderText>
-				{
-					negotiation.motivations.map((m, n) => (
+				<FoldingList>
+					{negotiation.motivations.map((m, n) => (
 						<Expander
-							key={`m${n}`}
+							key={rowKeys.motivations[n] ?? `m${n}`}
 							title={m.trait}
 							extra={[
 								<Button key='up' type='text' title='Move Up' icon={<CaretUpOutlined />} onClick={e => { e.stopPropagation(); moveMotivation(n, 'up'); }} />,
 								<Button key='down' type='text' title='Move Down' icon={<CaretDownOutlined />} onClick={e => { e.stopPropagation(); moveMotivation(n, 'down'); }} />,
-								<DangerButton key='delete' mode='clear' onConfirm={e => { e.stopPropagation(); deleteMotivation(m.trait); }} />
+								<DangerButton key='delete' mode='clear' onConfirm={e => { e.stopPropagation(); deleteMotivation(n); }} />
 							]}
 						>
 							<HeaderText>Motivation</HeaderText>
@@ -216,8 +243,8 @@ export const NegotiationEditPanel = (props: Props) => {
 								<MarkdownEditor placeholder='Description' value={m.description} onChange={value => setMotivationDescription(n, value)} />
 							</Space>
 						</Expander>
-					))
-				}
+					))}
+				</FoldingList>
 				{
 					negotiation.motivations.length === 0 ?
 						<Empty />
@@ -234,6 +261,7 @@ export const NegotiationEditPanel = (props: Props) => {
 				trait: NegotiationTrait.Benevolence,
 				description: ''
 			});
+			setRowKeys({ ...rowKeys, pitfalls: [ ...rowKeys.pitfalls, Utils.guid() ] });
 			setNegotiation(copy);
 			props.onChange(copy);
 		};
@@ -257,13 +285,15 @@ export const NegotiationEditPanel = (props: Props) => {
 		const movePitfall = (index: number, direction: 'up' | 'down') => {
 			const copy = Utils.copy(negotiation);
 			copy.pitfalls = Collections.move(copy.pitfalls, index, direction);
+			setRowKeys({ ...rowKeys, pitfalls: Collections.move([ ...rowKeys.pitfalls ], index, direction) });
 			setNegotiation(copy);
 			props.onChange(copy);
 		};
 
-		const deletePitfall = (trait: NegotiationTrait) => {
+		const deletePitfall = (index: number) => {
 			const copy = Utils.copy(negotiation);
-			copy.pitfalls = copy.pitfalls.filter(m => m.trait !== trait);
+			copy.pitfalls = copy.pitfalls.filter((_, n) => n !== index);
+			setRowKeys({ ...rowKeys, pitfalls: rowKeys.pitfalls.filter((_, n) => n !== index) });
 			setNegotiation(copy);
 			props.onChange(copy);
 		};
@@ -277,15 +307,15 @@ export const NegotiationEditPanel = (props: Props) => {
 				>
 					Pitfalls
 				</HeaderText>
-				{
-					negotiation.pitfalls.map((p, n) => (
+				<FoldingList>
+					{negotiation.pitfalls.map((p, n) => (
 						<Expander
-							key={`p${n}`}
+							key={rowKeys.pitfalls[n] ?? `p${n}`}
 							title={p.trait}
 							extra={[
 								<Button key='up' type='text' title='Move Up' icon={<CaretUpOutlined />} onClick={e => { e.stopPropagation(); movePitfall(n, 'up'); }} />,
 								<Button key='down' type='text' title='Move Down' icon={<CaretDownOutlined />} onClick={e => { e.stopPropagation(); movePitfall(n, 'down'); }} />,
-								<DangerButton key='delete' mode='clear' onConfirm={e => { e.stopPropagation(); deletePitfall(p.trait); }} />
+								<DangerButton key='delete' mode='clear' onConfirm={e => { e.stopPropagation(); deletePitfall(n); }} />
 							]}
 						>
 							<HeaderText>Pitfall</HeaderText>
@@ -301,8 +331,8 @@ export const NegotiationEditPanel = (props: Props) => {
 								<MarkdownEditor placeholder='Description' value={p.description} onChange={value => setPitfallDescription(n, value)} />
 							</Space>
 						</Expander>
-					))
-				}
+					))}
+				</FoldingList>
 				{
 					negotiation.pitfalls.length === 0 ?
 						<Empty />
@@ -335,61 +365,66 @@ export const NegotiationEditPanel = (props: Props) => {
 	};
 
 	return (
-		<div className='negotiation-edit-panel'>
-			<div className='negotiation-workspace-column'>
-				<Tabs
-					items={[
-						{
-							key: '1',
-							label: 'Negotiation',
-							children: getNameAndDescriptionSection()
-						},
-						{
-							key: '2',
-							label: 'Details',
-							children: getNegotiationDetailsSection()
-						},
-						{
-							key: '3',
-							label: 'Motivations',
-							children: getNegotiationMotivationsSection()
-						},
-						{
-							key: '4',
-							label: 'Pitfalls',
-							children: getNegotiationPitfallsSection()
-						},
-						{
-							key: '5',
-							label: 'Outcomes',
-							children: getNegotiationOutcomesSection()
-						}
-					]}
-				/>
+		<UndoStepContext value={history.steps}>
+			<div className='negotiation-edit-panel'>
+				<div className='negotiation-workspace-column'>
+					<Tabs
+						activeKey={activeTab}
+						onChange={setActiveTab}
+						tabBarExtraContent={<UndoButtons history={history} />}
+						items={[
+							{
+								key: '1',
+								label: 'Negotiation',
+								children: getNameAndDescriptionSection()
+							},
+							{
+								key: '2',
+								label: 'Details',
+								children: getNegotiationDetailsSection()
+							},
+							{
+								key: '3',
+								label: <TabLabel count={negotiation.motivations.length}>Motivations</TabLabel>,
+								children: getNegotiationMotivationsSection()
+							},
+							{
+								key: '4',
+								label: <TabLabel count={negotiation.pitfalls.length}>Pitfalls</TabLabel>,
+								children: getNegotiationPitfallsSection()
+							},
+							{
+								key: '5',
+								label: <TabLabel marked={marks.includes('5')}>Outcomes</TabLabel>,
+								children: getNegotiationOutcomesSection()
+							}
+						]}
+					/>
+				</div>
+				{
+					props.mode === PanelMode.Full ?
+						<div className='negotiation-preview-column'>
+							<Tabs
+								items={[
+									{
+										key: '1',
+										label: 'Preview',
+										children: (
+											<SelectablePanel>
+												<NegotiationPanel
+													negotiation={negotiation}
+													sourcebooks={props.sourcebooks}
+													mode={PanelMode.Full}
+												/>
+											</SelectablePanel>
+										)
+									}
+								]}
+							/>
+						</div>
+						: null
+				}
 			</div>
-			{
-				props.mode === PanelMode.Full ?
-					<div className='negotiation-preview-column'>
-						<Tabs
-							items={[
-								{
-									key: '1',
-									label: 'Preview',
-									children: (
-										<SelectablePanel>
-											<NegotiationPanel
-												negotiation={negotiation}
-												sourcebooks={props.sourcebooks}
-												mode={PanelMode.Full}
-											/>
-										</SelectablePanel>
-									)
-								}
-							]}
-						/>
-					</div>
-					: null
-			}
-		</div>
+		</UndoStepContext>
 	);
 };

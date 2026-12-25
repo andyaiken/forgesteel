@@ -147,6 +147,8 @@ export const LibraryEditPage = (props: Props) => {
 		return {
 			route: `${kind}/${sourcebookID}/${elementID}`,
 			element: original ? Utils.copy(original) : undefined,
+			// The element as it was saved, to tell whether there's anything to save
+			saved: JSON.stringify(original),
 			dirty: false,
 			// Where to pick up when coming back from another editor. It's kept here, because it's taken out of the history (see below)
 			arrival: {
@@ -181,7 +183,8 @@ export const LibraryEditPage = (props: Props) => {
 	useTitle(getSubheader());
 
 	const applyChanges = (changed: Element) => {
-		setState(current => ({ ...current, element: Utils.copy(changed), dirty: true }));
+		// (Changes that have been undone again leave nothing to save)
+		setState(current => ({ ...current, element: Utils.copy(changed), dirty: JSON.stringify(changed) !== current.saved }));
 	};
 
 	const getEditSection = (element: Element) => {

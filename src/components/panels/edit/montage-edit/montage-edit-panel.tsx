@@ -1,6 +1,8 @@
 import { Button, Select, Space, Tabs } from 'antd';
 import { CaretDownOutlined, CaretUpOutlined, PlusOutlined } from '@ant-design/icons';
 import { EndingCards, MontageEnding } from '@/components/panels/ending-cards/ending-cards';
+import { TabLabel, useTabMarks } from '@/components/controls/tab-label/tab-label';
+import { UndoStepContext, useUndoHistory } from '@/hooks/use-undo-history';
 import { useHeroes, useOptions } from '@/contexts/data-context';
 import { Characteristic } from '@/enums/characteristic';
 import { Collections } from '@/utils/collections';
@@ -9,6 +11,7 @@ import { Empty } from '@/components/controls/empty/empty';
 import { EncounterDifficulty } from '@/enums/encounter-difficulty';
 import { Expander } from '@/components/controls/expander/expander';
 import { FactoryLogic } from '@/logic/factory-logic';
+import { FoldingList } from '@/components/controls/folding-list/folding-list';
 import { HeaderText } from '@/components/controls/header-text/header-text';
 import { MarkdownEditor } from '@/components/controls/markdown/markdown';
 import { Montage } from '@/models/montage';
@@ -22,6 +25,7 @@ import { SelectablePanel } from '@/components/controls/selectable-panel/selectab
 import { Sourcebook } from '@/models/sourcebook';
 import { TextInput } from '@/components/controls/text-input/text-input';
 import { Toggle } from '@/components/controls/toggle/toggle';
+import { UndoButtons } from '@/components/controls/undo-buttons/undo-buttons';
 import { Utils } from '@/utils/utils';
 import { useState } from 'react';
 
@@ -35,11 +39,18 @@ interface Props {
 }
 
 export const MontageEditPanel = (props: Props) => {
-	const [ montage, setMontage ] = useState<Montage>(props.montage);
+	// (Undo and redo tell whoever owns the montage, as an edit does)
+	const history = useUndoHistory<Montage>(props.montage, props.onChange);
+	const montage = history.value;
+	const setMontage = history.set;
 	// The ending being written, on the Outcomes tab
 	const [ selectedEnding, setSelectedEnding ] = useState<MontageEnding>('Total Success');
 	const heroes = useHeroes();
 	const options = useOptions();
+	// The tab that's showing, so that a tab whose contents change out of sight can say so
+	// (What each ending is worth goes by the difficulty, which is set on the Scene tab)
+	const [ activeTab, setActiveTab ] = useState('1');
+	const marks = useTabMarks(activeTab, { 4: montage.difficulty });
 
 	const getNameAndDescriptionSection = () => {
 		const onChange = (name: string, desc: string) => {
@@ -354,8 +365,8 @@ export const MontageEditPanel = (props: Props) => {
 				>
 					Sections
 				</HeaderText>
-				{
-					montage.sections.map((s, sectionIndex) => (
+				<FoldingList>
+					{montage.sections.map((s, sectionIndex) => (
 						<Expander
 							key={s.id}
 							title={s.name || 'Section'}
@@ -381,7 +392,7 @@ export const MontageEditPanel = (props: Props) => {
 									},
 									{
 										key: '2',
-										label: 'Challenges',
+										label: <TabLabel count={s.challenges.length}>Challenges</TabLabel>,
 										children: (
 											<Space orientation='vertical' style={{ width: '100%' }}>
 												<HeaderText
@@ -391,8 +402,8 @@ export const MontageEditPanel = (props: Props) => {
 												>
 													Challenges
 												</HeaderText>
-												{
-													s.challenges.map((c, challengeIndex) => (
+												<FoldingList>
+													{s.challenges.map((c, challengeIndex) => (
 														<Expander
 															key={c.id}
 															title={c.name || 'Challenge'}
@@ -439,8 +450,8 @@ export const MontageEditPanel = (props: Props) => {
 															<HeaderText>Uses</HeaderText>
 															<NumberSpin label='Uses' min={1} value={c.uses} onChange={value => setChallengeUses(sectionIndex, challengeIndex, value)} />
 														</Expander>
-													))
-												}
+													))}
+												</FoldingList>
 												{
 													s.challenges.length === 0 ?
 														<Empty />
@@ -451,7 +462,7 @@ export const MontageEditPanel = (props: Props) => {
 									},
 									{
 										key: '3',
-										label: 'Twists',
+										label: <TabLabel count={s.twists.length}>Twists</TabLabel>,
 										children: (
 											<Space orientation='vertical' style={{ width: '100%' }}>
 												<HeaderText
@@ -462,8 +473,8 @@ export const MontageEditPanel = (props: Props) => {
 													Twists
 												</HeaderText>
 												<MarkdownEditor value={s.twistInfo} onChange={value => setSectionTwistInfo(sectionIndex, value)} />
-												{
-													s.twists.map((t, twistIndex) => (
+												<FoldingList>
+													{s.twists.map((t, twistIndex) => (
 														<Expander
 															key={t.id}
 															title={t.name || 'Twist'}
@@ -513,10 +524,10 @@ export const MontageEditPanel = (props: Props) => {
 															<HeaderText>Uses</HeaderText>
 															<NumberSpin label='Uses' min={1} value={t.uses} onChange={value => setTwistUses(sectionIndex, twistIndex, value)} />
 														</Expander>
-													))
-												}
+													))}
+												</FoldingList>
 												{
-													s.challenges.length === 0 ?
+													s.twists.length === 0 ?
 														<Empty />
 														: null
 												}
@@ -526,8 +537,8 @@ export const MontageEditPanel = (props: Props) => {
 								]}
 							/>
 						</Expander>
-					))
-				}
+					))}
+				</FoldingList>
 				{
 					montage.sections.length === 0 ?
 						<Empty />
@@ -571,56 +582,61 @@ export const MontageEditPanel = (props: Props) => {
 	};
 
 	return (
-		<div className='montage-edit-panel'>
-			<div className='montage-workspace-column'>
-				<Tabs
-					items={[
-						{
-							key: '1',
-							label: 'Montage',
-							children: getNameAndDescriptionSection()
-						},
-						{
-							key: '2',
-							label: 'Scene',
-							children: getMontageSceneSection()
-						},
-						{
-							key: '3',
-							label: 'Sections',
-							children: getMontageSectionsSection()
-						},
-						{
-							key: '4',
-							label: 'Outcomes',
-							children: getMontageOutcomesSection()
-						}
-					]}
-				/>
+		<UndoStepContext value={history.steps}>
+			<div className='montage-edit-panel'>
+				<div className='montage-workspace-column'>
+					<Tabs
+						activeKey={activeTab}
+						onChange={setActiveTab}
+						tabBarExtraContent={<UndoButtons history={history} />}
+						items={[
+							{
+								key: '1',
+								label: 'Montage',
+								children: getNameAndDescriptionSection()
+							},
+							{
+								key: '2',
+								label: 'Scene',
+								children: getMontageSceneSection()
+							},
+							{
+								key: '3',
+								label: <TabLabel count={montage.sections.length}>Sections</TabLabel>,
+								children: getMontageSectionsSection()
+							},
+							{
+								key: '4',
+								label: <TabLabel marked={marks.includes('4')}>Outcomes</TabLabel>,
+								children: getMontageOutcomesSection()
+							}
+						]}
+					/>
+				</div>
+				{
+					props.mode === PanelMode.Full ?
+						<div className='montage-preview-column'>
+							<Tabs
+								items={[
+									{
+										key: '1',
+										label: 'Preview',
+										children: (
+											<SelectablePanel>
+												<MontagePanel
+													montage={montage}
+													sourcebooks={props.sourcebooks}
+													mode={PanelMode.Full}
+												/>
+											</SelectablePanel>
+										)
+									}
+								]}
+							/>
+						</div>
+						: null
+				}
 			</div>
-			{
-				props.mode === PanelMode.Full ?
-					<div className='montage-preview-column'>
-						<Tabs
-							items={[
-								{
-									key: '1',
-									label: 'Preview',
-									children: (
-										<SelectablePanel>
-											<MontagePanel
-												montage={montage}
-												sourcebooks={props.sourcebooks}
-												mode={PanelMode.Full}
-											/>
-										</SelectablePanel>
-									)
-								}
-							]}
-						/>
-					</div>
-					: null
-			}
-		</div>
+		</UndoStepContext>
 	);
 };

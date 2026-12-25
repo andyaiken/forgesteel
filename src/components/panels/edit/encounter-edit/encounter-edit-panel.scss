@@ -96,38 +96,43 @@
 				border: 1px solid transparent;
 				border-radius: 15px;
 
-				.drop-info-container {
-					opacity: 1 !important;
-					position: absolute;
-					left: 0;
-					right: 0;
-					top: 0;
-					bottom: 0;
-					display: flex;
-					align-items: center;
-					justify-content: center;
+				// The room a dropped monster would take: closed until it's dragged over, then a row's worth
+				.drop-gap {
+					display: grid;
+					grid-template-rows: 0fr;
+					overflow: hidden;
+					margin-top: 0;
+					transition: grid-template-rows 0.16s ease-out, margin-top 0.16s ease-out;
 
-					.drop-info {
-						background: var(--fs-surface-raised);
-						padding: 5px 10px;
-						border-radius: 5px;
-						box-shadow: var(--fs-shadow-raised);
+					.drop-gap-row {
+						min-height: 0;
+						overflow: hidden;
+						display: flex;
+						align-items: center;
+						justify-content: center;
+						border-radius: 10px;
+						font-size: 13px;
+						font-weight: 600;
+						color: var(--fs-text-strong);
+						opacity: 0;
+						transition: opacity 0.16s ease-out;
 					}
 				}
 
 				&.drag-highlight {
 					background-color: var(--fs-accent-wash);
 
-					.builder-stack {
-						opacity: 0.2;
-					}
-
 					&.drag-over {
 						border-color: var(--fs-accent);
 
-						.drop-info-container {
-							.drop-info {
-								font-weight: 600;
+						.drop-gap {
+							grid-template-rows: 1fr;
+							margin-top: 8px;
+
+							.drop-gap-row {
+								height: 56px;
+								border: 1px dashed var(--fs-accent);
+								opacity: 1;
 							}
 						}
 					}
@@ -198,6 +203,79 @@
 			&.high { background: #d0453b; }
 
 			.ev-symbol { font-size: 10px; }
+
+			// It turns over when the group goes low, ok or high
+			&.turned-0,
+			&.turned-1 {
+				animation: group-ev-turn-0 0.4s cubic-bezier(0.3, 1.4, 0.5, 1) both;
+
+				:root[data-motion='subtle'] & {
+					animation: group-ev-fade-0 0.2s ease-out both;
+				}
+
+				:root[data-motion='off'] & {
+					animation: none;
+				}
+
+				@media (prefers-reduced-motion: reduce) {
+					animation: none;
+				}
+			}
+
+			&.turned-1 {
+				animation-name: group-ev-turn-1;
+
+				:root[data-motion='subtle'] & {
+					animation-name: group-ev-fade-1;
+				}
+
+				@media (prefers-reduced-motion: reduce) {
+					animation-name: none;
+				}
+			}
+		}
+
+		.group-ev {
+			position: relative;
+		}
+
+		// A thin line under the badge: the recommended range, and where this group is against it
+		.group-ev-meter {
+			position: absolute;
+			left: 4px;
+			right: 4px;
+			bottom: -6px;
+			height: 3px;
+			border-radius: 2px;
+			background: var(--fs-border-strong);
+
+			.recommended {
+				position: absolute;
+				top: 0;
+				bottom: 0;
+				border-radius: 2px;
+				background: #3f9c5a;
+				opacity: 0.6;
+			}
+
+			.at {
+				position: absolute;
+				top: -2px;
+				bottom: -2px;
+				width: 3px;
+				margin-left: -1.5px;
+				border-radius: 2px;
+				background: var(--fs-text-strong);
+				transition: left 0.3s ease-out;
+
+				:root[data-motion='off'] & {
+					transition: none;
+				}
+
+				@media (prefers-reduced-motion: reduce) {
+					transition: none;
+				}
+			}
 		}
 	}
 
@@ -321,6 +399,58 @@
 	animation: none;
 }
 
+// A slot moved to another group travels there: it's the same slot, so its picture slides from one place to the other
+::view-transition-group(.builder-travel) {
+	animation-duration: 320ms;
+	animation-timing-function: cubic-bezier(0.3, 0, 0.2, 1);
+	z-index: 2;
+}
+
+// A group that joins the fight later sits back from the ones there at the start, with a dashed edge
+.encounter-edit-panel .selectable-panel.later-group {
+	margin-left: 18px;
+	// (The panel is as wide as the column, so it gives up what it's set back by)
+	width: calc(100% - 18px);
+	border-style: dashed;
+
+	&:not(.selected) {
+		background: color-mix(in srgb, var(--fs-surface) 70%, transparent);
+	}
+}
+
+// (It moves back and forward again, so the movement belongs to every group)
+.encounter-edit-panel .encounter-workspace-column .selectable-panel {
+	transition: margin-left 0.25s ease-out, width 0.25s ease-out;
+
+	:root[data-motion='off'] & {
+		transition: none;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		transition: none;
+	}
+}
+
+// (No height, and it takes back the stack's gap, so it adds no space)
+.encounter-edit-panel .groups-end {
+	height: 0;
+	margin-top: -8px;
+}
+
+// The token thrown from the list: it follows its own flight, in front of the rows that are moving
+::view-transition-group(thrown-token) {
+	animation: none;
+	z-index: 10;
+}
+
+// Its picture from before the rows started to move stays up too (it's the same picture): WebKit otherwise drops the token for a frame as they start
+::view-transition-old(thrown-token),
+::view-transition-new(thrown-token) {
+	animation: none;
+	opacity: 1;
+	mix-blend-mode: normal;
+}
+
 // The group a monster was just added to shows that it caught it: a flourish, so it needs the Motion option at full
 .group-caught {
 	display: none;
@@ -352,5 +482,194 @@
 
 	.group-caught {
 		display: none !important;
+	}
+}
+
+@keyframes group-ev-turn-0 {
+	from {
+		transform: perspective(160px) rotateX(-180deg);
+	}
+}
+
+@keyframes group-ev-turn-1 {
+	from {
+		transform: perspective(160px) rotateX(-180deg);
+	}
+}
+
+@keyframes group-ev-fade-0 {
+	from {
+		opacity: 0;
+	}
+}
+
+@keyframes group-ev-fade-1 {
+	from {
+		opacity: 0;
+	}
+}
+
+// A row that something else just changed (a rescale) flashes
+.encounter-edit-panel .slot-row {
+	position: relative;
+
+	.slot-flash {
+		position: absolute;
+		inset: 0;
+		border-radius: inherit;
+		pointer-events: none;
+		box-shadow: 0 0 0 2px var(--fs-accent-light);
+		background: var(--fs-accent-wash);
+		animation: group-caught 700ms ease-out both;
+
+		:root[data-motion='off'] & {
+			display: none;
+		}
+
+		@media (prefers-reduced-motion: reduce) {
+			display: none;
+		}
+	}
+
+	.slot-monster {
+		position: relative;
+		min-width: 0;
+	}
+
+	// Tokens fan out from the row's own when its count goes up, and fold back
+	.slot-fan {
+		display: none;
+	}
+}
+
+:root[data-motion='full'] .encounter-edit-panel .slot-row .slot-fan {
+	display: block;
+	position: absolute;
+	left: 0;
+	top: 50%;
+	width: 30px;
+	height: 30px;
+	margin-top: -15px;
+	pointer-events: none;
+
+	.fanned {
+		position: absolute;
+		inset: 0;
+		animation: slot-fan 750ms cubic-bezier(0.2, 0.9, 0.3, 1) both;
+	}
+
+	&.squads .fanned {
+		display: grid;
+		grid-template-columns: 14px 14px;
+		gap: 2px;
+		--fan-step: 34px;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		display: none;
+	}
+}
+
+// (The name steps back while the tokens are over it)
+:root[data-motion='full'] .encounter-edit-panel .slot-row .slot-monster.fanning .combatant-button-details {
+	animation: slot-fan-name 750ms ease-out both;
+
+	@media (prefers-reduced-motion: reduce) {
+		animation: none;
+	}
+}
+
+@keyframes slot-fan-name {
+	25%,
+	70% {
+		opacity: 0.12;
+	}
+}
+
+@keyframes slot-fan {
+	0% {
+		opacity: 0;
+		transform: translateX(0);
+	}
+
+	30%,
+	65% {
+		opacity: 1;
+		transform: translateX(calc(var(--fan-index) * var(--fan-step, 20px)));
+	}
+
+	100% {
+		opacity: 0;
+		transform: translateX(0);
+	}
+}
+
+// What's being dragged is lifted off the page: a little bigger, tilted, with a shadow under it.
+// (One level in, so that where it is still measures true: that's what it's sent back to the list from)
+.encounter-edit-panel .drag-lifted .lifted {
+	border-radius: 10px;
+	background: var(--fs-surface);
+	box-shadow: var(--fs-shadow-raised);
+	transform: scale(1.03) rotate(-1.5deg);
+	animation: drag-lift 0.15s ease-out;
+	cursor: grabbing;
+
+	:root[data-motion='off'] & {
+		transform: none;
+		animation: none;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		transform: none;
+		animation: none;
+	}
+}
+
+@keyframes drag-lift {
+	from {
+		transform: none;
+		box-shadow: none;
+	}
+}
+
+:root[data-motion='off'] .encounter-edit-panel .drag-target .drop-gap,
+:root[data-motion='off'] .encounter-edit-panel .drag-target .drop-gap .drop-gap-row {
+	transition: none;
+}
+
+// The empty group that a dragged monster can start: it unfolds as the monster is picked up
+.encounter-edit-panel .selectable-panel.unfolding {
+	animation: group-unfold 0.22s ease-out;
+
+	:root[data-motion='off'] & {
+		animation: none;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		animation: none;
+	}
+}
+
+:root[data-motion='subtle'] .encounter-edit-panel .selectable-panel.unfolding {
+	animation: group-ev-fade-0 0.2s ease-out;
+}
+
+// (It's revealed, not turned or scaled: where it is has to measure true from the start, for it to be dropped on)
+@keyframes group-unfold {
+	from {
+		opacity: 0;
+		clip-path: inset(0 0 100% 0 round 10px);
+	}
+
+	to {
+		opacity: 1;
+		clip-path: inset(0 0 0 0 round 10px);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.encounter-edit-panel .drag-target .drop-gap,
+	.encounter-edit-panel .drag-target .drop-gap .drop-gap-row {
+		transition: none;
 	}
 }

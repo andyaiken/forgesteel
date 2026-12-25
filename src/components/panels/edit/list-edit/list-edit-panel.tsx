@@ -3,6 +3,7 @@ import { Button, Drawer, Space } from 'antd';
 import { CaretDownOutlined, CaretUpOutlined, DownloadOutlined, PlusOutlined, SnippetsOutlined } from '@ant-design/icons';
 import { Feature, isFeature } from '@/models/feature';
 import { useBuiltInSourcebooks, useOptions } from '@/contexts/data-context';
+import { useContext, useState } from 'react';
 import { AbilityEditPanel } from '@/components/panels/edit/ability-edit/ability-edit-panel';
 import { AbilitySelectModal } from '@/components/modals/select/ability-select/ability-select-modal';
 import { ButtonGroup } from '@/components/controls/button-group/button-group';
@@ -15,12 +16,13 @@ import { FeatureEditPanel } from '@/components/panels/edit/feature-edit/feature-
 import { FeatureLogic } from '@/logic/feature-logic';
 import { FeatureType } from '@/enums/feature-type';
 import { FeatureTypeSelectModal } from '@/components/modals/select/feature-type-select/feature-type-select-modal';
+import { FoldingList } from '@/components/controls/folding-list/folding-list';
 import { HeaderText } from '@/components/controls/header-text/header-text';
 import { Sourcebook } from '@/models/sourcebook';
 import { SourcebookLogic } from '@/logic/sourcebook-logic';
+import { UndoStepContext } from '@/hooks/use-undo-history';
 import { Utils } from '@/utils/utils';
 import { useClipboard } from '@/hooks/use-clipboard';
-import { useState } from 'react';
 
 import './list-edit-panel.scss';
 
@@ -165,10 +167,13 @@ interface FeatureListEditPanelProps {
 	features: Feature[];
 	allowedTypes?: FeatureType[];
 	sourcebooks: Sourcebook[];
+	// Whether rows unfold as they're added and fold away as they're removed
+	folding?: boolean;
 	onChange: (features: Feature[]) => void;
 }
 
 export const FeatureListEditPanel = (props: FeatureListEditPanelProps) => {
+	const undoStep = useContext(UndoStepContext);
 	const features = props.features;
 	const [ typeSelectorVisible, setTypeSelectorVisible ] = useState<boolean>(false);
 	const options = useOptions();
@@ -245,8 +250,8 @@ export const FeatureListEditPanel = (props: FeatureListEditPanelProps) => {
 					{props.title}
 				</HeaderText>
 				<Space orientation='vertical' style={{ width: '100%' }}>
-					{
-						features.map(f => (
+					{(() => {
+						const rows = features.map(f => (
 							<Expander
 								key={f.id}
 								title={f.name || 'Unnamed Feature'}
@@ -258,14 +263,17 @@ export const FeatureListEditPanel = (props: FeatureListEditPanelProps) => {
 								]}
 							>
 								<FeatureEditPanel
+									// (A feature editor keeps its own copy of the feature, so it starts again after an undo or redo)
+									key={undoStep}
 									feature={f}
 									allowedTypes={props.allowedTypes}
 									sourcebooks={props.sourcebooks}
 									onChange={feature => changeFeature(feature)}
 								/>
 							</Expander>
-						))
-					}
+						));
+						return props.folding ? <FoldingList>{rows}</FoldingList> : rows;
+					})()}
 					{
 						features.length === 0 ?
 							<Empty />

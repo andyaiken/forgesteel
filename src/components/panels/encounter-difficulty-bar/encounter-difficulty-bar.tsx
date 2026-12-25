@@ -1,4 +1,5 @@
 import { Button, Select, Tooltip } from 'antd';
+import { CSSProperties, useState } from 'react';
 import { Encounter, EncounterParty } from '@/models/encounter';
 import { useHeroes, useOptions } from '@/contexts/data-context';
 import { Collections } from '@/utils/collections';
@@ -12,12 +13,15 @@ import { NumberSpin } from '@/components/controls/number-spin/number-spin';
 import { OptionsLogic } from '@/logic/options-logic';
 import { Sourcebook } from '@/models/sourcebook';
 import { useChangeCount } from '@/hooks/use-change-count';
-import { useState } from 'react';
 
 import './encounter-difficulty-bar.scss';
 
 interface Props {
 	encounter: Encounter;
+	// Try before you add: the encounter as it would be with something added (and what that is), shown as a ghost of the marker
+	preview?: { encounter: Encounter, name: string };
+	// The encounter given is still on its way to what it will be (it's being dealt out), so the party can't be changed against it yet
+	busy?: boolean;
 	sourcebooks: Sourcebook[];
 	// Leave out for a read-only bar: the party can't be changed and the builder guidance is hidden
 	onPartyChange?: (party: EncounterParty | null) => void;
@@ -65,6 +69,20 @@ export const EncounterDifficultyBar = (props: Props) => {
 	// How many times the difficulty has changed while this bar has been showing, so that a change can be marked but the first showing isn't
 	const changes = useChangeCount(difficulty);
 	const changed = changes > 0 ? ' changed' : '';
+	// An objective makes the fight harder or easier than its EV by steps. When the steps change, the scale shifts under the marker:
+	// the bands take their new colours one after another along the track, and a name that changes with them rolls over that way too
+	const [ shift, setShift ] = useState({ steps: assessment.steps, difficulty: difficulty, direction: 0, rolled: 0 });
+	if ((shift.steps !== assessment.steps) || (shift.difficulty !== difficulty)) {
+		const direction = Math.sign(assessment.steps - shift.steps);
+		setShift({
+			steps: assessment.steps,
+			difficulty: difficulty,
+			direction: direction !== 0 ? direction : shift.direction,
+			// (The name only rolls for a change of name that came from the objective)
+			rolled: (direction !== 0) && (shift.difficulty !== difficulty) ? direction : 0
+		});
+	}
+	const rolled = shift.rolled > 0 ? ' rolled-up' : (shift.rolled < 0 ? ' rolled-down' : '');
 	const objective = props.encounter.objective ? EncounterObjectiveLogic.getObjective(props.encounter.objective.objectiveID) : null;
 	// What a band is called once the objective's steps are applied
 	const adjusted = (value: EncounterDifficulty) => EncounterObjectiveLogic.shiftDifficulty(value, assessment.steps);
@@ -90,6 +108,20 @@ export const EncounterDifficultyBar = (props: Props) => {
 		: next ?
 			`${next.from - strength} EV more makes it ${next.label}`
 			: 'Beyond the Extreme budget';
+
+	// What adding the thing being tried would do. The track keeps its scale, so a ghost past its end sits at the end
+	const tried = props.preview ? EncounterDifficultyLogic.assess(props.preview.encounter, props.sourcebooks, { count: heroCount, level: heroLevel, victories: heroVictories }) : null;
+	const getTriedHint = () => {
+		if (!tried || !props.preview) {
+			return null;
+		}
+		const change = tried.strength - strength;
+		if (change === 0) {
+			return `${props.preview.name}: wouldn't count towards the difficulty here`;
+		}
+		return `${props.preview.name}: ${change > 0 ? '+' : '−'}${Math.abs(change)} EV ${tried.difficulty === difficulty ? `keeps it ${difficulty}` : `makes it ${tried.difficulty}`}`;
+	};
+	const triedHint = getTriedHint();
 
 	const party: EncounterParty = props.encounter.party || { count: heroCount, level: heroLevel, victories: heroVictories };
 	const setParty = (field: 'count' | 'level' | 'victories', value: number) => {
@@ -127,7 +159,7 @@ export const EncounterDifficultyBar = (props: Props) => {
 	return (
 		<div className='encounter-difficulty-bar'>
 			<div className='difficulty-summary'>
-				<div key={changes} className={`difficulty-name ${getDifficultyClass(difficulty)}${changed}`}>
+				<div key={changes} className={`difficulty-name ${getDifficultyClass(difficulty)}${changed}${rolled}`}>
 					{
 						difficulty === EncounterDifficulty.Empty ?
 							'No monsters yet'
@@ -155,16 +187,19 @@ export const EncounterDifficultyBar = (props: Props) => {
 			</div>
 			<div className='difficulty-track'>
 				{
-					bands.map(b => (
+					bands.map((b, n) => (
 						<Tooltip key={b.key} title={`${b.label}: ${b.from}${b.key === 'extreme' ? '+' : `–${b.to - 1}`} EV`}>
 							<div
-								className={`band ${b.key} ${current === b ? 'current' : ''}`}
-								style={{ left: pct(b.from), width: `calc(${pct(b.to)} - ${pct(b.from)})` }}
+								// (Its place gives its shape; what it's called, with the objective counted, gives its colour)
+								className={`band ${b.key} as-${getDifficultyClass(b.label)} ${current === b ? 'current' : ''}`}
+								style={{ 'left': pct(b.from), 'width': `calc(${pct(b.to)} - ${pct(b.from)})`, '--band-order': shift.direction > 0 ? bands.length - 1 - n : n } as CSSProperties}
 							/>
 						</Tooltip>
 					))
 				}
+				{tried && (tried.strength > strength) ? <div className='tried-span' style={{ left: pct(Math.max(strength, 0)), width: `calc(${pct(tried.strength)} - ${pct(Math.max(strength, 0))})` }} /> : null}
 				{strength > 0 ? <div className='marker' style={{ left: pct(strength) }} /> : null}
+				{tried && (tried.strength > strength) ? <div className='marker tried' style={{ left: pct(tried.strength) }} /> : null}
 			</div>
 			<div className='difficulty-ticks'>
 				{
@@ -173,7 +208,11 @@ export const EncounterDifficultyBar = (props: Props) => {
 					))
 				}
 			</div>
-			<div key={changes} className={`difficulty-hint${changed}`}>{hint}</div>
+			{/* The usual hint stays where it is under the one for what's being tried, so that it isn't drawn afresh (and marked as changed) each time */}
+			<div className='difficulty-hints'>
+				<div key={changes} className={`difficulty-hint${changed}${triedHint ? ' covered' : ''}`}>{hint}</div>
+				{triedHint ? <div className='difficulty-hint'>{triedHint}</div> : null}
+			</div>
 			<div className='difficulty-party'>
 				{
 					editingParty ?
@@ -223,7 +262,7 @@ export const EncounterDifficultyBar = (props: Props) => {
 								{heroCount} {heroCount === 1 ? 'hero' : 'heroes'} · level {heroLevel} · {heroVictories} {heroVictories === 1 ? 'victory' : 'victories'} so far
 								<span className='party-source'>{getPartySource()}</span>
 							</span>
-							{props.onPartyChange ? <Button size='small' type='link' onClick={startEditing}>Change</Button> : null}
+							{props.onPartyChange ? <Button size='small' type='link' disabled={props.busy} onClick={startEditing}>Change</Button> : null}
 						</div>
 				}
 				{

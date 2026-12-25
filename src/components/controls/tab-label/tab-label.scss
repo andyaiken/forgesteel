@@ -1,0 +1,80 @@
+.tab-label {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+
+	.tab-count {
+		min-width: 18px;
+		padding: 0 5px;
+		border-radius: 9px;
+		font-size: 11px;
+		font-weight: 600;
+		line-height: 18px;
+		text-align: center;
+		color: var(--fs-text);
+		background-color: var(--fs-hover-fill);
+
+		&.changed {
+			animation: tab-count-changed 250ms ease-out both;
+		}
+	}
+
+	.tab-dot {
+		width: 7px;
+		height: 7px;
+		border-radius: 50%;
+		background-color: var(--fs-accent);
+		animation: tab-dot-in 250ms ease-out both;
+	}
+}
+
+// The pop is a flourish, so it needs the Motion option at full
+:root[data-motion='full'] .tab-label .tab-count.changed {
+	animation-name: tab-count-popped;
+	animation-duration: 350ms;
+}
+
+:root[data-motion='off'] .tab-label {
+	.tab-count.changed,
+	.tab-dot {
+		animation: none;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.tab-label {
+		.tab-count.changed,
+		.tab-dot {
+			animation: none;
+		}
+	}
+}
+
+@keyframes tab-count-changed {
+	from {
+		opacity: 0.3;
+	}
+}
+
+@keyframes tab-count-popped {
+	0% {
+		transform: scale(1);
+		opacity: 0.3;
+	}
+
+	50% {
+		transform: scale(1.4);
+		opacity: 1;
+	}
+
+	100% {
+		transform: scale(1);
+	}
+}
+
+@keyframes tab-dot-in {
+	from {
+		opacity: 0;
+		transform: scale(0.3);
+	}
+}

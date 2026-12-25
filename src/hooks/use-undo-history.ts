@@ -1,10 +1,30 @@
-import { useEffect, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
 
 interface History<T> {
 	past: T[];
 	present: T;
 	future: T[];
 }
+
+/**
+ * How many undo / redo steps the editor around a control has taken.
+ * A control that keeps its own copy of what it edits (the markdown editor, the name and description panel, a feature editor)
+ * would go on showing what it had, and write that back with the next edit: this tells it to take what it's given again.
+ */
+export const UndoStepContext = createContext(0);
+
+/**
+ * True for the one render after an undo / redo step, so that a control can take what it's given in place of its own copy.
+ */
+export const useUndoStepped = () => {
+	const step = useContext(UndoStepContext);
+	const [ seen, setSeen ] = useState(step);
+	if (step !== seen) {
+		setSeen(step);
+		return true;
+	}
+	return false;
+};
 
 const isEditingText = (target: EventTarget | null) => {
 	const el = target as HTMLElement | null;
@@ -24,6 +44,7 @@ export const useUndoHistory = <T>(initial: T, onChange: (value: T) => void, opti
 	const limit = options?.limit ?? 50;
 	const keyboard = options?.keyboard ?? true;
 	const [ history, setHistory ] = useState<History<T>>({ past: [], present: initial, future: [] });
+	const [ steps, setSteps ] = useState(0);
 
 	const set = (value: T) => {
 		setHistory(h => {
@@ -41,6 +62,7 @@ export const useUndoHistory = <T>(initial: T, onChange: (value: T) => void, opti
 		}
 		const previous = history.past[history.past.length - 1];
 		setHistory({ past: history.past.slice(0, -1), present: previous, future: [ history.present, ...history.future ] });
+		setSteps(steps + 1);
 		options?.onStep?.(history.present, previous);
 		onChange(previous);
 	};
@@ -51,6 +73,7 @@ export const useUndoHistory = <T>(initial: T, onChange: (value: T) => void, opti
 		}
 		const next = history.future[0];
 		setHistory({ past: [ ...history.past, history.present ], present: next, future: history.future.slice(1) });
+		setSteps(steps + 1);
 		options?.onStep?.(history.present, next);
 		onChange(next);
 	};
@@ -90,6 +113,8 @@ export const useUndoHistory = <T>(initial: T, onChange: (value: T) => void, opti
 		undo: undo,
 		redo: redo,
 		canUndo: history.past.length > 0,
-		canRedo: history.future.length > 0
+		canRedo: history.future.length > 0,
+		// How many undo / redo steps have been taken: for UndoStepContext
+		steps: steps
 	};
 };

@@ -1,0 +1,66 @@
+// (The space between rows belongs to each row, so that it folds away with it; the list takes the last one back)
+.folding-list {
+	display: flex;
+	flex-direction: column;
+	width: 100%;
+	margin-bottom: -8px;
+
+	.folding-row {
+		display: grid;
+		grid-template-rows: 1fr;
+
+		.folding-row-content {
+			min-width: 0;
+			min-height: 0;
+			padding-bottom: 8px;
+		}
+
+		&.arriving,
+		&.leaving {
+			> .folding-row-content {
+				overflow: hidden;
+			}
+		}
+
+		&.arriving {
+			animation: folding-row-in 200ms ease-out both;
+		}
+
+		&.leaving {
+			pointer-events: none;
+			animation: folding-row-out 200ms ease-in both;
+		}
+
+		:root[data-motion='off'] & {
+			animation: none;
+		}
+
+		@media (prefers-reduced-motion: reduce) {
+			animation: none;
+		}
+	}
+}
+
+@keyframes folding-row-in {
+	from {
+		grid-template-rows: 0fr;
+		opacity: 0;
+	}
+
+	to {
+		grid-template-rows: 1fr;
+		opacity: 1;
+	}
+}
+
+@keyframes folding-row-out {
+	from {
+		grid-template-rows: 1fr;
+		opacity: 1;
+	}
+
+	to {
+		grid-template-rows: 0fr;
+		opacity: 0;
+	}
+}

@@ -6,6 +6,7 @@ import { Space } from 'antd';
 import { TextInput } from '@/components/controls/text-input/text-input';
 import { Utils } from '@/utils/utils';
 import { useState } from 'react';
+import { useUndoStepped } from '@/hooks/use-undo-history';
 
 import './name-desc-edit-panel.scss';
 
@@ -19,6 +20,11 @@ interface Props {
 
 export const NameDescEditPanel = (props: Props) => {
 	const [ element, setElement ] = useState(Utils.copy(props.element));
+	// After an undo or redo, the name and description are the ones it's given
+	const stepped = useUndoStepped();
+	if (stepped) {
+		setElement(Utils.copy(props.element));
+	}
 
 	const setName = (value: string) => {
 		const copy = Utils.copy(element);

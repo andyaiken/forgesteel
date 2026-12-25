@@ -4,6 +4,7 @@ import { ErrorBoundary } from '@/components/controls/error-boundary/error-bounda
 import { Utils } from '@/utils/utils';
 import { useDebounce } from '@/hooks/use-debounce';
 import { useTheme } from '@/hooks/use-theme';
+import { useUndoStepped } from '@/hooks/use-undo-history';
 
 import '@mdxeditor/editor/style.css';
 import './markdown.scss';
@@ -39,12 +40,22 @@ interface MarkdownEditorProps {
 }
 
 export const MarkdownEditor = (props: MarkdownEditorProps) => {
-	const [ initialMarkdown ] = useState(() => props.value.replaceAll('<', '\\<'));
+	// The editor only takes its text as it starts, so it's started again (with a new key) when the text is changed from outside
+	const [ started, setStarted ] = useState(() => ({ key: 0, value: props.value, markdown: props.value.replaceAll('<', '\\<') }));
 	const [ value, setValue ] = useState(props.value);
+	// After an undo or redo, the text it's given is the text: whatever was here (even something typed a moment ago) is dropped
+	const stepped = useUndoStepped();
+	if (stepped && (props.value !== value)) {
+		setValue(props.value);
+		setStarted({ key: started.key + 1, value: props.value, markdown: props.value.replaceAll('<', '\\<') });
+	}
 	const debouncedValue = useDebounce(value);
 	// The text as last typed, which can be a moment ahead of the state above
 	const latestValue = useRef(props.value);
 	const { theme } = useTheme();
+	useEffect(() => {
+		latestValue.current = started.value;
+	}, [ started ]);
 
 	// Only report upwards when the debounced value settles - depending on the callback too would
 	// re-notify the parent every time it re-renders with a fresh inline handler.
@@ -88,6 +99,7 @@ export const MarkdownEditor = (props: MarkdownEditorProps) => {
 
 	return (
 		<MDXEditor
+			key={started.key}
 			// The editor's own dark palette, so its toolbar icons and pickers match the app
 			className={[ 'markdown-editor', props.fill ? 'fill' : '', theme === 'dark' ? 'dark-theme' : '' ].filter(Boolean).join(' ')}
 			placeholder={props.placeholder}
@@ -114,7 +126,7 @@ export const MarkdownEditor = (props: MarkdownEditorProps) => {
 					)
 				})
 			]}
-			markdown={initialMarkdown}
+			markdown={started.markdown}
 			onChange={onChange}
 			onBlur={onBlur}
 			onError={onError}

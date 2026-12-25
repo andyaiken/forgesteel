@@ -1,5 +1,8 @@
 import { Alert, Button, Divider, Drawer, Flex, Popover, Segmented, Select, Space, Tabs, Tooltip, Upload } from 'antd';
 import { DownloadOutlined, ImportOutlined, InfoCircleOutlined, ThunderboltOutlined, ToolOutlined } from '@ant-design/icons';
+import { ReactNode, useState } from 'react';
+import { TabLabel, useTabMarks } from '@/components/controls/tab-label/tab-label';
+import { UndoStepContext, useUndoHistory } from '@/hooks/use-undo-history';
 import { AbilityUsage } from '@/enums/ability-usage';
 import { ButtonGroup } from '@/components/controls/button-group/button-group';
 import { CaptainBonus } from '@/models/captain-bonus';
@@ -43,10 +46,10 @@ import { Sourcebook } from '@/models/sourcebook';
 import { SourcebookLogic } from '@/logic/sourcebook-logic';
 import { TextInput } from '@/components/controls/text-input/text-input';
 import { TurningCheckIcon } from '@/components/controls/check-icon/check-icon';
+import { UndoButtons } from '@/components/controls/undo-buttons/undo-buttons';
 import { Utils } from '@/utils/utils';
 import { useChangeCount } from '@/hooks/use-change-count';
 import { useOptions } from '@/contexts/data-context';
-import { useState } from 'react';
 
 import './monster-edit-panel.scss';
 
@@ -89,7 +92,11 @@ const OutOfLineCount = (props: { failures: number, warnings: number }) => {
 };
 
 export const MonsterEditPanel = (props: Props) => {
-	const [ monster, setMonster ] = useState<Monster>(props.monster);
+	// (Undo and redo tell whoever owns the monster, as an edit does.
+	// The keyboard shortcut is only for a monster with the page to itself: several can be open at once inside another editor)
+	const history = useUndoHistory<Monster>(props.monster, props.onChange, { keyboard: props.mode === PanelMode.Full });
+	const monster = history.value;
+	const setMonster = history.set;
 	const [ selectedCategory, setSelectedCategory ] = useState<MonsterFeatureCategory>(MonsterFeatureCategory.Signature);
 	const [ scratchpadMonsters, setScratchpadMonsters ] = useState<Monster[]>([]);
 	const [ hiddenMonsterIDs, setHiddenMonsterIDs ] = useState<string[]>([]);
@@ -97,6 +104,9 @@ export const MonsterEditPanel = (props: Props) => {
 	// The last genesplice, to show what it changed: it stops being shown once the monster is edited again
 	const [ splice, setSplice ] = useState<{ before: Monster, after: Monster, sources: Monster[], id: number } | null>(null);
 	const options = useOptions();
+	// The tabs that are showing, on each side
+	const [ activeTab, setActiveTab ] = useState('monster');
+	const [ activeSideTab, setActiveSideTab ] = useState('1');
 
 	const setEncounterValue = (value: number) => {
 		const copy = Utils.copy(monster);
@@ -457,6 +467,7 @@ export const MonsterEditPanel = (props: Props) => {
 					features={monster.features}
 					allowedTypes={[ FeatureType.Text, FeatureType.Ability, FeatureType.Bonus, FeatureType.Choice, FeatureType.ConditionImmunity, FeatureType.DamageModifier, FeatureType.SkillChoice ]}
 					sourcebooks={props.sourcebooks}
+					folding={true}
 					onChange={onChange}
 				/>
 			</Space>
@@ -575,6 +586,7 @@ export const MonsterEditPanel = (props: Props) => {
 							tags={[ FeatureLogic.getFeatureTag(monster.retainer.level4) ]}
 						>
 							<FeatureEditPanel
+								key={history.steps}
 								feature={monster.retainer.level4}
 								sourcebooks={props.sourcebooks}
 								allowedTypes={[ FeatureType.Ability ]}
@@ -590,6 +602,7 @@ export const MonsterEditPanel = (props: Props) => {
 							tags={[ FeatureLogic.getFeatureTag(monster.retainer.level7) ]}
 						>
 							<FeatureEditPanel
+								key={history.steps}
 								feature={monster.retainer.level7}
 								sourcebooks={props.sourcebooks}
 								allowedTypes={[ FeatureType.Ability ]}
@@ -605,6 +618,7 @@ export const MonsterEditPanel = (props: Props) => {
 							tags={[ FeatureLogic.getFeatureTag(monster.retainer.level10) ]}
 						>
 							<FeatureEditPanel
+								key={history.steps}
 								feature={monster.retainer.level10}
 								sourcebooks={props.sourcebooks}
 								allowedTypes={[ FeatureType.Ability ]}
@@ -1088,7 +1102,7 @@ export const MonsterEditPanel = (props: Props) => {
 						: null
 				}
 				{
-					similarMonsters.map(m => {
+					similarMonsters.map((m, n) => {
 						const monsterGroup = SourcebookLogic.getMonsterGroup(props.sourcebooks, m.id);
 						if (!monsterGroup) {
 							return null;
@@ -1096,7 +1110,7 @@ export const MonsterEditPanel = (props: Props) => {
 
 						return (
 							<SelectablePanel
-								key={m.id}
+								key={`${m.id}-${n}`}
 								action={
 									<Button
 										onClick={e => {
@@ -1219,7 +1233,25 @@ export const MonsterEditPanel = (props: Props) => {
 		);
 	};
 
-	const tabs = [
+	// A tab says so when what's on it changes while another tab is showing: stats, characteristics and features can all be changed
+	// from elsewhere (genesplice, an imported ability), and the Minion and Retainer tabs come and go with the organization
+	const similarIDs = getSimilarMonsters().map(m => m.id);
+	// (The Minion and Retainer tabs can go while they're showing, when a genesplice changes the organization: then the first tab shows)
+	const tabGone = ((activeTab === 'minion') && (monster.role.organization !== MonsterOrganizationType.Minion))
+		|| ((activeTab === 'retainer') && (monster.role.organization !== MonsterOrganizationType.Retainer));
+	if (tabGone) {
+		setActiveTab('monster');
+	}
+	const marks = useTabMarks(activeTab, {
+		stats: JSON.stringify([ monster.encounterValue, monster.speed, monster.stamina, monster.stability, monster.freeStrikeDamage, monster.freeStrikeType ]),
+		characteristics: JSON.stringify(monster.characteristics),
+		features: monster.features.map(f => f.id).join(),
+		...(monster.role.organization === MonsterOrganizationType.Minion ? { minion: 1 } : {}),
+		...(monster.role.organization === MonsterOrganizationType.Retainer ? { retainer: 1 } : {})
+	});
+	const sideMarks = useTabMarks(activeSideTab, { 3: similarIDs.join(), 4: similarIDs.join() });
+
+	const tabs: { key: string, label: ReactNode, children: ReactNode }[] = [
 		{
 			key: 'monster',
 			label: 'Monster',
@@ -1232,17 +1264,17 @@ export const MonsterEditPanel = (props: Props) => {
 		},
 		{
 			key: 'stats',
-			label: 'Stats',
+			label: <TabLabel marked={marks.includes('stats')}>Stats</TabLabel>,
 			children: getStatsSection()
 		},
 		{
 			key: 'characteristics',
-			label: 'Characteristics',
+			label: <TabLabel marked={marks.includes('characteristics')}>Characteristics</TabLabel>,
 			children: getCharacteristicsSection()
 		},
 		{
 			key: 'features',
-			label: 'Features',
+			label: <TabLabel count={monster.features.length} marked={marks.includes('features')}>Features</TabLabel>,
 			children: getFeaturesSection()
 		}
 	];
@@ -1250,7 +1282,7 @@ export const MonsterEditPanel = (props: Props) => {
 	if (monster.role.organization === MonsterOrganizationType.Minion) {
 		tabs.push({
 			key: 'minion',
-			label: 'Minion',
+			label: <TabLabel marked={marks.includes('minion')}>Minion</TabLabel>,
 			children: getMinionSection()
 		});
 	}
@@ -1258,7 +1290,7 @@ export const MonsterEditPanel = (props: Props) => {
 	if (monster.role.organization === MonsterOrganizationType.Retainer) {
 		tabs.push({
 			key: 'retainer',
-			label: 'Retainer',
+			label: <TabLabel marked={marks.includes('retainer')}>Retainer</TabLabel>,
 			children: getRetainerSection()
 		});
 	}
@@ -1266,54 +1298,58 @@ export const MonsterEditPanel = (props: Props) => {
 	const statsSection = getMonsterStatsSection();
 
 	return (
-		<div className='monster-edit-panel'>
-			<div className='monster-workspace-column'>
-				<Tabs items={tabs} />
+		<UndoStepContext value={history.steps}>
+			<div className='monster-edit-panel'>
+				<div className='monster-workspace-column'>
+					<Tabs activeKey={activeTab} onChange={setActiveTab} tabBarExtraContent={<UndoButtons history={history} />} items={tabs} />
+				</div>
+				{
+					props.mode === PanelMode.Full ?
+						<div className='monster-preview-column'>
+							<Tabs
+								activeKey={activeSideTab}
+								onChange={setActiveSideTab}
+								items={[
+									{
+										key: '1',
+										label: 'Preview',
+										children: (
+											<SelectablePanel>
+												<MonsterPanel
+													monster={monster}
+													sourcebooks={props.sourcebooks}
+													mode={PanelMode.Full}
+													live={true}
+												/>
+											</SelectablePanel>
+										)
+									},
+									{
+										key: '2',
+										label: (
+											<span className='suggested-stats-tab'>
+												Suggested Statistics
+												<OutOfLineCount failures={statsSection.failures} warnings={statsSection.warnings} />
+											</span>
+										),
+										children: statsSection.content
+									},
+									{
+										key: '3',
+										label: <TabLabel count={similarIDs.length} marked={sideMarks.includes('3')}>Similar Monsters</TabLabel>,
+										children: getSimilarMonstersSection()
+									},
+									{
+										key: '4',
+										label: <TabLabel marked={sideMarks.includes('4')}>Example Abilities</TabLabel>,
+										children: getExampleAbilitiesSection()
+									}
+								]}
+							/>
+						</div>
+						: null
+				}
 			</div>
-			{
-				props.mode === PanelMode.Full ?
-					<div className='monster-preview-column'>
-						<Tabs
-							items={[
-								{
-									key: '1',
-									label: 'Preview',
-									children: (
-										<SelectablePanel>
-											<MonsterPanel
-												monster={monster}
-												sourcebooks={props.sourcebooks}
-												mode={PanelMode.Full}
-												live={true}
-											/>
-										</SelectablePanel>
-									)
-								},
-								{
-									key: '2',
-									label: (
-										<span className='suggested-stats-tab'>
-											Suggested Statistics
-											<OutOfLineCount failures={statsSection.failures} warnings={statsSection.warnings} />
-										</span>
-									),
-									children: statsSection.content
-								},
-								{
-									key: '3',
-									label: 'Similar Monsters',
-									children: getSimilarMonstersSection()
-								},
-								{
-									key: '4',
-									label: 'Example Abilities',
-									children: getExampleAbilitiesSection()
-								}
-							]}
-						/>
-					</div>
-					: null
-			}
-		</div>
+		</UndoStepContext>
 	);
 };

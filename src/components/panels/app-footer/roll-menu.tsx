@@ -1,9 +1,15 @@
-import { Button, Popover, Space } from 'antd';
+import { Button, Popover, Select, Space } from 'antd';
 import { DownOutlined, ThunderboltOutlined } from '@ant-design/icons';
+import { useDataManager, useOptions } from '@/contexts/data-context';
 import { DiceThrow } from '@/components/panels/dice-stage/dice-throw';
 import { DieResult } from '@/models/die-result';
 import { DieType } from '@/enums/die-type';
+import { Expander } from '@/components/controls/expander/expander';
+import { LabelControl } from '@/components/controls/label-control/label-control';
+import { Options } from '@/models/options';
 import { Random } from '@/utils/random';
+import { Toggle } from '@/components/controls/toggle/toggle';
+import { Utils } from '@/utils/utils';
 import { useState } from 'react';
 
 const rolls: { label: string, die: DieType, sides: number, count: number }[] = [
@@ -24,25 +30,75 @@ interface Props {
 export const RollMenu = (props: Props) => {
 	const [ open, setOpen ] = useState<boolean>(false);
 	const [ dice, setDice ] = useState<DieResult[] | null>(null);
+	const [ options, setOptions ] = useState<Options>(Utils.copy(useOptions()));
+
+	const dataManager = useDataManager();
+	const saveOptions = (options: Options) => {
+		dataManager.saveOptions(options);
+	};
 
 	const roll = (die: DieType, sides: number, count: number) => {
 		setDice(Array.from({ length: count }, () => ({ type: die, value: Random.die(sides) })));
 		setOpen(false);
 	};
 
+	const setDiceType = (value: 'plastic' | 'metal' | 'stone' | 'gem' | 'glass' | '') => {
+		const copy = Utils.copy(options);
+		if (value === '') {
+			copy.show3DDice = false;
+		} else {
+			copy.show3DDice = true;
+			copy.diceStyle = value;
+		}
+		setOptions(copy);
+		saveOptions(copy);
+	};
+
+	const setDiceSound = (value: boolean) => {
+		const copy = Utils.copy(options);
+		copy.diceSound = value;
+		setOptions(copy);
+		saveOptions(copy);
+	};
+
 	return (
 		<>
 			<Popover
-				trigger='click'
+				trigger='hover'
 				open={open}
 				onOpenChange={setOpen}
 				content={
-					<Space>
-						{rolls.map(r => <Button key={r.label} data-for-dice={true} onClick={() => roll(r.die, r.sides, r.count)}>{r.label}</Button>)}
+					<Space orientation='vertical' style={{ width: '100%' }}>
+						<Space>
+							{rolls.map(r => <Button key={r.label} data-for-dice={true} onClick={() => roll(r.die, r.sides, r.count)}>{r.label}</Button>)}
+						</Space>
+						<Expander title='Settings'>
+							<LabelControl
+								label='Dice'
+								control={
+									<Select
+										style={{ width: '100%' }}
+										aria-label='Dice'
+										options={[
+											{ value: 'plastic', label: 'Plastic' },
+											{ value: 'metal', label: 'Metal' },
+											{ value: 'stone', label: 'Stone' },
+											{ value: 'gem', label: 'Gem' },
+											{ value: 'glass', label: 'Glass' }
+										]}
+										optionRender={o => <div className='ds-text'>{o.data.label}</div>}
+										value={options.diceStyle}
+										onChange={setDiceType}
+									/>
+								}
+							/>
+							<Toggle label='Dice sounds' value={options.diceSound} onChange={setDiceSound} />
+						</Expander>
 					</Space>
 				}
 			>
-				<Button type='text' icon={<ThunderboltOutlined />} title='Roll'>
+				{/* Hovering opens it (and so does a touch); this is for the keyboard. It only ever opens it: a click on it once hovering has opened it mustn't close it */}
+				<Button type='text' icon={<ThunderboltOutlined />} title='Roll' onClick={() => setOpen(true)}>
 					{props.compact ? null : 'Roll'}
 					{props.compact ? null : <DownOutlined />}
 				</Button>

@@ -1,4 +1,4 @@
-import { Body, ContactMaterial, ConvexPolyhedron, Material, Plane, Vec3, World } from 'cannon-es';
+import { Body, ContactEquation, ContactMaterial, ConvexPolyhedron, Material, Plane, Vec3, World } from 'cannon-es';
 import { BufferGeometry, Float32BufferAttribute, IcosahedronGeometry, Matrix4, Quaternion, Vector3 } from 'three';
 import { Collections } from '@/utils/collections';
 import { DieResult } from '@/models/die-result';
@@ -73,8 +73,25 @@ export interface DieTrack {
 	quaternions: Float32Array;
 }
 
+// A moment when a die hits something hard enough to notice
+export interface DieBounce {
+	// Seconds into the throw
+	time: number;
+	// Which die it is, by its place in the throw. When two dice hit each other it's the first of them: there's one bounce, not two
+	die: number;
+	against: 'table' | 'wall' | 'die';
+	// Where they touched
+	x: number;
+	y: number;
+	z: number;
+	// How fast they came together
+	speed: number;
+}
+
 export interface DiceSimulation {
 	tracks: DieTrack[];
+	// In the order they happen
+	bounces: DieBounce[];
 	frameCount: number;
 	// Seconds
 	duration: number;
@@ -90,6 +107,10 @@ const CEILING = 4;
 // a rerolled die has less far to go than a thrown one
 const SETTLE_AFTER = 1.6;
 const SETTLE_AFTER_HOP = 0.9;
+
+// A die that touches down more gently than this isn't bouncing, and one that hits the same thing twice within this long only does it once
+const MIN_BOUNCE_SPEED = 1.5;
+const MIN_BOUNCE_GAP = 0.05;
 
 const GROUP_DICE = 1;
 const GROUP_TRAY = 2;
@@ -416,9 +437,36 @@ const record = (world: World, moving: { body: Body, definition: DieDefinition }[
 		quaternions[n].set([ body.quaternion.x, body.quaternion.y, body.quaternion.z, body.quaternion.w ], frame * 4);
 	});
 
+	const bounces: DieBounce[] = [];
+	let frameCount = 1;
+	const onCollide = (n: number, event: { body: Body, contact: ContactEquation }) => {
+		const other = moving.findIndex(m => m.body === event.body);
+		// Each of two dice that hit each other is told about it; and the ceiling is only there to keep the dice in, so nothing is heard or seen of it
+		if (((other !== -1) && (other < n)) || ((event.body.material?.name === 'wall') && (event.body.position.y > 0))) {
+			return;
+		}
+
+		const speed = Math.abs(event.contact.getImpactVelocityAlongNormal());
+		if (speed < MIN_BOUNCE_SPEED) {
+			return;
+		}
+
+		const against = (event.body.material?.name === 'table') ? 'table' : (event.body.material?.name === 'wall') ? 'wall' : 'die';
+		const point = event.contact.bi.position.vadd(event.contact.ri);
+		const bounce: DieBounce = { time: frameCount * STEP, die: n, against: against, x: point.x, y: Math.max(point.y, 0), z: point.z, speed: speed };
+
+		// Several corners can land at once, or nearly: that's one bounce, as hard as the hardest of them
+		const recent = bounces.findIndex(b => (b.die === n) && (b.against === against) && ((bounce.time - b.time) < MIN_BOUNCE_GAP));
+		if (recent === -1) {
+			bounces.push(bounce);
+		} else {
+			bounces[recent].speed = Math.max(bounces[recent].speed, speed);
+		}
+	};
+	moving.forEach(({ body }, n) => body.addEventListener('collide', (event: { body: Body, contact: ContactEquation }) => onCollide(n, event)));
+
 	// The first frame is where the dice start
 	capture(0);
-	let frameCount = 1;
 	while (frameCount < maxFrames) {
 		const damping = Math.min(0.9, 0.1 + (Math.max(0, (frameCount * STEP) - settleAfter) * 0.6));
 		moving.forEach(({ body }) => {
@@ -462,6 +510,7 @@ const record = (world: World, moving: { body: Body, definition: DieDefinition }[
 			return {
 				positions: positions.map(p => p.slice(0, frameCount * 3)),
 				quaternions: quaternions.map(q => q.slice(0, frameCount * 4)),
+				bounces: bounces,
 				frameCount: frameCount
 			};
 		}
@@ -551,6 +600,7 @@ const simulateThrow = (dice: DieResult[], bounds: TrayBounds, rng: () => number,
 			positions: recording.positions[n],
 			quaternions: recording.quaternions[n]
 		})),
+		bounces: recording.bounces,
 		frameCount: recording.frameCount,
 		duration: recording.frameCount * STEP
 	};
@@ -587,6 +637,8 @@ const simulateHop = (simulation: DiceSimulation, index: number, bounds: TrayBoun
 		poses: poses,
 		positions: recording.positions[0],
 		quaternions: recording.quaternions[0],
+		// The recording is of this die alone
+		bounces: recording.bounces.map(b => ({ ...b, die: index })),
 		frameCount: recording.frameCount,
 		final: toQuaternion(body)
 	};
@@ -635,7 +687,7 @@ export class DiceLogic {
 		});
 
 		if (dice.length === 0) {
-			return { tracks: [], frameCount: 0, duration: 0 };
+			return { tracks: [], bounces: [], frameCount: 0, duration: 0 };
 		}
 
 		for (let attempt = 0; attempt < MAX_ATTEMPTS; ++attempt) {
@@ -709,6 +761,7 @@ export class DiceLogic {
 					quaternions: quaternions
 				};
 			}),
+			bounces: chosen.bounces,
 			frameCount: frameCount,
 			duration: frameCount * STEP
 		};

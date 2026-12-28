@@ -19,6 +19,14 @@ describe('updateOptions', () => {
 
 		expect(options.diceStyle).toBe('plastic');
 	});
+
+	it('keeps the dice quiet in existing options', () => {
+		const options = {} as Options;
+
+		UpdateLogic.updateOptions(options);
+
+		expect(options.diceSound).toBe(false);
+	});
 });
 
 describe('updateSourcebook', () => {

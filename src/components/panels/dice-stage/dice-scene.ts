@@ -1,8 +1,10 @@
 import { BufferGeometry, CanvasTexture, Color, DataTexture, DirectionalLight, DoubleSide, Float32BufferAttribute, Group, HemisphereLight, LinearFilter, LinearMipmapLinearFilter, MathUtils, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, Object3D, OrthographicCamera, PCFShadowMap, PMREMGenerator, PlaneGeometry, Points, PointsMaterial, Quaternion, Raycaster, RepeatWrapping, RingGeometry, SRGBColorSpace, Scene, ShadowMaterial, Sprite, SpriteMaterial, Texture, Vector2, Vector3, WebGLRenderer } from 'three';
+import { DiceEffects, MIN_SEEN, getBounceStrength } from '@/components/panels/dice-stage/dice-effects';
 import { DiceLogic, DiceSimulation, DieDefinition, DieTrack, TrayBounds } from '@/logic/dice-logic';
 import { ExitRun, ExitStage, LeavingDie, easeIn, easeOut, span, standSquare } from '@/components/panels/dice-stage/dice-exit-tools';
 import { GemCut, GemLight, GemMaterial, GemStone, cutGem } from '@/components/panels/dice-stage/dice-gem';
 import { DiceExit } from '@/components/panels/dice-stage/dice-exits';
+import { DiceSound } from '@/components/panels/dice-stage/dice-sound';
 import { DieResult } from '@/models/die-result';
 import { DieType } from '@/enums/die-type';
 import { Random } from '@/utils/random';
@@ -156,6 +158,39 @@ const LOOKS: Record<Exclude<DiceLook, 'plastic'>, [ DieStyle, DieStyle ]> = {
 	]
 };
 
+// The dice lie on the page itself. On a dark page a near-black die (and its shadow) would be lost,
+// so there the dark die is a mid slate with its edges picked out: still clearly the darker of a pair
+const DARK_DIE_ON_DARK: DieStyle = { name: 'dark-on-dark', face: '#4a5568', ink: '#ffffff', rim: 'rgba(255, 255, 255, 0.45)' };
+
+// The same goes for the other looks: on a dark page, these are the dice that would be lost as they are.
+// Gemstones aren't here, as they take the page into account themselves
+const LOOKS_ON_DARK: Partial<Record<DiceLook, [ DieStyle, DieStyle ]>> = {
+	metal: [
+		// Only the faces towards the light shine: a little less metal lets the others show the colour of the steel, not a dark room
+		{ name: 'dark-steel-on-dark', face: '#434b57', ink: '#ffffff', rim: 'rgba(255, 255, 255, 0.45)', surface: { ...METAL, metalness: 0.7, reflection: 0.9 } },
+		LOOKS.metal[1]
+	],
+	stone: [
+		{ name: 'dark-granite-on-dark', face: '#535962', ink: '#ffffff', rim: 'rgba(255, 255, 255, 0.4)', surface: STONE, pattern: { type: 'flecks', colors: [ '#70767e', '#3a3e44', '#8b9097', '#94887a' ] } },
+		LOOKS.stone[1]
+	],
+	glass: [
+		// The page darkens whatever is seen through, so the glass is paler and there's more of it
+		{ name: 'dark-smoke-on-dark', face: 'rgba(74, 88, 114, 0.8)', ink: '#ffffff', rim: 'rgba(255, 255, 255, 0.7)', surface: GLASS },
+		{ name: 'light-clear-on-dark', face: 'rgba(206, 228, 248, 0.8)', ink: '#06101c', rim: 'rgba(255, 255, 255, 0.95)', surface: GLASS }
+	]
+};
+
+// What a die looks like on the page it's thrown onto. In a pair, the second die is light so that the two can be told apart
+const getDieStyle = (look: DiceLook, second: boolean, onDark: boolean): DieStyle => {
+	if (look === 'plastic') {
+		return second ? LIGHT_DIE : onDark ? DARK_DIE_ON_DARK : DARK_DIE;
+	}
+
+	const styles = (onDark && LOOKS_ON_DARK[look]) || LOOKS[look];
+	return styles[second ? 1 : 0];
+};
+
 // Flecks and veins are in the same places each time a material is drawn, so a die doesn't change when its style does (when it's picked out, say)
 const seeded = (seed: number) => {
 	let state = seed;
@@ -200,9 +235,6 @@ const drawPattern = (ctx: CanvasRenderingContext2D, width: number, height: numbe
 	}
 	ctx.globalAlpha = 1;
 };
-// The dice lie on the page itself. On a dark page a near-black die (and its shadow) would be lost,
-// so there the dark die is a mid slate with its edges picked out: still clearly the darker of a pair
-const DARK_DIE_ON_DARK: DieStyle = { name: 'dark-on-dark', face: '#4a5568', ink: '#ffffff', rim: 'rgba(255, 255, 255, 0.45)' };
 
 interface ActiveDie {
 	track: DieTrack;
@@ -314,6 +346,10 @@ export interface ThrowOptions {
 	from?: { x: number, y: number };
 	// What the dice look like they're made of; plastic if not given
 	look?: DiceLook;
+	// Whether they raise dust or sparks where they bounce, and leave streaks behind them
+	effects?: boolean;
+	// Whether they can be heard
+	sound?: boolean;
 }
 
 export class DiceScene {
@@ -365,6 +401,11 @@ export class DiceScene {
 	// What the dice on the table look like they're made of
 	private look: DiceLook = 'plastic';
 	private spentLights: GemLight[] = [];
+	// What the dice kick up as they're thrown, and what's heard of them; and whether this throw has either
+	private readonly effects: DiceEffects;
+	private readonly sound = new DiceSound();
+	private hasEffects = false;
+	private hasSound = false;
 	// Whether the page they were thrown onto is dark
 	private onDark = false;
 
@@ -372,6 +413,8 @@ export class DiceScene {
 	onSettled: ((values: number[]) => void) | null = null;
 	// If set, the user can click a die to reroll it; called when they do, just before the die is thrown
 	onReroll: (() => void) | null = null;
+	// Called as a die lands on the table hard enough for it to be seen, if the throw has effects, with where that is (in client coordinates) and how hard it lands (from 0 to 1)
+	onLand: ((x: number, y: number, strength: number) => void) | null = null;
 
 	// Throws if WebGL is not available
 	constructor(container: HTMLElement) {
@@ -406,6 +449,8 @@ export class DiceScene {
 		this.floor.receiveShadow = true;
 		this.scene.add(this.floor);
 
+		this.effects = new DiceEffects(this.scene, PIXELS_PER_UNIT * this.renderer.getPixelRatio());
+
 		this.resizeObserver = new ResizeObserver(() => this.resize());
 		this.resizeObserver.observe(container);
 		this.resize();
@@ -429,6 +474,7 @@ export class DiceScene {
 			document.body.style.cursor = '';
 		}
 		this.hovered = -1;
+		this.stopEffects();
 		// If the throw can't be worked out, there are no dice
 		this.simulation = null;
 		this.settled = false;
@@ -450,9 +496,8 @@ export class DiceScene {
 		this.shadow = (look === 'glass') ? 0.2 : (look === 'gem') ? 0.27 : 0.32;
 		this.floor.material.opacity = this.shadow;
 		this.dice = simulation.tracks.map((track, n) => {
-			// In a pair, the second die is light so the two can be told apart
 			const second = (simulation.tracks.length === 2) && (n === 1);
-			const style = (look === 'plastic') ? (second ? LIGHT_DIE : onDark ? DARK_DIE_ON_DARK : DARK_DIE) : LOOKS[look][second ? 1 : 0];
+			const style = getDieStyle(look, second, onDark);
 			const mesh = new Mesh(this.getGeometry(track.definition, style), this.getMaterial(track.definition, style));
 			mesh.castShadow = true;
 			this.scene.add(mesh);
@@ -476,6 +521,8 @@ export class DiceScene {
 		}
 
 		this.animate = animate;
+		this.hasEffects = !!options.effects;
+		this.hasSound = !!options.sound;
 		this.play();
 	};
 
@@ -545,6 +592,7 @@ export class DiceScene {
 	clear = () => {
 		cancelAnimationFrame(this.frameID);
 		this.frameID = 0;
+		this.stopEffects();
 		this.endLeave();
 		this.endFlourish();
 		this.removeDice();
@@ -1035,6 +1083,7 @@ export class DiceScene {
 		if (this.simulation && !this.settled) {
 			// Not a time worked out from how long the throw lasts: sums like that can come out a hair short, and the dice would be in the air for one frame more
 			this.startTime = -Infinity;
+			this.stopEffects();
 		}
 	};
 
@@ -1047,6 +1096,9 @@ export class DiceScene {
 		cancelAnimationFrame(this.frameID);
 		this.onSettled = null;
 		this.onReroll = null;
+		this.onLand = null;
+		this.effects.dispose();
+		this.sound.dispose();
 		this.endLeave();
 		this.endFlourish();
 		this.ringGeometry?.dispose();
@@ -1090,6 +1142,13 @@ export class DiceScene {
 		const now = performance.now();
 		// Dice that aren't shown being thrown are at rest from the first frame
 		this.startTime = this.animate ? now : -Infinity;
+		this.stopEffects();
+		if (this.animate && this.hasEffects) {
+			this.effects.start(simulation, this.dice.map(die => die.plain), this.look, this.onDark);
+		}
+		if (this.animate && this.hasSound) {
+			this.sound.play(simulation.bounces, this.look, bounce => new Vector3(bounce.x, bounce.y, bounce.z).project(this.camera).x);
+		}
 		this.frame(now);
 	};
 
@@ -1108,6 +1167,14 @@ export class DiceScene {
 			die.mesh.scale.setScalar(this.thrownFrom && this.animate ? Math.min(1, 0.25 + (Math.max(time, 0) * 5)) : 1);
 		});
 
+		this.effects.update(time).forEach(bounce => {
+			if ((bounce.against === 'table') && (getBounceStrength(bounce) >= MIN_SEEN)) {
+				const rect = this.renderer.domElement.getBoundingClientRect();
+				const view = new Vector3(bounce.x, bounce.y, bounce.z).project(this.camera);
+				this.onLand?.(rect.left + (((view.x + 1) / 2) * rect.width), rect.top + (((1 - view.y) / 2) * rect.height), getBounceStrength(bounce));
+			}
+		});
+
 		this.render();
 
 		if (time < simulation.duration) {
@@ -1120,6 +1187,11 @@ export class DiceScene {
 			// The pointer may already be over a die
 			this.updateHover();
 		}
+	};
+
+	private stopEffects = () => {
+		this.effects.clear();
+		this.sound.stop();
 	};
 
 	private setGlow = (level: number) => {

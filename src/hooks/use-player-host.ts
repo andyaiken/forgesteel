@@ -7,6 +7,7 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState } from 
 import { useDataManager, useHeroes, useOptions, useSession, useSourcebooks } from '@/contexts/data-context';
 import { Campaign } from '@/models/campaign';
 import { CampaignHeroSync } from '@/logic/campaign-hero-sync';
+import { ChangeLogic } from '@/logic/change-logic';
 import { FeatureFlags } from '@/utils/feature-flags';
 import { Hero } from '@/models/hero';
 import { HeroTokenSpend } from '@/logic/hero-token-logic';
@@ -303,7 +304,7 @@ export const usePlayerHost = (active: boolean, files: SharedFile[], onPing?: (pi
 				// (Not for moving a mini: that's seen on the map, and a turn's worth of steps would be a turn's worth of marks)
 				if ((save.kind === 'session') && (message.kind !== 'mini-move')) {
 					const player = result.state.players[from];
-					RemoteChanges.mark(RemoteChanges.getDifferences(before, save.session), player ? PlayerHostLogic.getSenderColor(result.state, player.clientID) : null);
+					RemoteChanges.mark(ChangeLogic.getSessionChanges(before, save.session), 'player', player ? PlayerHostLogic.getSenderColor(result.state, player.clientID) : null);
 				}
 			});
 			host().apply(result);

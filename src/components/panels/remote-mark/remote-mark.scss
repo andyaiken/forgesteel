@@ -1,14 +1,53 @@
-// A connected player has just changed this: its edge shows in their colour for a moment, with a dot at its corner that lingers a little
+// A connected player, or an undo or redo, has just changed this: its edge shows for a moment (in the player's colour), with a dot at its corner,
+// and what changed is said at its end for a little longer, so that there's time to read it
 .remote-mark {
 	--remote-mark: var(--fs-accent);
 
 	position: absolute;
 	inset: 0;
+	z-index: 1;
 	border-radius: inherit;
 	pointer-events: none;
+
+	&.undo {
+		--remote-mark: var(--fs-text-muted);
+	}
+
+	.remote-mark-text {
+		position: absolute;
+		top: 50%;
+		right: 6px;
+		max-width: calc(100% - 12px);
+		padding: 1px 8px;
+		border: 1px solid var(--remote-mark);
+		border-radius: 10px;
+		background: var(--fs-surface);
+		color: var(--fs-text);
+		font-size: 12px;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		transform: translateY(-50%);
+		opacity: 0;
+		animation: remote-mark-fade 2.6s ease-out var(--remote-mark-delay, 0ms) both;
+
+		:root[data-motion='off'] & {
+			animation: remote-mark-show 2.6s steps(1, end) var(--remote-mark-delay, 0ms) both;
+		}
+
+		@media (prefers-reduced-motion: reduce) {
+			animation: remote-mark-show 2.6s steps(1, end) var(--remote-mark-delay, 0ms) both;
+		}
+	}
+}
+
+.remote-mark-edge {
+	position: absolute;
+	inset: 0;
+	border-radius: inherit;
 	box-shadow: inset 0 0 0 2px var(--remote-mark);
 	opacity: 0;
-	animation: remote-mark-pulse 1.4s ease-out both;
+	animation: remote-mark-pulse 1.4s ease-out var(--remote-mark-delay, 0ms) both;
 
 	.remote-mark-dot {
 		position: absolute;
@@ -28,11 +67,11 @@
 
 	// With no motion there's still something to see: the mark shows, then goes
 	:root[data-motion='off'] & {
-		animation: remote-mark-show 1.4s steps(1, end) both;
+		animation: remote-mark-show 1.4s steps(1, end) var(--remote-mark-delay, 0ms) both;
 	}
 
 	@media (prefers-reduced-motion: reduce) {
-		animation: remote-mark-show 1.4s steps(1, end) both;
+		animation: remote-mark-show 1.4s steps(1, end) var(--remote-mark-delay, 0ms) both;
 	}
 }
 
@@ -74,6 +113,8 @@
 
 	to {
 		opacity: 0;
+		// Nor is it there to be read out
+		visibility: hidden;
 	}
 }
 
@@ -84,5 +125,7 @@
 
 	to {
 		opacity: 0;
+		// Nor is it there to be read out
+		visibility: hidden;
 	}
 }

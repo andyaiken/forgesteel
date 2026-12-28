@@ -77,7 +77,7 @@ export const SettingsModal = (props: Props) => {
 			saveOptions(copy);
 		};
 
-		const setDice = (value: 'plastic' | 'metal' | 'stone' | 'gem' | 'glass' | '') => {
+		const setDiceType = (value: 'plastic' | 'metal' | 'stone' | 'gem' | 'glass' | '') => {
 			const copy = Utils.copy(options);
 			if (value === '') {
 				copy.show3DDice = false;
@@ -85,6 +85,13 @@ export const SettingsModal = (props: Props) => {
 				copy.show3DDice = true;
 				copy.diceStyle = value;
 			}
+			setOptions(copy);
+			saveOptions(copy);
+		};
+
+		const setDiceSound = (value: boolean) => {
+			const copy = Utils.copy(options);
+			copy.diceSound = value;
 			setOptions(copy);
 			saveOptions(copy);
 		};
@@ -133,10 +140,11 @@ export const SettingsModal = (props: Props) => {
 								]}
 								optionRender={o => <div className='ds-text'>{o.data.label}</div>}
 								value={options.show3DDice ? options.diceStyle : ''}
-								onChange={setDice}
+								onChange={setDiceType}
 							/>
 						}
 					/>
+					{options.show3DDice ? <Toggle label='Dice sounds' value={options.diceSound} onChange={setDiceSound} /> : null}
 					<LabelControl
 						label='Motion'
 						control={

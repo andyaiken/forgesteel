@@ -1,95 +1,74 @@
-import { Encounter } from '@/models/encounter';
-import { Session } from '@/models/session';
+import { Change, ChangeCause, ChangeLogic } from '@/logic/change-logic';
+import { Collections } from '@/utils/collections';
+
+interface Mark {
+	// How many times they've been changed
+	count: number;
+	cause: ChangeCause;
+	// The colour to show the last in (a player's own; null for the usual one)
+	color: string | null;
+}
 
 // Changes to someone in an encounter that the director didn't make by hand just now: a connected player's, or an undo or redo.
-// How many to each (a hero, a monster, or a minion squad's slot), and the colour to show the last in (a player's own; null for the accent).
-// It isn't part of the session. It's for whatever shows that combatant to say that it changed, since the director didn't change it and may not be looking
-const changes: Record<string, { count: number, color: string | null }> = {};
+// It isn't part of the session. It's for whatever shows that combatant (a hero, a monster, or a minion squad's slot) to say that it changed,
+// since the director didn't change it and may not be looking
+const marks: Record<string, Mark> = {};
 let key = '{}';
-// When each was last begun to be shown
-const showingAt: Record<string, number> = {};
-const SHOWING_TIME = 1200;
+// What happened to each, the last few times: `count` is what their mark's count became
+const MAX_LOG = 30;
+const logs: Record<string, { count: number, changes: Change[] }[]> = {};
+// When each was last begun to be shown, and the count it's shown from: everything since then is shown together
+const showing: Record<string, { at: number, from: number }> = {};
+const SHOWING_TIME = 2600;
 const listeners = new Set<() => void>();
 
+/**
+ * Tells whatever shows a combatant that they've been changed by something other than the director's own hand.
+ * What changed is worked out by ChangeLogic; this passes it on, and remembers it for long enough to be seen.
+ */
 export class RemoteChanges {
-	static mark = (ids: string[], color: string | null) => {
-		if (ids.length === 0) {
+	static mark = (changes: Change[], cause: ChangeCause, color: string | null = null) => {
+		if (changes.length === 0) {
 			return;
 		}
-		ids.forEach(id => {
-			changes[id] = { count: (changes[id]?.count || 0) + 1, color: color };
+		Collections.distinct(changes.map(c => c.id), id => id).forEach(id => {
+			const count = (marks[id]?.count || 0) + 1;
+			marks[id] = { count: count, cause: cause, color: color };
+			logs[id] = [ ...(logs[id] || []), { count: count, changes: changes.filter(c => c.id === id) } ].slice(-MAX_LOG);
 			// (What shows it may be drawn afresh in the same breath, when an undo moves a row at once)
-			showingAt[id] = performance.now();
+			showing[id] = { at: performance.now(), from: RemoteChanges.getShowing(id)?.from ?? (count - 1) };
 		});
-		key = JSON.stringify(changes);
+		key = JSON.stringify(marks);
 		listeners.forEach(listener => listener());
 	};
 
 	/**
-	 * Who in a session's encounters is different after a change: the IDs of the heroes, monsters and slots.
-	 * (An encounter that wasn't there before has nobody who changed.)
+	 * What has happened to someone since their mark had this count, all together.
 	 */
-	static getDifferences = (before: Session, after: Session) => {
-		return after.encounters.flatMap(encounter => {
-			const old = before.encounters.find(e => e.id === encounter.id);
-			return old ? RemoteChanges.getEncounterDifferences(old, encounter) : [];
-		});
+	static getChanges = (id: string, from: number, to: number) => {
+		return ChangeLogic.combine((logs[id] || []).filter(entry => (entry.count > from) && (entry.count <= to)).flatMap(entry => entry.changes));
 	};
 
 	/**
-	 * Who in an encounter is different after a change: the IDs of the heroes, monsters and slots.
-	 */
-	static getEncounterDifferences = (old: Encounter, encounter: Encounter) => {
-		const ids: string[] = [];
-		if (old === encounter) {
-			return ids;
-		}
-		const different = (a: unknown, b: unknown) => (a !== b) && (JSON.stringify(a) !== JSON.stringify(b));
-		encounter.heroes.forEach(hero => {
-			const was = old.heroes.find(h => h.id === hero.id);
-			if (was && different(was.state, hero.state)) {
-				ids.push(hero.id);
-			}
-		});
-		const oldSlots = old.groups.flatMap(g => g.slots);
-		encounter.groups.flatMap(g => g.slots).forEach(slot => {
-			const was = oldSlots.find(s => s.id === slot.id);
-			if (!was) {
-				return;
-			}
-			if (different(was.state, slot.state)) {
-				ids.push(slot.id);
-			}
-			slot.monsters.forEach(monster => {
-				const before = was.monsters.find(m => m.id === monster.id);
-				if (before && different(before.state, monster.state)) {
-					ids.push(monster.id);
-				}
-			});
-		});
-		return ids;
-	};
-
-	/**
-	 * Says that a change is being shown now. What shows it may be drawn afresh a moment later (a row that moves to another section of a list is),
+	 * Says that the changes since a count are being shown now. What shows them may be drawn afresh a moment later (a row that moves to another section of a list is),
 	 * and would otherwise not know there was anything to show.
 	 */
-	static showing = (id: string) => {
-		showingAt[id] = performance.now();
+	static showing = (id: string, from: number) => {
+		showing[id] = { at: performance.now(), from: from };
 	};
 
-	/**
-	 * Whether a change began to be shown within the last moment: for something drawn afresh, to carry on showing it.
-	 */
-	static wasShowing = (id: string) => {
-		return (showingAt[id] !== undefined) && (performance.now() - showingAt[id] < SHOWING_TIME);
-	};
+	static getTime = () => performance.now();
 
 	/**
-	 * How long ago (in ms) a change began to be shown: for something drawn afresh to carry on from there, not start again.
+	 * Whether something that began to be shown at this time still is.
 	 */
-	static getShowingTime = (id: string) => {
-		return showingAt[id] !== undefined ? Math.max(performance.now() - showingAt[id], 0) : 0;
+	static isShowing = (at: number) => performance.now() - at < SHOWING_TIME;
+
+	/**
+	 * How long ago (in ms) a change began to be shown, and the count it's shown from: for something drawn afresh to carry on from there, not start again.
+	 */
+	static getShowing = (id: string) => {
+		return showing[id] && RemoteChanges.isShowing(showing[id].at) ? { time: Math.max(performance.now() - showing[id].at, 0), from: showing[id].from } : null;
 	};
 
 	static subscribe = (listener: () => void) => {
@@ -101,3 +80,6 @@ export class RemoteChanges {
 
 	static getKey = () => key;
 }
+
+/** The marks there are, from RemoteChanges.getKey, by who they're for */
+export type RemoteMarks = Record<string, Mark | undefined>;

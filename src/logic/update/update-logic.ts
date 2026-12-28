@@ -805,6 +805,10 @@ export class UpdateLogic {
 			options.diceStyle = 'plastic';
 		}
 
+		if (options.diceSound === undefined) {
+			options.diceSound = false;
+		}
+
 		if (options.motion === undefined) {
 			options.motion = 'full';
 		}

@@ -2,6 +2,7 @@ import { DiceLogic, TrayBounds } from '@/logic/dice-logic';
 import { describe, expect, it } from 'vitest';
 import { DieType } from '@/enums/die-type';
 import { Random } from '@/utils/random';
+import { Vector3 } from 'three';
 
 const countValues = (values: number[]) => {
 	const counts = new Map<number, number>();
@@ -132,6 +133,29 @@ describe('simulate', () => {
 		}
 	});
 
+	it('records the bounces, in order, where the die is at the time', () => {
+		const rng = Random.getSeededRNG('bounces');
+
+		for (let n = 0; n < 10; ++n) {
+			const dice = [ { type: DieType.D10, value: Random.die(10, rng) }, { type: DieType.D6, value: Random.die(6, rng) } ];
+			const simulation = DiceLogic.simulate(dice, bounds, rng);
+
+			// Every die has to come down on the table
+			dice.forEach((_, die) => expect(simulation.bounces.some(b => (b.die === die) && (b.against === 'table'))).toBe(true));
+
+			simulation.bounces.forEach((bounce, i) => {
+				expect(bounce.time).toBeGreaterThan(0);
+				expect(bounce.time).toBeLessThan(simulation.duration);
+				expect(bounce.time).toBeGreaterThanOrEqual(i > 0 ? simulation.bounces[i - 1].time : 0);
+				expect(bounce.speed).toBeGreaterThan(0);
+
+				const track = simulation.tracks[bounce.die];
+				const { position } = DiceLogic.getPose(simulation, track, bounce.time);
+				expect(position.distanceTo(new Vector3(bounce.x, bounce.y, bounce.z))).toBeLessThan(track.definition.radius + 0.4);
+			});
+		}
+	});
+
 	it('refuses a value the die cannot show', () => {
 		expect(() => DiceLogic.simulate([ { type: DieType.D3, value: 4 } ], bounds)).toThrow();
 	});
@@ -160,6 +184,9 @@ describe('reroll', () => {
 				const before = simulation.tracks.map(t => DiceLogic.getPose(simulation, t, simulation.duration));
 
 				const rerolled = DiceLogic.reroll(simulation, index, value, bounds, rng);
+				// Only the die that's rerolled moves, so only it hits anything
+				expect(rerolled.bounces.length).toBeGreaterThan(0);
+				expect(rerolled.bounces.every(b => b.die === index)).toBe(true);
 				const after = rerolled.tracks.map(t => DiceLogic.getPose(rerolled, t, rerolled.duration));
 
 				rerolled.tracks.forEach((track, i) => {

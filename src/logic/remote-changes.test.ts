@@ -1,59 +1,43 @@
-import { describe, expect, test } from 'vitest';
-import { FactoryLogic } from '@/logic/factory-logic';
-import { MonsterOrganizationType } from '@/enums/monster-organization-type';
-import { MonsterRoleType } from '@/enums/monster-role-type';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { Change } from '@/logic/change-logic';
 import { RemoteChanges } from '@/logic/remote-changes';
-import { Session } from '@/models/session';
-import { Utils } from '@/utils/utils';
 
 describe('RemoteChanges', () => {
-	test('whoever in an encounter is different after a change is found: heroes, monsters and squads', () => {
-		const encounter = FactoryLogic.createEncounter();
-		const keth = { ...FactoryLogic.createHero(), id: 'keth' };
-		const bob = { ...FactoryLogic.createHero(), id: 'bob' };
-		encounter.heroes = [ keth, bob ];
-		const slot = FactoryLogic.createEncounterSlot('goblin');
-		slot.id = 'slot';
-		const create = (id: string) => FactoryLogic.createMonster({
-			id: id,
-			name: 'Goblin',
-			level: 1,
-			role: FactoryLogic.createMonsterRole(MonsterOrganizationType.Horde, MonsterRoleType.Brute),
-			keywords: [],
-			encounterValue: 3,
-			size: FactoryLogic.createSize(1, 'M'),
-			speed: FactoryLogic.createSpeed(5),
-			stamina: 9,
-			stability: 0,
-			freeStrikeDamage: 2,
-			characteristics: FactoryLogic.createCharacteristics(2, 1, 0, 0, 0),
-			features: []
-		});
-		const goblin = create('goblin-1');
-		const other = create('goblin-2');
-		slot.monsters = [ goblin, other ];
-		const group = FactoryLogic.createEncounterGroup();
-		group.slots = [ slot ];
-		encounter.groups = [ group ];
-		const before = { encounters: [ encounter ] } as unknown as Session;
+	beforeEach(() => {
+		vi.useFakeTimers({ toFake: [ 'performance' ] });
+	});
+	afterEach(() => {
+		vi.useRealTimers();
+	});
 
-		// Nothing changed
-		expect(RemoteChanges.getDifferences(before, Utils.copy(before))).toEqual([]);
+	const stamina = (id: string, amount: number): Change => ({ id: id, type: 'count', counter: 'stamina', amount: amount });
+	const getMark = (id: string) => (JSON.parse(RemoteChanges.getKey()) as Record<string, { count: number, cause: string, color: string | null }>)[id];
 
-		const after = Utils.copy(before);
-		after.encounters[0].heroes[0].state.surges = 3;
-		after.encounters[0].groups[0].slots[0].monsters[1].state.staminaDamage = 4;
-		expect(RemoteChanges.getDifferences(before, after)).toEqual([ 'keth', 'goblin-2' ]);
+	test('everyone who was changed is marked once each time, however much happened to them', () => {
+		const listener = vi.fn();
+		const unsubscribe = RemoteChanges.subscribe(listener);
+		RemoteChanges.mark([], 'undo');
+		expect(listener).not.toHaveBeenCalled();
 
-		// A squad's own state is the slot's
-		const squad = Utils.copy(before);
-		squad.encounters[0].groups[0].slots[0].state.staminaDamage = 2;
-		expect(RemoteChanges.getDifferences(before, squad)).toEqual([ 'slot' ]);
+		RemoteChanges.mark([ stamina('keth', -3), { id: 'keth', type: 'other' }, stamina('bob', -1) ], 'player', 'red');
+		unsubscribe();
+		expect(listener).toHaveBeenCalledTimes(1);
+		expect(getMark('keth')).toEqual({ count: 1, cause: 'player', color: 'red' });
+		expect(getMark('bob')).toEqual({ count: 1, cause: 'player', color: 'red' });
+		expect(RemoteChanges.getChanges('bob', 0, 1)).toEqual([ stamina('bob', -1) ]);
+	});
 
-		// Something other than someone's state (the encounter's malice), or an encounter that wasn't there, marks nobody
-		const malice = Utils.copy(before);
-		malice.encounters[0].malice = 9;
-		expect(RemoteChanges.getDifferences(before, malice)).toEqual([]);
-		expect(RemoteChanges.getDifferences({ encounters: [] } as unknown as Session, after)).toEqual([]);
+	test('changes one after another are shown together, and later ones are not', () => {
+		RemoteChanges.mark([ stamina('ana', -1) ], 'undo');
+		vi.advanceTimersByTime(500);
+		RemoteChanges.mark([ stamina('ana', -1) ], 'undo');
+		expect(RemoteChanges.getShowing('ana')).toEqual({ time: 0, from: 0 });
+		expect(RemoteChanges.getChanges('ana', 0, 2)).toEqual([ stamina('ana', -2) ]);
+
+		vi.advanceTimersByTime(10000);
+		expect(RemoteChanges.getShowing('ana')).toBeNull();
+		RemoteChanges.mark([ stamina('ana', 4) ], 'undo');
+		expect(RemoteChanges.getShowing('ana')).toEqual({ time: 0, from: 2 });
+		expect(RemoteChanges.getChanges('ana', 2, 3)).toEqual([ stamina('ana', 4) ]);
 	});
 });

@@ -10,6 +10,7 @@ import { AbilityPanel } from '@/components/panels/elements/ability-panel/ability
 import { AbilityUsage } from '@/enums/ability-usage';
 import { ButtonGroup } from '@/components/controls/button-group/button-group';
 import { CaptainLogic } from '@/logic/captain-logic';
+import { ChangeLogic } from '@/logic/change-logic';
 import { Collections } from '@/utils/collections';
 import { ConditionExtractionLogic } from '@/logic/condition-extraction-logic';
 import { Element } from '@/models/element';
@@ -71,9 +72,6 @@ const TURN_SUBTEXT: Record<string, string> = {
 	'End Turn': 'Click here to finish this turn'
 };
 
-// The mark on a row that an undo or redo changed: no one's colour
-const UNDO_MARK_COLOR = 'var(--fs-text-muted)';
-
 interface SelectedMonsterInfo {
 	monster: Monster;
 	monsterGroup?: MonsterGroup;
@@ -98,7 +96,7 @@ export const EncounterRunPanel = (props: Props) => {
 	const options = useOptions();
 	const history = useUndoHistory<Encounter>(Utils.copy(props.encounter), props.onChange, {
 		// Whoever an undo or a redo changed is marked, to show what it did
-		onStep: (from, to) => RemoteChanges.mark(RemoteChanges.getEncounterDifferences(from, to), UNDO_MARK_COLOR)
+		onStep: (from, to) => RemoteChanges.mark(ChangeLogic.getEncounterChanges(from, to), 'undo')
 	});
 	const encounter = history.value;
 	const updateEncounter = (value: Encounter) => {

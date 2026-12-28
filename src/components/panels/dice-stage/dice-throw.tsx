@@ -80,6 +80,7 @@ export const DiceThrow = (props: Props) => {
 	const anchorRef = useRef<HTMLSpanElement>(null);
 	// The dice are thrown as the style is when they're thrown: changing it doesn't throw them again
 	const lookRef = useRef(options.diceStyle);
+	const soundRef = useRef(options.diceSound);
 	const onSettledRef = useRef(props.onSettled);
 	const onRerollRef = useRef(props.onReroll);
 	const getFlourishRef = useRef(props.getFlourish);
@@ -91,6 +92,7 @@ export const DiceThrow = (props: Props) => {
 		onRerollRef.current = props.onReroll;
 		getFlourishRef.current = props.getFlourish;
 		lookRef.current = options.diceStyle;
+		soundRef.current = options.diceSound;
 	});
 
 	const canReroll = props.onReroll !== undefined;
@@ -137,6 +139,7 @@ export const DiceThrow = (props: Props) => {
 				from: getFrom(),
 				animate: getMotion() !== 'off',
 				look: lookRef.current,
+				sound: soundRef.current,
 				onSettled: values => onSettledRef.current(values),
 				onReroll: onRerollRef.current ? () => onRerollRef.current?.() : undefined,
 				getFlourish: getFlourishRef.current ? values => getFlourishRef.current ? getFlourishRef.current(values) : null : undefined

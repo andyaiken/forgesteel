@@ -112,6 +112,27 @@ describe('getLayout', () => {
 		layout.places.filter(p => p !== big).forEach(p => expect(p.z).toBeGreaterThan(big.z));
 	});
 
+	test('stands a squad of minions as tightly as it can', () => {
+		const getFormation = (count: number, others: Size[] = []) => {
+			const group = createGroup('squad', [ ...Array.from({ length: count }, () => medium), ...others ]);
+			group.minis.slice(0, count).forEach(mini => mini.squad = 'squad');
+			const layout = MusterLogic.getLayout([ group ], 1.5);
+			const spaces = getSpaces(layout).filter((_, n) => layout.places[n].mini.squad);
+			expect(spaces).toHaveLength(count);
+			spaces.forEach((space, n) => spaces.slice(n + 1).forEach(other => expect(overlaps(space, other)).toBe(false)));
+			const across = Math.max(...spaces.map(s => s.x)) - Math.min(...spaces.map(s => s.x)) + 1;
+			const deep = Math.max(...spaces.map(s => s.z)) - Math.min(...spaces.map(s => s.z)) + 1;
+			return [ across, deep ];
+		};
+
+		expect(getFormation(4)).toEqual([ 2, 2 ]);
+		expect(getFormation(4, [ medium, huge ])).toEqual([ 2, 2 ]);
+		expect(getFormation(3)).toEqual([ 3, 1 ]);
+		expect(getFormation(5)).toEqual([ 3, 2 ]);
+		expect(getFormation(8)).toEqual([ 4, 2 ]);
+		expect(getFormation(9)).toEqual([ 3, 3 ]);
+	});
+
 	test('keeps reinforcements off the table', () => {
 		const layout = MusterLogic.getLayout([ createGroup('late', [ medium, huge ], true), ...groups ], 1.5);
 		const late = layout.mats.find(m => m.group.id === 'late')!;

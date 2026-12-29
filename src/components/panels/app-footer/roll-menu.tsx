@@ -1,14 +1,14 @@
-import { Button, Popover, Select, Space } from 'antd';
+import { Button, Popover, Space } from 'antd';
 import { DiceColor, DiceMarkingsColor } from '@/components/controls/dice-color/dice-color';
-import { DownOutlined, ThunderboltOutlined } from '@ant-design/icons';
 import { useDataManager, useOptions } from '@/contexts/data-context';
 import { DiceThrow } from '@/components/panels/dice-stage/dice-throw';
+import { DiceType } from '@/components/controls/dice-type/dice-type';
 import { DieResult } from '@/models/die-result';
 import { DieType } from '@/enums/die-type';
 import { Expander } from '@/components/controls/expander/expander';
-import { LabelControl } from '@/components/controls/label-control/label-control';
 import { Options } from '@/models/options';
 import { Random } from '@/utils/random';
+import { ThunderboltOutlined } from '@ant-design/icons';
 import { Toggle } from '@/components/controls/toggle/toggle';
 import { Utils } from '@/utils/utils';
 import { useState } from 'react';
@@ -87,29 +87,7 @@ export const RollMenu = (props: Props) => {
 							{rolls.map(r => <Button key={r.label} data-for-dice={true} onClick={() => roll(r.die, r.sides, r.count)}>{r.label}</Button>)}
 						</Space>
 						<Expander title='Settings'>
-							<LabelControl
-								label='Dice'
-								control={
-									<Select
-										style={{ width: '100%' }}
-										aria-label='Dice'
-										options={[
-											{ value: 'plastic', label: 'Plastic' },
-											{ value: 'metal', label: 'Metal' },
-											{ value: 'stone', label: 'Stone' },
-											{ value: 'marble', label: 'Marble' },
-											{ value: 'gem', label: 'Gem' },
-											{ value: 'glass', label: 'Glass' },
-											{ value: 'pearl', label: 'Pearl' },
-											{ value: 'glitter', label: 'Glitter' },
-											{ value: 'iridescent', label: 'Iridescent' }
-										]}
-										optionRender={o => <div className='ds-text'>{o.data.label}</div>}
-										value={options.diceStyle}
-										onChange={setDiceType}
-									/>
-								}
-							/>
+							<DiceType value={options.diceStyle} markings={options.diceMarkingsColor} onChange={setDiceType} />
 							<DiceColor value={options.diceColor} onChange={setDiceColor} />
 							<DiceMarkingsColor style={options.diceStyle} value={options.diceMarkingsColor} onChange={setDiceMarkingsColor} />
 							<Toggle label='Dice sounds' value={options.diceSound} onChange={setDiceSound} />
@@ -120,7 +98,6 @@ export const RollMenu = (props: Props) => {
 				{/* Hovering opens it (and so does a touch); this is for the keyboard. It only ever opens it: a click on it once hovering has opened it mustn't close it */}
 				<Button type='text' icon={<ThunderboltOutlined />} title='Roll' onClick={() => setOpen(true)}>
 					{props.compact ? null : 'Roll'}
-					{props.compact ? null : <DownOutlined />}
 				</Button>
 			</Popover>
 			{dice ? <DiceThrow dice={dice} onSettled={() => undefined} /> : null}

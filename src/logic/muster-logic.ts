@@ -2,6 +2,7 @@ import { Encounter } from '@/models/encounter';
 import { FactionType } from '@/enums/faction-type';
 import { Format } from '@/utils/format';
 import { MonsterLogic } from '@/logic/monster-logic';
+import { MonsterOrganizationType } from '@/enums/monster-organization-type';
 import { MonsterRoleType } from '@/enums/monster-role-type';
 import { Size } from '@/models/size';
 import { Sourcebook } from '@/models/sourcebook';
@@ -16,6 +17,8 @@ export interface MusterMini {
 	picture: string | null;
 	role: MonsterRoleType;
 	size: Size;
+	// The minions it stands with, if it's a minion: they keep together, as tightly as they can
+	squad?: string;
 }
 
 export interface MusterGroup {
@@ -80,7 +83,8 @@ export class MusterLogic {
 						initials: Format.getMonogram(name),
 						picture: monster.picture || monsterGroup?.picture || null,
 						role: monster.role.type,
-						size: monster.size
+						size: monster.size,
+						squad: monster.role.organization === MonsterOrganizationType.Minion ? slot.id : undefined
 					}));
 				});
 
@@ -166,21 +170,48 @@ export class MusterLogic {
 		return layout;
 	};
 
-	// Stands a group's minis in rows, the biggest at the back
+	// Stands a group's minis in rows, the biggest at the back. Minions of a squad stand together in a formation of their own
 	private static getBlock = (group: MusterGroup): Block => {
 		const squares = (mini: MusterMini) => MusterLogic.getSquares(mini.size);
-		const minis = [ ...group.minis ].sort((a, b) => MusterLogic.getScale(b.size) - MusterLogic.getScale(a.size));
-		const area = minis.reduce((sum, m) => sum + (squares(m) ** 2), 0);
-		const target = Math.max(Math.ceil(Math.sqrt(area * 1.6)), squares(minis[0]), 2);
 
-		const rows: { minis: MusterMini[], width: number, depth: number }[] = [];
-		minis.forEach(mini => {
-			const row = rows[rows.length - 1];
-			if (row && (row.width + squares(mini) <= target)) {
-				row.minis.push(mini);
-				row.width += squares(mini);
+		// What stands in the rows: a mini by itself, or a squad's formation (as many across and deep as given, in its minis' spaces)
+		const units: { minis: MusterMini[], across: number, width: number, depth: number, scale: number }[] = [];
+		const squads = new Map<string, MusterMini[]>();
+		group.minis.forEach(mini => {
+			const squad = mini.squad ? squads.get(`${mini.squad} ${squares(mini)}`) : undefined;
+			if (squad) {
+				squad.push(mini);
 			} else {
-				rows.push({ minis: [ mini ], width: squares(mini), depth: squares(mini) });
+				const minis = [ mini ];
+				if (mini.squad) {
+					squads.set(`${mini.squad} ${squares(mini)}`, minis);
+				}
+				units.push({ minis: minis, across: 1, width: squares(mini), depth: squares(mini), scale: MusterLogic.getScale(mini.size) });
+			}
+		});
+		units.forEach(unit => {
+			// A squad takes up as little room as it can, and is as nearly square as that allows: wider than it's deep, if it can't be square
+			const squarest = Math.ceil(Math.sqrt(unit.minis.length));
+			const getDeep = (across: number) => Math.ceil(unit.minis.length / across);
+			const across = (squarest + 1) * getDeep(squarest + 1) < squarest * getDeep(squarest) ? squarest + 1 : squarest;
+			unit.across = across;
+			unit.depth *= getDeep(across);
+			unit.width *= across;
+		});
+		units.sort((a, b) => b.scale - a.scale);
+
+		const area = units.reduce((sum, u) => sum + (u.width * u.depth), 0);
+		const target = Math.max(Math.ceil(Math.sqrt(area * 1.6)), ...units.map(u => u.width), 2);
+
+		const rows: { units: typeof units, width: number, depth: number }[] = [];
+		units.forEach(unit => {
+			const row = rows[rows.length - 1];
+			if (row && (row.width + unit.width <= target)) {
+				row.units.push(unit);
+				row.width += unit.width;
+				row.depth = Math.max(row.depth, unit.depth);
+			} else {
+				rows.push({ units: [ unit ], width: unit.width, depth: unit.depth });
 			}
 		});
 
@@ -190,15 +221,21 @@ export class MusterLogic {
 		rows.forEach(row => {
 			// (Whole squares, so that everyone stands on the grid)
 			let x = Math.floor((width - row.width) / 2);
-			row.minis.forEach(mini => {
-				// Smaller ones in the same row stand at the front of it
-				places.push({ mini: mini, x: x + (squares(mini) / 2), z: z + row.depth - (squares(mini) / 2) });
-				x += squares(mini);
+			row.units.forEach(unit => {
+				// Shallower ones in the same row stand at the front of it; and if a squad's ranks aren't all full, it's the one at the back that's short
+				const space = squares(unit.minis[0]);
+				const short = (unit.across - (unit.minis.length % unit.across)) % unit.across;
+				unit.minis.forEach((mini, n) => {
+					const rank = Math.floor((n + short) / unit.across);
+					const file = (rank === 0) ? n + Math.floor(short / 2) : (n + short) % unit.across;
+					places.push({ mini: mini, x: x + ((file + 0.5) * space), z: z + row.depth - unit.depth + ((rank + 0.5) * space) });
+				});
+				x += unit.width;
 			});
 			z += row.depth;
 		});
 
-		return { group: group, width: width, depth: z + LABEL_DEPTH, height: MusterLogic.getScale(minis[0].size), places: places };
+		return { group: group, width: width, depth: z + LABEL_DEPTH, height: units[0].scale, places: places };
 	};
 
 	// Every way of putting the blocks in rows, in order, from the narrowest to the widest

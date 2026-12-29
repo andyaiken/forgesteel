@@ -39,7 +39,11 @@ const VOICES: Record<DiceLook, Voice> = {
 	// Solid resin: heavier than hollow plastic, with a trace of grit from the flakes
 	glitter: { notes: [ 640, 1120, 3600 ], ring: 0.045, tone: 0.5, click: 2600, length: 0.022, dry: true, muffle: [ 2200, 6200 ], thud: { level: 0.5, pitch: 165, length: 0.055 } },
 	// A lighter metal than steel, such as titanium: a little higher, and it doesn't ring as long
-	iridescent: { notes: [ 840, 1870, 3050 ], ring: 0.16, tone: 0.3, click: 2500, length: 0.014, thud: { level: 0.6, pitch: 150, length: 0.07 } }
+	iridescent: { notes: [ 840, 1870, 3050 ], ring: 0.16, tone: 0.3, click: 2500, length: 0.014, thud: { level: 0.6, pitch: 150, length: 0.07 } },
+	// Wrapped in cloth: a soft, low knock with nothing bright in it, and most of what's heard is the table
+	velvet: { notes: [ 310, 520, 860 ], ring: 0.03, tone: 0.35, click: 650, length: 0.03, dry: true, muffle: [ 600, 1700 ], thud: { level: 0.6, pitch: 150, length: 0.065 } },
+	// Solid plastic with liquid in it: heavier and duller than a hollow die, with a low knock from what's inside
+	liquid: { notes: [ 520, 930, 1700 ], ring: 0.035, tone: 0.5, click: 1500, length: 0.02, dry: true, muffle: [ 1300, 4200 ], thud: { level: 0.6, pitch: 155, length: 0.065 } }
 };
 
 const VOLUME = 0.5;

@@ -1,0 +1,75 @@
+.dice-type {
+	margin: 5px 0;
+	padding: 5px 10px;
+
+	.dice-type-header {
+		display: flex;
+		flex-direction: row;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 10px;
+		margin-bottom: 6px;
+		font-size: 14px;
+	}
+
+	.dice-type-label {
+		color: var(--fs-text-strong);
+	}
+
+	.dice-type-name {
+		color: var(--fs-text-muted);
+	}
+
+	.dice-type-options {
+		display: grid;
+		// Six to a row where there's room for them, and fewer where there isn't
+		grid-template-columns: repeat(auto-fill, minmax(max(46px, calc((100% - 20px) / 6)), 1fr));
+		gap: 4px;
+	}
+
+	.dice-type-option {
+		aspect-ratio: 1;
+		padding: 4px;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		border: 2px solid transparent;
+		border-radius: 10px;
+		background: none;
+		color: var(--fs-text-muted);
+		cursor: pointer;
+
+		&:hover {
+			background-color: var(--fs-hover-fill);
+		}
+
+		&:focus-visible {
+			outline: 2px solid var(--fs-accent);
+			outline-offset: 1px;
+		}
+
+		&.selected {
+			border-color: var(--fs-accent);
+			background-color: var(--fs-accent-wash);
+		}
+
+		img {
+			width: 100%;
+			max-width: 64px;
+			aspect-ratio: 1;
+			pointer-events: none;
+		}
+	}
+
+	.dice-type-off {
+		font-size: 24px;
+	}
+
+	// Where a picture is still to come
+	.dice-type-waiting {
+		width: 26px;
+		height: 26px;
+		border-radius: 50%;
+		opacity: 0.25;
+	}
+}

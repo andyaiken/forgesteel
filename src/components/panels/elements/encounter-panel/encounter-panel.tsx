@@ -9,6 +9,7 @@ import { Encounter } from '@/models/encounter';
 import { EncounterDifficultyLogic } from '@/logic/encounter-difficulty-logic';
 import { EncounterDifficultyPanel } from '@/components/panels/encounter-difficulty/encounter-difficulty-panel';
 import { EncounterLogic } from '@/logic/encounter-logic';
+import { EncounterMuster } from '@/components/panels/encounter-muster/encounter-muster';
 import { ErrorBoundary } from '@/components/controls/error-boundary/error-boundary';
 import { FactionType } from '@/enums/faction-type';
 import { FeaturePanel } from '@/components/panels/elements/feature-panel/feature-panel';
@@ -163,6 +164,7 @@ export const EncounterPanel = (props: Props) => {
 						</SelectablePanel>
 						: null
 				}
+				{groups.length > 0 ? <EncounterMuster encounter={props.encounter} sourcebooks={props.sourcebooks} /> : null}
 			</div>
 		);
 	};

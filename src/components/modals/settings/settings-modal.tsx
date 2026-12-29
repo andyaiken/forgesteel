@@ -8,6 +8,7 @@ import { ConnectionSettings } from '@/models/connection-settings';
 import { ConnectionSettingsPanel } from '@/components/panels/connection-settings/connection-settings-panel';
 import { DangerButton } from '@/components/controls/danger-button/danger-button';
 import { DataService } from '@/services/data-service';
+import { DiceType } from '@/components/controls/dice-type/dice-type';
 import { DropboxConnectPanel } from '@/components/panels/connection-settings/dropbox-connect-panel';
 import { Empty } from '@/components/controls/empty/empty';
 import { Expander } from '@/components/controls/expander/expander';
@@ -139,30 +140,7 @@ export const SettingsModal = (props: Props) => {
 						]}
 					/>
 					<Toggle label='Show data source' value={options.showDataSource} onChange={setShowDataSource} />
-					<LabelControl
-						label='Dice'
-						control={
-							<Select
-								style={{ width: '100%' }}
-								aria-label='Dice'
-								options={[
-									{ value: '', label: 'Off' },
-									{ value: 'plastic', label: 'Plastic' },
-									{ value: 'metal', label: 'Metal' },
-									{ value: 'stone', label: 'Stone' },
-									{ value: 'marble', label: 'Marble' },
-									{ value: 'gem', label: 'Gem' },
-									{ value: 'glass', label: 'Glass' },
-									{ value: 'pearl', label: 'Pearl' },
-									{ value: 'glitter', label: 'Glitter' },
-									{ value: 'iridescent', label: 'Iridescent' }
-								]}
-								optionRender={o => <div className='ds-text'>{o.data.label}</div>}
-								value={options.show3DDice ? options.diceStyle : ''}
-								onChange={setDiceType}
-							/>
-						}
-					/>
+					<DiceType value={options.show3DDice ? options.diceStyle : ''} markings={options.diceMarkingsColor} allowOff={true} onChange={setDiceType} />
 					{options.show3DDice ? <DiceColor value={options.diceColor} onChange={setDiceColor} /> : null}
 					{options.show3DDice ? <DiceMarkingsColor style={options.diceStyle} value={options.diceMarkingsColor} onChange={setDiceMarkingsColor} /> : null}
 					{options.show3DDice ? <Toggle label='Dice sounds' value={options.diceSound} onChange={setDiceSound} /> : null}

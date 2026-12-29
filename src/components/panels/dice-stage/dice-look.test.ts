@@ -3,7 +3,7 @@ import { getDieStyle, getFlourishStyle, getHighlightStyle, toColor } from '@/com
 import type { DiceLook } from '@/components/panels/dice-stage/dice-look';
 import { hasMarkings } from '@/components/panels/dice-stage/dice-markings';
 
-const LOOKS: DiceLook[] = [ 'plastic', 'metal', 'stone', 'marble', 'gem', 'glass', 'pearl', 'glitter', 'iridescent' ];
+const LOOKS: DiceLook[] = [ 'plastic', 'metal', 'stone', 'marble', 'gem', 'glass', 'pearl', 'glitter', 'iridescent', 'velvet', 'liquid' ];
 const COLORS = [ '#000000', '#1c1c1e', '#ffffff', '#c4123c', '#d4a017', '#1844d0', '#3f9c5a', '#808080' ];
 
 const getBrightness = (style: string) => {

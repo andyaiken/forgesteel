@@ -36,7 +36,9 @@ const LIQUIDS: Record<DiceLook, Liquid> = {
 	glass: { roughness: 0.6, gloss: 1.2, sun: 2, sharp: 500, mirror: 0, thickness: 0.08, rim: 0.12, dome: 0.3, lobed: 1, ragged: 0.08, wet: 1, clear: { pale: 0.7, deep: 1.1, vivid: 1, thin: 0.7, edge: 0.8, gathers: 0.5, faced: true } },
 	pearl: { roughness: 0.6, gloss: 1, sun: 1.6, sharp: 200, mirror: 0.15, thickness: 0.1, rim: 0.13, dome: 0.36, lobed: 0.8, ragged: 0.05, wet: 0.95, film: 0.22 },
 	glitter: { roughness: 0.6, gloss: 1.1, sun: 1.8, sharp: 400, mirror: 0, thickness: 0.09, rim: 0.12, dome: 0.32, lobed: 0.9, ragged: 0.07, wet: 0.95 },
-	iridescent: { roughness: 0.6, gloss: 1, sun: 2.2, sharp: 500, mirror: 1, thickness: 0.07, rim: 0.1, dome: 0.34, lobed: 0.9, ragged: 0.03, wet: 1, film: 0.75 }
+	iridescent: { roughness: 0.6, gloss: 1, sun: 2.2, sharp: 500, mirror: 1, thickness: 0.07, rim: 0.1, dome: 0.34, lobed: 0.9, ragged: 0.03, wet: 1, film: 0.75 },
+	velvet: { roughness: 0.9, gloss: 0.35, sun: 0.25, sharp: 40, mirror: 0, thickness: 0.1, rim: 0.14, dome: 0.34, lobed: 0.9, ragged: 0.1, wet: 0.75 },
+	liquid: { roughness: 0.6, gloss: 1.2, sun: 2, sharp: 500, mirror: 0, thickness: 0.08, rim: 0.12, dome: 0.32, lobed: 1, ragged: 0.07, wet: 1, film: 0.6 }
 };
 
 // The height that fills the height channel of a die's picture

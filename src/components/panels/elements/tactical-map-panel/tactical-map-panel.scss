@@ -152,6 +152,40 @@
 		}
 	}
 
+	// Something on the map that stays upright for whoever's looking, however they've turned or tipped the map:
+	// a box the size of what it belongs to (a label above a square, say, stays above it on screen), or a piece of text turned where it is
+	.map-upright {
+		position: absolute;
+		inset: 0;
+		pointer-events: none;
+		transform: var(--map-view-upright, none);
+	}
+
+	.map-upright-text {
+		transform: var(--map-view-upright, none);
+	}
+
+	// The isometric view: minis stand up, so they reach outside their squares (and outside the map, at its far edges)
+	.grid.isometric {
+		overflow: visible;
+
+		// The minis are stacked among themselves, the nearest to the viewer on top, without that changing what's drawn over them all (fog, say)
+		.map-minis {
+			display: block;
+			position: absolute;
+			top: 0;
+			left: 0;
+			width: 0;
+			height: 0;
+			isolation: isolate;
+		}
+	}
+
+	// Elsewhere the minis sit straight on the map, with everything else
+	.map-minis {
+		display: contents;
+	}
+
 	// Holding a square pings it, so a long press mustn't select text or open the browser's menu
 	.grid.pingable {
 		user-select: none;

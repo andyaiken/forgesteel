@@ -1,10 +1,11 @@
-import { BarsOutlined, BlockOutlined, CloseOutlined, DownOutlined, DownloadOutlined, DragOutlined, ExpandOutlined, FileTextOutlined, InfoCircleOutlined, LinkOutlined, RotateRightOutlined, SwapOutlined } from '@ant-design/icons';
-import { Button, ColorPicker, Divider, Drawer, Popover, Segmented, Select, Slider, Space, Upload } from 'antd';
-import { CSSProperties, MouseEvent, PointerEvent, ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { BarsOutlined, BlockOutlined, CloseOutlined, CompassOutlined, DownOutlined, DownloadOutlined, DragOutlined, ExpandOutlined, FileTextOutlined, InfoCircleOutlined, LinkOutlined, RotateLeftOutlined, RotateRightOutlined, SwapOutlined } from '@ant-design/icons';
+import { Button, ColorPicker, Divider, Drawer, Flex, Popover, Segmented, Select, Slider, Space, Upload } from 'antd';
+import { CSSProperties, MouseEvent, PointerEvent, ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { HeroToken, MonsterToken } from '@/components/panels/token/token';
 import { MapArtCategory, MapArtPreview } from '@/components/panels/elements/tactical-map-panel/map-art-preview/map-art-preview';
 import { MapBoundaries, MapFurniture, MapFurnitureKind, MapItem, MapLight, MapMini, MapPosition, MapSticker, MapStickerKind, MapTexture, MapTile, MapWall, MapWallTexture, MapZone, TacticalMap } from '@/models/tactical-map';
 import { MapMeasure, SharedMapMeasure } from '@/models/map-measure';
+import { MapView, MapViewLogic } from '@/logic/map-view-logic';
 import { ScatterToken, TacticalMapLogic } from '@/logic/tactical-map-logic';
 import { floorTextures, wallTextures } from '@/components/panels/elements/tactical-map-panel/map-canvas/map-texture-options';
 import { furnitureKinds, getFurnitureDefaultColor } from '@/components/panels/elements/tactical-map-panel/map-canvas/map-furniture-art';
@@ -313,6 +314,28 @@ export const TacticalMapPanel = (props: Props) => {
 	// The map's art isn't painted until the map has been zoomed to fit: painting it at the default size first,
 	// only to throw it away straight after, can take seconds on a big map
 	const [ fitted, setFitted ] = useState<boolean>(props.display === TacticalMapDisplayType.Thumbnail);
+	// How this person has turned the map to look at it: it's only how it's drawn for them, and the map itself isn't changed.
+	// In the editor (which is also how the director sees the map during a session) the map can be turned while looking at it, moving minis or
+	// setting fog; while anything else is being edited it's shown as it is, so that it can all be drawn and dragged square to the screen
+	const [ rotation, setRotation ] = useState<number>(0);
+	const canTurnView = (props.display === TacticalMapDisplayType.DirectorView)
+		|| (props.display === TacticalMapDisplayType.Player)
+		|| ((props.display === TacticalMapDisplayType.DirectorEdit) && [ TacticalMapEditMode.Map, TacticalMapEditMode.Minis, TacticalMapEditMode.Fog ].includes(editMode));
+	const viewRotation = canTurnView ? MapViewLogic.normalizeRotation(rotation) : 0;
+	// The isometric view: the map is tipped away from the viewer, and the minis on it stand up
+	const [ isometric, setIsometric ] = useState<boolean>(false);
+	const viewTilt = canTurnView && isometric ? MapViewLogic.isometricTilt : 0;
+	const view = useMemo<MapView>(() => ({ rotation: viewRotation, tilt: viewTilt }), [ viewRotation, viewTilt ]);
+	const changeIsometric = (value: boolean) => {
+		setIsometric(value);
+		// It starts corner on, and goes back to how the map is if it hasn't been turned since
+		if (value && (MapViewLogic.normalizeRotation(rotation) === 0)) {
+			setRotation(MapViewLogic.isometricRotation);
+		}
+		if (!value && (rotation === MapViewLogic.isometricRotation)) {
+			setRotation(0);
+		}
+	};
 
 	// The level being looked at; new items go on it. A player looks at the level their mini is on
 	const getOwnMiniLevel = (value: TacticalMap) => {
@@ -376,9 +399,8 @@ export const TacticalMapPanel = (props: Props) => {
 					visible = { left: Math.max(visible.left, r.left), top: Math.max(visible.top, r.top), right: Math.min(visible.right, r.right), bottom: Math.min(visible.bottom, r.bottom) };
 				}
 			}
-			const x = (((visible.left + visible.right) / 2) - rect.left);
-			const y = (((visible.top + visible.bottom) / 2) - rect.top);
-			layer.style.transformOrigin = `${x}px ${y}px`;
+			const middle = MapViewLogic.getMapPoint(view, rect, grid.offsetWidth, grid.offsetHeight, (visible.left + visible.right) / 2, (visible.top + visible.bottom) / 2);
+			layer.style.transformOrigin = `${middle.x}px ${middle.y}px`;
 			layer.style.transform = `scale(${scale})`;
 		};
 		const schedule = () => {
@@ -397,13 +419,21 @@ export const TacticalMapPanel = (props: Props) => {
 				window.cancelAnimationFrame(frame);
 			}
 		};
-	}, [ levelBelow, zLevel, size, props.display ]);
+	}, [ levelBelow, zLevel, size, props.display, view ]);
 
 	// In the editor (whatever's being edited, so the map doesn't move when switching between them) the map has a border of empty
 	// squares round it, with room to add things round the edge; elsewhere it doesn't, so it doesn't change size as it's edited
 	const paddingSquares = props.display === TacticalMapDisplayType.DirectorEdit ? 5 : 0;
 
 	// Picks the largest square size at which the whole map (and its border, in the editor) fits in the space around the panel
+	// Minis that stand up reach above their squares, so above the top of the map: this is how far, in squares (the height of the biggest of them)
+	const getStandeeHeadroom = (value: TacticalMap) => {
+		if (!MapViewLogic.isTilted(view)) {
+			return 0;
+		}
+		return Math.max(1, ...value.items.filter(i => i.type === 'mini').map(m => Math.max(m.dimensions.width, m.dimensions.height)));
+	};
+
 	const zoomToFit = () => {
 		// The panel and its toolbars sit in a wrapper, which sits in the scrolling container
 		const panel = panelRef.current;
@@ -436,19 +466,25 @@ export const TacticalMapPanel = (props: Props) => {
 		availableWidth -= 2;
 		availableHeight -= 2;
 
-		const fitWidth = availableWidth / widthInSquares;
-		const fitHeight = availableHeight / heightInSquares;
+		// A map that's been turned takes up more room
+		// (and standing minis need room above it)
+		const onScreen = MapViewLogic.getScreenSize(view, widthInSquares, heightInSquares);
+		const fitWidth = availableWidth / onScreen.width;
+		const fitHeight = availableHeight / (onScreen.height + getStandeeHeadroom(map));
 		const fit = fitHeight > 0 ? Math.min(fitWidth, fitHeight) : fitWidth;
 		setSquareSize(Math.max(minSquareSize, Math.min(maxSquareSize, Math.floor(fit / 5) * 5)));
 	};
 
+	const hasFitted = useRef<boolean>(false);
 	useLayoutEffect(() => {
-		if (props.display !== TacticalMapDisplayType.Thumbnail) {
+		// Fitted to begin with, and again whenever the map is turned where there's no zoom (outside the editor), since it would otherwise outgrow its space
+		if ((props.display !== TacticalMapDisplayType.Thumbnail) && (!hasFitted.current || (props.display !== TacticalMapDisplayType.DirectorEdit))) {
 			zoomToFit();
 			setFitted(true);
+			hasFitted.current = true;
 		}
 		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, []);
+	}, [ viewRotation, viewTilt ]);
 
 	const updateMapItem = (item: MapItem, encounter?: Encounter) => {
 		const copy = Utils.copy(map);
@@ -988,6 +1024,55 @@ export const TacticalMapPanel = (props: Props) => {
 		setWallEndVertex(null);
 	};
 
+	// Turns the map for whoever's looking at it, or tips it into the isometric view
+	const getTurnControl = () => {
+		const flat = MapViewLogic.isFlat(view);
+		return (
+			<Popover
+				trigger='click'
+				placement='bottom'
+				content={
+					<Space orientation='vertical' style={{ width: '240px' }}>
+						<div className='ds-text'>Changes how you see the map, not the map itself.</div>
+						<Segmented
+							block={true}
+							options={[ { value: 'top', label: 'Top-down' }, { value: 'isometric', label: 'Isometric' } ]}
+							value={isometric ? 'isometric' : 'top'}
+							onChange={value => changeIsometric(value === 'isometric')}
+						/>
+						<Slider
+							min={0}
+							max={360}
+							marks={{ 0: '0°', 90: '90°', 180: '180°', 270: '270°', 360: '360°' }}
+							tooltip={{ formatter: value => `${value}°` }}
+							value={rotation}
+							onChange={setRotation}
+						/>
+						<Flex gap={5}>
+							<Button block={true} icon={<RotateLeftOutlined />} onClick={() => setRotation(MapViewLogic.normalizeRotation(rotation - 90))}>90°</Button>
+							<Button block={true} icon={<RotateRightOutlined />} onClick={() => setRotation(MapViewLogic.normalizeRotation(rotation + 90))}>90°</Button>
+							<Button
+								block={true}
+								disabled={flat}
+								onClick={() => {
+									setRotation(0);
+									setIsometric(false);
+								}}
+							>
+								Reset
+							</Button>
+						</Flex>
+					</Space>
+				}
+			>
+				<Button icon={<CompassOutlined style={{ rotate: `${viewRotation}deg` }} />}>
+					{flat ? 'View' : `${viewTilt === 0 ? '' : 'Isometric · '}${viewRotation}°`}
+					<DownOutlined />
+				</Button>
+			</Popover>
+		);
+	};
+
 	const getTopToolbar = () => {
 		if (props.display === TacticalMapDisplayType.Thumbnail) {
 			return null;
@@ -999,13 +1084,10 @@ export const TacticalMapPanel = (props: Props) => {
 				TacticalMapLogic.getPlayerStairs(map, props.movableMiniIDs || [])
 				: [];
 
-			// Anyone looking at the map can look at its other levels (if they're allowed to); stairs can lead to one they can't look at yet
-			if ((viewableLevels.length < 2) && (stairs.length === 0)) {
-				return null;
-			}
-
+			// Anyone looking at the map can turn it to face them, and look at its other levels (if they're allowed to); stairs can lead to one they can't look at yet
 			return (
 				<div className='tactical-map-toolbar top-toolbar'>
+					{getTurnControl()}
 					{
 						viewableLevels.length > 1 ?
 							<Segmented
@@ -1180,6 +1262,7 @@ export const TacticalMapPanel = (props: Props) => {
 						</Popover>
 						: null
 				}
+				{canTurnView ? getTurnControl() : null}
 				{
 					editMode === TacticalMapEditMode.Map ?
 						<Button icon={<BlockOutlined />} onClick={() => setShowLevels(true)}>Levels</Button>
@@ -1387,7 +1470,9 @@ export const TacticalMapPanel = (props: Props) => {
 		if (item) {
 			// Moving an item up or down a level takes the view with it, so it stays selected
 			// Holding Shift makes a mini's move free, so it doesn't count towards its movement
-			const moveItem = (dx: number, dy: number, dz: number, free: boolean) => {
+			const moveItem = (padX: number, padY: number, dz: number, free: boolean) => {
+				// The pad's arrows point across the screen, so on a map that's been turned they go the nearest way across the map
+				const { x: dx, y: dy } = MapViewLogic.toMapStep(view, { x: padX, y: padY });
 				const copy = Utils.copy(item);
 				if (copy.type === 'wall') {
 					copy.pointA.x += dx;
@@ -2638,10 +2723,25 @@ export const TacticalMapPanel = (props: Props) => {
 	};
 
 	const getMinis = (boundaries: MapBoundaries) => {
-		return levelMap.items
+		const minis = levelMap.items
 			.filter(i => i.type === 'mini')
 			.filter(isMiniShown)
-			.filter(isMiniInSight)
+			.filter(isMiniInSight);
+
+		// Minis that stand up hide the ones behind them: the nearer the viewer a mini is, the later it's drawn
+		const depths: Record<string, number> = {};
+		if (MapViewLogic.isTilted(view)) {
+			const getDepth = (mini: MapMini) => {
+				const at = pendingMoves[mini.id] ?? mini.position;
+				return MapViewLogic.getDepth(view, { x: at.x + (Math.max(1, mini.dimensions.width) / 2), y: at.y + (Math.max(1, mini.dimensions.height) / 2) });
+			};
+			minis
+				.map(mini => ({ id: mini.id, depth: getDepth(mini) }))
+				.sort((a, b) => a.depth - b.depth)
+				.forEach((m, n) => depths[m.id] = n + 1);
+		}
+
+		return minis
 			.map(mini => {
 				const content = getMiniContent(mini);
 				const groupInfo = getMiniGroupInfo(mini);
@@ -2662,6 +2762,8 @@ export const TacticalMapPanel = (props: Props) => {
 						selectable={(props.display === TacticalMapDisplayType.DirectorEdit) && (editMode === TacticalMapEditMode.Minis) && !editAdding && !targeting}
 						selected={selectedMapItemID === mini.id}
 						movable={movable}
+						view={view}
+						depth={depths[mini.id]}
 						targeted={targeting && !!props.targetIDs?.includes(mini.id)}
 						onTarget={targeting ? m => props.onToggleTarget!(m.id) : undefined}
 						style={getMapItemStyle(pendingMoves[mini.id]?.x ?? mini.position.x, pendingMoves[mini.id]?.y ?? mini.position.y, mini.dimensions.width, mini.dimensions.height, 'circle', boundaries)}
@@ -2841,7 +2943,7 @@ export const TacticalMapPanel = (props: Props) => {
 						style={getMapItemStyle(f.position.x, f.position.y, f.dimensions.width, f.dimensions.height, 'square', boundaries) as CSSProperties}
 					>
 						<div
-							className='map-level-link-badge'
+							className='map-level-link-badge map-upright-text'
 							title={'Show ' + TacticalMapLogic.getLevelName(map, other)}
 							onClick={e => {
 								e.stopPropagation();
@@ -3047,8 +3149,8 @@ export const TacticalMapPanel = (props: Props) => {
 					y: y,
 					timer: window.setTimeout(() => {
 						longPressRef.current = null;
-						const rect = grid.getBoundingClientRect();
-						props.onPing!(Math.floor(boundaries.minX + ((x - rect.left) / size)), Math.floor(boundaries.minY + ((y - rect.top) / size)), zLevel);
+						const point = MapViewLogic.getMapPoint(view, grid.getBoundingClientRect(), grid.offsetWidth, grid.offsetHeight, x, y);
+						props.onPing!(Math.floor(boundaries.minX + (point.x / size)), Math.floor(boundaries.minY + (point.y / size)), zLevel);
 					}, LONG_PRESS_MS)
 				};
 			},
@@ -3072,9 +3174,10 @@ export const TacticalMapPanel = (props: Props) => {
 	const distanceHandlers = showDistance ?
 		{
 			onPointerMove: (e: PointerEvent<HTMLDivElement>) => {
-				const rect = e.currentTarget.getBoundingClientRect();
-				const x = Math.floor(boundaries.minX + ((e.clientX - rect.left) / size));
-				const y = Math.floor(boundaries.minY + ((e.clientY - rect.top) / size));
+				const grid = e.currentTarget;
+				const point = MapViewLogic.getMapPoint(view, grid.getBoundingClientRect(), grid.offsetWidth, grid.offsetHeight, e.clientX, e.clientY);
+				const x = Math.floor(boundaries.minX + (point.x / size));
+				const y = Math.floor(boundaries.minY + (point.y / size));
 				if (!hoverSquare || (hoverSquare.x !== x) || (hoverSquare.y !== y)) {
 					setHoverSquare({ x: x, y: y });
 				}
@@ -3130,7 +3233,7 @@ export const TacticalMapPanel = (props: Props) => {
 		const style = shared ? { '--measure-color': shared.color } as CSSProperties : undefined;
 		const className = shared ? 'map-measure shared' : 'map-measure';
 		const plural = (n: number) => `${n} ${n === 1 ? 'square' : 'squares'}`;
-		const label = (text: string) => <div className='map-distance-label'>{shared ? `${shared.label}: ${text}` : text}</div>;
+		const label = (text: string) => <div className='map-upright'><div className='map-distance-label'>{shared ? `${shared.label}: ${text}` : text}</div></div>;
 		const at = (x: number, y: number, w: number, h: number) => getMapItemStyle(x, y, w, h, 'square', boundaries);
 
 		if ((measure.mode === 'distance') || !measure.path) {
@@ -3195,9 +3298,11 @@ export const TacticalMapPanel = (props: Props) => {
 					>
 						<div className='map-ping-ring' />
 						<div className='map-ping-ring later' />
-						<div className='map-ping-label'>
-							{ping.label}
-							{elsewhere ? ` · ${ping.z! > zLevel ? '↑' : '↓'} ${TacticalMapLogic.getLevelName(map, ping.z!)}` : ''}
+						<div className='map-upright'>
+							<div className='map-ping-label'>
+								{ping.label}
+								{elsewhere ? ` · ${ping.z! > zLevel ? '↑' : '↓'} ${TacticalMapLogic.getLevelName(map, ping.z!)}` : ''}
+							</div>
 						</div>
 					</div>
 				);
@@ -3208,6 +3313,25 @@ export const TacticalMapPanel = (props: Props) => {
 	const heightInSquares = 1 + boundaries.maxY - boundaries.minY;
 	const widthInPixels = (size * widthInSquares);
 	const heightInPixels = (size * heightInSquares);
+	// A map that's been turned or tipped is drawn as it is, then turned about its middle and squashed, in a space big enough for it however it's turned
+	// (with room above it for minis that stand up)
+	const turned = !MapViewLogic.isFlat(view);
+	const tilted = MapViewLogic.isTilted(view);
+	const onScreen = MapViewLogic.getScreenSize(view, widthInPixels, heightInPixels);
+	const headroom = getStandeeHeadroom(levelMap) * size;
+	const panelWidth = turned ? Math.ceil(onScreen.width) : widthInPixels;
+	const panelHeight = turned ? Math.ceil(onScreen.height + headroom) : heightInPixels;
+	const gridStyle = turned ?
+		{
+			'left': `${(panelWidth - widthInPixels) / 2}px`,
+			'top': `${headroom + ((panelHeight - headroom - heightInPixels) / 2)}px`,
+			'width': `${widthInPixels}px`,
+			'height': `${heightInPixels}px`,
+			'margin': 0,
+			'transform': MapViewLogic.getTransform(view),
+			'--map-view-upright': MapViewLogic.getUprightTransform(view)
+		} as CSSProperties
+		: undefined;
 
 	return (
 		<ErrorBoundary>
@@ -3217,9 +3341,9 @@ export const TacticalMapPanel = (props: Props) => {
 					ref={panelRef}
 					id={SheetFormatter.getPageId('tactical-map', map.id)}
 					className={'tactical-map-panel ' + props.display}
-					style={{ width: widthInPixels + 'px', height: heightInPixels + 'px' }}
+					style={{ width: panelWidth + 'px', height: panelHeight + 'px' }}
 				>
-					<div className={canPing ? 'grid pingable' : 'grid'} onClick={() => setSelectedMapItemID(null)} {...gridHandlers}>
+					<div className={(canPing ? 'grid pingable' : 'grid') + (tilted ? ' isometric' : '')} style={gridStyle} onClick={() => setSelectedMapItemID(null)} {...gridHandlers}>
 						{
 							levelBelowMap ?
 								<div ref={levelBelowRef} className='level-below'>
@@ -3234,7 +3358,7 @@ export const TacticalMapPanel = (props: Props) => {
 						{getWallPreview(boundaries)}
 						{getTileOutlinePreview(boundaries)}
 						{getZones(boundaries)}
-						{getMinis(boundaries)}
+						<div className='map-minis'>{getMinis(boundaries)}</div>
 						{getLights(boundaries)}
 						{getFurniture(boundaries)}
 						{getStickers(boundaries)}

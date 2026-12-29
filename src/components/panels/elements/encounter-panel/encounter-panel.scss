@@ -14,6 +14,11 @@
 		grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
 		gap: 20px;
 
+		// The table is as wide as the tab, with the groups under it
+		.encounter-muster {
+			grid-column: 1 / -1;
+		}
+
 		.encounter-slot,
 		.terrain-slot {
 			display: flex;

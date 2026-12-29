@@ -77,7 +77,7 @@ The panel also warns you about any conditions that affect the roll, and lists an
 
 **Power rolls**: open an ability and roll its power roll from there. The ability shows your chances of each tier before you roll.
 
-**3D dice**: if you'd like to see the dice tumble, choose what they're made of from the **Dice** list under **Appearance** in [Settings](#/help/settings) - plastic, metal, stone, marble, gem, glass, pearl, glitter or iridescent. Then you can choose:
+**3D dice**: if you'd like to see the dice tumble, choose what they're made of from the **Dice** list under **Appearance** in [Settings](#/help/settings) - gem, glass, glitter, iridescent, liquid core, marble, metal, pearl, plastic, stone or velvet. Then you can choose:
 
 * **Dice colour** - one colour, whatever they're made of. If you've joined a director's session, your dice are the colour you have at the table instead.
 * **Speckle colour**, **Vein colour** or **Flake colour** - for the markings in stone, marble and glitter. Click **Automatic** to go back to shades of the dice colour.

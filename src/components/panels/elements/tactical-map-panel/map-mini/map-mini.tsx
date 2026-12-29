@@ -1,6 +1,7 @@
 import { CSSProperties, useEffect, useState } from 'react';
 import { GridOffset, useGridDrag } from '@/hooks/use-grid-drag';
 import { HeroInfo, HeroToken, MonsterInfo, MonsterToken } from '@/components/panels/token/token';
+import { MapView, MapViewLogic } from '@/logic/map-view-logic';
 import { Condition } from '@/models/condition';
 import { ConditionEndType } from '@/enums/condition-type';
 import { ConditionLogic } from '@/logic/condition-logic';
@@ -40,6 +41,10 @@ interface Props {
 	onTarget?: (mini: MapMini) => void;
 	style: MapItemStyle;
 	squareSize: number;
+	// How the map is being looked at, if it's been turned: dragging the mini follows the map, and the mini itself stays upright
+	view?: MapView;
+	// Among minis that stand up (in the isometric view), how near the viewer this one is: the nearer, the more it's drawn over the others
+	depth?: number;
 	// The path is every square the mini was dragged over, relative to where it started (just the start and end, for other moves)
 	// free is whether Shift was held, so the move doesn't count towards the hero or monster's movement
 	moveMini: (dx: number, dy: number, path: GridOffset[], free: boolean) => void;
@@ -54,7 +59,8 @@ interface Props {
 }
 
 export const MapMiniPanel = (props: Props) => {
-	const drag = useGridDrag((props.selected && props.selectable) || !!props.movable, props.squareSize, props.moveMini);
+	const view = props.view;
+	const drag = useGridDrag((props.selected && props.selectable) || !!props.movable, props.squareSize, props.moveMini, view ? moved => MapViewLogic.toMap(view, moved) : undefined);
 
 	const getSize = () => {
 		let size = FactoryLogic.createSize(1, 'M');
@@ -376,7 +382,7 @@ export const MapMiniPanel = (props: Props) => {
 				<div
 					className={className}
 					data-mini-id={props.mini.id}
-					style={{ ...props.style, ...drag.style, '--badge-size': `${badgeSize}px`, ...(props.groupColor ? { '--group-color': props.groupColor } : {}) } as CSSProperties}
+					style={{ ...props.style, ...(props.depth ? { zIndex: props.depth } : {}), ...drag.style, '--badge-size': `${badgeSize}px`, ...(props.groupColor ? { '--group-color': props.groupColor } : {}) } as CSSProperties}
 					{...drag.handlers}
 					onClick={e => {
 						if (props.onTarget) {
@@ -426,38 +432,41 @@ export const MapMiniPanel = (props: Props) => {
 										className={drag.free ? 'mini-path-step free' : 'mini-path-step'}
 										style={{ left: `${(p.x - end.x) * 100}%`, top: `${(p.y - end.y) * 100}%` }}
 									>
-										{n > 0 ? n : null}
+										{n > 0 ? <span className='map-upright-text'>{n}</span> : null}
 									</div>
 								);
 							})
 							: null
 					}
-					{lively && props.acting && !now.defeated ? <div className='mini-ring' /> : null}
-					<div className='mini-content'>
-						{getContent()}
+					<div className='mini-base' />
+					<div className='mini-upright'>
+						{lively && props.acting && !now.defeated ? <div className='mini-ring' /> : null}
+						<div className='mini-content'>
+							{getContent()}
+						</div>
+						{lively && (seen.hits > 0) ? <div key={seen.hits} className='mini-damage'>−{seen.loss}</div> : null}
+						{
+							movement ?
+								<div className={(movement.moved > movement.speed ? 'mini-moved over' : (movement.moved === movement.speed ? 'mini-moved full' : 'mini-moved')) + (badgeDots ? ' dot' : '')}>
+									{badgeDots ? null : `${movement.moved}/${movement.speed}`}
+								</div>
+								: null
+						}
+						{
+							conditions.length > 0 ?
+								<div className={badgeDots ? 'mini-conditions dot' : 'mini-conditions'}>
+									{badgeDots ? null : getConditionLetters()}
+								</div>
+								: null
+						}
+						{
+							props.elevation ?
+								<div className={badgeDots ? 'mini-elevation dot' : 'mini-elevation'}>
+									{badgeDots ? null : `${props.elevation > 0 ? '↑' : '↓'}${Math.abs(props.elevation)}`}
+								</div>
+								: null
+						}
 					</div>
-					{lively && (seen.hits > 0) ? <div key={seen.hits} className='mini-damage'>−{seen.loss}</div> : null}
-					{
-						movement ?
-							<div className={(movement.moved > movement.speed ? 'mini-moved over' : (movement.moved === movement.speed ? 'mini-moved full' : 'mini-moved')) + (badgeDots ? ' dot' : '')}>
-								{badgeDots ? null : `${movement.moved}/${movement.speed}`}
-							</div>
-							: null
-					}
-					{
-						conditions.length > 0 ?
-							<div className={badgeDots ? 'mini-conditions dot' : 'mini-conditions'}>
-								{badgeDots ? null : getConditionLetters()}
-							</div>
-							: null
-					}
-					{
-						props.elevation ?
-							<div className={badgeDots ? 'mini-elevation dot' : 'mini-elevation'}>
-								{badgeDots ? null : `${props.elevation > 0 ? '↑' : '↓'}${Math.abs(props.elevation)}`}
-							</div>
-							: null
-					}
 				</div>
 			</Popover>
 		</ErrorBoundary>

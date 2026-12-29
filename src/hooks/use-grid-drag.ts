@@ -25,17 +25,22 @@ export const extendGridPath = (path: GridOffset[], to: GridOffset): GridOffset[]
 
 // Drag an element around, snapping the movement to whole grid squares, and keeping track of the squares it passes over
 // Holding Shift when it's let go makes the move free: it doesn't count as movement (for a mini being pushed, or teleporting)
-export const useGridDrag = (enabled: boolean, squareSize: number, onMove: ((dx: number, dy: number, path: GridOffset[], free: boolean) => void) | undefined) => {
+// If the grid isn't drawn square to the screen (a map that's been turned for whoever's looking at it), toGrid gives how far the pointer has moved across the grid
+export const useGridDrag = (enabled: boolean, squareSize: number, onMove: ((dx: number, dy: number, path: GridOffset[], free: boolean) => void) | undefined, toGrid?: (moved: GridOffset) => GridOffset) => {
 	const start = useRef<{ x: number, y: number } | null>(null);
 	const [ path, setPath ] = useState<GridOffset[]>([ { x: 0, y: 0 } ]);
 	// Whether Shift is held, so far as the drag knows
 	const [ free, setFree ] = useState<boolean>(false);
 	const pathRef = useRef<GridOffset[]>(path);
 
-	const getOffset = (e: PointerEvent) => ({
-		x: Math.round((e.clientX - start.current!.x) / squareSize),
-		y: Math.round((e.clientY - start.current!.y) / squareSize)
-	});
+	const getOffset = (e: PointerEvent) => {
+		const onScreen = { x: e.clientX - start.current!.x, y: e.clientY - start.current!.y };
+		const moved = toGrid ? toGrid(onScreen) : onScreen;
+		return {
+			x: Math.round(moved.x / squareSize),
+			y: Math.round(moved.y / squareSize)
+		};
+	};
 
 	const updatePath = (value: GridOffset[]) => {
 		pathRef.current = value;

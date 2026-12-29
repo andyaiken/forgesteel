@@ -42,7 +42,7 @@ export const ChooseHeroModal = (props: Props) => {
 				<div className='choose-hero-modal'>
 					<HeaderText level={1}>Choose a Hero</HeaderText>
 					<HeaderText>Your Colour</HeaderText>
-					<div className='ds-text dimmed-text'>Your pings and measures on the map are shown in this colour. Colours other players have can't be chosen.</div>
+					<div className='ds-text dimmed-text'>Your 3D dice, and your pings and measures on the map, are shown in this colour. Colours other players have can't be chosen.</div>
 					<GroupColorPicker
 						value={props.color}
 						allowNone={false}

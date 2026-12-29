@@ -1,6 +1,7 @@
 import { Button, Popover, Select, Space } from 'antd';
 import { DownOutlined, ThunderboltOutlined } from '@ant-design/icons';
 import { useDataManager, useOptions } from '@/contexts/data-context';
+import { DiceColor } from '@/components/controls/dice-color/dice-color';
 import { DiceThrow } from '@/components/panels/dice-stage/dice-throw';
 import { DieResult } from '@/models/die-result';
 import { DieType } from '@/enums/die-type';
@@ -30,7 +31,8 @@ interface Props {
 export const RollMenu = (props: Props) => {
 	const [ open, setOpen ] = useState<boolean>(false);
 	const [ dice, setDice ] = useState<DieResult[] | null>(null);
-	const [ options, setOptions ] = useState<Options>(Utils.copy(useOptions()));
+	// (Not a copy: the footer is always there, and the settings can be changed elsewhere)
+	const options = useOptions();
 
 	const dataManager = useDataManager();
 	const saveOptions = (options: Options) => {
@@ -42,7 +44,7 @@ export const RollMenu = (props: Props) => {
 		setOpen(false);
 	};
 
-	const setDiceType = (value: 'plastic' | 'metal' | 'stone' | 'gem' | 'glass' | '') => {
+	const setDiceType = (value: Options['diceStyle'] | '') => {
 		const copy = Utils.copy(options);
 		if (value === '') {
 			copy.show3DDice = false;
@@ -50,14 +52,18 @@ export const RollMenu = (props: Props) => {
 			copy.show3DDice = true;
 			copy.diceStyle = value;
 		}
-		setOptions(copy);
+		saveOptions(copy);
+	};
+
+	const setDiceColor = (value: string) => {
+		const copy = Utils.copy(options);
+		copy.diceColor = value;
 		saveOptions(copy);
 	};
 
 	const setDiceSound = (value: boolean) => {
 		const copy = Utils.copy(options);
 		copy.diceSound = value;
-		setOptions(copy);
 		saveOptions(copy);
 	};
 
@@ -83,8 +89,12 @@ export const RollMenu = (props: Props) => {
 											{ value: 'plastic', label: 'Plastic' },
 											{ value: 'metal', label: 'Metal' },
 											{ value: 'stone', label: 'Stone' },
+											{ value: 'marble', label: 'Marble' },
 											{ value: 'gem', label: 'Gem' },
-											{ value: 'glass', label: 'Glass' }
+											{ value: 'glass', label: 'Glass' },
+											{ value: 'pearl', label: 'Pearl' },
+											{ value: 'glitter', label: 'Glitter' },
+											{ value: 'iridescent', label: 'Iridescent' }
 										]}
 										optionRender={o => <div className='ds-text'>{o.data.label}</div>}
 										value={options.diceStyle}
@@ -92,6 +102,7 @@ export const RollMenu = (props: Props) => {
 									/>
 								}
 							/>
+							<DiceColor value={options.diceColor} onChange={setDiceColor} />
 							<Toggle label='Dice sounds' value={options.diceSound} onChange={setDiceSound} />
 						</Expander>
 					</Space>

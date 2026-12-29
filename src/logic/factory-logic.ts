@@ -1249,6 +1249,7 @@ export class FactoryLogic {
 			showDataSource: false,
 			show3DDice: true,
 			diceStyle: 'plastic',
+			diceColor: '#1c1c1e',
 			diceSound: false,
 			signatureDisplay: 'gold edge',
 			motion: 'full',

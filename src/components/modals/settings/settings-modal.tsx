@@ -7,6 +7,7 @@ import { ConnectionSettings } from '@/models/connection-settings';
 import { ConnectionSettingsPanel } from '@/components/panels/connection-settings/connection-settings-panel';
 import { DangerButton } from '@/components/controls/danger-button/danger-button';
 import { DataService } from '@/services/data-service';
+import { DiceColor } from '@/components/controls/dice-color/dice-color';
 import { DropboxConnectPanel } from '@/components/panels/connection-settings/dropbox-connect-panel';
 import { Empty } from '@/components/controls/empty/empty';
 import { Expander } from '@/components/controls/expander/expander';
@@ -77,7 +78,7 @@ export const SettingsModal = (props: Props) => {
 			saveOptions(copy);
 		};
 
-		const setDiceType = (value: 'plastic' | 'metal' | 'stone' | 'gem' | 'glass' | '') => {
+		const setDiceType = (value: Options['diceStyle'] | '') => {
 			const copy = Utils.copy(options);
 			if (value === '') {
 				copy.show3DDice = false;
@@ -85,6 +86,13 @@ export const SettingsModal = (props: Props) => {
 				copy.show3DDice = true;
 				copy.diceStyle = value;
 			}
+			setOptions(copy);
+			saveOptions(copy);
+		};
+
+		const setDiceColor = (value: string) => {
+			const copy = Utils.copy(options);
+			copy.diceColor = value;
 			setOptions(copy);
 			saveOptions(copy);
 		};
@@ -135,8 +143,12 @@ export const SettingsModal = (props: Props) => {
 									{ value: 'plastic', label: 'Plastic' },
 									{ value: 'metal', label: 'Metal' },
 									{ value: 'stone', label: 'Stone' },
+									{ value: 'marble', label: 'Marble' },
 									{ value: 'gem', label: 'Gem' },
-									{ value: 'glass', label: 'Glass' }
+									{ value: 'glass', label: 'Glass' },
+									{ value: 'pearl', label: 'Pearl' },
+									{ value: 'glitter', label: 'Glitter' },
+									{ value: 'iridescent', label: 'Iridescent' }
 								]}
 								optionRender={o => <div className='ds-text'>{o.data.label}</div>}
 								value={options.show3DDice ? options.diceStyle : ''}
@@ -144,6 +156,7 @@ export const SettingsModal = (props: Props) => {
 							/>
 						}
 					/>
+					{options.show3DDice ? <DiceColor value={options.diceColor} onChange={setDiceColor} /> : null}
 					{options.show3DDice ? <Toggle label='Dice sounds' value={options.diceSound} onChange={setDiceSound} /> : null}
 					<LabelControl
 						label='Motion'

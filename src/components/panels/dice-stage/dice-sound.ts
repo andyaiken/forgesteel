@@ -1,4 +1,4 @@
-import type { DiceLook } from '@/components/panels/dice-stage/dice-scene';
+import type { DiceLook } from '@/components/panels/dice-stage/dice-look';
 import type { DieBounce } from '@/logic/dice-logic';
 import { getBounceStrength } from '@/components/panels/dice-stage/dice-effects';
 
@@ -30,8 +30,16 @@ const VOICES: Record<DiceLook, Voice> = {
 	metal: { notes: [ 690, 1580, 2740 ], ring: 0.24, tone: 0.32, click: 2300, length: 0.016, thud: { level: 0.75, pitch: 130, length: 0.08 } },
 	// Dense and heavy: a low, gritty knock with the weight of the table under it
 	stone: { notes: [ 430, 690, 1120 ], ring: 0.05, tone: 0.7, click: 900, length: 0.035, dry: true, muffle: [ 1000, 3000 ], thud: { level: 0.5, pitch: 135, length: 0.07 } },
+	// Harder and closer-grained than stone, and polished: a little higher and cleaner
+	marble: { notes: [ 560, 910, 1480 ], ring: 0.055, tone: 0.65, click: 1300, length: 0.022, dry: true, muffle: [ 1400, 3900 ], thud: { level: 0.5, pitch: 145, length: 0.065 } },
 	gem: { notes: [ 3150, 5200 ], ring: 0.09, tone: 0.3, click: 4800, length: 0.014, thud: LIGHT_THUD },
-	glass: { notes: [ 2650, 4480, 7100 ], ring: 0.14, tone: 0.32, click: 5200, length: 0.012, thud: LIGHT_THUD }
+	glass: { notes: [ 2650, 4480, 7100 ], ring: 0.14, tone: 0.32, click: 5200, length: 0.012, thud: LIGHT_THUD },
+	// Smooth and close-grained, like a polished shell: a rounder clack than plastic, with nothing sharp in it
+	pearl: { notes: [ 980, 1610, 2480 ], ring: 0.055, tone: 0.6, click: 1500, length: 0.012, dry: true, muffle: [ 1600, 4200 ], thud: { level: 0.5, pitch: 180, length: 0.055 } },
+	// Solid resin: heavier than hollow plastic, with a trace of grit from the flakes
+	glitter: { notes: [ 640, 1120, 3600 ], ring: 0.045, tone: 0.5, click: 2600, length: 0.022, dry: true, muffle: [ 2200, 6200 ], thud: { level: 0.5, pitch: 165, length: 0.055 } },
+	// A lighter metal than steel, such as titanium: a little higher, and it doesn't ring as long
+	iridescent: { notes: [ 840, 1870, 3050 ], ring: 0.16, tone: 0.3, click: 2500, length: 0.014, thud: { level: 0.6, pitch: 150, length: 0.07 } }
 };
 
 const VOLUME = 0.5;

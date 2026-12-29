@@ -1,5 +1,5 @@
 import { BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Mesh, MeshBasicMaterial, Points, Scene, ShaderMaterial, Vector3 } from 'three';
-import type { DiceLook, DieStyle } from '@/components/panels/dice-stage/dice-scene';
+import type { DiceLook, DieStyle } from '@/components/panels/dice-stage/dice-look';
 import type { DiceSimulation, DieBounce } from '@/logic/dice-logic';
 
 // What dice kick up as they're thrown: dust or sparks where they bounce, and a streak behind a fast one.
@@ -202,8 +202,8 @@ export class DiceEffects {
 			return;
 		}
 
-		const sparks = this.look === 'metal';
-		const chips = (this.look === 'gem') || (this.look === 'glass');
+		const sparks = (this.look === 'metal') || (this.look === 'iridescent');
+		const chips = (this.look === 'gem') || (this.look === 'glass') || (this.look === 'glitter');
 		// Dust comes off the table; two dice that hit each other only throw sparks, or glints
 		if (!sparks && !chips && (bounce.against === 'die')) {
 			return;

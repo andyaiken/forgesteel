@@ -1,5 +1,6 @@
 import { DICE_EXITS, DiceExit } from '@/components/panels/dice-stage/dice-exits';
-import type { DiceFlourish, DiceLook, DiceScene } from '@/components/panels/dice-stage/dice-scene';
+import type { DiceFlourish, DiceLook } from '@/components/panels/dice-stage/dice-look';
+import type { DiceScene } from '@/components/panels/dice-stage/dice-scene';
 import { DieResult } from '@/models/die-result';
 import { getMotion } from '@/utils/motion';
 import { rippleCard } from '@/utils/ripple-card';
@@ -34,6 +35,8 @@ export interface Throw extends ThrowCallbacks {
 	animate: boolean;
 	// What the dice look like they're made of
 	look?: DiceLook;
+	// The colour of the dice, as hex
+	color: string;
 	// Whether they can be heard
 	sound?: boolean;
 }
@@ -91,7 +94,7 @@ class DiceStageSingleton {
 
 		scene.onSettled = this.onSettled;
 		scene.onReroll = t.onReroll ? this.onReroll : null;
-		scene.roll(t.dice, t.animate, { area: t.area, from: t.from, look: t.look, effects: getMotion() === 'full', sound: t.sound, ready: t.getFlourish ? [ 'high', 'crit' ] : undefined });
+		scene.roll(t.dice, t.animate, { area: t.area, from: t.from, look: t.look, color: t.color, effects: getMotion() === 'full', sound: t.sound, ready: t.getFlourish ? [ 'high', 'crit' ] : undefined });
 	};
 
 	// Changes what's called for the dice that are on the stage, if they're this owner's

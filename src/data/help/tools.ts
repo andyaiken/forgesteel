@@ -32,7 +32,7 @@ const settings: HelpTopic = {
 	content: `
 Click **Settings** at the bottom right of any screen. Settings are grouped into sections:
 
-* **Appearance** - light mode, dark mode, or follow your system; whether to show 3D dice when rolling.
+* **Appearance** - light mode, dark mode, or follow your system; whether to show 3D dice when rolling, what they're made of, and their colour.
 * **Heroes** - XP per level.
 * **Heroes - Interactive View** - the width of ability cards on the on-screen hero sheet.
 * **Heroes - Classic View** - what's included on the printable hero sheet: your hero's current state, power roll bonuses, class features, and which standard abilities.

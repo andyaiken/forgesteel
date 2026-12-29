@@ -34,6 +34,7 @@ import { MonsterOrganizationType } from '@/enums/monster-organization-type';
 import { MonsterPanel } from '@/components/panels/elements/monster-panel/monster-panel';
 import { MonsterRoleType } from '@/enums/monster-role-type';
 import { MonsterSelectModal } from '@/components/modals/select/monster-select/monster-select-modal';
+import { MonsterStandee } from '@/components/panels/monster-standee/monster-standee';
 import { NameDescEditPanel } from '@/components/panels/edit/name-desc-edit/name-desc-edit-panel';
 import { NumberSpin } from '@/components/controls/number-spin/number-spin';
 import { PanelMode } from '@/enums/panel-mode';
@@ -193,7 +194,7 @@ export const MonsterEditPanel = (props: Props) => {
 				{
 					monster.picture ?
 						<Flex align='center' justify='center' gap={10}>
-							<img className='portrait-edit' src={monster.picture} title='Portrait' />
+							<MonsterStandee picture={monster.picture} role={monster.role.type} />
 							<DangerButton mode='clear' onConfirm={() => setPicture(null)} />
 						</Flex>
 						:

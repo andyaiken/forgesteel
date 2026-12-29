@@ -1,0 +1,22 @@
+.encounter-muster {
+	height: clamp(300px, 55vh, 560px);
+	border-radius: 8px;
+	overflow: hidden;
+	cursor: grab;
+	// Dragging sideways turns it; up and down still scrolls the page
+	touch-action: pan-y;
+
+	&:active {
+		cursor: grabbing;
+	}
+
+	&:focus-visible {
+		outline: 2px solid var(--fs-accent);
+		outline-offset: -2px;
+	}
+
+	canvas {
+		display: block;
+		touch-action: pan-y;
+	}
+}

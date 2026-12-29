@@ -19,16 +19,6 @@
 		justify-content: center;
 		line-height: 18px;
 	}
-
-	.portrait-edit {
-		border: 3px solid var(--fs-border-strong);
-		border-radius: 50%;
-		aspect-ratio: 1/1;
-		width: 200px;
-		height: 200px;
-		object-fit: cover;
-		box-shadow: var(--fs-shadow-ambient);
-	}
 }
 
 // The count of stats that are out of line with what's suggested, on the Suggested Statistics tab

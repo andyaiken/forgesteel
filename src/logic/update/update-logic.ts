@@ -800,6 +800,14 @@ export class UpdateLogic {
 		if (options.diceStyle === undefined) {
 			options.diceStyle = 'plastic';
 		}
+		// Iridescent dice had another name for a while
+		if ((options.diceStyle as string) === 'oil') {
+			options.diceStyle = 'iridescent';
+		}
+
+		if (options.diceColor === undefined) {
+			options.diceColor = '#1c1c1e';
+		}
 
 		if (options.diceSound === undefined) {
 			options.diceSound = false;

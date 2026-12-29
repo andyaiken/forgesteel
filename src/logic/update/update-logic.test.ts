@@ -20,6 +20,14 @@ describe('updateOptions', () => {
 		expect(options.diceStyle).toBe('plastic');
 	});
 
+	it('gives existing options dice of the usual colour', () => {
+		const options = {} as Options;
+
+		UpdateLogic.updateOptions(options);
+
+		expect(options.diceColor).toBe('#1c1c1e');
+	});
+
 	it('keeps the dice quiet in existing options', () => {
 		const options = {} as Options;
 

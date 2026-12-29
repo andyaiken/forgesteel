@@ -1,7 +1,7 @@
 import { Box2, BufferGeometry, Color, DoubleSide, Float32BufferAttribute, FramebufferTexture, Group, IUniform, LinearFilter, LinearMipmapLinearFilter, Matrix3, Mesh, MeshBasicMaterial, MeshStandardMaterial, NoBlending, ShaderMaterial, Vector2, Vector3, Vector4, WebGLRenderTarget } from 'three';
 import { ExitRun, ExitStage, easeOut, span } from '@/components/panels/dice-stage/dice-exit-tools';
 import { DiceLogic } from '@/logic/dice-logic';
-import type { DiceLook } from '@/components/panels/dice-stage/dice-scene';
+import type { DiceLook } from '@/components/panels/dice-stage/dice-look';
 
 // What each kind of die is like once it's liquid
 interface Liquid {
@@ -20,6 +20,8 @@ interface Liquid {
 	ragged: number;
 	// How dark it is beside the die it was
 	wet: number;
+	// How strongly the film of colours that lay over the die shows on it, if it had one
+	film?: number;
 	// A clear liquid is drawn by the light that comes through it: how pale it is where it's thin and how deep its colour where it's thick, how much of the page shows through where it's thin, how dark its edge is,
 	// how bright the light it gathers, whether it's no brighter than the die's faces were, and how much stronger its colour is than the die looked (which had white numbers and bright edges)
 	clear?: { pale: number, deep: number, vivid: number, thin: number, edge: number, gathers: number, faced: boolean };
@@ -29,8 +31,12 @@ const LIQUIDS: Record<DiceLook, Liquid> = {
 	plastic: { roughness: 0.6, gloss: 1, sun: 1.2, sharp: 260, mirror: 0, thickness: 0.08, rim: 0.12, dome: 0.3, lobed: 1, ragged: 0.09, wet: 0.8 },
 	metal: { roughness: 0.6, gloss: 1, sun: 2.5, sharp: 500, mirror: 1, thickness: 0.1, rim: 0.11, dome: 0.45, lobed: 0.45, ragged: 0.03, wet: 1 },
 	stone: { roughness: 0.8, gloss: 0.5, sun: 0.35, sharp: 60, mirror: 0, thickness: 0.11, rim: 0.14, dome: 0.36, lobed: 0.8, ragged: 0.09, wet: 0.8 },
+	marble: { roughness: 0.7, gloss: 0.8, sun: 0.8, sharp: 140, mirror: 0, thickness: 0.11, rim: 0.14, dome: 0.36, lobed: 0.8, ragged: 0.06, wet: 0.88 },
 	gem: { roughness: 0.6, gloss: 1.2, sun: 2, sharp: 500, mirror: 0, thickness: 0.08, rim: 0.12, dome: 0.3, lobed: 1, ragged: 0.08, wet: 1, clear: { pale: 0.85, deep: 2, vivid: 1.4, thin: 0.75, edge: 0.5, gathers: 1, faced: false } },
-	glass: { roughness: 0.6, gloss: 1.2, sun: 2, sharp: 500, mirror: 0, thickness: 0.08, rim: 0.12, dome: 0.3, lobed: 1, ragged: 0.08, wet: 1, clear: { pale: 0.7, deep: 1.1, vivid: 1, thin: 0.7, edge: 0.8, gathers: 0.5, faced: true } }
+	glass: { roughness: 0.6, gloss: 1.2, sun: 2, sharp: 500, mirror: 0, thickness: 0.08, rim: 0.12, dome: 0.3, lobed: 1, ragged: 0.08, wet: 1, clear: { pale: 0.7, deep: 1.1, vivid: 1, thin: 0.7, edge: 0.8, gathers: 0.5, faced: true } },
+	pearl: { roughness: 0.6, gloss: 1, sun: 1.6, sharp: 200, mirror: 0.15, thickness: 0.1, rim: 0.13, dome: 0.36, lobed: 0.8, ragged: 0.05, wet: 0.95, film: 0.22 },
+	glitter: { roughness: 0.6, gloss: 1.1, sun: 1.8, sharp: 400, mirror: 0, thickness: 0.09, rim: 0.12, dome: 0.32, lobed: 0.9, ragged: 0.07, wet: 0.95 },
+	iridescent: { roughness: 0.6, gloss: 1, sun: 2.2, sharp: 500, mirror: 1, thickness: 0.07, rim: 0.1, dome: 0.34, lobed: 0.9, ragged: 0.03, wet: 1, film: 0.75 }
 };
 
 // The height that fills the height channel of a die's picture
@@ -146,6 +152,7 @@ const LIQUID_PARS = /* glsl */`
 	uniform float uMarks;
 	uniform vec3 uMarkA;
 	uniform vec3 uMarkB;
+	uniform float uSheen;
 	// What glows, and whether all of the die does (1) or only its ink (0)
 	uniform vec4 uGlow;
 	// A clear liquid: whether it is one, how dark its edge is, how bright the light it gathers, and how much of the page shows through where it's thin
@@ -323,6 +330,13 @@ const LIQUID_SURFACE = /* glsl */`
 	} else if ( uMarks > 0.5 ) {
 		vec4 meltFleck = meltNoise( ( meltFrom + uCentre ) * 27.0 );
 		meltStuff = mix( meltStuff, mix( uMarkA, uMarkB, step( 0.5, meltFleck.g ) ), 0.65 * smoothstep( 0.78, 0.9, meltFleck.r ) );
+	}
+	if ( uSheen > 0.0 ) {
+		// The film lies in bands of colour, which are stirred as the liquid spreads and follow its edge
+		vec2 meltOily = meltNoise( ( meltFrom + uCentre ) * 0.9 ).rg;
+		float meltBand = ( 2.2 * meltNoise( ( ( meltFrom + uCentre ) * 0.7 ) + ( 0.5 * meltOily ) ).b ) + ( 1.4 * clamp( meltIn.x, 0.0, 0.6 ) );
+		vec3 meltHues = 0.5 + ( 0.5 * cos( 6.2832 * ( meltBand + vec3( 0.0, 0.33, 0.67 ) ) ) );
+		meltStuff = mix( meltStuff, ( meltStuff * 0.4 ) + ( 0.55 * meltHues * sqrt( meltStuff ) ), uSheen );
 	}
 	diffuseColor.rgb = mix( meltStuff, uInk, meltInk );
 `;
@@ -625,9 +639,10 @@ export const startMelt = (stage: ExitStage): ExitRun => {
 			uThreads: { value: 0 },
 			uFace: { value: die.face.clone().multiplyScalar(liquid.wet) },
 			uInk: { value: die.ink },
-			uMarks: { value: !die.style.pattern ? 0 : (die.style.pattern.type === 'flecks') ? 1 : 2 },
+			uMarks: { value: !die.style.pattern ? 0 : (die.style.pattern.type === 'veins') ? 2 : 1 },
 			uMarkA: { value: marks[0].multiplyScalar(liquid.wet) },
 			uMarkB: { value: marks[1].multiplyScalar(liquid.wet) },
+			uSheen: { value: liquid.film ?? 0 },
 			uGlow: { value: new Vector4(glow.r, glow.g, glow.b, die.material.emissiveMap ? 0 : 1) },
 			uClear: { value: liquid.clear ? new Vector4(1, liquid.clear.edge, liquid.clear.gathers, liquid.clear.thin) : new Vector4() },
 			uBody: { value: new Vector4(liquid.clear?.pale ?? 1, liquid.clear?.deep ?? 1, liquid.clear?.faced ? 1 : 0, liquid.clear?.vivid ?? 1) },

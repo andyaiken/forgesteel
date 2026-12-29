@@ -6,7 +6,9 @@ export interface Options {
 	showDataSource: boolean;
 	show3DDice: boolean;
 	// What the 3D dice look like they're made of
-	diceStyle: 'plastic' | 'metal' | 'stone' | 'gem' | 'glass';
+	diceStyle: 'plastic' | 'metal' | 'stone' | 'marble' | 'gem' | 'glass' | 'pearl' | 'glitter' | 'iridescent';
+	// The colour of the 3D dice, whatever they're made of, as hex
+	diceColor: string;
 	// Whether the 3D dice can be heard
 	diceSound: boolean;
 	// How a signature ability's card is picked out from the rest

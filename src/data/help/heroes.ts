@@ -77,7 +77,7 @@ The panel also warns you about any conditions that affect the roll, and lists an
 
 **Power rolls**: open an ability and roll its power roll from there. The ability shows your chances of each tier before you roll.
 
-If you'd like to see the dice tumble, switch on **Show 3D dice when rolling** under **Appearance** in [Settings](#/help/settings).
+If you'd like to see the dice tumble, switch on **Show 3D dice when rolling** under **Appearance** in [Settings](#/help/settings). You can choose what the dice are made of, and their colour; if you've joined a director's session, they're the colour you have at the table.
 `
 };
 

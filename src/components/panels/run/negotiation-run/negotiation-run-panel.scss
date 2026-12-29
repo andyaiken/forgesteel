@@ -2,7 +2,8 @@
 	display: flex;
 	flex-direction: column;
 	padding: 0 20px 20px 20px;
-	overflow: hidden;
+	// (Not `hidden`, which would keep the tracks below from staying in view)
+	overflow: clip;
 
 	// Interest and Patience sit side by side, and one above the other where there isn't room for both
 	.stats-row .stats-row-content {
@@ -11,6 +12,16 @@
 		&>* {
 			flex: 1 1 240px;
 			min-width: 0;
+		}
+	}
+
+	// The tracks stay in view while the arguments are chosen further down, since they show what each would do.
+	// Where the window's narrow or short they'd take up too much of it
+	@media (min-width: 800px) and (min-height: 600px) {
+		&>.stats-row {
+			position: sticky;
+			top: 0;
+			z-index: 2;
 		}
 	}
 

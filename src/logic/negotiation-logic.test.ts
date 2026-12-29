@@ -10,6 +10,14 @@ const make = (interest: number, patience: number) => ({
 	patience
 });
 
+describe('getResult', () => {
+	test('says where an action would leave things, without going past either end', () => {
+		expect(NegotiationLogic.getResult(make(2, 3), NegotiationLogic.motivationActions[1])).toEqual({ interest: 3, patience: 2 });
+		expect(NegotiationLogic.getResult(make(5, 3), NegotiationLogic.motivationActions[2])).toEqual({ interest: 5, patience: 3 });
+		expect(NegotiationLogic.getResult(make(0, 0), NegotiationLogic.noMotivationActions[0])).toEqual({ interest: 0, patience: 0 });
+	});
+});
+
 describe('applyAction', () => {
 	test('applies the rule table result and logs it', () => {
 		const result = NegotiationLogic.applyAction(make(2, 3), NegotiationLogic.motivationActions[1]);

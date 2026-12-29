@@ -1,5 +1,4 @@
 import { Drawer, Space } from 'antd';
-import { Analytics } from '@/utils/analytics';
 import { Collections } from '@/utils/collections';
 import { Empty } from '@/components/controls/empty/empty';
 import { Hero } from '@/models/hero';
@@ -32,7 +31,6 @@ export const SummonSelectModal = (props: Props) => {
 	const [ selected, setSelected ] = useState<Summon | null>(null);
 
 	const onSelect = (summon: Summon) => {
-		Analytics.logElementSelected(summon, 'Summon');
 		props.onSelect(summon);
 	};
 

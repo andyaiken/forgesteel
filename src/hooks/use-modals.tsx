@@ -253,6 +253,8 @@ export const useModals = (props: Props) => {
 			const copy = Utils.copy(updatedHero || hero);
 			HeroLogic.takeRespite(copy);
 			persistHero(copy);
+			// The sheet shows what the rest did. (Left open, this would still have the hero as they were before it, and any other choice made here would bring that back)
+			setDrawer(null);
 
 			notify.info({
 				title: 'Respite',

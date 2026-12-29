@@ -1,5 +1,4 @@
 import { Alert, Divider, Space } from 'antd';
-import { Analytics } from '@/utils/analytics';
 import { Collections } from '@/utils/collections';
 import { Empty } from '@/components/controls/empty/empty';
 import { Expander } from '@/components/controls/expander/expander';
@@ -27,7 +26,6 @@ export const SubClassSelectModal = (props: Props) => {
 	const [ searchTerm, setSearchTerm ] = useState<string>('');
 
 	const onSelect = (subclass: SubClass) => {
-		Analytics.logElementSelected(subclass, 'Subclass');
 		props.onSelect(subclass);
 	};
 

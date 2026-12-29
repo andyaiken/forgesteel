@@ -3,7 +3,6 @@ import { MAX_CHAT_CODE_LENGTH, SharedElementKind, SharingLogic } from '@/logic/s
 import { Sourcebook, SourcebookElementKind } from '@/models/sourcebook';
 import { useBuiltInSourcebooks, useHeroes, useHomebrewSourcebooks, useOptions, useSourcebooks } from '@/contexts/data-context';
 import { Adventure } from '@/models/adventure';
-import { Analytics } from '@/utils/analytics';
 import { Ancestry } from '@/models/ancestry';
 import { Career } from '@/models/career';
 import { Collections } from '@/utils/collections';
@@ -497,8 +496,6 @@ export const useLibraryActions = (props: Props) => {
 			return title.id;
 		};
 
-		Analytics.logHomebrewCreated(kind);
-
 		const sourcebooks = Utils.copy(homebrewSourcebooks);
 		let sourcebook = sourcebooks.find(sb => sb.id === sourcebookID) || null;
 		if (!sourcebook) {
@@ -872,8 +869,6 @@ export const useLibraryActions = (props: Props) => {
 	};
 
 	const saveLibraryElement = (kind: SourcebookElementKind, sourcebookID: string, element: Element, returnTo?: EditorReturn) => {
-		Analytics.logHomebrewEdited(kind);
-
 		const copy = Utils.copy(homebrewSourcebooks);
 		const sourcebook = copy.find(sb => sb.id === sourcebookID);
 		if (sourcebook) {
@@ -965,8 +960,6 @@ export const useLibraryActions = (props: Props) => {
 	// then opens the new element's editor. When that's done with, it goes back to the adventure, at that plot point.
 	// Both are saved at once, so the new element is never left in the Library unattached
 	const createInAdventure = (sourcebookID: string, adventure: Adventure, plotPointID: string, kind: 'encounter' | 'montage' | 'negotiation' | 'tactical-map', element: Element) => {
-		Analytics.logHomebrewCreated(kind);
-
 		const copy = Utils.copy(homebrewSourcebooks);
 		const sourcebook = copy.find(sb => sb.id === sourcebookID);
 		if (!sourcebook) {

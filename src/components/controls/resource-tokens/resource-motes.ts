@@ -190,15 +190,24 @@ export const sendRefunded = (cost: Element | null, held: Element | null, amount:
 	sendTokens(cost, held, amount, kind);
 };
 
+/**
+ * One number is turned into another (Victories into XP): it goes across to it. The motes are only at full.
+ * Returns how long the second number should wait before it changes, so that it changes as they land.
+ */
+export const sendPoured = (from: Element | null, to: Element | null, amount: number) => {
+	return sendTokens(from, to, amount, 'resource') ? GAIN_FLIGHT_TIME - 40 : 0;
+};
+
+// Returns whether there was anything to see
 const sendTokens = (from: Element | null, to: Element | null, amount: number, kind: MoteKind) => {
 	if ((getMotion() !== 'full') || !from || !to) {
-		return;
+		return false;
 	}
 
 	const a = from.getBoundingClientRect();
 	const b = to.getBoundingClientRect();
 	if (!onScreen(a) || !onScreen(b)) {
-		return;
+		return false;
 	}
 
 	const start = center(a);
@@ -216,4 +225,6 @@ const sendTokens = (from: Element | null, to: Element | null, amount: number, ki
 			mote.animate([ { transform: 'rotate(0deg)' }, { transform: `rotate(${(Math.random() < 0.5 ? -1 : 1) * 360}deg)` } ], { duration: duration, delay: n * 45, fill: 'both', composite: 'add' });
 		}
 	}
+
+	return true;
 };

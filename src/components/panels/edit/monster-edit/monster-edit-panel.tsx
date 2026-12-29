@@ -378,12 +378,14 @@ export const MonsterEditPanel = (props: Props) => {
 	};
 
 	const getStatsSection = () => {
+		const suggested = MonsterLogic.getSuggestedRanges(monster);
+
 		return (
 			<Space orientation='vertical' style={{ width: '100%' }}>
 				<HeaderText>Encounter Value</HeaderText>
-				<NumberSpin min={0} value={monster.encounterValue} steps={[ 1, 10 ]} onChange={setEncounterValue} />
+				<NumberSpin min={0} value={monster.encounterValue} steps={[ 1, 10 ]} suggested={suggested.encounterValue} onChange={setEncounterValue} />
 				<HeaderText>Speed</HeaderText>
-				<NumberSpin min={0} value={monster.speed.value} onChange={setSpeedValue} />
+				<NumberSpin min={0} value={monster.speed.value} suggested={suggested.speed} onChange={setSpeedValue} />
 				<TextInput
 					placeholder='Movement modes'
 					allowClear={true}
@@ -391,11 +393,11 @@ export const MonsterEditPanel = (props: Props) => {
 					onChange={setMovementModes}
 				/>
 				<HeaderText>Stamina</HeaderText>
-				<NumberSpin min={0} value={monster.stamina} steps={[ 1, 10 ]} onChange={setStamina} />
+				<NumberSpin min={0} value={monster.stamina} steps={[ 1, 10 ]} suggested={suggested.stamina} onChange={setStamina} />
 				<HeaderText>Stability</HeaderText>
-				<NumberSpin min={0} value={monster.stability} onChange={setStability} />
+				<NumberSpin min={0} value={monster.stability} suggested={suggested.stability} onChange={setStability} />
 				<HeaderText>Free Strike</HeaderText>
-				<NumberSpin label='Damage' min={0} value={monster.freeStrikeDamage} steps={[ 1, 10 ]} onChange={setFreeStrikeDamage} />
+				<NumberSpin label='Damage' min={0} value={monster.freeStrikeDamage} steps={[ 1, 10 ]} suggested={suggested.freeStrikeDamage} onChange={setFreeStrikeDamage} />
 				<Select
 					style={{ width: '100%' }}
 					placeholder='Damage type'
@@ -646,6 +648,7 @@ export const MonsterEditPanel = (props: Props) => {
 	const getMonsterStatsSection = () => {
 		const similarMonsters = getSimilarMonsters();
 		const stats = MonsterLogic.getSuggestedStats(monster);
+		const ranges = MonsterLogic.getSuggestedRanges(monster);
 
 		const abilities = MonsterLogic.getFeatures(monster)
 			.filter(f => f.type === FeatureType.Ability)
@@ -758,7 +761,7 @@ export const MonsterEditPanel = (props: Props) => {
 								</Popover>
 							</Space>
 						}
-						value={getSuggestion('5 - 6', monster.speed.value)}
+						value={getSuggestion(`${ranges.speed.min} - ${ranges.speed.max}`, monster.speed.value)}
 					/>
 					<Field
 						orientation='vertical'
@@ -788,7 +791,7 @@ export const MonsterEditPanel = (props: Props) => {
 								</Popover>
 							</Space>
 						}
-						value={getSuggestion('0 - 1', monster.stability)}
+						value={getSuggestion(`${ranges.stability.min} - ${ranges.stability.max}`, monster.stability)}
 					/>
 					<Field
 						orientation='vertical'

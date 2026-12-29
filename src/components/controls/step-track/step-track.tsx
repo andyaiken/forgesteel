@@ -12,6 +12,8 @@ interface Props {
 	// A second value to mark on the track with a tick (where the value started, or what it would be by default)
 	mark?: number;
 	markLabel?: string;
+	// What the value would become if something were done: the steps it would gain or lose are shown as ghosts
+	ghost?: number;
 }
 
 /**
@@ -29,13 +31,16 @@ export const StepTrack = (props: Props) => {
 		setSeen({ value: value, landedFrom: value > seen.value ? seen.value : value, emptiedFrom: value < seen.value ? seen.value : value });
 	}
 
+	const ghost = props.ghost === undefined ? value : Math.min(Math.max(props.ghost, 0), max);
+
 	const steps = [];
 	for (let n = 0; n < max; ++n) {
 		const filled = n < value;
 		const landed = filled && (n >= seen.landedFrom);
 		// Filling runs up the track and emptying runs back down it, each from the end that's changing
 		const style = { '--fill-order': Math.max(n - seen.landedFrom, 0), '--empty-order': Math.max(seen.emptiedFrom - 1 - n, 0) } as CSSProperties;
-		steps.push(<div key={n} className={`step ${filled ? 'filled' : ''} ${landed ? 'landed' : ''}`} style={style} />);
+		const ghosted = filled !== (n < ghost);
+		steps.push(<div key={n} className={`step ${filled ? 'filled' : ''} ${landed ? 'landed' : ''} ${ghosted ? (filled ? 'would-empty' : 'would-fill') : ''}`} style={style} />);
 	}
 
 	const showMark = (props.mark !== undefined) && (props.mark !== value);
@@ -49,7 +54,7 @@ export const StepTrack = (props: Props) => {
 		>
 			<div className='step-track-header'>
 				<span className='step-track-label'>{props.label}</span>
-				<span className='step-track-figure'><CountingNumber value={value} /> / {max}</span>
+				<span className='step-track-figure'><CountingNumber value={value} />{ghost !== value ? <b> → {ghost}</b> : null} / {max}</span>
 			</div>
 			<div className='steps'>
 				{steps}

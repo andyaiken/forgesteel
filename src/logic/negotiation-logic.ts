@@ -48,14 +48,21 @@ export class NegotiationLogic {
 		return negotiation.initialPatience ?? NegotiationLogic.getPatience(negotiation.attitude);
 	};
 
-	// Applies an action (clamped to 0-5) and logs the change actually made
+	// Where an action would leave the NPC's interest and patience (clamped to 0-5)
+	static getResult = (negotiation: Negotiation, action: NegotiationAction) => {
+		return {
+			interest: Math.min(5, Math.max(0, negotiation.interest + action.interest)),
+			patience: Math.min(5, Math.max(0, negotiation.patience + action.patience))
+		};
+	};
+
+	// Applies an action and logs the change actually made
 	static applyAction = (negotiation: Negotiation, action: NegotiationAction, note?: string) => {
 		const copy = Utils.copy(negotiation);
 		copy.initialInterest = NegotiationLogic.getInitialInterest(negotiation);
 		copy.initialPatience = NegotiationLogic.getInitialPatience(negotiation);
 
-		const interest = Math.min(5, Math.max(0, negotiation.interest + action.interest));
-		const patience = Math.min(5, Math.max(0, negotiation.patience + action.patience));
+		const { interest, patience } = NegotiationLogic.getResult(negotiation, action);
 		copy.argumentLog = [
 			...(copy.argumentLog ?? []),
 			{

@@ -1,4 +1,4 @@
-import { ReactNode, useState } from 'react';
+import { CSSProperties, ReactNode, useState } from 'react';
 import { BumpingValue } from '@/components/controls/bumping-value/bumping-value';
 import { CountingNumber } from '@/components/controls/counting-number/counting-number';
 import { Format } from '@/utils/format';
@@ -73,6 +73,16 @@ export const HealthGauge = (props: Props) => {
 		setSeenTemp({ temp: temp, gains: temp > seenTemp.temp ? seenTemp.gains + 1 : seenTemp.gains });
 	}
 
+	// When several Recoveries come back at once (after a respite), they come back one after another
+	const recoveriesMax = props.recoveries ? props.recoveries.recoveriesMax : 0;
+	const recoveriesLeft = props.recoveries ? Math.max(props.recoveries.recoveriesMax - props.recoveries.recoveriesUsed, 0) : 0;
+	const [ seenRecoveries, setSeenRecoveries ] = useState({ left: recoveriesLeft, cameFrom: recoveriesLeft });
+	if (seenRecoveries.left !== recoveriesLeft) {
+		setSeenRecoveries({ left: recoveriesLeft, cameFrom: seenRecoveries.left });
+	}
+	const regained = recoveriesLeft - seenRecoveries.cameFrom;
+	const refilled = regained > 1;
+
 	if (!props.stamina) {
 		return null;
 	}
@@ -107,17 +117,26 @@ export const HealthGauge = (props: Props) => {
 
 	const stateName = [ 'healthy', 'injured' ].includes(props.stamina.state) ? null : props.stamina.state;
 
-	const recoveriesMax = props.recoveries ? props.recoveries.recoveriesMax : 0;
-	const recoveriesLeft = props.recoveries ? Math.max(props.recoveries.recoveriesMax - props.recoveries.recoveriesUsed, 0) : 0;
-
+	const getPip = (n: number) => {
+		const order = n - seenRecoveries.cameFrom;
+		const inTurn = refilled && (order >= 0) && (n < recoveriesLeft);
+		return (
+			<div
+				key={n}
+				className={n < recoveriesLeft ? (inTurn ? 'pip in-turn' : 'pip') : 'pip used'}
+				// However many there are, the last isn't long after the first
+				style={inTurn ? { '--pip-delay': `${Math.round(order * Math.min(70, 600 / regained))}ms` } as CSSProperties : undefined}
+			/>
+		);
+	};
 	const pips = recoveriesMax <= 20 ?
 		<div className='pips' role='img' aria-label={`${recoveriesLeft} of ${recoveriesMax} Recoveries left`}>
-			{Array.from({ length: recoveriesMax }, (_, n) => <div key={n} className={n < recoveriesLeft ? 'pip' : 'pip used'} />)}
+			{Array.from({ length: recoveriesMax }, (_, n) => getPip(n))}
 		</div>
 		: null;
 
 	return (
-		<div className={props.stamina.state === 'dying' ? 'health-gauge dying' : 'health-gauge'}>
+		<div className={[ 'health-gauge', props.stamina.state === 'dying' ? 'dying' : '', refilled && (current === max) ? 'refilled' : '' ].filter(c => !!c).join(' ')}>
 			<HeaderText
 				style={{ margin: 'unset' }}
 				extra={
@@ -126,7 +145,7 @@ export const HealthGauge = (props: Props) => {
 						{isSquad ? <div className='gauge-state'>{sectionsLeft} of {sections.length} minions</div> : null}
 						<div className='gauge-value'>
 							<span className='gauge-number stamina'><CountingNumber value={current} showChange={true} /></span>
-							<span className='gauge-max'>/ {max}</span>
+							<span className='gauge-max'>/ <CountingNumber value={max} /></span>
 							{temp > 0 ? <span className='gauge-temp'>+<BumpingValue value={temp} /> temp</span> : null}
 						</div>
 					</div>
@@ -172,7 +191,7 @@ export const HealthGauge = (props: Props) => {
 							extra={
 								<div className='gauge-summary'>
 									<div className='gauge-value'>
-										<span className='gauge-number'>{recoveriesLeft}</span>
+										<span className='gauge-number'><CountingNumber value={recoveriesLeft} /></span>
 										<span className='gauge-max'>/ {recoveriesMax}</span>
 										{props.recoveries.recoveryValue !== undefined ? <span className='gauge-temp'>+{props.recoveries.recoveryValue} Stamina</span> : null}
 									</div>

@@ -449,6 +449,7 @@
 	.header-cell-slot {
 		container-type: inline-size;
 		min-width: 0;
+		position: relative;
 	}
 
 	.header-cell {
@@ -791,6 +792,43 @@
 			font-size: 13px;
 			color: var(--fs-text-muted);
 		}
+	}
+}
+
+// What's better for a new level is picked out for a moment, only at full. It's drawn over the number, and can't be clicked
+.hero-header-panel .raised-mark {
+	display: none;
+}
+
+:root[data-motion='full'] .hero-header-panel .raised-mark {
+	display: block;
+	position: absolute;
+	inset: 0;
+	border-radius: 8px;
+	background: rgba(214, 168, 62, 0.28);
+	opacity: 0;
+	pointer-events: none;
+	animation: raised-mark 900ms ease-out calc(200ms + (var(--raised-order, 0) * 90ms)) both;
+}
+
+// ... and so is the level itself, which is in the line under the name
+:root[data-motion='full'] .hero-header-panel .hero-identity.raised {
+	animation: raised-level 1400ms ease-out 200ms both;
+}
+
+@keyframes raised-level {
+	25% {
+		color: rgb(190, 140, 30);
+	}
+}
+
+@keyframes raised-mark {
+	0%, 100% {
+		opacity: 0;
+	}
+
+	25% {
+		opacity: 1;
 	}
 }
 

@@ -37,6 +37,49 @@
 
 	.spin-middle {
 		flex: 1 1 0;
+		min-width: 0;
+	}
+
+	// How the figure compares with what's suggested: quiet, since it's only advice
+	.suggestion-tick {
+		width: 120px;
+		max-width: 100%;
+		margin: 2px auto 4px auto;
+
+		.suggestion-line {
+			position: relative;
+			height: 8px;
+			margin: 0 4px;
+			background: linear-gradient(var(--fs-border-strong), var(--fs-border-strong)) center / 100% 1px no-repeat;
+		}
+
+		.suggestion-range {
+			position: absolute;
+			top: 0;
+			bottom: 0;
+			margin: 0 -1px;
+			border-radius: 1px;
+			background-color: var(--fs-text);
+			opacity: 0.35;
+		}
+
+		.suggestion-value {
+			position: absolute;
+			top: 1px;
+			width: 6px;
+			height: 6px;
+			margin-left: -3px;
+			border-radius: 50%;
+			background-color: var(--fs-accent);
+			transition: left 160ms ease-out;
+		}
+
+		.suggestion-label {
+			font-size: 11px;
+			line-height: 14px;
+			text-align: center;
+			color: var(--fs-text-muted);
+		}
 	}
 }
 
@@ -80,7 +123,15 @@
 	}
 }
 
+:root[data-motion='off'] .number-spin .suggestion-value {
+	transition: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
+	.number-spin .suggestion-value {
+		transition: none;
+	}
+
 	.number-spin .spin-middle .ant-statistic-content-value {
 		animation: none !important;
 	}

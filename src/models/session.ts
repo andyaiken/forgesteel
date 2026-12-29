@@ -49,7 +49,27 @@ export interface Session {
 	 * since players aren't sent the hero list.
 	 */
 	party?: SharedParty | null;
+	/**
+	 * Only in what players are sent, never in a saved session: how the fights they can see, or that the party is in, are going,
+	 * for announcing the big moments.
+	 */
+	fights?: SharedFight[];
 	campaigns: Campaign[];
+}
+
+/**
+ * How a fight is going, in as much as players are told (see FightLogic).
+ */
+export interface SharedFight {
+	/** The encounter's ID */
+	id: string;
+	/** Which side acts first, once that's been decided */
+	initiative: 'heroes' | 'monsters' | null;
+	winner: 'heroes' | 'monsters' | null;
+	/** Whose turn it is: a hero, or a group on one side or the other, and whether they've already had one this round */
+	acting: { id: string, side: 'hero' | 'monsters' | 'allies', name: string, again: boolean } | null;
+	/** Whether an undo or a redo made it like this, so that none of it is announced */
+	stepped: boolean;
 }
 
 /**

@@ -1,4 +1,3 @@
-import { Analytics } from '@/utils/analytics';
 import { Empty } from '@/components/controls/empty/empty';
 import { Hero } from '@/models/hero';
 import { Kit } from '@/models/kit';
@@ -26,7 +25,6 @@ export const KitSelectModal = (props: Props) => {
 	const [ searchTerm, setSearchTerm ] = useState<string>('');
 
 	const onSelect = (kit: Kit) => {
-		Analytics.logElementSelected(kit, 'Kit');
 		props.onSelect(kit);
 	};
 

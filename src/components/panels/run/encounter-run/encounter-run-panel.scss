@@ -321,3 +321,19 @@
 		clip-path: inset(0 0 0 0 round 8px);
 	}
 }
+
+// The side that has just won initiative lights up, one after another: a flourish, so the Motion option has to be at full
+:root[data-motion='full'] .encounter-run-panel .combatant-row.acts-first {
+	border-radius: 5px;
+	animation: acts-first 0.9s ease-out calc(var(--order, 0) * 90ms) both;
+
+	@media (prefers-reduced-motion: reduce) {
+		animation: none;
+	}
+}
+
+@keyframes acts-first {
+	30% {
+		box-shadow: 0 0 0 2px var(--fs-accent);
+	}
+}

@@ -1,5 +1,4 @@
 import { Drawer, Space } from 'antd';
-import { Analytics } from '@/utils/analytics';
 import { ButtonGroup } from '@/components/controls/button-group/button-group';
 import { Collections } from '@/utils/collections';
 import { DownloadOutlined } from '@ant-design/icons';
@@ -36,7 +35,6 @@ export const RetainerSelectModal = (props: Props) => {
 	const [ importVisible, setImportVisible ] = useState<boolean>(false);
 
 	const onSelect = (monster: Monster) => {
-		Analytics.logElementSelected(monster, 'Retainer');
 		props.onSelect(monster);
 	};
 

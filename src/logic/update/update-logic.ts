@@ -775,10 +775,6 @@ export class UpdateLogic {
 	};
 
 	static updateOptions = (options: Options) => {
-		if (options.cookieConsent === undefined) {
-			options.cookieConsent = false;
-		}
-
 		if (options.showDataSource === undefined) {
 			options.showDataSource = false;
 		}

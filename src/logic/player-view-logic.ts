@@ -1,4 +1,5 @@
-import { Session, SharedFile, SharedParty } from '@/models/session';
+import { Session, SharedFight, SharedFile, SharedParty } from '@/models/session';
+import { FightLogic } from '@/logic/fight-logic';
 import { Hero } from '@/models/hero';
 import { HeroLogic } from '@/logic/hero-logic';
 import { TacticalMapLogic } from '@/logic/tactical-map-logic';
@@ -45,6 +46,7 @@ export class PlayerViewLogic {
 			file: file,
 			mapHeroes: PlayerViewLogic.getMapHeroes(session, heroes),
 			party: id ? null : party,
+			fights: PlayerViewLogic.getFights(session, id ? null : party),
 			// Campaigns are the director's own; players never get them
 			campaigns: []
 		};
@@ -66,7 +68,8 @@ export class PlayerViewLogic {
 			...session,
 			file: file,
 			mapHeroes: PlayerViewLogic.getMapHeroes(session, heroes),
-			party: showing ? null : party
+			party: showing ? null : party,
+			fights: PlayerViewLogic.getFights(session, showing ? null : party)
 		};
 	};
 
@@ -86,6 +89,17 @@ export class PlayerViewLogic {
 			name: party,
 			heroes: party !== '' ? HeroLogic.getPartyHeroes(heroes, party) : heroes.filter(h => h.isActive)
 		};
+	};
+
+	/**
+	 * How the fights players can follow are going: those with minis on the map being shown, or while the party is shown, those the party is in.
+	 */
+	static getFights = (session: Session, party: SharedParty | null): SharedFight[] => {
+		const map = session.tacticalMaps.find(tm => tm.id === session.playerViewID);
+		const onMap = new Set((map?.items ?? []).map(item => (item.type === 'mini') && item.content ? item.content.encounterID : null));
+		return session.encounters
+			.filter(e => onMap.has(e.id) || (!!party && e.heroes.some(h => party.heroes.some(p => p.id === h.id))))
+			.map(FightLogic.getFight);
 	};
 
 	/**

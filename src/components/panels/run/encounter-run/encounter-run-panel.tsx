@@ -1,9 +1,9 @@
 import { Alert, Button, Divider, Drawer, Flex, Space, Tabs } from 'antd';
+import { CSSProperties, ReactNode, ViewTransition, addTransitionType, startTransition, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { CountingHoldContext, CountingNumber } from '@/components/controls/counting-number/counting-number';
 import { EditFilled, EditOutlined, InfoCircleOutlined, MenuFoldOutlined, MenuUnfoldOutlined, PlusOutlined, RedoOutlined, UndoOutlined, UsergroupAddOutlined } from '@ant-design/icons';
 import { Encounter, EncounterGroup } from '@/models/encounter';
 import { EncounterGroupHero, EncounterGroupMonster, EncounterGroupTerrain } from '@/components/panels/encounter-group/encounter-group-panel';
-import { ReactNode, ViewTransition, addTransitionType, startTransition, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useHeroes, useOptions } from '@/contexts/data-context';
 import { Ability } from '@/models/ability';
 import { AbilityPanel } from '@/components/panels/elements/ability-panel/ability-panel';
@@ -28,6 +28,7 @@ import { FailedSaves } from '@/components/panels/condition-tags/condition-tags';
 import { FeaturePanel } from '@/components/panels/elements/feature-panel/feature-panel';
 import { FeatureType } from '@/enums/feature-type';
 import { Field } from '@/components/controls/field/field';
+import { FightLogic } from '@/logic/fight-logic';
 import { HeaderText } from '@/components/controls/header-text/header-text';
 import { Hero } from '@/models/hero';
 import { HeroLogic } from '@/logic/hero-logic';
@@ -96,10 +97,18 @@ export const EncounterRunPanel = (props: Props) => {
 	const options = useOptions();
 	const history = useUndoHistory<Encounter>(Utils.copy(props.encounter), props.onChange, {
 		// Whoever an undo or a redo changed is marked, to show what it did
-		onStep: (from, to) => RemoteChanges.mark(ChangeLogic.getEncounterChanges(from, to), 'undo')
+		onStep: (from, to) => {
+			// (A turn that's still to come is only news the first time)
+			RemoteChanges.mark(ChangeLogic.getEncounterChanges(from, to).filter(c => c.type !== 'extra turn'), 'undo');
+			FightLogic.markStepped(to);
+		}
 	});
 	const encounter = history.value;
 	const updateEncounter = (value: Encounter) => {
+		FightLogic.clearStepped(value);
+		if (value.additionalTurnsTaken.length > encounter.additionalTurnsTaken.length) {
+			RemoteChanges.mark(ChangeLogic.getEncounterChanges(encounter, value).filter(c => c.type === 'extra turn'), 'turn');
+		}
 		history.set(value);
 		props.onChange(value);
 	};
@@ -108,6 +117,7 @@ export const EncounterRunPanel = (props: Props) => {
 	historyRef.current = history;
 	useEffect(() => {
 		if (JSON.stringify(props.encounter) !== JSON.stringify(historyRef.current.value)) {
+			FightLogic.clearStepped(props.encounter);
 			historyRef.current.set(Utils.copy(props.encounter));
 		}
 	}, [ props.encounter ]);
@@ -266,10 +276,39 @@ export const EncounterRunPanel = (props: Props) => {
 	// Whoever has won: the notice unfolds from the turn button, if the encounter wasn't already won when it was opened
 	const victoryNow = EncounterLogic.getEncounterVictory(encounter);
 	const [ victory, setVictory ] = useState(victoryNow);
-	if (!held && (victory !== victoryNow)) {
+	if (!held && (victory !== victoryNow) && (!victoryNow || !moving)) {
 		setVictory(victoryNow);
 	}
+	useEffect(() => {
+		if (held || !victoryNow || (victory === victoryNow)) {
+			return;
+		}
+		// The last defeat is seen first: it shows on the row, and the row leaves
+		const timer = setTimeout(() => setVictory(victoryNow), 900);
+		return () => clearTimeout(timer);
+	}, [ held, victory, victoryNow ]);
 	const victoryChanges = useChangeCount(victory);
+
+	// The side that has just won initiative lights up, one after another; but not if a turn has started by the time the list can be seen
+	const initiative = encounter.initiative ?? null;
+	const [ initiativeSeen, setInitiativeSeen ] = useState(initiative);
+	const [ actsFirst, setActsFirst ] = useState<'heroes' | 'monsters' | null>(null);
+	if (!held && (initiativeSeen !== initiative)) {
+		const waiting = combatants.every(c => c.section !== 'current');
+		setInitiativeSeen(initiative);
+		setActsFirst(!initiativeSeen && waiting && !FightLogic.isStepped(encounter) ? initiative : null);
+	}
+	useEffect(() => {
+		if (!actsFirst) {
+			return;
+		}
+		const timer = setTimeout(() => setActsFirst(null), 2000);
+		return () => clearTimeout(timer);
+	}, [ actsFirst ]);
+	const isActingFirst = (c: { type: 'group' | 'hero', id: string }) => {
+		const enemy = (c.type === 'group') && (encounter.groups.find(g => g.id === c.id)?.faction === FactionType.Enemy);
+		return !!actsFirst && (enemy === (actsFirst === 'monsters'));
+	};
 	const maliceShown = Math.max(encounter.malice - Collections.sum(maliceArriving, part => part.value) - maliceFlying, 0);
 
 	const getEncounterConditions = () => {
@@ -859,7 +898,12 @@ export const EncounterRunPanel = (props: Props) => {
 											const row = getRow(c);
 											return row ?
 												<ViewTransition key={c.id} name={getTransitionName(c.id)} default={`combatant-row stagger-${Math.min(n, 8)}`} exit='combatant-row combatant-exit'>
-													<div className={`combatant-row section-${section}`}>{row}</div>
+													<div
+														className={`combatant-row section-${section} ${(section === 'ready') && isActingFirst(c) ? 'acts-first' : ''}`}
+														style={{ '--order': Math.min(n, 8) } as CSSProperties}
+													>
+														{row}
+													</div>
 												</ViewTransition>
 												: null;
 										})

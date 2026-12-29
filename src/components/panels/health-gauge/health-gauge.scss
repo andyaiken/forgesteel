@@ -226,6 +226,15 @@ html[data-theme='dark'] .health-gauge {
 		}
 	}
 
+	// After a respite the marker goes back up the track at the pace its number counts, and the Recoveries relight in turn after it
+	&.refilled .gauge-track .marker {
+		transition: left 0.6s ease-out;
+	}
+
+	.pips .pip.in-turn {
+		transition-delay: calc(100ms + var(--pip-delay, 0ms));
+	}
+
 	.gauge-track.jolted-0 {
 		animation: gauge-jolt-a 300ms ease-out both;
 	}

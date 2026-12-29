@@ -11,8 +11,8 @@ const HIGH_ROLE = MonsterRoleType.Defender;
 const NORMAL_ROLE = MonsterRoleType.Hexer;
 const DPS_ROLE = MonsterRoleType.Artillery;
 
-const getStats = (organization: MonsterOrganizationType, role: MonsterRoleType, level: number) => {
-	const monster = FactoryLogic.createMonster({
+const createMonster = (organization: MonsterOrganizationType, role: MonsterRoleType, level: number) => {
+	return FactoryLogic.createMonster({
 		id: 'test',
 		name: 'Test',
 		level: level,
@@ -27,7 +27,10 @@ const getStats = (organization: MonsterOrganizationType, role: MonsterRoleType, 
 		characteristics: [],
 		features: []
 	});
-	return MonsterLogic.getSuggestedStats(monster);
+};
+
+const getStats = (organization: MonsterOrganizationType, role: MonsterRoleType, level: number) => {
+	return MonsterLogic.getSuggestedStats(createMonster(organization, role, level));
 };
 
 const asArray = (damage: { tier1: number, tier2: number, tier3: number }) => [ damage.tier1, damage.tier2, damage.tier3 ];
@@ -186,6 +189,20 @@ const EXPECTED_EV: { organization: MonsterOrganizationType, ev: number[] }[] = [
 	{ organization: MonsterOrganizationType.Leader, ev: [ 12, 16, 20, 24, 28, 32, 36, 40, 44, 48, 52 ] },
 	{ organization: MonsterOrganizationType.Solo, ev: [ 36, 48, 60, 72, 84, 96, 108, 120, 132, 144, 156 ] }
 ];
+
+describe('getSuggestedRanges', () => {
+	test('gives the suggested stats, and nothing where there is no suggestion', () => {
+		const stats = getStats(MonsterOrganizationType.Elite, LOW_ROLE, 3);
+		const ranges = MonsterLogic.getSuggestedRanges(createMonster(MonsterOrganizationType.Elite, LOW_ROLE, 3));
+		expect(ranges.encounterValue).toEqual({ min: stats.ev, max: stats.ev });
+		expect(ranges.stamina).toEqual({ min: stats.stamina, max: stats.stamina });
+		expect(ranges.freeStrikeDamage).toEqual({ min: stats.freeStrikeDamage, max: stats.freeStrikeDamage });
+
+		const none = MonsterLogic.getSuggestedRanges(createMonster(MonsterOrganizationType.NoOrganization, LOW_ROLE, 3));
+		expect(none.encounterValue).toBeNull();
+		expect(none.stamina).toBeNull();
+	});
+});
 
 describe('getSuggestedStats', () => {
 	describe('encounter value', () => {

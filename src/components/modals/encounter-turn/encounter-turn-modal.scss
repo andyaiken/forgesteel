@@ -11,3 +11,25 @@
 		gap: 10px;
 	}
 }
+
+// Whoever could start the fight lights up, one after another, when their side wins initiative: a flourish, so the Motion option has to be at full
+:root[data-motion='full'] .encounter-turn-modal .acts-first-list > * {
+	border-radius: 8px;
+	animation: turn-acts-first 0.9s ease-out both;
+
+	@for $n from 2 through 9 {
+		&:nth-child(#{$n}) {
+			animation-delay: #{($n - 1) * 90ms};
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		animation: none;
+	}
+}
+
+@keyframes turn-acts-first {
+	30% {
+		box-shadow: 0 0 0 2px var(--fs-accent);
+	}
+}

@@ -12,6 +12,7 @@ import { StatsRow } from '@/components/panels/stats-row/stats-row';
 import { StepTrack } from '@/components/controls/step-track/step-track';
 import { UndoButtons } from '@/components/controls/undo-buttons/undo-buttons';
 import { Utils } from '@/utils/utils';
+import { useState } from 'react';
 import { useUndoHistory } from '@/hooks/use-undo-history';
 
 import './negotiation-run-panel.scss';
@@ -38,7 +39,13 @@ export const NegotiationRunPanel = (props: Props) => {
 	const over = NegotiationLogic.isOver(negotiation);
 	const log = negotiation.argumentLog ?? [];
 
+	// The argument that's being pointed at: the tracks show what it would do.
+	// Once it's been made it isn't shown again until it's pointed at afresh, so that its effect can be seen to land
+	const [ considered, setConsidered ] = useState<NegotiationAction | null>(null);
+	const result = considered && !over ? NegotiationLogic.getResult(negotiation, considered) : null;
+
 	const act = (action: NegotiationAction, note?: string) => {
+		setConsidered(null);
 		updateNegotiation(NegotiationLogic.applyAction(negotiation, action, note));
 	};
 
@@ -63,6 +70,10 @@ export const NegotiationRunPanel = (props: Props) => {
 							disabled={over}
 							title={`Interest ${a.interest >= 0 ? '+' : ''}${a.interest}, patience ${a.patience >= 0 ? '+' : ''}${a.patience}`}
 							onClick={() => act(a, note)}
+							onMouseEnter={() => setConsidered(a)}
+							onMouseLeave={() => setConsidered(null)}
+							onFocus={() => setConsidered(a)}
+							onBlur={() => setConsidered(null)}
 						>
 							{a.label}
 						</Button>
@@ -107,6 +118,7 @@ export const NegotiationRunPanel = (props: Props) => {
 						color={getInterestColor(negotiation.interest)}
 						mark={NegotiationLogic.getInitialInterest(negotiation)}
 						markLabel={`Started at ${NegotiationLogic.getInitialInterest(negotiation)}`}
+						ghost={result?.interest}
 					/>
 				</NumberSpin>
 				<NumberSpin min={0} max={5} value={negotiation.patience} onChange={setPatience}>
@@ -116,6 +128,7 @@ export const NegotiationRunPanel = (props: Props) => {
 						color={negotiation.patience <= 1 ? ScaleColors.bad : undefined}
 						mark={NegotiationLogic.getInitialPatience(negotiation)}
 						markLabel={`Started at ${NegotiationLogic.getInitialPatience(negotiation)}`}
+						ghost={result?.patience}
 					/>
 				</NumberSpin>
 			</StatsRow>

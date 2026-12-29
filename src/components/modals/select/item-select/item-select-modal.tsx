@@ -1,5 +1,4 @@
 import { Button, Divider, Space } from 'antd';
-import { Analytics } from '@/utils/analytics';
 import { Empty } from '@/components/controls/empty/empty';
 import { Expander } from '@/components/controls/expander/expander';
 import { Hero } from '@/models/hero';
@@ -50,7 +49,6 @@ export const ItemSelectModal = (props: Props) => {
 	};
 
 	const onSelect = (item: Item) => {
-		Analytics.logElementSelected(item, 'Item');
 		props.onSelect(item);
 	};
 

@@ -7,6 +7,7 @@ import { Hero } from '@/models/hero';
 import { HeroLogic } from '@/logic/hero-logic';
 import { Monster } from '@/models/monster';
 import { MonsterLogic } from '@/logic/monster-logic';
+import { MonsterOrganizationType } from '@/enums/monster-organization-type';
 import { Session } from '@/models/session';
 
 /** How a creature is doing. (Being hurt but not yet winded isn't told apart from being unhurt) */
@@ -34,12 +35,14 @@ export type Change = { id: string } & (
 	| { type: 'malice', amount: number }
 	| { type: 'round', from: number, to: number }
 	| { type: 'victory', winner: 'heroes' | 'monsters' | null }
+	// A solo monster that's had a turn has another to come this round
+	| { type: 'extra turn' }
 	// Something about them is different, but nothing that's told apart here
 	| { type: 'other' }
 );
 
 /** What brought a change about, which the change itself can't tell: a correction and an attack look the same */
-export type ChangeCause = 'undo' | 'player';
+export type ChangeCause = 'undo' | 'player' | 'turn';
 
 // The parts of a state that everyone in an encounter has
 interface CommonState {
@@ -97,6 +100,13 @@ export class ChangeLogic {
 				changes.push({ id: group.id, type: 'turn', from: was.encounterState, to: group.encounterState });
 			}
 		});
+
+		after.groups
+			.filter(g => (g.encounterState === 'ready') && after.additionalTurnsTaken.includes(g.id) && !before.additionalTurnsTaken.includes(g.id))
+			.flatMap(g => g.slots)
+			.flatMap(s => s.monsters)
+			.filter(m => (m.role.organization === MonsterOrganizationType.Solo) && !m.state.defeated)
+			.forEach(m => changes.push({ id: m.id, type: 'extra turn' }));
 
 		changes.push(...ChangeLogic.getSlotChanges(before.groups.flatMap(g => g.slots), after.groups.flatMap(g => g.slots)));
 
@@ -255,6 +265,8 @@ export class ChangeLogic {
 					return [ `Round ${change.to}` ];
 				case 'victory':
 					return change.winner ? [ `The ${change.winner} have won` ] : [];
+				case 'extra turn':
+					return [ 'One more turn' ];
 				case 'turn':
 				case 'other':
 					return [];

@@ -1,5 +1,4 @@
 import { Alert, Divider, Space } from 'antd';
-import { Analytics } from '@/utils/analytics';
 import { Expander } from '@/components/controls/expander/expander';
 import { HeaderText } from '@/components/controls/header-text/header-text';
 import { Hero } from '@/models/hero';
@@ -29,7 +28,6 @@ export const PerkSelectModal = (props: Props) => {
 	const [ searchTerm, setSearchTerm ] = useState<string>('');
 
 	const onSelect = (perk: Perk) => {
-		Analytics.logElementSelected(perk, 'Perk');
 		props.onSelect(perk);
 	};
 

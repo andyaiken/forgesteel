@@ -33,7 +33,9 @@ import { Sourcebook } from '@/models/sourcebook';
 import { SummoningInfo } from '@/models/summon';
 import { Title } from '@/models/title';
 import { ToolbarPanel } from '@/components/panels/hero/toolbar/toolbar-panel';
+import { useHeldValue } from '@/hooks/use-held-value';
 import { useIsDocked } from '@/hooks/use-is-docked';
+import { useLevelUps } from '@/hooks/use-level-ups';
 import { useMediaQuery } from '@/hooks/use-media-query';
 
 import './hero-panel.scss';
@@ -71,6 +73,9 @@ interface Props {
 
 export const HeroPanel = (props: Props) => {
 	const hero = props.hero;
+	// A light crosses the sheet when the hero goes up a level, once nothing is covering it
+	const levelUps = useLevelUps(useHeldValue(hero));
+	const [ levelUpsLit, setLevelUpsLit ] = useState<number>(0);
 	// What the sheet itself changes: the store is told, as it may make what's been paid impossible to take back
 	const changeHero = (changed: Hero) => {
 		HeroSheetStore.changedBySheet(hero, changed);
@@ -463,6 +468,7 @@ export const HeroPanel = (props: Props) => {
 
 	return (
 		<div className='hero-panel' id={SheetFormatter.getPageId('hero', hero.id)}>
+			{levelUps > levelUpsLit ? <div key={levelUps} className='level-up-light' aria-hidden={true} onAnimationEnd={() => setLevelUpsLit(levelUps)} /> : null}
 			<div className='hero-main'>
 				{/* Beside a sidebar, each part of the sheet scrolls for itself; with none, the whole of it is one page */}
 				<div className={isDocked ? 'hero-body' : 'hero-body one-page'} ref={bodyRef}>

@@ -15,8 +15,30 @@ interface Props {
 	children?: ReactNode;
 	style?: CSSProperties;
 	format?: (value: number) => string;
+	// The range the value is suggested to be in, shown as a faint tick under the figure
+	suggested?: { min: number, max: number } | null;
 	onChange: (value: number) => void;
 }
+
+/**
+ * Where a value is beside what's suggested for it: the suggestion is a tick in the middle of a short line, and the value is a dot that slides along it.
+ */
+const SuggestionTick = (props: { value: number, min: number, max: number }) => {
+	const middle = (props.min + props.max) / 2;
+	// From nothing to twice what's suggested. A small number still has some room either side
+	const reach = Math.max(middle, 5);
+	const getPosition = (value: number) => Math.min(Math.max(50 + (((value - middle) / reach) * 50), 0), 100);
+
+	return (
+		<div className='suggestion-tick'>
+			<div className='suggestion-line'>
+				<div className='suggestion-range' style={{ left: `${getPosition(props.min)}%`, right: `${100 - getPosition(props.max)}%` }} />
+				<div className='suggestion-value' style={{ left: `${getPosition(props.value)}%` }} />
+			</div>
+			<div className='suggestion-label'>Suggested {props.min === props.max ? props.min : `${props.min}–${props.max}`}</div>
+		</div>
+	);
+};
 
 export const NumberSpin = (props: Props) => {
 	// Which way the value last went while it was being shown, and how many times it has changed: the figure rolls in from that side.
@@ -71,12 +93,14 @@ export const NumberSpin = (props: Props) => {
 				props.children ?
 					props.children
 					:
-					<Statistic
-						className={`spin-middle${rolled}`}
-						title={props.label}
-						value={props.format ? props.format(props.value) : props.value}
-						suffix={props.suffix}
-					/>
+					<div className={`spin-middle${rolled}`}>
+						<Statistic
+							title={props.label}
+							value={props.format ? props.format(props.value) : props.value}
+							suffix={props.suffix}
+						/>
+						{props.suggested ? <SuggestionTick value={props.value} min={props.suggested.min} max={props.suggested.max} /> : null}
+					</div>
 			}
 			<div className='spin-buttons'>
 				{

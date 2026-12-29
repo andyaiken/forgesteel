@@ -1246,7 +1246,6 @@ export class FactoryLogic {
 	static createOptions = (): Options => {
 		return {
 			// App
-			cookieConsent: false,
 			showDataSource: false,
 			show3DDice: true,
 			diceStyle: 'plastic',

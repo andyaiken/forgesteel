@@ -121,6 +121,21 @@ describe('ChangeLogic.getEncounterChanges', () => {
 		]);
 	});
 
+	test('a solo monster that ends its first turn has another to come', () => {
+		const solo = (e: ReturnType<typeof createEncounter>) => {
+			e.groups[0].slots[0].monsters = [ createMonster('dragon', MonsterOrganizationType.Solo) ];
+			e.groups[0].encounterState = 'current';
+		};
+		expect(getChanges(e => {
+			e.groups[0].encounterState = 'ready';
+			e.additionalTurnsTaken = [ 'group' ];
+		}, solo)).toContainEqual({ id: 'dragon', type: 'extra turn' });
+		expect(getChanges(e => {
+			e.groups[0].encounterState = 'finished';
+		}, solo)).toEqual([ { id: 'group', type: 'turn', from: 'current', to: 'finished' } ]);
+		expect(ChangeLogic.describe([ { id: 'dragon', type: 'extra turn' } ])).toEqual([ 'One more turn' ]);
+	});
+
 	test('anything else about someone is still a change, once', () => {
 		expect(getChanges(e => {
 			e.heroes[0].state.squaresMoved = 3;

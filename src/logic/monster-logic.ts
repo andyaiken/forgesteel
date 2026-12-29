@@ -669,6 +669,23 @@ Your companion gains all the benefits of your kit, with the following exceptions
 
 	///////////////////////////////////////////////////////////////////////////
 
+	/**
+	 * The range each of a monster's main stats is suggested to be in, or null for one there's no suggestion for.
+	 */
+	static getSuggestedRanges = (monster: Monster) => {
+		const stats = MonsterLogic.getSuggestedStats(monster);
+		// (There's nothing to go on for a monster with no organization, and that comes out as 0)
+		const exactly = (value: number) => value > 0 ? { min: value, max: value } : null;
+
+		return {
+			encounterValue: exactly(stats.ev),
+			speed: { min: 5, max: 6 },
+			stamina: exactly(stats.stamina),
+			stability: { min: 0, max: 1 },
+			freeStrikeDamage: exactly(stats.freeStrikeDamage)
+		};
+	};
+
 	static getSuggestedStats = (monster: Monster) => {
 		const characteristics = { m: '0', a: '0', r: '0', i: '0', p: '0' };
 		let staminaTier: StaminaTier = 'low';

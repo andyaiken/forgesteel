@@ -11,6 +11,7 @@ import { ButtonGroup } from '@/components/controls/button-group/button-group';
 import { CaptainLogic } from '@/logic/captain-logic';
 import { Counter } from '@/models/counter';
 import { CounterRunPanel } from '@/components/panels/run/counter-run/counter-run-panel';
+import { CountingNumber } from '@/components/controls/counting-number/counting-number';
 import { CreatureLogic } from '@/logic/creature-logic';
 import { DIRECTOR_CHAT_ID } from '@/models/player-chat';
 import { DIRECTOR_VIEWER } from '@/logic/table-logic';
@@ -52,6 +53,7 @@ import { TacticalMapDisplayType } from '@/enums/tactical-map-display-type';
 import { TacticalMapPanel } from '@/components/panels/elements/tactical-map-panel/tactical-map-panel';
 import { TextInput } from '@/components/controls/text-input/text-input';
 import { Utils } from '@/utils/utils';
+import { getMotion } from '@/utils/motion';
 import { useIsSmall } from '@/hooks/use-is-small';
 import { useNavigation } from '@/hooks/use-navigation';
 import { usePlayerHostContext } from '@/hooks/use-player-host';
@@ -633,14 +635,38 @@ export const SessionDirectorPage = (props: Props) => {
 		setEncounterRewards(copy);
 	};
 
+	// The rewards have been given, and the drawer stays for a moment while each hero's Victories go up, one after another
+	const [ rewardsGiven, setRewardsGiven ] = useState(false);
+	const [ victoriesCounted, setVictoriesCounted ] = useState(0);
+
 	const closeEncounterRewards = () => {
+		setRewardsGiven(false);
+		setVictoriesCounted(0);
 		setFinishingEncounter(null);
 		setEncounterRewards(Utils.copy(emptyRewards));
 		setBonusIDs([]);
 	};
 
+	const heroesToCount = rewardsGiven && finishingEncounter ? finishingEncounter.heroes.length : 0;
+	useEffect(() => {
+		if (heroesToCount === 0) {
+			return;
+		}
+		const done = victoriesCounted >= heroesToCount;
+		const timer = setTimeout(() => {
+			if (done) {
+				closeEncounterRewards();
+			} else {
+				setVictoriesCounted(victoriesCounted + 1);
+			}
+		}, done ? 550 : Math.min(150, 600 / heroesToCount));
+		return () => clearTimeout(timer);
+	}, [ heroesToCount, victoriesCounted ]);
+
 	const finishEncounter = () => {
-		if (!finishingEncounter) {
+		if (!finishingEncounter || rewardsGiven) {
+			// They've already been given: there's no need to wait for the count
+			closeEncounterRewards();
 			return;
 		}
 
@@ -656,7 +682,11 @@ export const SessionDirectorPage = (props: Props) => {
 
 		// Hero tokens are the party's: they go on the table
 		finishSessionElement(finishingEncounter.id, encounterRewards.heroTokens);
-		closeEncounterRewards();
+		if ((getMotion() === 'full') && (encounterRewards.victories > 0)) {
+			setRewardsGiven(true);
+		} else {
+			closeEncounterRewards();
+		}
 	};
 
 	const getEncounterRewards = () => {
@@ -670,11 +700,11 @@ export const SessionDirectorPage = (props: Props) => {
 					toolbar={
 						<Space>
 							<Button type='primary' onClick={finishEncounter}>Finish Encounter</Button>
-							<Button onClick={closeEncounterRewards}>Cancel</Button>
+							<Button disabled={rewardsGiven} onClick={closeEncounterRewards}>Cancel</Button>
 						</Space>
 					}
 					content={
-						<Space orientation='vertical' style={{ width: '100%', padding: '0 20px 20px 20px' }}>
+						<Space orientation='vertical' style={{ width: '100%', padding: '0 20px 20px 20px', pointerEvents: rewardsGiven ? 'none' : undefined }}>
 							<HeaderText level={1}>Encounter Rewards</HeaderText>
 							<div className='ds-text'>
 								Choose the rewards to grant to each hero in {finishingEncounter.name || 'this encounter'}.
@@ -726,11 +756,11 @@ export const SessionDirectorPage = (props: Props) => {
 							<Space orientation='vertical' style={{ width: '100%' }}>
 								<HeaderText>Heroes</HeaderText>
 								{
-									finishingEncounter.heroes.map(hero => (
+									finishingEncounter.heroes.map((hero, n) => (
 										<Flex key={hero.id} align='center' justify='space-between' gap={10} className='reward-hero-row'>
 											<div className='ds-text bold-text'>{hero.name || 'Unnamed Hero'}</div>
 											<div className='ds-text compact-text'>
-												Victories {hero.state.victories}{encounterRewards.victories > 0 ? ` → ${hero.state.victories + encounterRewards.victories}` : ''}; Wealth {hero.state.wealth}; Renown {hero.state.renown}
+												Victories <CountingNumber value={hero.state.victories + (n < victoriesCounted ? encounterRewards.victories : 0)} showChange={true} />{(encounterRewards.victories > 0) && !rewardsGiven ? ` → ${hero.state.victories + encounterRewards.victories}` : ''}; Wealth {hero.state.wealth}; Renown {hero.state.renown}
 											</div>
 										</Flex>
 									))
@@ -764,7 +794,7 @@ export const SessionDirectorPage = (props: Props) => {
 									onChange={value => setReward('heroTokens', value)}
 								/>
 								<div className='ds-text dimmed-text'>
-									The party has {session.heroTokens === 1 ? '1 hero token' : `${session.heroTokens} hero tokens`}{encounterRewards.heroTokens > 0 ? `; this makes ${session.heroTokens + encounterRewards.heroTokens}` : ''}. They're on the table.
+									The party has {session.heroTokens === 1 ? '1 hero token' : `${session.heroTokens} hero tokens`}{(encounterRewards.heroTokens > 0) && !rewardsGiven ? `; this makes ${session.heroTokens + encounterRewards.heroTokens}` : ''}. They're on the table.
 								</div>
 							</Space>
 						</Space>

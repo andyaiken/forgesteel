@@ -23,6 +23,7 @@ import { PlayerHostContext } from '@/hooks/use-player-host';
 import { Random } from '@/utils/random';
 import { SelectablePanel } from '@/components/controls/selectable-panel/selectable-panel';
 import { Utils } from '@/utils/utils';
+import { useChangeCount } from '@/hooks/use-change-count';
 import { useOptions } from '@/contexts/data-context';
 
 import './encounter-turn-modal.scss';
@@ -38,6 +39,8 @@ export const EncounterTurnModal = (props: Props) => {
 	// Hosting players: the director can ask them to roll initiative
 	const host = useContext(PlayerHostContext);
 	const canAskForInitiative = !!host && !!host.code && (host.players.length > 0);
+	// Initiative has just been won, here or by a player's roll: whoever could start the fight lights up
+	const initiativeChanges = useChangeCount(encounter.initiative);
 	const [ askedForInitiative, setAskedForInitiative ] = useState(false);
 	// The conditions whose save, rolled here, has been counted as failed
 	const failedSavesRef = useRef(new Set<string>());
@@ -323,7 +326,7 @@ export const EncounterTurnModal = (props: Props) => {
 						<div className='ds-text'>
 							Select a {encounter.initiative === 'monsters' ? 'monster group' : 'hero or ally'} to start the round and gain <b>{EncounterLogic.getMaliceGained(encounter)} malice</b>.
 						</div>
-						<Space orientation='vertical' style={{ width: '100%' }}>
+						<Space orientation='vertical' style={{ width: '100%' }} className={(initiativeChanges > 0) && (encounter.round === 0) ? 'acts-first-list' : undefined}>
 							{
 								encounter.initiative === 'monsters' ?
 									[ ...activeEnemyGroups, ...arrivingNextRound.filter(g => g.faction === FactionType.Enemy) ]

@@ -27,6 +27,22 @@
 		animation-duration: 3.8s;
 	}
 
+	// How the fight ended is the biggest thing there is to say
+	&.victory,
+	&.defeat {
+		top: 30%;
+		padding: 18px 56px;
+		font-size: clamp(32px, 8vw, 56px);
+		animation-duration: 4.5s;
+	}
+
+	&.victory {
+		background: var(--fs-accent-light);
+		color: white;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+	}
+
 	:root[data-motion='subtle'] & {
 		animation-name: turn-banner-fade;
 	}

@@ -3,7 +3,6 @@ import { SheetPageSize } from '@/enums/sheet-page-size';
 
 export interface Options {
 	// App
-	cookieConsent: boolean;
 	showDataSource: boolean;
 	show3DDice: boolean;
 	// What the 3D dice look like they're made of

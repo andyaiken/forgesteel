@@ -1,5 +1,6 @@
 .hero-panel {
 	height: 100%;
+	position: relative;
 	display: flex;
 	flex-direction: column;
 	gap: 10px;
@@ -427,5 +428,33 @@
 				background: var(--fs-accent-wash);
 			}
 		}
+	}
+}
+
+// A new level: a band of light crosses the sheet once, only at full. It's over everything, and can't be clicked
+.hero-panel .level-up-light {
+	display: none;
+}
+
+:root[data-motion='full'] .hero-panel .level-up-light {
+	display: block;
+	position: absolute;
+	inset: 0;
+	z-index: 3;
+	pointer-events: none;
+	background: linear-gradient(105deg, transparent 40%, rgba(214, 168, 62, 0.16) 50%, transparent 60%) no-repeat;
+	background-size: 300% 100%;
+	// It fades out at the top and bottom, where the sheet stops but the page doesn't
+	mask-image: linear-gradient(transparent, black 12%, black 80%, transparent);
+	animation: level-up-light 1100ms ease-in-out both;
+}
+
+@keyframes level-up-light {
+	from {
+		background-position: 100% 0;
+	}
+
+	to {
+		background-position: 0% 0;
 	}
 }

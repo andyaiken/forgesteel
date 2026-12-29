@@ -1,4 +1,3 @@
-import { Analytics } from '@/utils/analytics';
 import { Collections } from '@/utils/collections';
 import { Complication } from '@/models/complication';
 import { ComplicationPanel } from '@/components/panels/elements/complication-panel/complication-panel';
@@ -28,7 +27,6 @@ export const ComplicationSelectModal = (props: Props) => {
 	const [ searchTerm, setSearchTerm ] = useState<string>('');
 
 	const selectComplication = (complication: Complication) => {
-		Analytics.logElementSelected(complication, 'Complication');
 		props.onSelect(Utils.copy(complication));
 	};
 

@@ -1,5 +1,4 @@
 import { ActionDispatch, PropsWithChildren, createContext, useContext, useEffect, useMemo, useReducer } from 'react';
-import { Analytics } from '@/utils/analytics';
 import { Collections } from '@/utils/collections';
 import { DataService } from '@/services/data-service';
 import { ExtensionLogic } from '@/logic/extension-logic';
@@ -200,13 +199,9 @@ export function DataManagerProvider(props: PropsWithChildren<DataManagerProps>) 
 				const hero = action.payload;
 				const copy = Utils.copy(currentHeroes);
 				if (currentHeroes.some(h => h.id === hero.id)) {
-					Analytics.logHeroEdited(hero);
-
 					const list = copy.map(h => h.id === hero.id ? hero : h);
 					newHeroes = list;
 				} else {
-					Analytics.logHeroCreated(hero);
-
 					copy.push(hero);
 					Collections.sort(copy, h => h.name);
 					newHeroes = copy;

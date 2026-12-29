@@ -3,7 +3,7 @@ import { Button, Dropdown, Space, Tag } from 'antd';
 import { CSSProperties, ReactNode, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { CountingHoldContext, CountingNumber } from '@/components/controls/counting-number/counting-number';
 import { DiceThrow, MAX_DICE_THROWN } from '@/components/panels/dice-stage/dice-throw';
-import { sendGain, sendSpent } from '@/components/controls/resource-tokens/resource-motes';
+import { sendGain, sendPoured, sendSpent } from '@/components/controls/resource-tokens/resource-motes';
 import { BumpingValue } from '@/components/controls/bumping-value/bumping-value';
 import { Characteristic } from '@/enums/characteristic';
 import { Condition } from '@/models/condition';
@@ -26,6 +26,8 @@ import { RollLogic } from '@/logic/roll-logic';
 import { RollModifierMarker } from '@/components/controls/roll-modifier-marker/roll-modifier-marker';
 import { StaminaControls } from '@/components/panels/stamina-controls/stamina-controls';
 import { Utils } from '@/utils/utils';
+import { getMotion } from '@/utils/motion';
+import { useLevelUps } from '@/hooks/use-level-ups';
 import { useOptions } from '@/contexts/data-context';
 
 import './header-panel.scss';
@@ -314,6 +316,33 @@ export const HeroHeaderPanel = (props: Props) => {
 			}
 		});
 	}, [ levels ]);
+
+	// At a respite, Victories are turned into XP, and are seen to go to it. Until they do, both numbers stay as they were
+	const [ seenXP, setSeenXP ] = useState({ id: hero.id, victories: hero.state.victories, xp: hero.state.xp });
+	const [ pour, setPour ] = useState<{ id: number, amount: number, victories: number | null, xp: number | null }>({ id: 0, amount: 0, victories: null, xp: null });
+	if ((seenXP.id !== hero.id) || (seenXP.victories !== hero.state.victories) || (seenXP.xp !== hero.state.xp)) {
+		setSeenXP({ id: hero.id, victories: hero.state.victories, xp: hero.state.xp });
+		const poured = (seenXP.id === hero.id) && (hero.state.victories === 0) && (seenXP.victories > 0) && (hero.state.xp - seenXP.xp === seenXP.victories);
+		setPour(poured ? { id: pour.id + 1, amount: seenXP.victories, victories: seenXP.victories, xp: seenXP.xp } : { ...pour, victories: null, xp: null });
+	}
+	useEffect(() => {
+		if (pour.id === 0) {
+			return;
+		}
+
+		const getNumber = (key: string) => rootRef.current?.querySelector(`[data-cell="${key}"] .cell-number`) || null;
+		let landing: number | undefined;
+		// At full, Stamina and Recoveries come back first
+		const leaving = window.setTimeout(() => {
+			const wait = sendPoured(getNumber('victories'), getNumber('xp'), pour.amount);
+			setPour(p => ({ ...p, victories: null }));
+			landing = window.setTimeout(() => setPour(p => ({ ...p, xp: null })), wait);
+		}, getMotion() === 'full' ? 800 : 0);
+		return () => {
+			window.clearTimeout(leaving);
+			window.clearTimeout(landing);
+		};
+	}, [ pour.id, pour.amount ]);
 
 	// The dice being thrown for a gain, with 3D dice on. They stay where they land until the next throw, or the next press
 	const [ thrown, setThrown ] = useState<{ listKey: string, key: string, dice: DieResult[], extra: number, settled: boolean } | null>(null);
@@ -755,11 +784,11 @@ export const HeroHeaderPanel = (props: Props) => {
 
 	const resources: Cell[] = [
 		{ key: 'surges', label: 'Surges', value: hero.state.surges },
-		{ key: 'victories', label: 'Victories', short: 'Vict', value: hero.state.victories },
+		{ key: 'victories', label: 'Victories', short: 'Vict', value: pour.victories ?? hero.state.victories },
 		{
 			key: 'xp',
 			label: 'XP',
-			value: hero.state.xp,
+			value: pour.xp ?? hero.state.xp,
 			suffix: HeroLogic.canLevelUp(hero, options) ? <ArrowUpOutlined /> : undefined,
 			title: HeroLogic.canLevelUp(hero, options) ? 'XP: this hero can level up' : 'XP'
 		},
@@ -788,6 +817,17 @@ export const HeroHeaderPanel = (props: Props) => {
 		{ key: 'save', label: 'Save', value: HeroLogic.getSaveThreshold(hero), suffix: saveBonus ? `+${saveBonus}` : '+' }
 	];
 
+	// When the hero goes up a level, the numbers that are better for it are picked out in turn
+	const levelUps = useLevelUps(hero);
+	const numbers = [ ...characteristics, ...statistics ].map(c => ({ key: c.key, value: typeof c.value === 'number' ? c.value : 0 }));
+	const [ seenNumbers, setSeenNumbers ] = useState({ levelUps: levelUps, numbers: numbers, raised: [] as string[] });
+	if ((seenNumbers.levelUps !== levelUps) || numbers.some((n, i) => n.value !== seenNumbers.numbers[i].value)) {
+		// A saving throw needs its number or higher, so there less is better
+		const raised = numbers.filter((n, i) => n.key === 'save' ? n.value < seenNumbers.numbers[i].value : n.value > seenNumbers.numbers[i].value).map(n => n.key);
+		setSeenNumbers({ levelUps: levelUps, numbers: numbers, raised: seenNumbers.levelUps !== levelUps ? raised : seenNumbers.raised });
+	}
+	const getRaisedMark = (order: number) => (levelUps > 0) && (order >= 0) ? <span key={`raised-${levelUps}`} className='raised-mark' style={{ '--raised-order': order } as CSSProperties} aria-hidden={true} /> : null;
+
 	const getCell = (cell: Cell) => {
 		const content = (
 			<>
@@ -797,7 +837,7 @@ export const HeroHeaderPanel = (props: Props) => {
 				</div>
 				<div className='cell-value'>
 					<span className='cell-prefix'>{cell.prefix}</span>
-					<span>{cell.value}</span>
+					<span className='cell-number'>{typeof cell.value === 'number' ? <CountingNumber key={hero.id} value={cell.value} /> : cell.value}</span>
 					<span className='cell-suffix'>{cell.suffix}</span>
 				</div>
 			</>
@@ -808,7 +848,8 @@ export const HeroHeaderPanel = (props: Props) => {
 
 		// A cell sets its label by its own width, so the box that's measured can't be the one that's laid out by its content
 		return (
-			<div key={cell.key} className='header-cell-slot'>
+			<div key={cell.key} className='header-cell-slot' data-cell={cell.key}>
+				{getRaisedMark(seenNumbers.raised.indexOf(cell.key))}
 				{
 					cell.onClick ?
 						<button type='button' className={`${className} clickable`} title={title} onClick={cell.onClick}>{content}</button>
@@ -875,7 +916,7 @@ export const HeroHeaderPanel = (props: Props) => {
 			<HeroToken hero={hero} size={props.mode === 'rail' ? 34 : 28} />
 			<div className='identity-text'>
 				<div className='hero-name' title={hero.name || undefined}>{hero.name || 'Unnamed Hero'}</div>
-				{description ? <div className='hero-identity' title={description}>{description}</div> : null}
+				{description ? <div key={levelUps} className={levelUps > 0 ? 'hero-identity raised' : 'hero-identity'} title={description}>{description}</div> : null}
 			</div>
 		</>
 	);

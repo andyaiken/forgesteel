@@ -1,5 +1,4 @@
 import { Button, Space } from 'antd';
-import { Analytics } from '@/utils/analytics';
 import { Empty } from '@/components/controls/empty/empty';
 import { FactoryLogic } from '@/logic/factory-logic';
 import { Modal } from '@/components/modals/modal/modal';
@@ -25,7 +24,6 @@ export const ProjectSelectModal = (props: Props) => {
 	const [ searchTerm, setSearchTerm ] = useState<string>('');
 
 	const onSelect = (project: Project) => {
-		Analytics.logElementSelected(project, 'Project');
 		props.onSelect(project);
 	};
 

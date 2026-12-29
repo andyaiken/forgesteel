@@ -10,6 +10,7 @@ interface Mark {
 }
 
 // Changes to someone in an encounter that the director didn't make by hand just now: a connected player's, or an undo or redo.
+// (And one that comes of ending a turn, which the director may not expect: a solo monster having another to come)
 // It isn't part of the session. It's for whatever shows that combatant (a hero, a monster, or a minion squad's slot) to say that it changed,
 // since the director didn't change it and may not be looking
 const marks: Record<string, Mark> = {};

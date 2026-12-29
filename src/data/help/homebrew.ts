@@ -77,14 +77,16 @@ const monsterBuilder: HelpTopic = {
 	summary: 'Building monsters, with help from the ones that already exist.',
 	image: monsterBuilderImage,
 	content: `
-Monsters are built as part of a monster group. Open your group in the editor, then pick a monster from the selector at the top to edit it.
+Monsters are built as part of a monster group. Open your group in the editor, then click a monster in the row of tokens at the top to edit it. Click **Group**, at the start of the row, to go back to the group itself.
 
 The monster builder gives you lots of help on top of the usual editor:
 
-* **Suggested Statistics** - based on your monster's level, role and organization, the app suggests values for its stamina, damage, speed and characteristics.
+* **Suggested Statistics** - based on your monster's level, role and organization, the app suggests values for its stamina, damage, speed and characteristics. The number on the tab is how many of your monster's statistics don't match.
 * **Similar Monsters** - lists existing monsters like yours, and the range of values they use, so you can see how your monster compares. You can choose what "similar" means (level, role, organization, size) under **Monster Builder** in [Settings](#/help/settings).
 * **Example Abilities** - abilities taken from similar monsters, which you can add to your monster with a click.
 * **Genesplice** - the lightning button on the Similar Monsters panel mixes features from existing monsters together to create something new. Keep clicking until you see something you like.
+
+If you give your monster a **portrait**, the **Monster** tab shows it as a paper standee, as it would look on the table. Drag it to turn it around.
 
 The group itself has its own tabs, for its information and its malice features.
 `
@@ -270,12 +272,12 @@ const homebrewMonsterGroup: HelpTopic = {
 	summary: 'Information, malice, monsters and customization.',
 	image: homebrewMonsterGroupImage,
 	content: `
-A monster group holds everything about a set of related monsters. Its editor has five tabs:
+A monster group holds everything about a set of related monsters. Along the top of its editor is a row of tokens: the **Group** itself, then each of its monsters. Click one to edit it. The group has five tabs:
 
 * **Monster Group** - the group's name, description and portrait.
 * **Information** - the background sections for the group: lore, combat tactics, what the monsters want, and so on.
 * **Malice** - the group's **malice features**: abilities the director can spend malice on when these monsters are in a fight.
-* **Monsters** - the monsters themselves. Pick one to edit it in the [monster builder](#/help/monster-builder), or add a new one.
+* **Monsters** - the monsters themselves. Edit one in the [monster builder](#/help/monster-builder), or add a new one.
 * **Customization** - optional **add-ons** that a director can apply to the group's monsters to make variants, each with its own EV cost.
 
 To get a head start on a new monster, click **+** on the Monsters tab and choose **Generate a monster**. Pick a level, organization and role, and a monster is generated for the group from the published monsters most like it: its EV, Stamina and free strike follow the rules for that level, and its characteristics, movement and features are drawn from those monsters, with their names swapped for the new monster's. If there aren't enough monsters exactly like it, it widens the search (to the same level and organization, say) and adjusts the damage and potencies of what it borrows. Read the result through and adjust it before you use it.

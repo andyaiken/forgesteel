@@ -32,7 +32,12 @@ const settings: HelpTopic = {
 	content: `
 Click **Settings** at the bottom right of any screen. Settings are grouped into sections:
 
-* **Appearance** - light mode, dark mode, or follow your system; whether to show 3D dice when rolling, what they're made of, and their colour.
+* **Appearance** - how the app looks:
+  * Light mode, dark mode, or follow your system.
+  * **Show data source** - shows where your data is stored, at the bottom of the screen.
+  * **Dice** - what the 3D dice are made of, or **Off** to roll without them. When they're on, you can also choose their colour, the colour of the markings in stone, marble and glitter, and whether they make a sound. See [Rolling dice](#/help/hero-rolls).
+  * **Motion** - how much the app moves: **Off**, **Subtle** or **Full**. If your device is set to reduce motion, it's always off.
+  * **Signature ability cards** - how your signature abilities stand out from the rest: **None**, **Edge**, **Gilt** or **Foil**.
 * **Heroes** - XP per level.
 * **Heroes - Interactive View** - the width of ability cards on the on-screen hero sheet.
 * **Heroes - Classic View** - what's included on the printable hero sheet: your hero's current state, power roll bonuses, class features, and which standard abilities.

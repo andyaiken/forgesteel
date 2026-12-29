@@ -26,6 +26,7 @@ describe('updateOptions', () => {
 		UpdateLogic.updateOptions(options);
 
 		expect(options.diceColor).toBe('#1c1c1e');
+		expect(options.diceMarkingsColor).toBeNull();
 	});
 
 	it('keeps the dice quiet in existing options', () => {

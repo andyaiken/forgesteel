@@ -9,6 +9,8 @@ export interface Options {
 	diceStyle: 'plastic' | 'metal' | 'stone' | 'marble' | 'gem' | 'glass' | 'pearl' | 'glitter' | 'iridescent';
 	// The colour of the 3D dice, whatever they're made of, as hex
 	diceColor: string;
+	// The colour of the markings in dice that have them (marble's veins, say), as hex; null for shades of the dice's own colour
+	diceMarkingsColor: string | null;
 	// Whether the 3D dice can be heard
 	diceSound: boolean;
 	// How a signature ability's card is picked out from the rest

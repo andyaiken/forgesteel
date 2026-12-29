@@ -1,7 +1,7 @@
 import { Button, Popover, Select, Space } from 'antd';
+import { DiceColor, DiceMarkingsColor } from '@/components/controls/dice-color/dice-color';
 import { DownOutlined, ThunderboltOutlined } from '@ant-design/icons';
 import { useDataManager, useOptions } from '@/contexts/data-context';
-import { DiceColor } from '@/components/controls/dice-color/dice-color';
 import { DiceThrow } from '@/components/panels/dice-stage/dice-throw';
 import { DieResult } from '@/models/die-result';
 import { DieType } from '@/enums/die-type';
@@ -61,6 +61,12 @@ export const RollMenu = (props: Props) => {
 		saveOptions(copy);
 	};
 
+	const setDiceMarkingsColor = (value: string | null) => {
+		const copy = Utils.copy(options);
+		copy.diceMarkingsColor = value;
+		saveOptions(copy);
+	};
+
 	const setDiceSound = (value: boolean) => {
 		const copy = Utils.copy(options);
 		copy.diceSound = value;
@@ -71,6 +77,8 @@ export const RollMenu = (props: Props) => {
 		<>
 			<Popover
 				trigger='hover'
+				// Long enough to come back from a list that opened beyond the menu's edge
+				mouseLeaveDelay={0.6}
 				open={open}
 				onOpenChange={setOpen}
 				content={
@@ -103,6 +111,7 @@ export const RollMenu = (props: Props) => {
 								}
 							/>
 							<DiceColor value={options.diceColor} onChange={setDiceColor} />
+							<DiceMarkingsColor style={options.diceStyle} value={options.diceMarkingsColor} onChange={setDiceMarkingsColor} />
 							<Toggle label='Dice sounds' value={options.diceSound} onChange={setDiceSound} />
 						</Expander>
 					</Space>

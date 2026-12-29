@@ -1,4 +1,5 @@
 import { Alert, Button, Drawer, Flex, Segmented, Select, Space } from 'antd';
+import { DiceColor, DiceMarkingsColor } from '@/components/controls/dice-color/dice-color';
 import { FlagFilled, FlagOutlined, MoonOutlined, SettingOutlined, SunOutlined } from '@ant-design/icons';
 import { useDataManager, useHeroes, useOptions } from '@/contexts/data-context';
 import { AbilityData } from '@/data/ability-data';
@@ -7,7 +8,6 @@ import { ConnectionSettings } from '@/models/connection-settings';
 import { ConnectionSettingsPanel } from '@/components/panels/connection-settings/connection-settings-panel';
 import { DangerButton } from '@/components/controls/danger-button/danger-button';
 import { DataService } from '@/services/data-service';
-import { DiceColor } from '@/components/controls/dice-color/dice-color';
 import { DropboxConnectPanel } from '@/components/panels/connection-settings/dropbox-connect-panel';
 import { Empty } from '@/components/controls/empty/empty';
 import { Expander } from '@/components/controls/expander/expander';
@@ -97,6 +97,13 @@ export const SettingsModal = (props: Props) => {
 			saveOptions(copy);
 		};
 
+		const setDiceMarkingsColor = (value: string | null) => {
+			const copy = Utils.copy(options);
+			copy.diceMarkingsColor = value;
+			setOptions(copy);
+			saveOptions(copy);
+		};
+
 		const setDiceSound = (value: boolean) => {
 			const copy = Utils.copy(options);
 			copy.diceSound = value;
@@ -157,6 +164,7 @@ export const SettingsModal = (props: Props) => {
 						}
 					/>
 					{options.show3DDice ? <DiceColor value={options.diceColor} onChange={setDiceColor} /> : null}
+					{options.show3DDice ? <DiceMarkingsColor style={options.diceStyle} value={options.diceMarkingsColor} onChange={setDiceMarkingsColor} /> : null}
 					{options.show3DDice ? <Toggle label='Dice sounds' value={options.diceSound} onChange={setDiceSound} /> : null}
 					<LabelControl
 						label='Motion'

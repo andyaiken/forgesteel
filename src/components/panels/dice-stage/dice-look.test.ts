@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { getDieStyle, getFlourishStyle, getHighlightStyle, toColor } from '@/components/panels/dice-stage/dice-look';
 import type { DiceLook } from '@/components/panels/dice-stage/dice-look';
+import { hasMarkings } from '@/components/panels/dice-stage/dice-markings';
 
 const LOOKS: DiceLook[] = [ 'plastic', 'metal', 'stone', 'marble', 'gem', 'glass', 'pearl', 'glitter', 'iridescent' ];
 const COLORS = [ '#000000', '#1c1c1e', '#ffffff', '#c4123c', '#d4a017', '#1844d0', '#3f9c5a', '#808080' ];
@@ -47,6 +48,28 @@ describe('getDieStyle', () => {
 				expect(part).toBeGreaterThan(0);
 				expect(part).toBeLessThan(1);
 			});
+		});
+	});
+});
+
+describe('getDieStyle, with a colour for the markings', () => {
+	it('draws the markings in it', () => {
+		expect(getDieStyle('marble', '#1c1c1e', false, '#d4a017').pattern!.colors[0]).toContain('212, 160, 23');
+		expect(getDieStyle('glitter', '#1c1c1e', false, '#d4a017').pattern!.colors).toContain('#d4a017');
+		expect(getDieStyle('stone', '#1c1c1e', false, '#d4a017').pattern!.colors).toContain('#d4a017');
+	});
+
+	it('is a different style from the same die without it, and leaves the die its own colour', () => {
+		const plain = getDieStyle('marble', '#1c1c1e', false);
+		const veined = getDieStyle('marble', '#1c1c1e', false, '#d4a017');
+
+		expect(veined.name).not.toBe(plain.name);
+		expect(veined.face).toBe(plain.face);
+	});
+
+	it('changes nothing for a material without markings', () => {
+		LOOKS.filter(look => !hasMarkings(look)).forEach(look => {
+			expect(getDieStyle(look, '#c4123c', false, '#d4a017')).toEqual(getDieStyle(look, '#c4123c', false));
 		});
 	});
 });

@@ -39,15 +39,17 @@ The app is split into three main sections, and you can switch between them with 
 * **Library** - all the game content, official and homebrew. See [Browsing the Library](#/help/library).
 * **Session** - the director's screen for running a game. See [The Session screen](#/help/session).
 
-The shield at the far left takes you back to the welcome screen.
+The shield at the far left takes you back to the welcome screen, and **Help**, at the end of the bar, opens this guide on the topic for the screen you were looking at.
 
 At the bottom right of every screen are:
 
-* **Help** - this guide. It opens on the topic for the screen you were looking at.
+* **Roll** - roll some dice, whatever you're doing; see [Rolling dice](#/help/hero-rolls). It's only there when 3D dice are switched on in [Settings](#/help/settings).
 * **Reference** - rules, conditions, skills, languages and standard abilities. See [Rules reference](#/help/reference).
 * **Settings** - app-wide preferences. See [Settings](#/help/settings).
 * **About** - version information, and where to report bugs. See [About and feedback](#/help/about).
 * **Patreon** - opens the app's Patreon page, if you'd like to support development.
+
+On a phone, all of these except **Roll** are under a **...** button.
 
 The header at the top of each screen holds the buttons for whatever you're looking at - editing, exporting, deleting and so on. On a phone, these buttons show their icons only; hover over or long-press one to see what it does.
 `
@@ -146,7 +148,7 @@ The keyboard shortcuts don't apply while you're typing in a text box, or while a
 
 **Quick links**: the welcome screen lists the heroes and Library elements you looked at most recently, so you can get straight back to them. See [Welcome to Forge Steel](#/help/welcome).
 
-**Help for this screen**: the **Help** button at the bottom right opens this guide at the topic for the screen you were on.
+**Help for this screen**: the **Help** button in the navigation bar opens this guide at the topic for the screen you were on.
 `
 };
 

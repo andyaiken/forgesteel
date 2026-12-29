@@ -77,7 +77,15 @@ The panel also warns you about any conditions that affect the roll, and lists an
 
 **Power rolls**: open an ability and roll its power roll from there. The ability shows your chances of each tier before you roll.
 
-If you'd like to see the dice tumble, switch on **Show 3D dice when rolling** under **Appearance** in [Settings](#/help/settings). You can choose what the dice are made of, and their colour; if you've joined a director's session, they're the colour you have at the table.
+**3D dice**: if you'd like to see the dice tumble, choose what they're made of from the **Dice** list under **Appearance** in [Settings](#/help/settings) - plastic, metal, stone, marble, gem, glass, pearl, glitter or iridescent. Then you can choose:
+
+* **Dice colour** - one colour, whatever they're made of. If you've joined a director's session, your dice are the colour you have at the table instead.
+* **Speckle colour**, **Vein colour** or **Flake colour** - for the markings in stone, marble and glitter. Click **Automatic** to go back to shades of the dice colour.
+* **Dice sounds** - whether you hear them land.
+
+To reroll one die of a power roll, click it, or click its number in the result.
+
+**Rolling without a reason**: when 3D dice are on, there's a **Roll** button at the bottom right of every screen. Hover over it (or tap it) and choose **2d10**, **1d10**, **1d3** or **1d6**. The dice settings are there too.
 `
 };
 
@@ -340,8 +348,12 @@ The numbers are worked out for you. Where an ability says "2 + M damage", the ca
 
 Click an ability to open it. There are two tabs:
 
-* **Ability Card** - the full ability, and a **Power Roll** panel. Your characteristic is already included; choose an edge or bane, and roll. Before you roll, the panel shows your chances of getting each tier.
+* **Ability Card** - the full ability, and a **Power Roll** panel. Your characteristic is already included; choose an edge or bane, and roll. Before you roll, the panel shows your chances of getting each tier. You can also pay for the ability here; see below.
 * **Customize** - change how this ability appears for your hero. Rename it, change its description (perhaps to describe what your hero's version looks like), and add **notes**. Under **Modifiers**, you can adjust its cost, damage or distance - if a feature or item changes it in a way the app doesn't know about. Where an ability can use more than one characteristic, choose which one your hero uses.
+
+**Paying for an ability**: if an ability costs your heroic resource, or has an effect you can pay extra for, the card shows how much you have, with a **Pay** button beside each cost. Click it to spend the resource. Paid by mistake? Click **Paid** (or the undo arrow, for a cost you can pay more than once) to take it back.
+
+**Spending surges**: if you have surges, an ability with a power roll shows what you can spend them on: extra damage (up to three surges), or two surges to raise a potency by 1. The damage and potency in the power roll change to match. Each applies to one target.
 
 Customizing only affects this hero. To change an ability for everyone, make a homebrew version; see [Writing abilities](#/help/homebrew-ability).
 

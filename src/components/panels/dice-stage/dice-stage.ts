@@ -37,6 +37,8 @@ export interface Throw extends ThrowCallbacks {
 	look?: DiceLook;
 	// The colour of the dice, as hex
 	color: string;
+	// The colour of their markings, as hex; shades of their own colour if not given
+	markings?: string | null;
 	// Whether they can be heard
 	sound?: boolean;
 }
@@ -94,7 +96,7 @@ class DiceStageSingleton {
 
 		scene.onSettled = this.onSettled;
 		scene.onReroll = t.onReroll ? this.onReroll : null;
-		scene.roll(t.dice, t.animate, { area: t.area, from: t.from, look: t.look, color: t.color, effects: getMotion() === 'full', sound: t.sound, ready: t.getFlourish ? [ 'high', 'crit' ] : undefined });
+		scene.roll(t.dice, t.animate, { area: t.area, from: t.from, look: t.look, color: t.color, markings: t.markings, effects: getMotion() === 'full', sound: t.sound, ready: t.getFlourish ? [ 'high', 'crit' ] : undefined });
 	};
 
 	// Changes what's called for the dice that are on the stage, if they're this owner's

@@ -83,6 +83,7 @@ export const DiceThrow = (props: Props) => {
 	// The dice are thrown as the style and colour are when they're thrown: changing them doesn't throw them again
 	const lookRef = useRef(options.diceStyle);
 	const colorRef = useRef(color);
+	const markingsRef = useRef(options.diceMarkingsColor);
 	const soundRef = useRef(options.diceSound);
 	const onSettledRef = useRef(props.onSettled);
 	const onRerollRef = useRef(props.onReroll);
@@ -96,6 +97,7 @@ export const DiceThrow = (props: Props) => {
 		getFlourishRef.current = props.getFlourish;
 		lookRef.current = options.diceStyle;
 		colorRef.current = color;
+		markingsRef.current = options.diceMarkingsColor;
 		soundRef.current = options.diceSound;
 	});
 
@@ -144,6 +146,7 @@ export const DiceThrow = (props: Props) => {
 				animate: getMotion() !== 'off',
 				look: lookRef.current,
 				color: colorRef.current,
+				markings: markingsRef.current,
 				sound: soundRef.current,
 				onSettled: values => onSettledRef.current(values),
 				onReroll: onRerollRef.current ? () => onRerollRef.current?.() : undefined,

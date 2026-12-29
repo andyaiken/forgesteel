@@ -107,12 +107,11 @@ const clickTab = name => async page => page.locator('.ant-segmented-item, .ant-t
 
 const clickHeader = name => async page => page.locator('.app-header').getByRole('button', { name: name }).click();
 
-// The monster builder opens on the group, so the monster has to be picked from the dropdown
+// The monster builder opens on the group, so the monster has to be picked from the line-up
 // before its own tabs appear
 const pickMonster = async (page, settle) => {
-	await page.locator('.ant-select').first().click();
-	await settle();
-	await page.locator('.ant-select-item-option').nth(1).click();
+	// (The first in the line-up is the group itself)
+	await page.locator('.monster-line-up .line-up-member').nth(1).click();
 	await settle();
 };
 

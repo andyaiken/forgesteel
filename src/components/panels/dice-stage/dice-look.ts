@@ -1,6 +1,7 @@
 import { Color, HSL, SRGBColorSpace } from 'three';
 import type { GemStone } from '@/components/panels/dice-stage/dice-gem';
 import { Options } from '@/models/options';
+import { hasMarkings } from '@/components/panels/dice-stage/dice-markings';
 
 // What the dice look like: every material is worked out from the one colour that's been chosen for the dice.
 
@@ -129,8 +130,9 @@ const getStone = (color: Color): GemStone => {
 	return { across: getLeft(color), along: getLeft(shift(color, { turn: -14 })) };
 };
 
-// What a die of this material and colour looks like on the page it's thrown onto
-export const getDieStyle = (look: DiceLook, chosen: string, onDark: boolean): DieStyle => {
+// What a die of this material and colour looks like on the page it's thrown onto.
+// If its markings aren't given a colour, they're shades of the die's own
+export const getDieStyle = (look: DiceLook, chosen: string, onDark: boolean, markings: string | null = null): DieStyle => {
 	const [ least, most ] = RANGES[look];
 	// (A gemstone takes the page into account itself)
 	const color = within(new Color(chosen), (onDark && (look !== 'gem')) ? Math.max(least, LEAST_ON_DARK) : least, most);
@@ -138,8 +140,11 @@ export const getDieStyle = (look: DiceLook, chosen: string, onDark: boolean): Di
 	const strength = color.getHSL({ h: 0, s: 0, l: 0 }, SRGBColorSpace).s;
 	const lighter = (amount: number, turn = 0) => shift(color, { turn: turn, lightness: l => l + amount });
 
+	const marks = (markings && hasMarkings(look)) ? new Color(markings) : null;
+	const markShade = (amount: number, turn = 0) => toHex(shift(marks!, { turn: turn, lightness: l => l + amount }));
+
 	const style: DieStyle = {
-		name: `${look}-${toHex(color)}${onDark ? '-on-dark' : ''}`,
+		name: `${look}-${toHex(color)}${marks ? `-${toHex(marks)}` : ''}${onDark ? '-on-dark' : ''}`,
 		pale: pale,
 		face: toHex(color),
 		ink: pale ? '#121214' : '#ffffff',
@@ -165,13 +170,16 @@ export const getDieStyle = (look: DiceLook, chosen: string, onDark: boolean): Di
 			return {
 				...style,
 				surface: STONE,
-				pattern: { type: 'flecks', colors: [ toHex(lighter(0.13)), toHex(lighter(-0.13)), toHex(lighter(pale ? -0.24 : 0.26)), toHex(color.clone().lerp(new Color('#8a7f72'), 0.6)) ] }
+				// Only some of the flecks are of the second colour, or it wouldn't look like stone
+				pattern: { type: 'flecks', colors: marks ? [ toHex(marks), markShade(0.08), toHex(lighter(-0.13)), toHex(marks) ] : [ toHex(lighter(0.13)), toHex(lighter(-0.13)), toHex(lighter(pale ? -0.24 : 0.26)), toHex(color.clone().lerp(new Color('#8a7f72'), 0.6)) ] }
 			};
 		case 'marble':
 			return {
 				...style,
+				// Veins of any colour can run under the numbers, so the numbers are kept clear of them
+				halo: marks ? style.face : undefined,
 				surface: MARBLE,
-				pattern: { type: 'veins', colors: pale ? [ toRGBA(lighter(-0.42), 0.55), toRGBA(lighter(-0.28, 15), 0.4) ] : [ toRGBA(lighter(0.5), 0.75), toRGBA(lighter(0.32, 15), 0.6) ] }
+				pattern: { type: 'veins', colors: marks ? [ toRGBA(marks, 0.9), toRGBA(marks, 0.6) ] : pale ? [ toRGBA(lighter(-0.42), 0.55), toRGBA(lighter(-0.28, 15), 0.4) ] : [ toRGBA(lighter(0.5), 0.75), toRGBA(lighter(0.32, 15), 0.6) ] }
 			};
 		case 'gem':
 			return { ...style, rim: 'transparent', surface: GEM, gem: getStone(color) };
@@ -194,7 +202,8 @@ export const getDieStyle = (look: DiceLook, chosen: string, onDark: boolean): Di
 				halo: toHex(shift(base, { lightness: l => pale ? l + 0.12 : l * 0.65 })),
 				rim: pale ? 'rgba(0, 0, 0, 0.3)' : 'rgba(255, 255, 255, 0.25)',
 				surface: GLITTER,
-				pattern: { type: 'flakes', colors: (pale ? [ lighter(0.05), lighter(-0.1), lighter(0.12), lighter(-0.03, 18), lighter(-0.03, -18) ] : [ lighter(0.1), lighter(0.24), lighter(0.12, 28), lighter(0.16, -28), lighter(0.42) ]).map(toHex) }
+				// The flakes nearly cover the die, so only some are of the second colour: it's still seen to be the colour it is
+				pattern: { type: 'flakes', colors: marks ? [ toHex(marks), markShade(0.12), toHex(lighter(0.04)), toHex(lighter(-0.06)), toHex(lighter(0.12)) ] : (pale ? [ lighter(0.05), lighter(-0.1), lighter(0.12), lighter(-0.03, 18), lighter(-0.03, -18) ] : [ lighter(0.1), lighter(0.24), lighter(0.12, 28), lighter(0.16, -28), lighter(0.42) ]).map(toHex) }
 			};
 		}
 		case 'iridescent': {

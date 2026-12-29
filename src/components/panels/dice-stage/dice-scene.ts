@@ -158,10 +158,10 @@ const drawPattern = (ctx: CanvasRenderingContext2D, width: number, height: numbe
 			ctx.fill();
 		}
 	} else {
-		const count = Math.round((width + height) / 38);
+		const count = Math.round((width + height) / 24);
 		for (let n = 0; n < count; ++n) {
 			ctx.strokeStyle = pattern.colors[Math.floor(rand() * pattern.colors.length)];
-			ctx.lineWidth = 1.5 + (6 * (rand() ** 2));
+			ctx.lineWidth = 2 + (9 * (rand() ** 2));
 			ctx.globalAlpha = 0.5 + (rand() * 0.5);
 			let x = rand() * width;
 			let y = rand() * height;
@@ -280,6 +280,8 @@ export interface ThrowOptions {
 	look?: DiceLook;
 	// The colour of the dice, as hex
 	color: string;
+	// The colour of the markings in what they're made of, if it has them; shades of the dice's own colour if not given
+	markings?: string | null;
 	// Whether they raise dust or sparks where they bounce, and leave streaks behind them
 	effects?: boolean;
 	// Whether they can be heard
@@ -334,7 +336,7 @@ export class DiceScene {
 	private shadow = 0.32;
 	// What the dice on the table look like they're made of
 	private look: DiceLook = 'plastic';
-	private color = '';
+	private colors = '';
 	private spentLights: GemLight[] = [];
 	// What the dice kick up as they're thrown, and what's heard of them; and whether this throw has either
 	private readonly effects: DiceEffects;
@@ -405,10 +407,11 @@ export class DiceScene {
 		this.endLeave();
 		this.endFlourish();
 		this.removeDice();
-		if (options.color !== this.color) {
+		const colors = `${options.color} ${options.markings || ''}`;
+		if (colors !== this.colors) {
 			// What was drawn for dice of another colour isn't likely to be wanted again
 			this.disposeMaterials();
-			this.color = options.color;
+			this.colors = colors;
 		}
 		if (this.hovered !== -1) {
 			document.body.style.cursor = '';
@@ -435,7 +438,7 @@ export class DiceScene {
 		// A die that's seen through lets light through too
 		this.shadow = (look === 'glass') ? 0.2 : (look === 'gem') ? 0.27 : 0.32;
 		this.floor.material.opacity = this.shadow;
-		const style = getDieStyle(look, options.color, onDark);
+		const style = getDieStyle(look, options.color, onDark, options.markings);
 		this.dice = simulation.tracks.map(track => {
 			const mesh = new Mesh(this.getGeometry(track.definition, style), this.getMaterial(track.definition, style));
 			mesh.castShadow = true;

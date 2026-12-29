@@ -59,6 +59,8 @@ At the top right, the difficulty bar shows the encounter's total EV against your
 
 Below that, the **Monsters** and **Terrain** tabs list everything in the Library. Search them, sort by name, EV or level, and click **+** to add one to the encounter - or drag it onto the group you want. **Preview** shows the finished encounter.
 
+**Muster** stands the whole encounter up on a table, as paper standees at their proper sizes, with each group on its own mat, so you can see what the heroes will be facing. Reinforcements wait off the edge of the table. Drag to turn the table, or use the left and right arrow keys.
+
 The undo and redo buttons at the end of the left-hand tab bar step back and forward through your changes.
 `
 };
@@ -93,7 +95,7 @@ Open the **Montages** category of the Library to see your montages and the examp
 
 * **Montage** - name and description.
 * **Scene** - how to set the scene for the players.
-* **Sections** - the challenges the heroes can attempt, grouped into sections. For each challenge, list the characteristics, skills and abilities that can be used, and how many times it can be attempted. A section can also have optional **twists**, which the director can bring in to make things harder.
+* **Sections** - the challenges the heroes can attempt, grouped into sections. For each challenge, list the characteristics, skills and abilities that can be used, and how many times it can be attempted. A section can also have optional **twists**, which the director can bring in to make things harder. Bars in each section show how many of its challenges (and, more faintly, its twists) call on each characteristic, so you can see if it leans on one too heavily, or leaves one out.
 * **Outcomes** - what happens on a total success, a partial success, and a total failure.
 
 The preview shows the montage's difficulty, and how many successes and failures it allows, worked out from the size of your party.

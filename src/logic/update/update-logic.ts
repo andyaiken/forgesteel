@@ -809,6 +809,10 @@ export class UpdateLogic {
 			options.diceColor = '#1c1c1e';
 		}
 
+		if (options.diceMarkingsColor === undefined) {
+			options.diceMarkingsColor = null;
+		}
+
 		if (options.diceSound === undefined) {
 			options.diceSound = false;
 		}

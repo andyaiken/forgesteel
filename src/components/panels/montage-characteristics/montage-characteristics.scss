@@ -1,0 +1,72 @@
+.montage-characteristics {
+	margin-bottom: 10px;
+	padding: 10px 12px;
+	border: 1px solid var(--fs-border);
+	border-radius: 8px;
+
+	.characteristic-counts {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(70px, 1fr));
+		gap: 10px 12px;
+	}
+
+	.characteristic-count {
+		.count-label {
+			display: flex;
+			justify-content: space-between;
+			gap: 6px;
+			font-size: 12px;
+			transition: opacity 0.25s ease-out;
+		}
+
+		.count-value {
+			font-weight: 600;
+			font-variant-numeric: tabular-nums;
+		}
+
+		&.unused .count-label {
+			opacity: 0.55;
+		}
+	}
+
+	.count-bar {
+		display: flex;
+		height: 6px;
+		margin-top: 4px;
+		border-radius: 3px;
+		overflow: hidden;
+		background: color-mix(in srgb, currentColor 12%, transparent);
+
+		.count-challenges,
+		.count-twists {
+			background: var(--fs-accent);
+			transition: width 0.25s ease-out;
+		}
+
+		.count-twists {
+			opacity: 0.45;
+		}
+	}
+
+	.count-key {
+		margin-top: 8px;
+		font-size: 12px;
+		opacity: 0.7;
+	}
+}
+
+// On the dark theme the accent is lightened, as on the characteristics radar, or the bars are lost against the page
+html[data-theme='dark'] .montage-characteristics .count-bar {
+	.count-challenges,
+	.count-twists {
+		background: color-mix(in srgb, var(--fs-accent) 60%, white);
+	}
+}
+
+:root[data-motion='off'] .montage-characteristics {
+	.count-label,
+	.count-challenges,
+	.count-twists {
+		transition: none;
+	}
+}

@@ -1,5 +1,6 @@
 import { Montage, MontageChallenge, MontageSection } from '@/models/montage';
 import { describe, expect, test } from 'vitest';
+import { Characteristic } from '@/enums/characteristic';
 import { EncounterDifficulty } from '@/enums/encounter-difficulty';
 import { FactoryLogic } from '@/logic/factory-logic';
 import { Hero } from '@/models/hero';
@@ -178,5 +179,23 @@ describe('rounds and bonus results', () => {
 		[ EncounterDifficulty.Hard, 'Total Failure', 0 ]
 	])('victories for %s %s', (difficulty, outcome, expected) => {
 		expect(MontageLogic.getVictories({ difficulty } as Montage, outcome)).toBe(expected);
+	});
+});
+
+describe('getCharacteristicCounts', () => {
+	const create = (characteristics: Characteristic[]) => FactoryLogic.createMontageChallenge({ id: '', name: '', description: '', characteristics: characteristics });
+
+	test('counts the challenges and twists in a section separately', () => {
+		const section = FactoryLogic.createMontageSection();
+		section.challenges = [ create([ Characteristic.Might, Characteristic.Presence ]), create([ Characteristic.Might ]), create([]) ];
+		section.twists = [ create([ Characteristic.Presence, Characteristic.Reason ]) ];
+
+		expect(MontageLogic.getCharacteristicCounts(section)).toEqual([
+			{ characteristic: Characteristic.Might, challenges: 2, twists: 0 },
+			{ characteristic: Characteristic.Agility, challenges: 0, twists: 0 },
+			{ characteristic: Characteristic.Reason, challenges: 0, twists: 1 },
+			{ characteristic: Characteristic.Intuition, challenges: 0, twists: 0 },
+			{ characteristic: Characteristic.Presence, challenges: 1, twists: 1 }
+		]);
 	});
 });

@@ -1,7 +1,8 @@
+import { Montage, MontageSection } from '@/models/montage';
+import { Characteristic } from '@/enums/characteristic';
 import { Collections } from '@/utils/collections';
 import { EncounterDifficulty } from '@/enums/encounter-difficulty';
 import { Hero } from '@/models/hero';
-import { Montage } from '@/models/montage';
 import { Options } from '@/models/options';
 import { OptionsLogic } from './options-logic';
 
@@ -68,6 +69,15 @@ export class MontageLogic {
 
 	static getRoundLimit = (montage: Montage) => {
 		return montage.roundLimit ?? 2;
+	};
+
+	// How many of a section's challenges, and of its twists, call on each characteristic
+	static getCharacteristicCounts = (section: MontageSection) => {
+		return [ Characteristic.Might, Characteristic.Agility, Characteristic.Reason, Characteristic.Intuition, Characteristic.Presence ].map(ch => ({
+			characteristic: ch,
+			challenges: section.challenges.filter(c => c.characteristics.includes(ch)).length,
+			twists: section.twists.filter(t => t.characteristics.includes(ch)).length
+		}));
 	};
 
 	static getSuccesses = (montage: Montage) => {

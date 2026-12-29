@@ -1,4 +1,4 @@
-import { Button, Drawer, Flex, Popover, Select, Space, Tabs, Upload } from 'antd';
+import { Button, Drawer, Flex, Popover, Space, Tabs, Upload } from 'antd';
 import { CaretDownOutlined, CaretUpOutlined, CopyOutlined, DownloadOutlined, EditOutlined, PlusOutlined, ThunderboltOutlined } from '@ant-design/icons';
 import { Feature, FeatureAddOn } from '@/models/feature';
 import { Collections } from '@/utils/collections';
@@ -18,6 +18,7 @@ import { MonsterEditPanel } from '@/components/panels/edit/monster-edit/monster-
 import { MonsterGeneratePanel } from '@/components/panels/monster-generate/monster-generate-panel';
 import { MonsterGroup } from '@/models/monster-group';
 import { MonsterGroupPanel } from '@/components/panels/elements/monster-group-panel/monster-group-panel';
+import { MonsterLineUp } from '@/components/panels/monster-line-up/monster-line-up';
 import { MonsterLogic } from '@/logic/monster-logic';
 import { MonsterOrganizationType } from '@/enums/monster-organization-type';
 import { MonsterPanel } from '@/components/panels/elements/monster-panel/monster-panel';
@@ -418,15 +419,7 @@ export const MonsterGroupEditPanel = (props: Props) => {
 
 	return (
 		<>
-			<Select
-				options={[
-					{ label: `Monster Group: ${monsterGroup.name || 'Unnamed Monster Group'}`, value: '' },
-					...monsterGroup.monsters.map(m => ({ label: `Monster: ${m.name || 'Unnamed Monster'}`, value: m.id }))
-				]}
-				optionRender={o => <div className='ds-text'>{o.data.label}</div>}
-				value={monsterID}
-				onChange={setMonsterID}
-			/>
+			<MonsterLineUp monsterGroup={monsterGroup} selectedID={monsterID || null} onSelect={id => setMonsterID(id || '')} />
 			{
 				monsterID === '' ?
 					<div className='monster-group-edit-panel'>

@@ -15,6 +15,7 @@ import { FoldingList } from '@/components/controls/folding-list/folding-list';
 import { HeaderText } from '@/components/controls/header-text/header-text';
 import { MarkdownEditor } from '@/components/controls/markdown/markdown';
 import { Montage } from '@/models/montage';
+import { MontageCharacteristics } from '@/components/panels/montage-characteristics/montage-characteristics';
 import { MontageLogic } from '@/logic/montage-logic';
 import { MontagePanel } from '@/components/panels/elements/montage-panel/montage-panel';
 import { NameDescEditPanel } from '@/components/panels/edit/name-desc-edit/name-desc-edit-panel';
@@ -376,6 +377,7 @@ export const MontageEditPanel = (props: Props) => {
 								<DangerButton key='delete' mode='clear' onConfirm={e => { e.stopPropagation(); deleteSection(s.id); }} />
 							]}
 						>
+							<MontageCharacteristics section={s} />
 							<Tabs
 								items={[
 									{

@@ -1,0 +1,88 @@
+.monster-line-up {
+	flex: 0 0 auto;
+	display: flex;
+	align-items: flex-start;
+	gap: 4px;
+	overflow-x: auto;
+	overflow-y: hidden;
+
+	.line-up-divider {
+		flex: 0 0 auto;
+		width: 1px;
+		height: 44px;
+		margin: 6px 6px 0 6px;
+		background: var(--fs-border-strong);
+	}
+
+	.line-up-member {
+		flex: 0 0 auto;
+		width: 84px;
+		// Room above for the one that's stepped forward, which grows without moving the others
+		padding: 8px 4px 6px 4px;
+		border: none;
+		border-radius: 8px;
+		background: none;
+		color: var(--fs-text-muted);
+		font: inherit;
+		cursor: pointer;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 9px;
+
+		.line-up-token {
+			display: block;
+			border-radius: 50%;
+			opacity: 0.65;
+			transition: transform 0.2s ease-out, opacity 0.2s ease-out;
+
+			.token {
+				cursor: inherit;
+			}
+		}
+
+		.line-up-name {
+			max-width: 100%;
+			font-size: 12px;
+			line-height: 1.25;
+			text-align: center;
+			overflow-wrap: anywhere;
+			display: -webkit-box;
+			-webkit-box-orient: vertical;
+			-webkit-line-clamp: 2;
+			line-clamp: 2;
+			overflow: hidden;
+		}
+
+		&:hover .line-up-token {
+			opacity: 1;
+		}
+
+		&:focus-visible {
+			outline: 2px solid var(--fs-accent);
+			outline-offset: -2px;
+		}
+
+		&.selected {
+			color: var(--fs-text-strong);
+
+			.line-up-token {
+				opacity: 1;
+				transform: translateY(2px) scale(1.25);
+			}
+
+			.line-up-name {
+				font-weight: 600;
+			}
+		}
+	}
+}
+
+// At full, whoever steps forward does it with a little spring
+:root[data-motion='full'] .monster-line-up .line-up-member.selected .line-up-token {
+	transition: transform 0.3s cubic-bezier(0.3, 1.6, 0.5, 1), opacity 0.2s ease-out;
+}
+
+:root[data-motion='off'] .monster-line-up .line-up-member .line-up-token {
+	transition: none;
+}

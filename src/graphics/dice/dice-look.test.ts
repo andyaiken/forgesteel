@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { getDieStyle, getFlourishStyle, getHighlightStyle, toColor } from '@/components/panels/dice-stage/dice-look';
-import type { DiceLook } from '@/components/panels/dice-stage/dice-look';
-import { hasMarkings } from '@/components/panels/dice-stage/dice-markings';
+import { getDieStyle, getFlourishStyle, getHighlightStyle, toColor } from '@/graphics/dice/dice-look';
+import type { DiceLook } from '@/graphics/dice/dice-look';
+import { hasMarkings } from '@/graphics/dice/dice-markings';
 
 const LOOKS: DiceLook[] = [ 'plastic', 'metal', 'stone', 'marble', 'gem', 'glass', 'pearl', 'glitter', 'iridescent', 'velvet', 'liquid' ];
 const COLORS = [ '#000000', '#1c1c1e', '#ffffff', '#c4123c', '#d4a017', '#1844d0', '#3f9c5a', '#808080' ];

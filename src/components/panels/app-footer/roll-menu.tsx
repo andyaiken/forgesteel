@@ -1,7 +1,7 @@
 import { Button, Popover, Space } from 'antd';
 import { DiceColor, DiceMarkingsColor } from '@/components/controls/dice-color/dice-color';
 import { useDataManager, useOptions } from '@/contexts/data-context';
-import { DiceThrow } from '@/components/panels/dice-stage/dice-throw';
+import { DiceThrow } from '@/components/panels/dice-throw/dice-throw';
 import { DiceType } from '@/components/controls/dice-type/dice-type';
 import { DieResult } from '@/models/die-result';
 import { DieType } from '@/enums/die-type';

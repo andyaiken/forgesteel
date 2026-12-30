@@ -1,8 +1,9 @@
 import { LightFromLevel, TacticalMapLogic } from '@/logic/tactical-map-logic';
 import { MapBoundaries, MapFurniture, MapLight, MapSticker, MapTile, MapWall, MapWallTexture, TacticalMap } from '@/models/tactical-map';
-import { drawFurnitureArt, isFlatFurniture } from '@/components/panels/elements/tactical-map-panel/map-canvas/map-furniture-art';
 import { TacticalMapDisplayType } from '@/enums/tactical-map-display-type';
-import { drawStickerArt } from '@/components/panels/elements/tactical-map-panel/map-canvas/map-sticker-art';
+import { drawFurnitureArt } from '@/graphics/map/canvas/map-furniture-art';
+import { drawStickerArt } from '@/graphics/map/canvas/map-sticker-art';
+import { isFlatFurniture } from '@/data/map-furniture-kinds';
 
 // #region Helpers
 

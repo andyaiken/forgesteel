@@ -1,6 +1,6 @@
 import { Button, Spin } from 'antd';
 import { MapBoundaries, TacticalMap } from '@/models/tactical-map';
-import { MapScene, MapSceneEvents, SceneCover, SceneLevelBelow, SceneLink, SceneMeasure, SceneMini, ScenePickable, ScenePing, SceneZone } from '@/components/panels/elements/tactical-map-panel/map-scene/map-scene';
+import { MapScene, MapSceneEvents, SceneCover, SceneLevelBelow, SceneLink, SceneMeasure, SceneMini, ScenePickable, ScenePing, SceneZone } from '@/graphics/map/scene/map-scene';
 import { useEffect, useRef, useState } from 'react';
 import { AimOutlined } from '@ant-design/icons';
 import { ErrorBoundary } from '@/components/controls/error-boundary/error-boundary';

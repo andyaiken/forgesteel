@@ -3,7 +3,7 @@ import { MusterGroup, MusterLogic } from '@/logic/muster-logic';
 import { useHeroes, useOptions } from '@/contexts/data-context';
 import { Empty } from '@/components/controls/empty/empty';
 import { Encounter } from '@/models/encounter';
-import type { MusterScene } from '@/components/panels/encounter-muster/muster-scene';
+import type { MusterScene } from '@/graphics/muster/muster-scene';
 import { OptionsLogic } from '@/logic/options-logic';
 import { Sourcebook } from '@/models/sourcebook';
 
@@ -44,7 +44,7 @@ export const EncounterMuster = (props: Props) => {
 		let made: MusterScene | null = null;
 		let gone = false;
 		// (The 3D code is large, so it's fetched only when there's something to show)
-		import('@/components/panels/encounter-muster/muster-scene')
+		import('@/graphics/muster/muster-scene')
 			.then(module => {
 				if (!gone && stageRef.current) {
 					made = new module.MusterScene(stageRef.current);

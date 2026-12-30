@@ -1,4 +1,4 @@
-import { BASE_COLORS, StandeeCard, createBase, cutCard, drawNameCard, loadImage } from '@/components/panels/monster-standee/standee-maker';
+import { BASE_COLORS, StandeeCard, createBase, cutCard, drawNameCard, loadImage } from '@/graphics/standee/standee-maker';
 import { BufferGeometry, CanvasTexture, DirectionalLight, Group, Material, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, Object3D, PCFShadowMap, PMREMGenerator, PerspectiveCamera, PlaneGeometry, Raycaster, RepeatWrapping, SRGBColorSpace, Scene, ShadowMaterial, Texture, Vector2, Vector3, WebGLRenderer } from 'three';
 import { MusterGroup, MusterLayout, MusterLogic, MusterMini } from '@/logic/muster-logic';
 import { MonsterRoleType } from '@/enums/monster-role-type';

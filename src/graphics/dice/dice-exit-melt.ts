@@ -1,7 +1,7 @@
 import { Box2, BufferGeometry, Color, DoubleSide, Float32BufferAttribute, FramebufferTexture, Group, IUniform, LinearFilter, LinearMipmapLinearFilter, Matrix3, Mesh, MeshBasicMaterial, MeshStandardMaterial, NoBlending, ShaderMaterial, Vector2, Vector3, Vector4, WebGLRenderTarget } from 'three';
-import { ExitRun, ExitStage, easeOut, span } from '@/components/panels/dice-stage/dice-exit-tools';
+import { ExitRun, ExitStage, easeOut, span } from '@/graphics/dice/dice-exit-tools';
 import { DiceLogic } from '@/logic/dice-logic';
-import type { DiceLook } from '@/components/panels/dice-stage/dice-look';
+import type { DiceLook } from '@/graphics/dice/dice-look';
 
 // What each kind of die is like once it's liquid
 interface Liquid {

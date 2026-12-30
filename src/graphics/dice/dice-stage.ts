@@ -1,9 +1,9 @@
-import { DICE_EXITS, DiceExit } from '@/components/panels/dice-stage/dice-exits';
-import type { DiceFlourish, DiceLook } from '@/components/panels/dice-stage/dice-look';
-import type { DiceScene } from '@/components/panels/dice-stage/dice-scene';
+import { DICE_EXITS, DiceExit } from '@/graphics/dice/dice-exits';
+import type { DiceFlourish, DiceLook } from '@/graphics/dice/dice-look';
+import type { DiceScene } from '@/graphics/dice/dice-scene';
 import { DieResult } from '@/models/die-result';
 import { getMotion } from '@/utils/motion';
-import { rippleCard } from '@/utils/ripple-card';
+import { rippleCard } from '@/graphics/effects/ripple-card';
 
 import './dice-stage.scss';
 
@@ -155,7 +155,7 @@ class DiceStageSingleton {
 
 	private getScene = () => {
 		if (!this.loading) {
-			this.loading = import('@/components/panels/dice-stage/dice-scene')
+			this.loading = import('@/graphics/dice/dice-scene')
 				.then(module => {
 					const container = document.createElement('div');
 					container.className = 'dice-stage';

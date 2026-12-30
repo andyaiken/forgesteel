@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { DicePictures } from '@/components/panels/dice-stage/dice-pictures';
+import { DicePictures } from '@/graphics/dice/dice-pictures';
 import { Options } from '@/models/options';
 import { Select } from 'antd';
 import { StopOutlined } from '@ant-design/icons';

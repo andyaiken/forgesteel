@@ -1,21 +1,21 @@
 import { BufferGeometry, CanvasTexture, Color, DataTexture, DirectionalLight, DoubleSide, Float32BufferAttribute, Group, HemisphereLight, LinearFilter, LinearMipmapLinearFilter, MathUtils, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, Object3D, OrthographicCamera, PCFShadowMap, PMREMGenerator, PlaneGeometry, Points, PointsMaterial, Quaternion, Raycaster, RepeatWrapping, RingGeometry, SRGBColorSpace, Scene, ShadowMaterial, Sprite, SpriteMaterial, Texture, Vector2, Vector3, WebGLRenderer } from 'three';
-import { CRIT_GOLD, DiceFlourish, DiceLook, DiePattern, DieStyle, PLASTIC, getDieStyle, getFlourishStyle, getHighlightStyle, toColor } from '@/components/panels/dice-stage/dice-look';
-import { CoreLiquid, CoreMaterial } from '@/components/panels/dice-stage/dice-core';
-import { DiceEffects, MIN_SEEN, getBounceStrength } from '@/components/panels/dice-stage/dice-effects';
+import { CRIT_GOLD, DiceFlourish, DiceLook, DiePattern, DieStyle, PLASTIC, getDieStyle, getFlourishStyle, getHighlightStyle, toColor } from '@/graphics/dice/dice-look';
+import { CoreLiquid, CoreMaterial } from '@/graphics/dice/dice-core';
+import { DiceEffects, MIN_SEEN, getBounceStrength } from '@/graphics/dice/dice-effects';
 import { DiceLogic, DiceSimulation, DieDefinition, DieFace, DieTrack, TrayBounds } from '@/logic/dice-logic';
-import { ExitRun, ExitStage, LeavingDie, easeIn, easeOut, span, standSquare } from '@/components/panels/dice-stage/dice-exit-tools';
-import { GemCut, GemLight, GemMaterial, cutGem } from '@/components/panels/dice-stage/dice-gem';
-import { GlitterLights, GlitterMaterial } from '@/components/panels/dice-stage/dice-glitter';
+import { ExitRun, ExitStage, LeavingDie, easeIn, easeOut, span, standSquare } from '@/graphics/dice/dice-exit-tools';
+import { GemCut, GemLight, GemMaterial, cutGem } from '@/graphics/dice/dice-gem';
+import { GlitterLights, GlitterMaterial } from '@/graphics/dice/dice-glitter';
 import { Collections } from '@/utils/collections';
-import { DiceExit } from '@/components/panels/dice-stage/dice-exits';
-import { DiceSound } from '@/components/panels/dice-stage/dice-sound';
+import { DiceExit } from '@/graphics/dice/dice-exits';
+import { DiceSound } from '@/graphics/dice/dice-sound';
 import { DieResult } from '@/models/die-result';
 import { DieType } from '@/enums/die-type';
 import { Random } from '@/utils/random';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { startMelt } from '@/components/panels/dice-stage/dice-exit-melt';
-import { startPortal } from '@/components/panels/dice-stage/dice-exit-portal';
-import { startSmoke } from '@/components/panels/dice-stage/dice-exit-smoke';
+import { startMelt } from '@/graphics/dice/dice-exit-melt';
+import { startPortal } from '@/graphics/dice/dice-exit-portal';
+import { startSmoke } from '@/graphics/dice/dice-exit-smoke';
 
 // The three.js side of the dice stage.
 // This module (and three.js and cannon-es with it) is only loaded when dice are first rolled.

@@ -2,8 +2,8 @@ import { ArrowDownOutlined, ArrowUpOutlined, DownOutlined, MinusOutlined, PlusOu
 import { Button, Dropdown, Space, Tag } from 'antd';
 import { CSSProperties, ReactNode, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { CountingHoldContext, CountingNumber } from '@/components/controls/counting-number/counting-number';
-import { DiceThrow, MAX_DICE_THROWN } from '@/components/panels/dice-stage/dice-throw';
-import { sendGain, sendPoured, sendSpent } from '@/components/controls/resource-tokens/resource-motes';
+import { DiceThrow, MAX_DICE_THROWN } from '@/components/panels/dice-throw/dice-throw';
+import { sendGain, sendPoured, sendSpent } from '@/graphics/effects/resource-motes';
 import { BumpingValue } from '@/components/controls/bumping-value/bumping-value';
 import { Characteristic } from '@/enums/characteristic';
 import { Condition } from '@/models/condition';

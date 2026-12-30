@@ -1,6 +1,6 @@
-import type { DiceLook } from '@/components/panels/dice-stage/dice-look';
+import type { DiceLook } from '@/graphics/dice/dice-look';
 import type { DieBounce } from '@/logic/dice-logic';
-import { getBounceStrength } from '@/components/panels/dice-stage/dice-effects';
+import { getBounceStrength } from '@/graphics/dice/dice-effects';
 
 // The sound of dice, made from scratch: each knock is a click of noise with a few notes ringing in it, which are what tell one material from another.
 // Every bounce is known before the throw is shown, so all of them are booked on the sound card's own clock at once, and none is late if drawing is held up

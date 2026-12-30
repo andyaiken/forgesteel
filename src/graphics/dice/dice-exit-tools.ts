@@ -1,5 +1,5 @@
 import { BufferGeometry, Color, Group, Mesh, MeshPhysicalMaterial, Object3D, OrthographicCamera, Scene, Texture, Vector3, WebGLRenderer } from 'three';
-import type { DiceLook, DieStyle } from '@/components/panels/dice-stage/dice-look';
+import type { DiceLook, DieStyle } from '@/graphics/dice/dice-look';
 import type { DieDefinition, TrayBounds } from '@/logic/dice-logic';
 
 // What the exits that have files of their own share with the scene, which runs them

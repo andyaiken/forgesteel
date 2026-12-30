@@ -1,8 +1,8 @@
 import { Color, HSL, SRGBColorSpace } from 'three';
-import type { DieCore } from '@/components/panels/dice-stage/dice-core';
-import type { GemStone } from '@/components/panels/dice-stage/dice-gem';
+import type { DieCore } from '@/graphics/dice/dice-core';
+import type { GemStone } from '@/graphics/dice/dice-gem';
 import { Options } from '@/models/options';
-import { hasMarkings } from '@/components/panels/dice-stage/dice-markings';
+import { hasMarkings } from '@/graphics/dice/dice-markings';
 
 // What the dice look like: every material is worked out from the one colour that's been chosen for the dice.
 

@@ -1,5 +1,5 @@
 import { CSSProperties, useState } from 'react';
-import { MoteKind } from '@/components/controls/resource-tokens/resource-motes';
+import { MoteKind } from '@/graphics/effects/resource-motes';
 
 import './resource-tokens.scss';
 

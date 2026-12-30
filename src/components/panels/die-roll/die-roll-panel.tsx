@@ -3,7 +3,7 @@ import { ReactNode, RefObject, useEffect, useRef, useState } from 'react';
 import { BarChartOutlined } from '@ant-design/icons';
 import { Collections } from '@/utils/collections';
 import { CreatureLogic } from '@/logic/creature-logic';
-import { DiceThrow } from '@/components/panels/dice-stage/dice-throw';
+import { DiceThrow } from '@/components/panels/dice-throw/dice-throw';
 import { DieResult } from '@/models/die-result';
 import { DieType } from '@/enums/die-type';
 import { HeaderText } from '@/components/controls/header-text/header-text';

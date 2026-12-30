@@ -1,6 +1,6 @@
-import type { DiceLook } from '@/components/panels/dice-stage/dice-look';
-import type { DiceScene } from '@/components/panels/dice-stage/dice-scene';
-import { hasMarkings } from '@/components/panels/dice-stage/dice-markings';
+import type { DiceLook } from '@/graphics/dice/dice-look';
+import type { DiceScene } from '@/graphics/dice/dice-scene';
+import { hasMarkings } from '@/graphics/dice/dice-markings';
 
 // How many pictures are kept, once they've been drawn
 const MOST_KEPT = 150;
@@ -75,7 +75,7 @@ class DicePicturesSingleton {
 
 	private getScene = async () => {
 		if (!this.scene) {
-			const module = await import('@/components/panels/dice-stage/dice-scene');
+			const module = await import('@/graphics/dice/dice-scene');
 			if (!this.scene) {
 				// It's never seen: the pictures are read from it
 				const container = document.createElement('div');

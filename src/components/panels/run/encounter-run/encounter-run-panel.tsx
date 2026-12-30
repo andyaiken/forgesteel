@@ -57,7 +57,7 @@ import { StatsRow } from '@/components/panels/stats-row/stats-row';
 import { Terrain } from '@/models/terrain';
 import { TerrainModal } from '@/components/modals/terrain/terrain-modal';
 import { Utils } from '@/utils/utils';
-import { sendGain } from '@/components/controls/resource-tokens/resource-motes';
+import { sendGain } from '@/graphics/effects/resource-motes';
 import { useChangeCount } from '@/hooks/use-change-count';
 import { useIsSmall } from '@/hooks/use-is-small';
 import { useMediaQuery } from '@/hooks/use-media-query';

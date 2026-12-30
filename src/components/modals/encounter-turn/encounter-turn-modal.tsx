@@ -5,7 +5,7 @@ import { HeroInfo, MonsterInfo } from '@/components/panels/token/token';
 import { useContext, useEffect, useRef, useState } from 'react';
 import { Condition } from '@/models/condition';
 import { ConditionLogic } from '@/logic/condition-logic';
-import { DiceThrow } from '@/components/panels/dice-stage/dice-throw';
+import { DiceThrow } from '@/components/panels/dice-throw/dice-throw';
 import { DieResult } from '@/models/die-result';
 import { DieType } from '@/enums/die-type';
 import { EncounterLogic } from '@/logic/encounter-logic';

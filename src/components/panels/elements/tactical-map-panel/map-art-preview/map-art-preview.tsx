@@ -1,7 +1,7 @@
 import { MapFurnitureKind, MapItem, MapStickerKind, MapTexture, MapWallTexture } from '@/models/tactical-map';
 import { useEffect, useRef } from 'react';
 import { FactoryLogic } from '@/logic/factory-logic';
-import { MapCanvasRenderer } from '@/components/panels/elements/tactical-map-panel/map-canvas/map-canvas-renderer';
+import { MapCanvasRenderer } from '@/graphics/map/canvas/map-canvas-renderer';
 import { TacticalMapDisplayType } from '@/enums/tactical-map-display-type';
 
 export type MapArtCategory = 'floor' | 'wall' | 'furniture' | 'sticker';

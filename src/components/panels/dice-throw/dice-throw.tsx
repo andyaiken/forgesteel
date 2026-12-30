@@ -1,4 +1,4 @@
-import { DiceStage, StageArea } from '@/components/panels/dice-stage/dice-stage';
+import { DiceStage, StageArea } from '@/graphics/dice/dice-stage';
 import { RefObject, useEffect, useRef, useState } from 'react';
 import { DieResult } from '@/models/die-result';
 import { getMotion } from '@/utils/motion';

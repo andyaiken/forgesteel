@@ -1,7 +1,7 @@
 import { MapBoundaries, TacticalMap } from '@/models/tactical-map';
 import { useEffect, useRef, useState } from 'react';
 import { LightFromLevel } from '@/logic/tactical-map-logic';
-import { MapCanvasRenderer } from '@/components/panels/elements/tactical-map-panel/map-canvas/map-canvas-renderer';
+import { MapCanvasRenderer } from '@/graphics/map/canvas/map-canvas-renderer';
 import { Spin } from 'antd';
 import { TacticalMapDisplayType } from '@/enums/tactical-map-display-type';
 

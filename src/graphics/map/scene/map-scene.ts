@@ -1,16 +1,16 @@
-import { BASE_COLORS, BASE_RADIUS, StandeeCard, createBase, cutCard, drawNameCard, loadImage } from '@/components/panels/monster-standee/standee-maker';
+import { BASE_COLORS, BASE_RADIUS, StandeeCard, createBase, cutCard, drawNameCard, loadImage } from '@/graphics/standee/standee-maker';
 import { Box3, BoxGeometry, BufferGeometry, CanvasTexture, Color, CylinderGeometry, DirectionalLight, DoubleSide, EdgesGeometry, Group, HemisphereLight, LineBasicMaterial, LineSegments, MOUSE, Material, Mesh, MeshBasicMaterial, MeshLambertMaterial, MeshPhysicalMaterial, Object3D, PCFShadowMap, PMREMGenerator, PerspectiveCamera, Plane, PlaneGeometry, Raycaster, RingGeometry, SRGBColorSpace, Scene, ShadowMaterial, Shape, ShapeGeometry, TOUCH, Texture, Vector2, Vector3, WebGLRenderer } from 'three';
 import { GridOffset, extendGridPath } from '@/hooks/use-grid-drag';
 import { LightFromLevel, TacticalMapLogic } from '@/logic/tactical-map-logic';
 import { MapBoundaries, MapWall, MapWallTexture, TacticalMap } from '@/models/tactical-map';
-import { MapCanvasRenderer } from '@/components/panels/elements/tactical-map-panel/map-canvas/map-canvas-renderer';
+import { MapCanvasRenderer } from '@/graphics/map/canvas/map-canvas-renderer';
 import { MonsterRoleType } from '@/enums/monster-role-type';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { ShapeBuilder } from '@/components/panels/elements/tactical-map-panel/map-scene/scene-shapes';
+import { ShapeBuilder } from '@/graphics/map/scene/scene-shapes';
 import { TacticalMapDisplayType } from '@/enums/tactical-map-display-type';
-import { createFurniture } from '@/components/panels/elements/tactical-map-panel/map-scene/scene-furniture';
-import { createWalls } from '@/components/panels/elements/tactical-map-panel/map-scene/scene-walls';
+import { createFurniture } from '@/graphics/map/scene/scene-furniture';
+import { createWalls } from '@/graphics/map/scene/scene-walls';
 import { getMotion } from '@/utils/motion';
 
 // A mini, as the scene needs to know it: where it stands, and what its standee looks like

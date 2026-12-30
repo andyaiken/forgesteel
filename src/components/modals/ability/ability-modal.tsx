@@ -2,7 +2,7 @@ import { AbilityCustomization, Hero } from '@/models/hero';
 import { AbilityPanel, AbilityPay } from '@/components/panels/elements/ability-panel/ability-panel';
 import { Button, Segmented, Select, Space, Tag } from 'antd';
 import { HeroSheetStore, useHeroSheetStore } from '@/components/panels/hero/hero-sheet-store';
-import { expectPaid, sendPaid, sendRefunded } from '@/components/controls/resource-tokens/resource-motes';
+import { expectPaid, sendPaid, sendRefunded } from '@/graphics/effects/resource-motes';
 import { useEffect, useRef, useState } from 'react';
 import { Ability } from '@/models/ability';
 import { AbilityDistanceType } from '@/enums/ability-distance-type';

@@ -56,7 +56,7 @@ import { Toggle } from '@/components/controls/toggle/toggle';
 import { UndoButtons } from '@/components/controls/undo-buttons/undo-buttons';
 import { Utils } from '@/utils/utils';
 import { getMotion } from '@/utils/motion';
-import { throwToken } from '@/utils/throw-token';
+import { throwToken } from '@/graphics/effects/throw-token';
 import { useChangeCount } from '@/hooks/use-change-count';
 import { useMotion } from '@/hooks/use-motion';
 

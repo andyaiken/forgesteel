@@ -3,7 +3,7 @@ import { PointerEvent, useEffect, useRef, useState } from 'react';
 import { ErrorBoundary } from '@/components/controls/error-boundary/error-boundary';
 import { NotesPopover } from '@/components/panels/elements/tactical-map-panel/notes-popover/notes-popover';
 import { Utils } from '@/utils/utils';
-import { drawStickerArt } from '@/components/panels/elements/tactical-map-panel/map-canvas/map-sticker-art';
+import { drawStickerArt } from '@/graphics/map/canvas/map-sticker-art';
 
 import './map-sticker.scss';
 

@@ -1,5 +1,5 @@
 import { Color, DoubleSide, Float32BufferAttribute, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, PlaneGeometry, Quaternion, ShaderMaterial, Vector2, Vector3, Vector4 } from 'three';
-import { ExitRun, ExitStage, LeavingDie, span } from '@/components/panels/dice-stage/dice-exit-tools';
+import { ExitRun, ExitStage, LeavingDie, span } from '@/graphics/dice/dice-exit-tools';
 
 // How long it all takes, in seconds, and when in it the ring is fully open, the first die drops, the ring starts to close, and it's shut
 const DURATION = 1;

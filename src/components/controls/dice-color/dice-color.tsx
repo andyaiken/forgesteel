@@ -1,7 +1,7 @@
 import { Button, ColorPicker, Space } from 'antd';
 import { LabelControl } from '@/components/controls/label-control/label-control';
 import { Options } from '@/models/options';
-import { hasMarkings } from '@/components/panels/dice-stage/dice-markings';
+import { hasMarkings } from '@/graphics/dice/dice-markings';
 import { useDiceColor } from '@/hooks/use-dice-color';
 
 // Colours that suit every material; the first is the usual one

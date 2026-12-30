@@ -3,7 +3,7 @@ import { HERO_TOKEN_SPENDS, HeroTokenLogic } from '@/logic/hero-token-logic';
 import { ArrowUpOutlined } from '@ant-design/icons';
 import { Characteristic } from '@/enums/characteristic';
 import { Collections } from '@/utils/collections';
-import { DiceThrow } from '@/components/panels/dice-stage/dice-throw';
+import { DiceThrow } from '@/components/panels/dice-throw/dice-throw';
 import { DieResult } from '@/models/die-result';
 import { FactoryLogic } from '@/logic/factory-logic';
 import { FeatureType } from '@/enums/feature-type';

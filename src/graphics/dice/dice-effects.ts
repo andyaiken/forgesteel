@@ -1,5 +1,5 @@
 import { BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Mesh, MeshBasicMaterial, Points, Scene, ShaderMaterial, Vector3 } from 'three';
-import type { DiceLook, DieStyle } from '@/components/panels/dice-stage/dice-look';
+import type { DiceLook, DieStyle } from '@/graphics/dice/dice-look';
 import type { DiceSimulation, DieBounce } from '@/logic/dice-logic';
 
 // What dice kick up as they're thrown: dust or sparks where they bounce, and a streak behind a fast one.

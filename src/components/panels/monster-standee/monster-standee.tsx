@@ -1,6 +1,6 @@
 import { KeyboardEvent, useEffect, useRef, useState } from 'react';
 import { MonsterRoleType } from '@/enums/monster-role-type';
-import type { StandeeScene } from '@/components/panels/monster-standee/standee-scene';
+import type { StandeeScene } from '@/graphics/standee/standee-scene';
 import { useMotion } from '@/hooks/use-motion';
 import { useOptions } from '@/contexts/data-context';
 
@@ -28,7 +28,7 @@ export const MonsterStandee = (props: Props) => {
 		let gone = false;
 
 		// (The 3D code is large, so it's fetched only when there's a standee to show)
-		import('@/components/panels/monster-standee/standee-scene')
+		import('@/graphics/standee/standee-scene')
 			.then(async module => {
 				if (gone || !stageRef.current) {
 					return;

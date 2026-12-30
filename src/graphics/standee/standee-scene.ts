@@ -1,4 +1,4 @@
-import { BASE_COLORS, BASE_RADIUS, createBase, cutCard, loadImage } from '@/components/panels/monster-standee/standee-maker';
+import { BASE_COLORS, BASE_RADIUS, createBase, cutCard, loadImage } from '@/graphics/standee/standee-maker';
 import { BufferGeometry, DirectionalLight, Group, Material, Mesh, MeshPhysicalMaterial, PCFShadowMap, PMREMGenerator, PerspectiveCamera, PlaneGeometry, Scene, ShadowMaterial, Texture, WebGLRenderer } from 'three';
 import { MonsterRoleType } from '@/enums/monster-role-type';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';

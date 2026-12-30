@@ -1,5 +1,5 @@
 import { AddEquation, ClampToEdgeWrapping, Color, CustomBlending, Float32BufferAttribute, HalfFloatType, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, LinearMipmapLinearFilter, MaxEquation, Mesh, OneFactor, PlaneGeometry, RGBAFormat, Scene, ShaderMaterial, UnsignedByteType, Vector2, Vector3, Vector4, WebGLRenderTarget } from 'three';
-import { ExitRun, ExitStage, span } from '@/components/panels/dice-stage/dice-exit-tools';
+import { ExitRun, ExitStage, span } from '@/graphics/dice/dice-exit-tools';
 
 // How long it all takes, and when the die goes (as the pop of light covers it), in seconds
 const DURATION = 0.9;

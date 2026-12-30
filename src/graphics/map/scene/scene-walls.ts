@@ -1,6 +1,6 @@
 import { CanvasTexture, DoubleSide, Mesh, MeshBasicMaterial, MeshLambertMaterial, Object3D, RepeatWrapping, SRGBColorSpace, Texture } from 'three';
 import { MapBoundaries, MapWall, MapWallTexture } from '@/models/tactical-map';
-import { Point3, ShapeBuilder, seededRandom, shade } from '@/components/panels/elements/tactical-map-panel/map-scene/scene-shapes';
+import { Point3, ShapeBuilder, seededRandom, shade } from '@/graphics/map/scene/scene-shapes';
 import { TacticalMapLogic } from '@/logic/tactical-map-logic';
 
 // The scene is measured in squares: a square is one unit across, the floor is at height 0, and map y runs along the scene's z axis

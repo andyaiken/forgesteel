@@ -45,33 +45,8 @@ describe('MapViewLogic', () => {
 		expect(MapViewLogic.toMapStep({ rotation: 10 }, { x: 1, y: 0 })).toEqual({ x: 1, y: 0 });
 	});
 
-	test('the isometric view makes the map half as tall', () => {
-		const view = { rotation: 0, tilt: MapViewLogic.isometricTilt };
-		expect(MapViewLogic.isFlat(view)).toBe(false);
-		expect(MapViewLogic.isTilted(view)).toBe(true);
-		expect(MapViewLogic.getScreenSize(view, 300, 200)).toEqual({ width: 300, height: 100 });
-		// Corner on, a square map is a diamond twice as wide as it's tall
-		const diamond = MapViewLogic.getScreenSize({ rotation: 45, tilt: MapViewLogic.isometricTilt }, 100, 100);
-		expect(diamond.width).toBeCloseTo(141.421);
-		expect(diamond.height).toBeCloseTo(70.711);
-	});
-
-	test('dragging up the screen goes twice as far across a map in the isometric view', () => {
-		const moved = MapViewLogic.toMap({ rotation: 0, tilt: MapViewLogic.isometricTilt }, { x: 10, y: 50 });
-		expect(moved.x).toBeCloseTo(10);
-		expect(moved.y).toBeCloseTo(100);
-	});
-
-	test('things nearer the bottom of the screen are nearer the viewer', () => {
-		const view = { rotation: 45, tilt: MapViewLogic.isometricTilt };
-		// Corner on, the map's bottom right corner is nearest and its top left furthest; the other two are level
-		expect(MapViewLogic.getDepth(view, { x: 10, y: 10 })).toBeGreaterThan(MapViewLogic.getDepth(view, { x: 10, y: 0 }));
-		expect(MapViewLogic.getDepth(view, { x: 10, y: 0 })).toBeGreaterThan(MapViewLogic.getDepth(view, { x: 0, y: 0 }));
-		expect(MapViewLogic.getDepth(view, { x: 10, y: 0 })).toBeCloseTo(MapViewLogic.getDepth(view, { x: 0, y: 10 }));
-	});
-
 	test('turning there and back again changes nothing', () => {
-		const view = { rotation: 213, tilt: 35 };
+		const view = { rotation: 213 };
 		const back = MapViewLogic.toMap(view, MapViewLogic.toScreen(view, { x: 12, y: -7 }));
 		expect(back.x).toBeCloseTo(12);
 		expect(back.y).toBeCloseTo(-7);

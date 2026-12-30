@@ -1,4 +1,4 @@
-import { BASE_COLORS, StandeeCard, createBase, cutCard, drawInitials, loadImage } from '@/components/panels/monster-standee/standee-maker';
+import { BASE_COLORS, StandeeCard, createBase, cutCard, drawNameCard, loadImage } from '@/components/panels/monster-standee/standee-maker';
 import { BufferGeometry, CanvasTexture, DirectionalLight, Group, Material, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, Object3D, PCFShadowMap, PMREMGenerator, PerspectiveCamera, PlaneGeometry, Raycaster, RepeatWrapping, SRGBColorSpace, Scene, ShadowMaterial, Texture, Vector2, Vector3, WebGLRenderer } from 'three';
 import { MusterGroup, MusterLayout, MusterLogic, MusterMini } from '@/logic/muster-logic';
 import { MonsterRoleType } from '@/enums/monster-role-type';
@@ -137,13 +137,14 @@ export class MusterScene {
 		this.renderer.domElement.remove();
 	};
 
-	private getCardKey = (mini: MusterMini) => mini.picture ?? `${mini.initials} ${mini.role}`;
+	// (A card with a name on it is shaped for how big its standee is)
+	private getCardKey = (mini: MusterMini) => mini.picture ?? `${mini.name} ${mini.role} ${MusterLogic.getScale(mini.size)}`;
 
 	private getCard = (key: string, mini: MusterMini) => {
 		let card = this.cards.get(key);
 		if (!card) {
 			const anisotropy = this.renderer.capabilities.getMaxAnisotropy();
-			const cutInitials = () => cutCard(drawInitials(mini.initials, mini.role), 2, anisotropy);
+			const cutInitials = () => cutCard(drawNameCard(mini.name, mini.role, MusterLogic.getScale(mini.size)), 2, anisotropy);
 			card = mini.picture ?
 				// (A portrait that can't be used is treated as if there weren't one)
 				loadImage(mini.picture).then(image => cutCard(image, 2, anisotropy)).catch(cutInitials)

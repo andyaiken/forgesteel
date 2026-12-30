@@ -1,7 +1,7 @@
 {
 	"name": "forgesteel",
 	"private": true,
-	"version": "15.9.6",
+	"version": "15.10.0",
 	"type": "module",
 	"engines": {
 		"node": ">=24"
@@ -29,7 +29,7 @@
 		"@dnd-kit/core": "^6.3.1",
 		"@mdxeditor/editor": "^4.6.5",
 		"antd": "^6.7.4",
-		"axios": "^1.22.0",
+		"axios": "^1.23.0",
 		"cannon-es": "^0.20.0",
 		"dompurify": "^3.5.2",
 		"fflate": "^0.8.4",
@@ -43,7 +43,7 @@
 		"react-dom": "^19.3.1",
 		"react-router": "^8.5.5",
 		"sass": "^1.109.0",
-		"three": "^0.187.0",
+		"three": "^0.188.0",
 		"trystero": "^0.27.0",
 		"uuid": "^14.0.3"
 	},
@@ -52,7 +52,7 @@
 		"@stylistic/eslint-plugin": "^6.1.0",
 		"@types/react": "^19.3.4",
 		"@types/react-dom": "^19.3.0",
-		"@types/three": "^0.187.0",
+		"@types/three": "^0.188.0",
 		"@typescript/native": "npm:typescript@^7.0.2",
 		"@vitejs/plugin-react": "^6.4.0",
 		"@vitest/coverage-v8": "^5.1.2",

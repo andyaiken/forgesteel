@@ -115,33 +115,151 @@ export const cutCard = (picture: HTMLImageElement | HTMLCanvasElement, printScal
 	};
 };
 
+// A creature's name without the number on the end of it (as the monsters in an encounter have, to tell them apart), and that number
+const splitName = (name: string) => {
+	const match = /^(.*\S)\s+(\d+)$/.exec(name.trim());
+	return match ? { name: match[1], number: match[2] } : { name: name.trim(), number: '' };
+};
+
+// Every way of breaking these words into this many lines, each with at least one word
+const breakLines = (words: string[], count: number): string[][] => {
+	if (count <= 1) {
+		return [ [ words.join(' ') ] ];
+	}
+	const ways: string[][] = [];
+	for (let n = 1; n <= words.length - (count - 1); ++n) {
+		breakLines(words.slice(n), count - 1).forEach(rest => ways.push([ words.slice(0, n).join(' '), ...rest ]));
+	}
+	return ways;
+};
+
+// Letters that begin a syllable together, so a word isn't broken between them
+const CLUSTERS = [ 'bl', 'br', 'ch', 'ck', 'cl', 'cr', 'dr', 'fl', 'fr', 'gh', 'gl', 'gr', 'kn', 'ng', 'ph', 'pl', 'pr', 'qu', 'sc', 'sh', 'sk', 'sl', 'sm', 'sn', 'sp', 'st', 'sw', 'th', 'tr', 'tw', 'wh', 'wr' ];
+
+// The ways a long word can be written: whole, or broken in two with a hyphen where one syllable plausibly ends and the next begins
+// (before a consonant, unless it belongs with the letter before it), leaving at least three letters on each side
+const hyphenate = (word: string): string[][] => {
+	const ways = [ [ word ] ];
+	if ((word.length < 7) || !/^[a-z]+$/i.test(word)) {
+		return ways;
+	}
+	const isVowel = (letter: string) => 'aeiouy'.includes(letter.toLowerCase());
+	for (let n = 3; n <= word.length - 3; ++n) {
+		const before = word[n - 1];
+		const after = word[n];
+		if (!isVowel(after) && (isVowel(before) || !CLUSTERS.includes((before + after).toLowerCase())) && (before.toLowerCase() !== after.toLowerCase() || !isVowel(word[n - 2]))) {
+			ways.push([ word.substring(0, n) + '-', word.substring(n) ]);
+		}
+	}
+	return ways;
+};
+
+// Every way of writing these words, with any of the long ones broken in two
+const hyphenateAll = (words: string[]): string[][] => {
+	return words.reduce<string[][]>((ways, word) => ways.flatMap(way => hyphenate(word).map(parts => [ ...way, ...parts ])), [ [] ]);
+};
+
 /**
- * A card to stand in for a monster that has no portrait: its initials, in the colour of its role.
+ * A card to stand in for a creature that has no portrait, in the colour of its role: its name, reading up the card,
+ * and (if its name ends in a number) that number in a badge at the top.
+ * Once it's cut out (with its border) it's as wide as its base, and its top is rounded: a semicircle on a standee of the usual size.
+ * A bigger standee (this many times the usual size) has corners of the same size at its top, so they take up less of it.
  */
-export const drawInitials = (initials: string, role: MonsterRoleType) => {
+export const drawNameCard = (fullName: string, role: MonsterRoleType, scale = 1) => {
 	const { canvas, context } = createCanvas(400);
 	const color = BASE_COLORS[role];
+	const { name, number } = splitName(fullName);
+	// The canvas is the two units the picture is tall; the border that's cut round the card is outside what's drawn here
+	const pixels = 400 / 2;
+	const width = ((2 * BASE_RADIUS) * pixels) - (2 * BORDER * UNIT * pixels);
+	const left = (400 - width) / 2;
+	const top = (width / 2) / Math.max(1, scale);
+	const edge = 8;
 	context.beginPath();
-	context.roundRect(75, 0, 250, 400, 22);
+	context.roundRect(left, 0, width, 400, [ top, top, 22, 22 ]);
 	context.fillStyle = 'white';
 	context.fill();
 	context.beginPath();
-	context.roundRect(83, 8, 234, 384, 16);
+	context.roundRect(left + edge, edge, width - (2 * edge), 400 - (2 * edge), [ Math.max(0, top - edge), Math.max(0, top - edge), 16, 16 ]);
 	context.fillStyle = `color-mix(in srgb, ${color} 22%, white)`;
 	context.fill();
 	context.lineWidth = 8;
 	context.strokeStyle = color;
 	context.stroke();
 
-	context.fillStyle = '#3a1010';
-	context.textAlign = 'center';
-	context.textBaseline = 'alphabetic';
+	const ink = '#3a1010';
 	const family = getComputedStyle(document.body).fontFamily;
-	context.font = `700 120px ${family}`;
-	// Shrunk if they're too wide for the card
-	const size = Math.min(120, (120 * 195) / context.measureText(initials).width);
-	context.font = `700 ${size}px ${family}`;
-	context.fillText(initials, 200, 200 + (size * 0.35));
+	context.textAlign = 'center';
+	context.textBaseline = 'middle';
+
+	// The number's badge follows the card's top corners: a circle where the top is a semicircle, and wider than it's tall where it isn't
+	const inset = 24;
+	const badgeWidth = width - (2 * inset);
+	const badgeHeight = Math.max(64, Math.min(badgeWidth, 2 * (top - inset)));
+	if (number) {
+		context.beginPath();
+		context.roundRect(left + inset, inset, badgeWidth, badgeHeight, badgeHeight / 2);
+		context.fillStyle = color;
+		context.fill();
+		context.lineWidth = 4;
+		context.strokeStyle = ink;
+		context.stroke();
+
+		context.font = `700 100px ${family}`;
+		const size = Math.min(badgeHeight * 0.62, (100 * (badgeWidth - 36)) / context.measureText(number).width);
+		context.font = `700 ${size}px ${family}`;
+		context.fillStyle = ink;
+		context.fillText(number, 200, inset + (badgeHeight / 2) + (size * 0.06));
+	}
+
+	if (name) {
+		// The name has the rest of the card (keeping clear of its top corners, if there's no badge between them)
+		const pad = 20;
+		const areaTop = number ? inset + badgeHeight + 14 : edge + pad + (top * 0.45);
+		const areaBottom = 400 - edge - pad;
+		const along = areaBottom - areaTop;
+		const across = width - (2 * (edge + pad));
+		// It's broken into as many lines as let it be biggest, and no bigger than would suit a short name.
+		// A long word is only broken in two if that lets the name be a good deal bigger
+		const leading = 1.12;
+		context.font = `700 100px ${family}`;
+		const fit = (words: string[]) => {
+			let fitted = { lines: [ words.join(' ') ], size: 0 };
+			for (let count = 1; count <= Math.min(words.length, 3); ++count) {
+				breakLines(words, count)
+					// (The first part of a broken word ends its line)
+					.filter(lines => !lines.some(line => line.includes('- ')))
+					.forEach(lines => {
+						const longest = Math.max(...lines.map(line => context.measureText(line).width));
+						const size = Math.min(72, (100 * along) / longest, across / (count * leading));
+						if (size > fitted.size) {
+							fitted = { lines: lines, size: size };
+						}
+					});
+			}
+			return fitted;
+		};
+		const whole = name.split(/\s+/);
+		const unbroken = fit(whole);
+		let best = unbroken;
+		hyphenateAll(whole).map(fit).forEach(fitted => {
+			if ((fitted.size > unbroken.size * 1.15) && (fitted.size > best.size)) {
+				best = fitted;
+			}
+		});
+
+		context.save();
+		context.translate(200, (areaTop + areaBottom) / 2);
+		context.rotate(-Math.PI / 2);
+		context.font = `700 ${best.size}px ${family}`;
+		context.fillStyle = ink;
+		const step = best.size * leading;
+		best.lines.forEach((line, n) => {
+			context.fillText(line, 0, ((n - ((best.lines.length - 1) / 2)) * step) + (best.size * 0.06));
+		});
+		context.restore();
+	}
+
 	return canvas;
 };
 

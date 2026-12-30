@@ -297,7 +297,7 @@ const connectedMap: HelpTopic = {
 	content: `
 *Connected players is still being developed.*
 
-To show players a map, start it on the Session screen, click **Sharing**, and switch the map on. (You can share an image or PDF instead - see [The second screen](#/help/second-screen).) Players see it as the [second screen](#/help/second-screen) does: everything under the fog of war is hidden, and so are hidden minis and reinforcements that haven't arrived yet. As you change the map, their view changes with it.
+To show players a map, start it on the Session screen, click **Sharing**, and switch the map on. (You can share an image or PDF instead - see [The second screen](#/help/second-screen).) Players see it as the [second screen](#/help/second-screen) does: everything under the fog of war is hidden, and so are hidden minis and reinforcements that haven't arrived yet. As you change the map, their view changes with it. Each player can turn the map to face them with **Turn**, or switch between **Plan** and **3D** to see it as a 3D scene with the minis as standees; that only changes how they see it, on their own device.
 
 **Moving minis**: a player can drag the mini of the hero they're playing, and the minis of anything their hero controls in the encounter - their companion, retainers and summons. These have an outline on their map. Their device asks your app to move one; your app checks it's theirs and moves it, and everyone sees it move. Players can't move anything else.
 

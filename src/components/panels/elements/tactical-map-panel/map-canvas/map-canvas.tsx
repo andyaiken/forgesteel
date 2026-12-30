@@ -18,18 +18,10 @@ interface Props {
 	gridHints?: boolean;
 }
 
-// Keep the backing store under ~16 megapixels, which every browser can allocate
-const MAX_PIXELS = 16_000_000;
-
-export const MapCanvas = (props: Props) => {
-	const canvasRef = useRef<HTMLCanvasElement>(null);
-	// The first paint of a full-size map waits until the rest of the map is on screen, with a spinner meanwhile; later ones (after an edit) don't
-	const paintedRef = useRef<boolean>(false);
-	const [ painted, setPainted ] = useState<boolean>(false);
-
-	// Only tiles, walls, stickers, furniture and lights are painted here, so moving a mini or editing an overlay shouldn't
-	// trigger a full repaint. Image and video data is left out of the key: it can be huge and isn't painted
-	const paintKey = JSON.stringify(props.map.items.map(i => {
+// Only tiles, walls, stickers, furniture and lights are painted, so moving a mini or editing an overlay shouldn't
+// trigger a full repaint: this changes only when the painting would. Image and video data is left out: it can be huge and isn't painted
+export const getMapPaintKey = (map: TacticalMap, otherLights?: LightFromLevel[], gridHints?: boolean) => {
+	return JSON.stringify(map.items.map(i => {
 		switch (i.type) {
 			case 'tile':
 				return [ i.id, i.position, i.dimensions, i.corners, i.shape, i.content.type, i.content.type === 'texture' ? i.content.texture : i.content.type === 'color' ? i.content.color : '' ];
@@ -44,7 +36,19 @@ export const MapCanvas = (props: Props) => {
 			default:
 				return null;
 		}
-	}).filter(i => !!i)) + JSON.stringify(props.otherLights || []) + String(props.gridHints ?? false);
+	}).filter(i => !!i)) + JSON.stringify(otherLights || []) + String(gridHints ?? false);
+};
+
+// Keep the backing store under ~16 megapixels, which every browser can allocate
+const MAX_PIXELS = 16_000_000;
+
+export const MapCanvas = (props: Props) => {
+	const canvasRef = useRef<HTMLCanvasElement>(null);
+	// The first paint of a full-size map waits until the rest of the map is on screen, with a spinner meanwhile; later ones (after an edit) don't
+	const paintedRef = useRef<boolean>(false);
+	const [ painted, setPainted ] = useState<boolean>(false);
+
+	const paintKey = getMapPaintKey(props.map, props.otherLights, props.gridHints);
 
 	const width = (props.boundaries.maxX - props.boundaries.minX + 1) * props.size;
 	const height = (props.boundaries.maxY - props.boundaries.minY + 1) * props.size;

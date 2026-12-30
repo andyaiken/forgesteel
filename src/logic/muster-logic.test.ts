@@ -10,7 +10,7 @@ const createGroup = (id: string, sizes: Size[], reinforcements = false): MusterG
 	label: id,
 	color: null,
 	reinforcements: reinforcements,
-	minis: sizes.map((size, n) => ({ id: `${id}-${n}`, name: id, initials: 'X', picture: null, role: MonsterRoleType.Brute, size: size }))
+	minis: sizes.map((size, n) => ({ id: `${id}-${n}`, name: id, picture: null, role: MonsterRoleType.Brute, size: size }))
 });
 
 const medium = FactoryLogic.createSize(1, 'M');

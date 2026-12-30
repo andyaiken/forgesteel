@@ -43,8 +43,6 @@ interface Props {
 	squareSize: number;
 	// How the map is being looked at, if it's been turned: dragging the mini follows the map, and the mini itself stays upright
 	view?: MapView;
-	// Among minis that stand up (in the isometric view), how near the viewer this one is: the nearer, the more it's drawn over the others
-	depth?: number;
 	// The path is every square the mini was dragged over, relative to where it started (just the start and end, for other moves)
 	// free is whether Shift was held, so the move doesn't count towards the hero or monster's movement
 	moveMini: (dx: number, dy: number, path: GridOffset[], free: boolean) => void;
@@ -57,6 +55,191 @@ interface Props {
 	selectMonster: (monster: Monster) => void;
 	updateMini: (mini: MapMini) => void;
 }
+
+// How fast the hero or monster a mini stands for is (null if it doesn't stand for one)
+export const getMiniSpeed = (mini: MapMini, content: Hero | Monster | null) => {
+	if (!mini.content || !content) {
+		return null;
+	}
+	return mini.content.type === 'hero' ? HeroLogic.getSpeed(content as Hero).value : MonsterLogic.getSpeed(content as Monster).value;
+};
+
+// The squares the hero or monster has moved this turn (with any being dragged over now), against their speed (null if they haven't moved)
+export const getMiniMovement = (content: Hero | Monster | null, speed: number | null, extraSteps = 0) => {
+	if (!content || (speed === null)) {
+		return null;
+	}
+	const moved = (content.state.squaresMoved ?? 0) + extraSteps;
+	if (moved === 0) {
+		return null;
+	}
+	return { moved: moved, speed: speed };
+};
+
+// How much stamina the hero or monster has left, and how that's going (null for minions, whose stamina is their squad's)
+export const getMiniStamina = (mini: MapMini, content: Hero | Monster | null) => {
+	if (!mini.content || !content) {
+		return null;
+	}
+
+	if (mini.content.type === 'hero') {
+		const hero = content as Hero;
+		const max = HeroLogic.getStamina(hero);
+		return max > 0 ? { max: max, current: max - hero.state.staminaDamage, temp: hero.state.staminaTemp, state: HeroLogic.getCombatState(hero) } : null;
+	}
+
+	const monster = content as Monster;
+	const max = MonsterLogic.getStamina(monster);
+	if ((monster.role.organization === MonsterOrganizationType.Minion) || (max <= 0)) {
+		return null;
+	}
+	return { max: max, current: max - monster.state.staminaDamage, temp: monster.state.staminaTemp, state: MonsterLogic.getCombatState(monster) };
+};
+
+// The letters on the conditions badge: the first letter of each condition (the standard ones all differ), up to three
+export const getMiniConditionLetters = (conditions: Condition[]) => {
+	const letters = conditions.map(c => ConditionLogic.getName(c).trim().charAt(0).toUpperCase() || '?');
+	return letters.length > 3 ? `${letters.slice(0, 2).join('')}+${letters.length - 2}` : letters.join('');
+};
+
+const getConditionEnds = (condition: Condition) => {
+	switch (condition.ends) {
+		case ConditionEndType.EndOfTurn:
+			return 'EoT';
+		case ConditionEndType.SaveEnds:
+			return 'save ends';
+		default:
+			return null;
+	}
+};
+
+// What a mini's popover shows: who it is, their stamina, how they're moving, their conditions, and any notes (nothing, if there's nothing to say)
+export const getMiniInfo = (props: { mini: MapMini, content: Hero | Monster | null, elevation?: number, arrivesInRound?: number, movable?: boolean, movement: { moved: number, speed: number } | null }) => {
+	const speed = getMiniSpeed(props.mini, props.content);
+	const movement = props.movement;
+	const conditions: Condition[] = props.content ? props.content.state.conditions : [];
+	const getStamina = () => getMiniStamina(props.mini, props.content);
+
+	const header = [];
+	if (props.mini.content && props.content) {
+		if (props.mini.content.type === 'hero') {
+			header.push(<HeroInfo key='info' hero={props.content as Hero} />);
+		}
+		if (props.mini.content.type === 'monster') {
+			header.push(<MonsterInfo key='info' monster={props.content as Monster} />);
+		}
+	}
+
+	const stamina = getStamina();
+	const statuses: string[] = [];
+	if (props.content) {
+		if (props.content.state.defeated) {
+			statuses.push('Defeated');
+		} else if (stamina && ![ 'healthy', 'injured' ].includes(stamina.state)) {
+			statuses.push(stamina.state);
+		}
+		if (props.content.state.hidden) {
+			statuses.push('Hidden');
+		}
+	}
+
+	const stats: { label: string, value: string, className?: string }[] = [];
+	if (speed !== null) {
+		stats.push({ label: 'Speed', value: speed.toString() });
+	}
+	if (movement) {
+		stats.push({ label: 'Moved', value: movement.moved.toString(), className: movement.moved > movement.speed ? 'over' : (movement.moved === movement.speed ? 'full' : undefined) });
+	}
+	if (props.elevation) {
+		stats.push({ label: props.elevation > 0 ? 'Height' : 'Depth', value: `${props.elevation > 0 ? '↑' : '↓'}${Math.abs(props.elevation)}` });
+	}
+
+	const notes = [];
+	if (props.arrivesInRound) {
+		notes.push(<div key='arrives' className='mini-info-note'>Reinforcement: arrives in round {props.arrivesInRound}. Players can't see this mini yet.</div>);
+	}
+	if (props.mini.notes) {
+		notes.push(<Markdown key='notes' className='mini-info-markdown' text={props.mini.notes} />);
+	}
+	if (props.movable) {
+		notes.push(<div key='move-hint' className='mini-info-note dimmed'>Drag to move. Hold Shift as you let go if the move shouldn't count towards your movement (when you're pushed, say).</div>);
+	}
+
+	if ((header.length === 0) && !stamina && (stats.length === 0) && (conditions.length === 0) && (notes.length === 0)) {
+		return null;
+	}
+
+	return (
+		<div className='mini-info'>
+			{header}
+			{
+				stamina || (statuses.length > 0) ?
+					<div className='mini-info-stamina'>
+						{
+							stamina ?
+								<>
+									<div className='mini-info-stamina-row'>
+										<span className='mini-info-label'>Stamina</span>
+										<span className='mini-info-stamina-value'>
+											{stamina.current}<span className='mini-info-stamina-max'> / {stamina.max}</span>
+											{stamina.temp > 0 ? <span className='mini-info-stamina-temp'> +{stamina.temp} temp</span> : null}
+										</span>
+									</div>
+									<div className={`mini-info-bar ${stamina.state}`}>
+										<div style={{ width: `${Math.max(0, Math.min(100, (stamina.current / stamina.max) * 100))}%` }} />
+									</div>
+								</>
+								: null
+						}
+						{
+							statuses.length > 0 ?
+								<div className='mini-info-statuses'>
+									{statuses.map(st => <span key={st} className={`mini-info-status ${st.toLowerCase()}`}>{st}</span>)}
+								</div>
+								: null
+						}
+					</div>
+					: null
+			}
+			{
+				stats.length > 0 ?
+					<div className='mini-info-stats'>
+						{
+							stats.map(stat => (
+								<div key={stat.label} className={stat.className ? `mini-info-stat ${stat.className}` : 'mini-info-stat'}>
+									<div className='mini-info-stat-value'>{stat.value}</div>
+									<div className='mini-info-label'>{stat.label}</div>
+								</div>
+							))
+						}
+					</div>
+					: null
+			}
+			{
+				conditions.length > 0 ?
+					<div className='mini-info-conditions'>
+						{
+							conditions.map(c => {
+								const ends = getConditionEnds(c);
+								return (
+									<span key={c.id} className='mini-info-condition'>
+										{ConditionLogic.getName(c)}
+										{ends ? <span className='mini-info-condition-ends'>{ends}</span> : null}
+									</span>
+								);
+							})
+						}
+					</div>
+					: null
+			}
+			{
+				notes.length > 0 ?
+					<div className='mini-info-notes'>{notes}</div>
+					: null
+			}
+		</div>
+	);
+};
 
 export const MapMiniPanel = (props: Props) => {
 	const view = props.view;
@@ -83,24 +266,8 @@ export const MapMiniPanel = (props: Props) => {
 	const dragSteps = drag.path.length - 1;
 	// While Shift is held the squares dragged over are drawn, but not counted
 	const countedSteps = drag.free ? 0 : dragSteps;
-	const getSpeed = () => {
-		if (!props.mini.content || !props.content) {
-			return null;
-		}
-		return props.mini.content.type === 'hero' ? HeroLogic.getSpeed(props.content as Hero).value : MonsterLogic.getSpeed(props.content as Monster).value;
-	};
-	const speed = getSpeed();
-	const getMovement = () => {
-		if (!props.content || (speed === null) || (props.display === TacticalMapDisplayType.Thumbnail)) {
-			return null;
-		}
-		const moved = (props.content.state.squaresMoved ?? 0) + countedSteps;
-		if (moved === 0) {
-			return null;
-		}
-		return { moved: moved, speed: speed };
-	};
-	const movement = getMovement();
+	const speed = getMiniSpeed(props.mini, props.content);
+	const movement = props.display === TacticalMapDisplayType.Thumbnail ? null : getMiniMovement(props.content, speed, countedSteps);
 
 	const conditions: Condition[] = props.content ? props.content.state.conditions : [];
 
@@ -124,25 +291,7 @@ export const MapMiniPanel = (props: Props) => {
 		return null;
 	};
 
-	// How much stamina the hero or monster has left, and how that's going (null for minions, whose stamina is their squad's)
-	const getStamina = () => {
-		if (!props.mini.content || !props.content) {
-			return null;
-		}
-
-		if (props.mini.content.type === 'hero') {
-			const hero = props.content as Hero;
-			const max = HeroLogic.getStamina(hero);
-			return max > 0 ? { max: max, current: max - hero.state.staminaDamage, temp: hero.state.staminaTemp, state: HeroLogic.getCombatState(hero) } : null;
-		}
-
-		const monster = props.content as Monster;
-		const max = MonsterLogic.getStamina(monster);
-		if ((monster.role.organization === MonsterOrganizationType.Minion) || (max <= 0)) {
-			return null;
-		}
-		return { max: max, current: max - monster.state.staminaDamage, temp: monster.state.staminaTemp, state: MonsterLogic.getCombatState(monster) };
-	};
+	const getStamina = () => getMiniStamina(props.mini, props.content);
 
 	// What's just happened to it, to be shown as it happens: Stamina lost lifts off it, and one that arrives drops in
 	const staminaNow = getStamina();
@@ -178,144 +327,9 @@ export const MapMiniPanel = (props: Props) => {
 		return () => clearTimeout(timer);
 	}, [ settle.settling ]);
 
-	const getConditionEnds = (condition: Condition) => {
-		switch (condition.ends) {
-			case ConditionEndType.EndOfTurn:
-				return 'EoT';
-			case ConditionEndType.SaveEnds:
-				return 'save ends';
-			default:
-				return null;
-		}
-	};
+	const getInfo = () => getMiniInfo({ mini: props.mini, content: props.content, elevation: props.elevation, arrivesInRound: props.arrivesInRound, movable: props.movable, movement: movement });
 
-	const getInfo = () => {
-		const header = [];
-		if (props.mini.content && props.content) {
-			if (props.mini.content.type === 'hero') {
-				header.push(<HeroInfo key='info' hero={props.content as Hero} />);
-			}
-			if (props.mini.content.type === 'monster') {
-				header.push(<MonsterInfo key='info' monster={props.content as Monster} />);
-			}
-		}
-
-		const stamina = getStamina();
-		const statuses: string[] = [];
-		if (props.content) {
-			if (props.content.state.defeated) {
-				statuses.push('Defeated');
-			} else if (stamina && ![ 'healthy', 'injured' ].includes(stamina.state)) {
-				statuses.push(stamina.state);
-			}
-			if (props.content.state.hidden) {
-				statuses.push('Hidden');
-			}
-		}
-
-		const stats: { label: string, value: string, className?: string }[] = [];
-		if (speed !== null) {
-			stats.push({ label: 'Speed', value: speed.toString() });
-		}
-		if (movement) {
-			stats.push({ label: 'Moved', value: movement.moved.toString(), className: movement.moved > movement.speed ? 'over' : (movement.moved === movement.speed ? 'full' : undefined) });
-		}
-		if (props.elevation) {
-			stats.push({ label: props.elevation > 0 ? 'Height' : 'Depth', value: `${props.elevation > 0 ? '↑' : '↓'}${Math.abs(props.elevation)}` });
-		}
-
-		const notes = [];
-		if (props.arrivesInRound) {
-			notes.push(<div key='arrives' className='mini-info-note'>Reinforcement: arrives in round {props.arrivesInRound}. Players can't see this mini yet.</div>);
-		}
-		if (props.mini.notes) {
-			notes.push(<Markdown key='notes' className='mini-info-markdown' text={props.mini.notes} />);
-		}
-		if (props.movable) {
-			notes.push(<div key='move-hint' className='mini-info-note dimmed'>Drag to move. Hold Shift as you let go if the move shouldn't count towards your movement (when you're pushed, say).</div>);
-		}
-
-		if ((header.length === 0) && !stamina && (stats.length === 0) && (conditions.length === 0) && (notes.length === 0)) {
-			return null;
-		}
-
-		return (
-			<div className='mini-info'>
-				{header}
-				{
-					stamina || (statuses.length > 0) ?
-						<div className='mini-info-stamina'>
-							{
-								stamina ?
-									<>
-										<div className='mini-info-stamina-row'>
-											<span className='mini-info-label'>Stamina</span>
-											<span className='mini-info-stamina-value'>
-												{stamina.current}<span className='mini-info-stamina-max'> / {stamina.max}</span>
-												{stamina.temp > 0 ? <span className='mini-info-stamina-temp'> +{stamina.temp} temp</span> : null}
-											</span>
-										</div>
-										<div className={`mini-info-bar ${stamina.state}`}>
-											<div style={{ width: `${Math.max(0, Math.min(100, (stamina.current / stamina.max) * 100))}%` }} />
-										</div>
-									</>
-									: null
-							}
-							{
-								statuses.length > 0 ?
-									<div className='mini-info-statuses'>
-										{statuses.map(st => <span key={st} className={`mini-info-status ${st.toLowerCase()}`}>{st}</span>)}
-									</div>
-									: null
-							}
-						</div>
-						: null
-				}
-				{
-					stats.length > 0 ?
-						<div className='mini-info-stats'>
-							{
-								stats.map(stat => (
-									<div key={stat.label} className={stat.className ? `mini-info-stat ${stat.className}` : 'mini-info-stat'}>
-										<div className='mini-info-stat-value'>{stat.value}</div>
-										<div className='mini-info-label'>{stat.label}</div>
-									</div>
-								))
-							}
-						</div>
-						: null
-				}
-				{
-					conditions.length > 0 ?
-						<div className='mini-info-conditions'>
-							{
-								conditions.map(c => {
-									const ends = getConditionEnds(c);
-									return (
-										<span key={c.id} className='mini-info-condition'>
-											{ConditionLogic.getName(c)}
-											{ends ? <span className='mini-info-condition-ends'>{ends}</span> : null}
-										</span>
-									);
-								})
-							}
-						</div>
-						: null
-				}
-				{
-					notes.length > 0 ?
-						<div className='mini-info-notes'>{notes}</div>
-						: null
-				}
-			</div>
-		);
-	};
-
-	// The letters on the conditions badge: the first letter of each condition (the standard ones all differ), up to three
-	const getConditionLetters = () => {
-		const letters = conditions.map(c => ConditionLogic.getName(c).trim().charAt(0).toUpperCase() || '?');
-		return letters.length > 3 ? `${letters.slice(0, 2).join('')}+${letters.length - 2}` : letters.join('');
-	};
+	const getConditionLetters = () => getMiniConditionLetters(conditions);
 
 	// Don't show hidden minis
 	const hideMinis = [ TacticalMapDisplayType.Player, TacticalMapDisplayType.Thumbnail ];
@@ -382,7 +396,7 @@ export const MapMiniPanel = (props: Props) => {
 				<div
 					className={className}
 					data-mini-id={props.mini.id}
-					style={{ ...props.style, ...(props.depth ? { zIndex: props.depth } : {}), ...drag.style, '--badge-size': `${badgeSize}px`, ...(props.groupColor ? { '--group-color': props.groupColor } : {}) } as CSSProperties}
+					style={{ ...props.style, ...drag.style, '--badge-size': `${badgeSize}px`, ...(props.groupColor ? { '--group-color': props.groupColor } : {}) } as CSSProperties}
 					{...drag.handlers}
 					onClick={e => {
 						if (props.onTarget) {
@@ -438,7 +452,6 @@ export const MapMiniPanel = (props: Props) => {
 							})
 							: null
 					}
-					<div className='mini-base' />
 					<div className='mini-upright'>
 						{lively && props.acting && !now.defeated ? <div className='mini-ring' /> : null}
 						<div className='mini-content'>

@@ -255,7 +255,7 @@ const runMap: HelpTopic = {
 	summary: 'Tokens, fog of war, and showing the map to your players.',
 	image: runMapImage,
 	content: `
-When you **Start** a tactical map, it's added to the Session screen alongside your encounters, with two extra modes in its toolbar.
+When you **Start** a tactical map, it's added to the Session screen alongside your encounters, with two extra modes down its left side.
 
 **Minis**: put tokens on the map. The panel lists the heroes and monsters from the encounters in your session that aren't on the map yet, ringed in their group's colour - including the companions, retainers and summons the heroes control. Click a token, then click the map to place it - or click **Scatter** to drop them all on the map at once. Then switch to **Select** to drag them where you want them. Monsters that are still waiting as reinforcements are shown faded, and your players can't see them until they arrive.
 
@@ -278,7 +278,9 @@ On the map you're sharing, while you're hosting players or have a second screen 
 
 **Using abilities**: double-click a mini (or select it and click its ⓘ button) to open its panel. For a monster, click an ability on its **Stat Block**; for a hero, on their **Abilities** tab. Then click **Use on the map**. A bar appears under the map: click minis to choose the targets, choose any edges or banes, and click **Use and roll**. What it does to its targets goes on the **Table**, in a sidebar beside the session, where you apply its damage and conditions to them; if you're hosting connected players, the chat shows the ability too. See [Applying ability results](#/help/connected-outcomes).
 
-To show the map to your players, use the [second screen](#/help/second-screen). Each screen sizes the map to fit the space it has.
+**3D**: click **3D** at the top right of the map to see it as a 3D scene, with its walls standing up and the minis as standees; **Plan** goes back to the map from above. Drag to move around, right-drag to turn, and scroll to zoom. Everything above works there too: in **Minis** mode, drag a standee to move it; hover over one to see how its creature is doing, and double-click it to open its panel; measure from the selected mini; and click standees to choose an ability's targets. Fog covers what it covers on the plan. Placing new minis and painting fog are done from above, so the map is shown as a plan while you do. See [Tactical maps](#/help/maps).
+
+To show the map to your players, use the [second screen](#/help/second-screen). Each screen sizes the map to fit the space it has, and has its own **Turn**, **Plan** and **3D** buttons, so it can show the map in 3D whichever way you're looking at it.
 `
 };
 

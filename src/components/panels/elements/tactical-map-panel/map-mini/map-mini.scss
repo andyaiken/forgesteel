@@ -217,17 +217,6 @@
 		display: inline-block;
 		transform: var(--map-view-upright, none);
 	}
-
-	// What a standee stands on (only in the isometric view)
-	.mini-base {
-		display: none;
-		position: absolute;
-		inset: 12%;
-		border-radius: 50%;
-		background-color: rgba(0, 0, 0, 0.5);
-		box-shadow: 0 0 0 max(1px, calc(var(--badge-size, 18px) * 0.1)) var(--group-color, rgba(255, 255, 255, 0.35));
-		pointer-events: none;
-	}
 }
 
 // What a mini's popover shows: who it is, their stamina, how they're moving, their conditions, and any notes
@@ -563,24 +552,5 @@ html[data-theme='dark'] .mini-info {
 
 	to {
 		transform: translateY(0) scale(1);
-	}
-}
-
-// The isometric view: the mini is a standee. Its square (with its base) lies on the map; the rest of it stands up, facing the viewer, with its foot in the middle of the square
-.grid.isometric .map-mini-panel {
-	.mini-base {
-		display: block;
-	}
-
-	.mini-upright {
-		transform: var(--map-view-upright, none) translateY(-46%);
-	}
-
-	.mini-content {
-		box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6);
-	}
-
-	&.colored .mini-content {
-		box-shadow: 0 0 0 3px var(--group-color);
 	}
 }

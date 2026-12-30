@@ -52,6 +52,12 @@ export class MapCanvasRenderer {
 	private readonly detailed: boolean;
 	private readonly otherLights: LightFromLevel[];
 	private readonly gridHints: boolean;
+	// Set where the walls are drawn some other way (standing up, in the 3D view): the floor is painted as it is under them, shadowed where it meets them
+	leaveOutWalls = false;
+	// For a painting of the floor alone: furniture that stands on it (rather than lying flat) is left out too
+	leaveOutStandingFurniture = false;
+	// For the tops of walls in the 3D view: the level is as dark as it is, but its own lights don't shine (they're down on the floor, behind the wall)
+	leaveOutLights = false;
 
 	constructor(ctx: CanvasRenderingContext2D, map: TacticalMap, bounds: MapBoundaries, size: number, display: TacticalMapDisplayType, otherLights: LightFromLevel[] = [], gridHints = false) {
 		this.ctx = ctx;
@@ -103,6 +109,44 @@ export class MapCanvasRenderer {
 		this.drawLighting(0);
 	};
 
+	/**
+	 * For the 3D view, in place of the map: how brightly lit each part of the level is (white where it's fully lit), tinted by its lights.
+	 * What stands on the map is darkened by this, to match the floor it stands on. (Light from other levels is left out.)
+	 */
+	renderLight = (time = 0) => {
+		const ctx = this.ctx;
+		ctx.fillStyle = 'white';
+		ctx.fillRect(0, 0, this.width, this.height);
+		if (!TacticalMapLogic.isLevelDark(this.map)) {
+			return;
+		}
+
+		// As dark as the darkness painted over the floor
+		const level = Math.round(255 * (1 - (this.display === TacticalMapDisplayType.Player ? 0.9 : 0.62)));
+		ctx.fillStyle = `rgb(${level}, ${level}, ${level})`;
+		ctx.fillRect(0, 0, this.width, this.height);
+		this.getLightGeometry().forEach(l => {
+			const { light, centre, polygon } = l;
+			const flicker = this.getFlicker(light, l.phase, time);
+			const radius = l.radius * flicker.radius;
+			const c = parseColor(light.color);
+			ctx.save();
+			ctx.clip(MapCanvasRenderer.polygonPath(polygon));
+			let g = ctx.createRadialGradient(centre.x, centre.y, 0, centre.x, centre.y, radius);
+			g.addColorStop(0, `rgba(255, 255, 255, ${flicker.alpha})`);
+			g.addColorStop(0.5, `rgba(255, 255, 255, ${0.6 * flicker.alpha})`);
+			g.addColorStop(1, 'rgba(255, 255, 255, 0)');
+			ctx.fillStyle = g;
+			ctx.fillRect(centre.x - radius, centre.y - radius, radius * 2, radius * 2);
+			g = ctx.createRadialGradient(centre.x, centre.y, 0, centre.x, centre.y, radius);
+			g.addColorStop(0, rgba(c, 0.25));
+			g.addColorStop(1, rgba(c, 0));
+			ctx.fillStyle = g;
+			ctx.fillRect(centre.x - radius, centre.y - radius, radius * 2, radius * 2);
+			ctx.restore();
+		});
+	};
+
 	prepareFrames = () => {
 		this.paintBase();
 		const canvas = this.ctx.canvas;
@@ -137,11 +181,15 @@ export class MapCanvasRenderer {
 		}
 		this.map.items.filter(i => i.type === 'sticker').forEach(this.drawSticker);
 		this.furniture.filter(f => isFlatFurniture(f.kind)).forEach(this.drawFurniture);
-		this.furniture.filter(f => !isFlatFurniture(f.kind)).forEach(this.drawFurniture);
+		if (!this.leaveOutStandingFurniture) {
+			this.furniture.filter(f => !isFlatFurniture(f.kind)).forEach(this.drawFurniture);
+		}
 		if (this.detailed) {
 			this.drawWallOcclusion();
 		}
-		this.walls.forEach(this.drawWall);
+		if (!this.leaveOutWalls) {
+			this.walls.forEach(this.drawWall);
+		}
 	};
 
 	private drawFurniture = (item: MapFurniture) => {
@@ -2819,32 +2867,55 @@ export class MapCanvasRenderer {
 
 	// #endregion
 
-	// A door is a framed, iron-banded leaf, outlined so it stands out on any floor
-	// A door swung open on its hinge (at the wall's first end), standing out into the room at an angle
+	// A door is a framed, iron-banded leaf, outlined so it stands out on any floor.
+	// A doorway more than a square and a half wide (in one straight wall) has a pair of doors, which meet in the middle
+	private doorLeaves = (seg: Segment, horizontal: boolean): { seg: Segment, part: 'whole' | 'first' | 'second' }[] => {
+		const start = { x: Math.min(seg.a.x, seg.b.x), y: Math.min(seg.a.y, seg.b.y) };
+		const end = { x: Math.max(seg.a.x, seg.b.x), y: Math.max(seg.a.y, seg.b.y) };
+		const length = horizontal ? end.x - start.x : end.y - start.y;
+		if (length <= this.size * 1.5) {
+			return [ { seg: seg, part: 'whole' } ];
+		}
+		const middle = { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 };
+		return [
+			{ seg: { a: start, b: middle }, part: 'first' },
+			{ seg: { a: middle, b: end }, part: 'second' }
+		];
+	};
+
+	// A door swung open on its hinge (at the wall's first end, or for a pair of doors at each end), standing out into the room at an angle
 	private drawOpenDoor = (seg: Segment, t: number, horizontal: boolean) => {
 		const ctx = this.ctx;
 		const post = t * 1.25;
 		const inset = post * 0.35;
-		const start = { x: Math.min(seg.a.x, seg.b.x), y: Math.min(seg.a.y, seg.b.y) };
-		const hinge = horizontal ? { x: start.x + inset, y: start.y } : { x: start.x, y: start.y + inset };
-		// Swung most of the way open, clockwise for a horizontal door and anticlockwise for a vertical one,
-		// so both open towards the same side of the map
-		const angle = (horizontal ? 1 : -1) * Math.PI * 0.42;
-		ctx.save();
-		ctx.translate(hinge.x, hinge.y);
-		ctx.rotate(angle);
-		ctx.translate(-hinge.x, -hinge.y);
-		this.drawDoorLeaf(seg, t, horizontal);
-		ctx.restore();
+		this.doorLeaves(seg, horizontal).forEach(leaf => {
+			const second = leaf.part === 'second';
+			// The second of a pair hangs from the far post
+			const corner = second ?
+				{ x: Math.max(leaf.seg.a.x, leaf.seg.b.x), y: Math.max(leaf.seg.a.y, leaf.seg.b.y) }
+				: { x: Math.min(leaf.seg.a.x, leaf.seg.b.x), y: Math.min(leaf.seg.a.y, leaf.seg.b.y) };
+			const back = second ? -inset : inset;
+			const hinge = horizontal ? { x: corner.x + back, y: corner.y } : { x: corner.x, y: corner.y + back };
+			// Swung most of the way open, clockwise for a horizontal door and anticlockwise for a vertical one,
+			// so both open towards the same side of the map (and the second of a pair the other way, so it opens to that side too)
+			const angle = (horizontal ? 1 : -1) * (second ? -1 : 1) * Math.PI * 0.42;
+			ctx.save();
+			ctx.translate(hinge.x, hinge.y);
+			ctx.rotate(angle);
+			ctx.translate(-hinge.x, -hinge.y);
+			this.drawDoorLeaf(leaf.seg, t, horizontal, leaf.part);
+			ctx.restore();
+		});
 		this.drawDoorPosts(seg, post);
 	};
 
 	private drawDoor = (seg: Segment, t: number, horizontal: boolean) => {
-		this.drawDoorLeaf(seg, t, horizontal);
+		this.doorLeaves(seg, horizontal).forEach(leaf => this.drawDoorLeaf(leaf.seg, t, horizontal, leaf.part));
 		this.drawDoorPosts(seg, t * 1.25);
 	};
 
-	private drawDoorLeaf = (seg: Segment, t: number, horizontal: boolean) => {
+	// One of a pair of doors is set back from its own post only, and has its handle near where the two meet
+	private drawDoorLeaf = (seg: Segment, t: number, horizontal: boolean, part: 'whole' | 'first' | 'second' = 'whole') => {
 		const ctx = this.ctx;
 		const x1 = Math.min(seg.a.x, seg.b.x);
 		const y1 = Math.min(seg.a.y, seg.b.y);
@@ -2854,12 +2925,15 @@ export class MapCanvasRenderer {
 		const dt = t * 0.9;
 		const post = t * 1.25;
 		const inset = post * 0.35;
+		const seam = Math.max(0.5, t * 0.06);
+		const before = part === 'second' ? seam : inset;
+		const after = part === 'first' ? seam : inset;
 
 		// Door leaf, set between the posts
-		const rx = horizontal ? x1 + inset : x1 - (dt / 2);
-		const ry = horizontal ? y1 - (dt / 2) : y1 + inset;
-		const rw = horizontal ? length - (inset * 2) : dt;
-		const rh = horizontal ? dt : length - (inset * 2);
+		const rx = horizontal ? x1 + before : x1 - (dt / 2);
+		const ry = horizontal ? y1 - (dt / 2) : y1 + before;
+		const rw = horizontal ? length - before - after : dt;
+		const rh = horizontal ? dt : length - before - after;
 
 		ctx.save();
 		ctx.shadowColor = 'rgba(0, 0, 0, 0.7)';
@@ -2908,9 +2982,10 @@ export class MapCanvasRenderer {
 			});
 			ctx.restore();
 
-			// Ring handle in the middle
-			const cx = rx + (rw / 2);
-			const cy = ry + (rh / 2);
+			// Ring handle in the middle (of a pair of doors, near where they meet)
+			const along = part === 'first' ? 0.88 : (part === 'second' ? 0.12 : 0.5);
+			const cx = horizontal ? rx + (rw * along) : rx + (rw / 2);
+			const cy = horizontal ? ry + (rh / 2) : ry + (rh * along);
 			ctx.strokeStyle = '#c9b48a';
 			ctx.lineWidth = Math.max(1, this.size * 0.02);
 			ctx.beginPath();
@@ -3157,7 +3232,7 @@ export class MapCanvasRenderer {
 		dctx.restore();
 		dctx.globalCompositeOperation = 'destination-out';
 
-		const lit = this.getLightGeometry().map(l => {
+		const lit = (this.leaveOutLights ? [] : this.getLightGeometry()).map(l => {
 			const flicker = this.getFlicker(l.light, l.phase, time);
 			return { ...l, radius: l.radius * flicker.radius, alpha: flicker.alpha };
 		});

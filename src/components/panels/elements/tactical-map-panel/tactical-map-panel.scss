@@ -1,8 +1,5 @@
+// A bar of controls over the map
 .tactical-map-toolbar {
-	z-index: 10;
-	position: sticky;
-	left: 10px;
-	width: calc(100% - 20px);
 	display: flex;
 	align-items: center;
 	justify-content: flex-start;
@@ -13,21 +10,35 @@
 	border-radius: 10px;
 	backdrop-filter: blur(5px);
 	overflow-x: auto;
+	pointer-events: auto;
 
-	&.top-toolbar {
-		top: 10px;
+	// What the tool being used offers: it gives way (and scrolls) when there isn't room
+	&.options-bar {
+		flex: 0 1 auto;
+		min-width: 0;
+
+		> * {
+			flex-shrink: 0;
+		}
 	}
 
-	&.bottom-toolbar {
-		bottom: 10px;
+	// How the map is being looked at: always there, and always in the same place
+	&.view-bar {
+		flex: 0 0 auto;
+		max-width: 100%;
 	}
 
-	// Something shown in place of the bottom toolbar fills it
-	&.footer > * {
-		flex: 1 1 auto;
-		padding: 0;
-		border: none;
-		background: none;
+	// Something shown underneath the map (such as the bar for an ability being used) fills its bar
+	&.footer {
+		flex: 0 0 auto;
+		margin: 0 10px 10px 10px;
+
+		> * {
+			flex: 1 1 auto;
+			padding: 0;
+			border: none;
+			background: none;
+		}
 	}
 
 	.picker-token {
@@ -41,22 +52,189 @@
 	}
 }
 
+// The map is a frame that fills the space it's given: the map scrolls inside it, and the controls sit over it, so they never scroll away
 .tactical-map-layout {
-	display: contents;
+	--map-controls-top: 64px;
+	--map-controls-left: 10px;
+	display: flex;
+	flex-direction: column;
+	width: 100%;
+	height: 100%;
+	min-height: 0;
 
-	// Fill the view, so the bottom toolbar sits at the bottom even when the map is short
 	&.director-edit {
+		--map-controls-left: 94px;
+	}
+
+	// A thumbnail is just the map
+	&.thumbnail,
+	&.thumbnail .tactical-map-stage,
+	&.thumbnail .tactical-map-viewport {
+		display: contents;
+	}
+
+	.tactical-map-stage {
+		position: relative;
+		flex: 1 1 auto;
+		min-height: 0;
+		display: flex;
+	}
+
+	// Padded, so that the map can always be scrolled clear of the controls
+	.tactical-map-viewport {
+		flex: 1 1 auto;
+		min-width: 0;
+		display: flex;
+		padding: var(--map-controls-top) 10px 10px var(--map-controls-left);
+		overflow: auto;
+
+		// (Auto margins centre a map that's smaller than the space, and still let a bigger one scroll)
+		.tactical-map-panel {
+			flex: 0 0 auto;
+			margin: auto;
+		}
+	}
+
+	// The 3D view fills the frame, under the controls
+	&.three-d {
+		min-height: 420px;
+
+		.tactical-map-viewport {
+			padding: 0;
+			overflow: hidden;
+		}
+
+		.tactical-map-panel.three-d {
+			flex: 1 1 auto;
+			min-width: 0;
+			margin: 0;
+			overflow: hidden;
+		}
+	}
+
+	// The kinds of thing that can be worked on, down the side
+	.tactical-map-rail {
+		z-index: 10;
+		position: absolute;
+		top: 10px;
+		left: 10px;
+		width: 74px;
+		max-height: calc(100% - 20px);
 		display: flex;
 		flex-direction: column;
-		min-height: 100%;
+		gap: 2px;
+		padding: 5px;
+		background: color-mix(in srgb, var(--fs-surface) 85%, transparent);
+		border: 1px solid var(--fs-border-strong);
+		border-radius: 10px;
+		backdrop-filter: blur(5px);
+		overflow-y: auto;
 
-		.tactical-map-panel {
-			flex-shrink: 0;
+		.tactical-map-rail-button {
+			flex: 0 0 auto;
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+			gap: 2px;
+			padding: 6px 0;
+			border: none;
+			border-radius: 6px;
+			background: none;
+			color: var(--fs-text-muted);
+			font: inherit;
+			font-size: 11px;
+			line-height: 14px;
+			cursor: pointer;
+
+			.anticon {
+				font-size: 18px;
+			}
+
+			&:hover {
+				background-color: color-mix(in srgb, var(--fs-accent) 12%, transparent);
+			}
+
+			&:focus-visible {
+				outline: 2px solid var(--fs-accent);
+				outline-offset: -2px;
+			}
+
+			&.selected {
+				background-color: var(--fs-accent);
+				color: white;
+			}
+		}
+	}
+
+	// The bars along the top: the tool's options on the left, the view on the right
+	.tactical-map-bars {
+		z-index: 10;
+		position: absolute;
+		top: 10px;
+		left: var(--map-controls-left);
+		right: 10px;
+		display: flex;
+		align-items: flex-start;
+		justify-content: space-between;
+		gap: 10px;
+		pointer-events: none;
+	}
+
+	// What's selected, and everything that can be changed about it
+	.tactical-map-properties {
+		z-index: 10;
+		position: absolute;
+		top: var(--map-controls-top);
+		right: 10px;
+		width: 220px;
+		max-height: calc(100% - var(--map-controls-top) - 10px);
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+		padding: 5px 10px 10px 10px;
+		background: color-mix(in srgb, var(--fs-surface) 92%, transparent);
+		border: 1px solid var(--fs-border-strong);
+		border-radius: 10px;
+		backdrop-filter: blur(5px);
+		overflow-y: auto;
+
+		> * {
+			flex: 0 0 auto;
 		}
 
-		.bottom-toolbar {
-			margin-top: auto;
+		> .ant-select {
+			width: 100% !important;
 		}
+
+		// A labelled control lines up with the toggles: the label on the left, the control on the right
+		> .label-control {
+			margin: 0;
+
+			.label-control-control {
+				flex: 0 0 auto;
+				display: flex;
+			}
+		}
+
+		> .radial {
+			align-self: center;
+		}
+	}
+
+	// What to do with the tool being used
+	.tactical-map-hint {
+		z-index: 10;
+		position: absolute;
+		bottom: 10px;
+		left: var(--map-controls-left);
+		max-width: calc(100% - var(--map-controls-left) - 10px);
+		padding: 4px 10px;
+		background: color-mix(in srgb, var(--fs-surface) 85%, transparent);
+		border: 1px solid var(--fs-border-strong);
+		border-radius: 10px;
+		backdrop-filter: blur(5px);
+		font-size: 12px;
+		pointer-events: none;
 	}
 }
 
@@ -73,16 +251,6 @@
 	&.director-edit,
 	&.player {
 		overflow: auto;
-	}
-
-	&.director-edit {
-		margin: 15px 0;
-	}
-
-	// Outside the editor (which has its border of empty squares), a gap so the map doesn't run right up to the edges round it
-	&.director-view,
-	&.player {
-		margin: 20px;
 	}
 
 	.grid {
@@ -152,7 +320,7 @@
 		}
 	}
 
-	// Something on the map that stays upright for whoever's looking, however they've turned or tipped the map:
+	// Something on the map that stays upright for whoever's looking, however they've turned the map:
 	// a box the size of what it belongs to (a label above a square, say, stays above it on screen), or a piece of text turned where it is
 	.map-upright {
 		position: absolute;
@@ -163,27 +331,6 @@
 
 	.map-upright-text {
 		transform: var(--map-view-upright, none);
-	}
-
-	// The isometric view: minis stand up, so they reach outside their squares (and outside the map, at its far edges)
-	.grid.isometric {
-		overflow: visible;
-
-		// The minis are stacked among themselves, the nearest to the viewer on top, without that changing what's drawn over them all (fog, say)
-		.map-minis {
-			display: block;
-			position: absolute;
-			top: 0;
-			left: 0;
-			width: 0;
-			height: 0;
-			isolation: isolate;
-		}
-	}
-
-	// Elsewhere the minis sit straight on the map, with everything else
-	.map-minis {
-		display: contents;
 	}
 
 	// Holding a square pings it, so a long press mustn't select text or open the browser's menu

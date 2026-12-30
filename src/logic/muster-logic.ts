@@ -1,6 +1,5 @@
 import { Encounter } from '@/models/encounter';
 import { FactionType } from '@/enums/faction-type';
-import { Format } from '@/utils/format';
 import { MonsterLogic } from '@/logic/monster-logic';
 import { MonsterOrganizationType } from '@/enums/monster-organization-type';
 import { MonsterRoleType } from '@/enums/monster-role-type';
@@ -13,7 +12,6 @@ export interface MusterMini {
 	// The same mini has the same key from one change of the encounter to the next
 	id: string;
 	name: string;
-	initials: string;
 	picture: string | null;
 	role: MonsterRoleType;
 	size: Size;
@@ -80,7 +78,6 @@ export class MusterLogic {
 					return Array.from({ length: Math.max(count, 0) }, (_, index) => ({
 						id: `${slot.id}-${index}`,
 						name: name,
-						initials: Format.getMonogram(name),
 						picture: monster.picture || monsterGroup?.picture || null,
 						role: monster.role.type,
 						size: monster.size,

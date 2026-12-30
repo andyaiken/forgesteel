@@ -4,8 +4,6 @@
 export interface MapView {
 	// How far the map is turned, in degrees clockwise
 	rotation: number;
-	// How far the map is tipped away from the viewer, in degrees: 0 is looking straight down on it. Left out, it's 0
-	tilt?: number;
 }
 
 export interface MapViewVector {
@@ -14,36 +12,18 @@ export interface MapViewVector {
 }
 
 /**
- * The map is drawn flat (as its own pixels, x across and y down), then turned for the viewer, then tipped away from them.
- * Tipping it just squashes it from top to bottom: nothing gets smaller as it gets further away, so the squares stay the same size all over the map
- * (and a point on screen can always be found on the map).
- * Everything that needs to know how is here, so that another way of looking at the map only has to change this.
+ * The map is drawn flat (as its own pixels, x across and y down) and then turned for the viewer.
+ * Everything that needs to know how is here. (The 3D view is a scene of its own, with its own camera, and doesn't come through here.)
  */
 export class MapViewLogic {
-	static flat: MapView = { rotation: 0, tilt: 0 };
-
-	// The tilt of the isometric view: it makes the map half as tall
-	static isometricTilt = 60;
-
-	// The rotation the isometric view starts at, looking at the map corner on
-	static isometricRotation = 45;
+	static flat: MapView = { rotation: 0 };
 
 	static normalizeRotation = (degrees: number) => {
 		return ((degrees % 360) + 360) % 360;
 	};
 
 	static isFlat = (view: MapView) => {
-		return (MapViewLogic.normalizeRotation(view.rotation) === 0) && !MapViewLogic.isTilted(view);
-	};
-
-	static isTilted = (view: MapView) => {
-		return (view.tilt ?? 0) !== 0;
-	};
-
-	// How tall the map looks, as a fraction of how tall it is. It's never tipped so far that it's edge on
-	static getSquash = (view: MapView) => {
-		const tilt = Math.max(0, Math.min(80, view.tilt ?? 0));
-		return Math.cos((tilt * Math.PI) / 180);
+		return MapViewLogic.normalizeRotation(view.rotation) === 0;
 	};
 
 	// A distance on the map, as it's seen on screen
@@ -53,20 +33,13 @@ export class MapViewLogic {
 		const sin = Math.sin(radians);
 		return {
 			x: (vector.x * cos) - (vector.y * sin),
-			y: ((vector.x * sin) + (vector.y * cos)) * MapViewLogic.getSquash(view)
+			y: (vector.x * sin) + (vector.y * cos)
 		};
 	};
 
 	// A distance on screen (how far the pointer has moved, say), as it is on the map
 	static toMap = (view: MapView, vector: MapViewVector): MapViewVector => {
-		const y = vector.y / MapViewLogic.getSquash(view);
-		const radians = (-view.rotation * Math.PI) / 180;
-		const cos = Math.cos(radians);
-		const sin = Math.sin(radians);
-		return {
-			x: (vector.x * cos) - (y * sin),
-			y: (vector.x * sin) + (y * cos)
-		};
+		return MapViewLogic.toScreen({ ...view, rotation: -view.rotation }, vector);
 	};
 
 	// A step of one square in a direction on screen (up, down, across or diagonally), as the nearest such step on the map
@@ -106,18 +79,13 @@ export class MapViewLogic {
 		};
 	};
 
-	// The CSS that turns and tips the map for the viewer
+	// The CSS that turns the map for the viewer
 	static getTransform = (view: MapView) => {
-		return `scaleY(${MapViewLogic.getSquash(view)}) rotate(${MapViewLogic.normalizeRotation(view.rotation)}deg)`;
+		return `rotate(${MapViewLogic.normalizeRotation(view.rotation)}deg)`;
 	};
 
-	// The CSS that undoes that for something on the map, so that it faces the viewer: upright, and not squashed
+	// The CSS that undoes that for something on the map, so that it's upright for them
 	static getUprightTransform = (view: MapView) => {
-		return `rotate(${-MapViewLogic.normalizeRotation(view.rotation)}deg) scaleY(${1 / MapViewLogic.getSquash(view)})`;
-	};
-
-	// How near the viewer a point on the map is: the bigger, the nearer, so the more it's drawn over the top of things
-	static getDepth = (view: MapView, point: MapViewVector) => {
-		return MapViewLogic.toScreen(view, point).y;
+		return `rotate(${-MapViewLogic.normalizeRotation(view.rotation)}deg)`;
 	};
 }

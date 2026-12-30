@@ -138,10 +138,10 @@ Open the **Tactical Maps** category of the Library to see your maps. To make a n
 
 Maps are drawn in an illustrated style, with textured floors, walls and lighting.
 
-In the map builder, the map has a border of empty squares round it, so you can add to it past its edges. The toolbar has a mode for each kind of thing you can add:
+In the map builder, the map has a border of empty squares round it, so you can add to it past its edges. Down the left side is a mode for each kind of thing you can add; the options for the mode you're in are in a bar above the map:
 
-* **Map** - the map as a whole: rotate it, or clear it.
-* **Tiles** - floors of different kinds: flagstones, grass, water, ice, and so on. Choose **Add**, then drag across squares to make a rectangle of floor; or choose **Outline** at the bottom of the map, then click corners one after another to draw a floor of any shape, finishing by clicking the first corner again. A selected floor has handles for reshaping it: drag a square handle to move a corner, or a round one to bend that side into a curve. Double-click a corner to take it away, or the round handle on a straight side to add a corner there (on a curved side, it straightens it). A shaped floor covers each square more than half inside its outline. Choose **Destroy**, then click a square of floor (or drag across several), to knock a hole in it, leaving rubble behind. Pictures, round floors and shaped floors can't be broken up.
+* **Map** - the map as a whole: name it, rotate it, or clear it.
+* **Tiles** - floors of different kinds: flagstones, grass, water, ice, and so on. Choose **Add**, then drag across squares to make a rectangle of floor; or choose **Outline** above the map, then click corners one after another to draw a floor of any shape, finishing by clicking the first corner again. A selected floor has handles for reshaping it: drag a square handle to move a corner, or a round one to bend that side into a curve. Double-click a corner to take it away, or the round handle on a straight side to add a corner there (on a curved side, it straightens it). A shaped floor covers each square more than half inside its outline. Choose **Destroy**, then click a square of floor (or drag across several), to knock a hole in it, leaving rubble behind. Pictures, round floors and shaped floors can't be broken up.
 * **Walls** - walls, doors, windows, bars and hedges. Select a wall and click its options button to set:
     * **Blocks movement** - whether connected players can move their minis through it. A curtain can be walked through; most other walls can't.
     * **Blocks line-of-sight** - whether light passes through it. Windows, bars and fences let light through; most other walls don't.
@@ -151,7 +151,7 @@ In the map builder, the map has a border of empty squares round it, so you can a
 
     Choosing a wall's type sets whether it blocks movement and line of sight to suit it, so change these after choosing the type. **Draw as open** and **Draw as broken** only change how the wall looks: to let players through an open door, or light through it, turn off **Blocks movement** or **Blocks line-of-sight** as well.
 
-    To draw a wall, choose **Add** and drag from one corner of a square to another. Dragging between corners that aren't in line draws a wall at an angle; choose **Curved** at the bottom of the map first to draw a curve instead (between corners that are in line, the curve bulges out from the grid line). A selected wall can be switched between straight and curved, and a curve can be turned to bend the other way, or bent further by dragging its round handle. However they're drawn, walls at an angle and curves block movement along the edges of the squares they pass through (a bulge blocks the outline of the squares more than half inside it), so the grid still works as normal. To see these edges, and which squares a curved floor takes in, as faint dashed lines, turn them on in **Settings**, under **Tactical Maps**.
+    To draw a wall, choose **Add** and drag from one corner of a square to another. Dragging between corners that aren't in line draws a wall at an angle; choose **Curved** above the map first to draw a curve instead (between corners that are in line, the curve bulges out from the grid line). A selected wall can be switched between straight and curved, and a curve can be turned to bend the other way, or bent further by dragging its round handle. However they're drawn, walls at an angle and curves block movement along the edges of the squares they pass through (a bulge blocks the outline of the squares more than half inside it), so the grid still works as normal. To see these edges, and which squares a curved floor takes in, as faint dashed lines, turn them on in **Settings**, under **Tactical Maps**.
 
     To smash through a wall, choose **Destroy**, then click it: a square's length of it is knocked out, leaving a gap strewn with rubble (or broken glass, for a window). Only straight walls can be cut.
 * **Overlays** - zones such as difficult terrain, hazards and areas of effect.
@@ -159,11 +159,21 @@ In the map builder, the map has a border of empty squares round it, so you can a
 * **Furniture** - objects such as tables, chairs, barrels, rugs and pools. Click a square to place one, or drag to set its size. You can set whether it blocks movement or line of sight.
 * **Stickers** - decorative details such as blood, footprints, rubble and arcane sigils. Place one anywhere on the map, then adjust its size, rotation and color.
 
-Select an item, then drag it on the map to move it. You can also change its properties, add notes or delete it. The undo and redo buttons at the left of the toolbar step back and forward through your changes.
+Select an item, then drag it on the map to move it. You can also change its properties, add notes or delete it. The undo and redo buttons above the map step back and forward through your changes.
 
 Click **Start** to add the map to the session. There you get two more modes: **Minis**, to place tokens for the heroes, monsters and terrain from your encounters, and **Fog**, to hide parts of the map from your players and reveal it as they explore. See [The second screen](#/help/second-screen).
 
-In the map builder, **Zoom** (in **Map** mode) sets how big the squares are drawn, or fits the map to the window. Everywhere else, the map is sized to fit the space it has.
+**Looking at the map**: the buttons at the top right of the map change how you see it, not the map itself.
+
+* **Zoom** sets how big the squares are drawn, or fits the map to the window. It's only in the map builder: everywhere else, the map is sized to fit the space it has.
+* **Turn** turns the map round to face you.
+* **Plan** and **3D** switch between the map seen from above and a 3D view of it, with its walls and furniture standing up, and its minis as standees.
+
+In the 3D view, drag to move around the map, right-drag to turn it, and scroll to zoom in and out. On a touch screen, drag with one finger to move around, and use two to turn and zoom. The button at the bottom right shows the whole map again.
+
+The 3D view is for looking at the map and selecting what's on it. You can still select an item there to change its properties, but things are added to the map from above: while you're adding, destroying or painting fog, the map is shown as a plan, and goes back to 3D when you've finished.
+
+Each device remembers whether you last looked at a map in 3D, and opens the next one the same way. If a device can't draw the 3D view, it says so, and takes you back to the plan.
 `
 };
 
